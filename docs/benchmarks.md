@@ -591,6 +591,33 @@ missing from `canon.md` (proposed fix: T-37). The other losses (ComfyUI 7952's u
 Two repeats per arm on 20 items was the plan; one run per arm on 10 items is what ran, so every difference here is
 a single-run difference.
 
+### 3.12 Refactorer on RefactorBench, 10-task trial (2026-11-27)
+
+[RefactorBench](https://github.com/microsoft/RefactorBench) (ICLR 2025, Apache-2.0): 100 hand-written multi-file
+Python refactoring tasks with AST-aware tests. It grades **fix** only (the task names the change), not **find**.
+Trial: the `python-refactor` skill with `--request`, Sonnet, descriptive instructions, one run, 10 tasks I picked to
+match the refactoring kinds adopted from it. Every task's grading tests failed before the edit.
+
+| Task | Result | Grading tests | Time (s) |
+|---|---|---|---|
+| object-mro-lookup | solved | 3/3 | 92 |
+| split-parse-apps-and-model-labels | solved | 5/5 | 99 |
+| new-reference-context-graph-class | solved | 9/9 | 211 |
+| move-hooks-sessions | solved | 7/7 | 44 |
+| tcpclient-connect-params | solved | 6/6 | 168 |
+| parameterize-gunzip | not solved | 5/9 | 222 |
+| new-path-traversal-exception | not solved | 7/9 | 127 |
+| combine-unpickle-task | not solved | 5/6 | 35 |
+| option-parser-with-pretty-print | not solved | 4/5 | 214 |
+| add-none-handling-duration-string | not solved | 2/3 | 36 |
+
+Total 5/10 tasks, 53/62 tests. Three failures are exact-form grader expectations (a hand-written `__init__` where the
+rulebook wants a dataclass; a test named `test_unpickle`; one exact import line). Two are real misses: a raise site
+and a test import left unconverted, and a caller-side `None` check left in place (R13). Caveats: 10 hand-picked
+tasks, one run, newer model than the paper (best published: 35% of 100 with file-named instructions). The runner's
+own `grade` field is wrong (system Python lacked pytest); the numbers come from regrading with the arbiter venv.
+Files: `~/relic/bench/runs/20261127002048/` (not tracked).
+
 ## 4. Verdict-level view (r2)
 
 - Of the 15 functional bug cases, 10 ended with a BLOCK verdict.

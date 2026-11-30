@@ -36,7 +36,7 @@ Later research:
 - [research/research-report-ux.md](research/research-report-ux.md) (2026-11-26): the human-facing report design (layers, five markup components, UML-style diagrams, the eight reporting situations S1–S8, `report.json` schema, render stack, plan), synthesised from `research-report-{cognition,prior-art,render-stack,components,situations}.md` plus the [mock-ups](research/mockups/); how it was produced, with the prompts, is in [research-report-log.md](research/research-report-log.md)
 - [research/refactorer-context.md](research/refactorer-context.md) (2026-11-26, draft): context for a refactorer specialist: how design and clean code are reviewed today, where a user rulebook plugs in, measured maintainability recall, open concerns; draft Fable prompt in [research/prompts/](research/prompts/)
 - [research/rulebook-feasibility/README.md](research/rulebook-feasibility/README.md) (2026-11-26): can the owner's × / ✓ rulebook become scanners that miss nothing? Sample OOP rules run on 3,819 sentry files
-- [rulebook/](rulebook/README.md): the owner's Python rulebook, R1–R89 (OOP, design patterns, maintainability), one folder per rule with clauses, × / ✓ examples, a stdlib-`ast` detector and/or model-scan instructions; `replay.py` curates it, `scan.py` runs every rule over code (`--diff REF` for changed code only)
+- [rulebook/](rulebook/README.md): the owner's Python rulebook, R1–R90 (OOP, design patterns, maintainability), one folder per rule with clauses, × / ✓ examples, a stdlib-`ast` detector and/or model-scan instructions; `replay.py` curates it, `scan.py` runs every rule over code (`--diff REF` for changed code only)
 
 Skills and agent prompts:
 - [skills/arbiter-review/SKILL.md](skills/arbiter-review/SKILL.md): the core launcher

@@ -1,6 +1,6 @@
 ---
 name: refactorer
-description: Clean-code refactorer for Python by running the python-refactor skill - applies the owner's rulebook (R1-R89, OOP/design-pattern/maintainability rules) to the code in scope and performs each refactor itself, behaviour-preserving, tests green before and after, uncommitted. Use on demand, or when an arbiter review report has a "Refactor needed" section (report.json `refactor.needed`). Not for functional review or bug fixes.
+description: Clean-code refactorer for Python by running the python-refactor skill - applies the owner's rulebook (R1-R90, OOP/design-pattern/maintainability rules) to the code in scope and performs each refactor itself, behaviour-preserving, tests green before and after, uncommitted. Use on demand, or when an arbiter review report has a "Refactor needed" section (report.json `refactor.needed`). Not for functional review or bug fixes.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: inherit
 autoloadSkills: python-refactor

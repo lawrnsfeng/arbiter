@@ -21,7 +21,14 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Added
 
-- The owner's Python rulebook in `rulebook/python/` (R1–R89): every clause of the owner's rules kept, examples
+- RefactorBench adoption into the refactorer (R40 C6, R36 C3/C4, R77 C7, new R90 import-from-defining-module, a
+  progress ledger, target check, leftover sweep and retry cap in `python-refactor`, a `--request` mode, and
+  multi-module `bad/` / `good/` examples in `replay.py`). **Approach:** RefactorBench's tasks say what to change, so
+  its expected answers cannot grade the rulebook (about 24 of 100 would break a rule); only its process lessons and
+  the refactoring kinds that extend existing rules were taken. A 10-task Sonnet trial solved 5 of 10 (53 of 62 grading
+  tests); both real misses were a leftover call site or caller-side workaround, which the leftover sweep now targets
+  ([benchmarks §3.12](docs/benchmarks.md)).
+- The owner's Python rulebook in `rulebook/python/` (R1–R90): every clause of the owner's rules kept, examples
   rewritten in neutral domains, one stdlib-`ast` detector per rule where syntax decides it (10 `ast`, 76
   `ast+semantic`, 3 `semantic`), and `## LLM scan` instructions for what only a model can judge. `rulebook/rulekit.py`
   is the detector contract, `replay.py` checks every rule on its own examples and validates folder layout, and

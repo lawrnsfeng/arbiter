@@ -83,8 +83,16 @@ def semgrep(rule: Path, paths: list[str]) -> set[tuple[str, int]]:
     }
 
 
-def run_ast(rule: Path, path: str) -> set[tuple[str, int]]:
-    modules, failed = rulekit.load([path])
+def examples(rule: Path, kind: str) -> list[Path]:
+    """A rule's `bad` or `good` examples: `<kind>.py`, or every *.py under a `<kind>/` package (cross-module rules)."""
+    if (d := rule / kind).is_dir():
+        return sorted(d.rglob("*.py"))
+    return [rule / f"{kind}.py"]
+
+
+def run_ast(rule: Path, paths: list[Path]) -> set[tuple[str, int]]:
+    """Hits as (path, line); all paths go to `check` together, so cross-module rules see the whole example package."""
+    modules, failed = rulekit.load(map(str, paths))
     if failed:
         raise RuntimeError(f"unparsable: {failed}")
     return {(h.path, h.line) for h in detector(rule)(modules)}
@@ -112,11 +120,14 @@ def structure(rule: Path, m: dict[str, str]) -> list[str]:
     errs += [f"missing ## {h}" for h in ("Rule", "Incorrect", "Correct") if h not in heads]
     if ("LLM scan" in heads) != ("semantic" in tier):
         errs.append("## LLM scan must exist iff tier contains semantic")
-    for f in ("bad.py", "good.py"):
-        try:
-            ast.parse((rule / f).read_text(encoding="utf-8"), f)
-        except (OSError, SyntaxError, ValueError) as e:
-            errs.append(f"{f}: {e}")
+    for kind in ("bad", "good"):
+        if not (files := examples(rule, kind)) or not all(f.exists() for f in files):
+            errs.append(f"missing {kind}.py or a non-empty {kind}/ package")
+        for f in files:
+            try:
+                ast.parse(f.read_text(encoding="utf-8"), str(f))
+            except (OSError, SyntaxError, ValueError) as e:
+                errs.append(f"{f.name}: {e}")
     return errs
 
 
@@ -129,21 +140,21 @@ def replay(rule: Path) -> bool:
         for e in errs:
             print(f"  {e}")
         return False
-    bad, good = rule / "bad.py", rule / "good.py"
-    lines = bad.read_text().splitlines()
+    bad, good = examples(rule, "bad"), examples(rule, "good")
+    lines = [(str(f), i, ln) for f in bad for i, ln in enumerate(f.read_text().splitlines(), 1)]
     if tier == "semantic":
         if not owner:
             print(f"{rid} [semantic]: model-checked, not replayed here -> PASS")
             return True
-        llm = sum(1 for ln in lines if (x := EXPECT_LLM.search(ln)) and x[1] == rid)
+        llm = sum(1 for _, _, ln in lines if (x := EXPECT_LLM.search(ln)) and x[1] == rid)
         print(f"{rid} [semantic]: {llm} expect-llm case(s) -> {'PASS' if llm else 'FAIL'}")
         return llm > 0
-    want = {(str(bad), i) for i, ln in enumerate(lines, 1) if (x := EXPECT.search(ln)) and x[1] == rid}
+    want = {(p, i) for p, i, ln in lines if (x := EXPECT.search(ln)) and x[1] == rid}
     try:
         if tier == "semgrep":
-            got_bad, got_good = semgrep(rule, [str(bad)]), semgrep(rule, [str(good)])
+            got_bad, got_good = semgrep(rule, list(map(str, bad))), semgrep(rule, list(map(str, good)))
         else:
-            got_bad, got_good = run_ast(rule, str(bad)), run_ast(rule, str(good))
+            got_bad, got_good = run_ast(rule, bad), run_ast(rule, good)
     except Exception:
         print(f"{rid} [{tier}]: FAIL {traceback.format_exc().strip().splitlines()[-1]}")
         return False
