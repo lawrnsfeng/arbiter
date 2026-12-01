@@ -20,6 +20,9 @@ None.
 7. Read "Enumeration" (reachable states, dead values, dead actions, violations): a dead value or dead action that the code can plainly reach is a defect of the model.
 8. For each violation, check the trace against the code: if the code cannot take one of its steps, name the wrong guard or effect.
 9. `faithful` is true exactly when `defects` is empty.
+10. A concurrent target where two calls can interleave between a read and a write that the model treats as one step (`missing_interleaving`).
+11. Every distinction listed under "Distinctions the code makes" is kept by some variable's domain (`over_abstraction`).
+12. Each liveness property's `fair` list is justified by the code (a retry loop, a scheduler) or the contract (`wrong_invariant`).
 ## Do not report
 - Bugs in the code: the violations already do.
 - Style.
