@@ -838,6 +838,35 @@ def test_observe_spec_watches_only_the_targets_own_calls():
     assert entry["calls"] == {"Order.pay": "pay", "Order.ship": "ship"}
 
 
+def test_observe_spec_module_scope_watches_module_functions_only():
+    m = order()
+    m["actions"][0]["call"], m["actions"][1]["call"], m["actions"][2]["call"] = "helper", "Worker.run", "helper"
+    [entry] = statecheck.observe_spec(NOWT, {**TARGET, "scope": "<module>"}, m)
+    assert entry["calls"] == {"helper": None}  # two actions on one call: the action is unknown
+
+
+def test_unwatched_worker_step_is_its_own_observation(tmp_path):
+    src = ORDER_SRC + "\n    def refund(self):\n        self.paid = False\n\n\ndef worker_pay(o):\n    o.paid = True\n"
+    test = "from order import Order, worker_pay\n\n\ndef test_x():\n    o = Order()\n    o.refund()\n"
+    test += "    worker_pay(o)\n    o.ship()\n"
+    m = order()
+    m["actions"][0]["call"] = "worker_pay"  # pay runs on a worker outside the class: not watched
+
+    def spec(proj):
+        return statecheck.observe_spec(proj, {**TARGET, "paths": ["order.py"]}, m)
+
+    _, got = _run_plugin(tmp_path, {"order.py": src, "test_order.py": test}, spec)
+    [run] = got["traces"]["s01"]
+    assert run == [
+        {"state": {"paid": "false", "shipped": "false"}},
+        {"action": "refund", "state": {"paid": "false", "shipped": "false"}},
+        {"state": {"paid": "true", "shipped": "false"}},
+        {"action": "ship", "state": {"paid": "true", "shipped": "true"}},
+    ]
+    if HAS_ES:
+        assert statecheck.conform(tmp_path, m, [run]) == "conforms (1 traces)"
+
+
 def test_component_without_actions_renders_and_agrees(tmp_path):
     m = order()
     m["variables"].append({"name": "mode", "domain": ["pipe", "kafka"], "init": ["pipe", "kafka"], "code": f"{P}:8"})

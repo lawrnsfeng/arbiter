@@ -471,6 +471,7 @@ def _model_target(
         if t["concurrent"]
         else "",
         "Boundaries": "\n".join(t["awaits"]) if t["concurrent"] else "",
+        "Functions an action may name in call": ", ".join(t["methods"]),
         "Distinctions the code makes": "\n".join(
             f"{x['path']}:{x['line']} {x['expr']} == {x['key']}" for x in t["distinctions"]
         ),

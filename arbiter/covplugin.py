@@ -92,8 +92,10 @@ def _observe(frame: FrameType, event: str, watched: list[tuple[dict[str, Any], s
             if len(obs) >= max_steps:
                 continue
             if event == "call":
-                if not obs:  # the pre-state, once per object
-                    state = {v: _value(n, mp, self_, frame.f_globals) for v, n, mp in entry["parsed"]}
+                # the pre-state, and any change made since the last record by code we do not watch (a worker thread,
+                # the test itself) as its own unlabelled step, so it is not folded into this call's step
+                state = {v: _value(n, mp, self_, frame.f_globals) for v, n, mp in entry["parsed"]}
+                if not obs or obs[-1]["state"] != state:
                     obs.append({"state": state})
                 continue
             o: dict[str, Any] = {"state": {v: _value(n, mp, self_, frame.f_globals) for v, n, mp in entry["parsed"]}}
