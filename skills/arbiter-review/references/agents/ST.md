@@ -22,7 +22,7 @@ None.
 9. If the inputs carry "Judge defects", fix each one; keep everything the judge did not name.
 10. When the inputs say the target is concurrent, end an action at every suspension or lock boundary listed in "Boundaries". Model each in-flight call that can interleave as its own state (for example `pending_a`, `pending_b`), so the checker sees interleavings.
 11. Give every variable you can read from the object an `observe` expression and a `map` covering every value in "Distinctions the code makes".
-12. Each action names the method whose call performs it in `call`.
+12. Each action names in `call` the qualified name of the function whose call performs it: a method of the target, or another function or method in the target's files (a worker thread, a collaborator).
 13. Liveness properties only from a stated contract, quoted in `source`; list in `fair` the actions the contract says must eventually happen when enabled.
 14. If the inputs carry "State space", shrink that component as it says; if they carry "Conformance failure", fix the model so the observed run is one of its behaviours, and keep every existing `observe` unchanged.
 ## Do not report

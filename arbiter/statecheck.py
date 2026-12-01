@@ -412,7 +412,9 @@ def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
                 scope="+".join(s for _, s in members),
                 functions=[fn for k in members for fn in found[k]["fns"]],
                 branches=branches,
-                methods=[q for k in members for q, _ in every[k]],
+                # every function of the target's files: a worker thread or collaborator in the same file performs
+                # actions too (martian sentry: queue workers in FixedQueuePool's module)
+                methods=list(dict.fromkeys(q for p in paths for q, _ in _defs(trees[p].body, ""))),
                 concurrent=any(isinstance(fn, ast.AsyncFunctionDef) for _, fn in nodes)
                 or any(_imports_concurrency(trees[p]) for p in paths),
                 awaits=sorted({x for path, fn in nodes for x in _boundaries(fn, path)}),
@@ -552,7 +554,10 @@ def _machine(m: object, target: Target, wt: Path) -> None:
         where = f"action {a.get('name')}"
         ident(a.get("name"))
         _code(a.get("code"), target, where)
-        _need(a.get("call") in target["methods"], f"{where}: call must name a method of the target")
+        _need(
+            a.get("call") in target["methods"],
+            f"{where}: call must name a function of the target's files, one of {target['methods'][:40]}",
+        )
         _conds(a.get("guard"), doms, f"{where} guard")
         _need(isinstance(a.get("guard_enforced"), bool), f"{where}: guard_enforced must be a bool")
         eff = a.get("effect")
@@ -1046,7 +1051,8 @@ def render_tla(m: Machine) -> tuple[str, str]:
         lines.append(f"{a['name']} == " + " /\\ ".join(parts))
     fair = [a["name"] for a in m["actions"] if any(a["name"] in p["fair"] for p in props)]
     lines += [
-        "Next == " + " \\/ ".join(a["name"] for a in m["actions"]),
+        # a component no action changes (a value fixed at construction) only stutters
+        "Next == " + (" \\/ ".join(a["name"] for a in m["actions"]) or "FALSE"),
         "Spec == Init /\\ [][Next]_vars" + "".join(f" /\\ WF_vars({a})" for a in fair),
         "TypeOK == " + " /\\ ".join(f"{v['name']} \\in {_set(v['domain'])}" for v in m["variables"]),
         *(f"Inv_{inv['name']} == ~({cond_text(inv['forbid'])})" for inv in m["invariants"]),
@@ -1500,9 +1506,13 @@ def needed_lines(ts: list[Target], exts: dict[str, Extraction]) -> dict[str, set
 
 def observe_spec(wt: Path, t: Target, m: Machine) -> list[dict[str, Any]]:
     """The tracer's ARBITER_OBSERVE entries for one target: per target file, the calls to watch and what to read."""
+    owner = "" if t["scope"] == "<module>" else t["scope"]
     calls: dict[str, str | None] = {}
     for a in m["actions"]:
-        calls[a["call"]] = None if a["call"] in calls else a["name"]  # two actions on one call: action unknown
+        # a call on another class (a worker thread in the same file) runs with another self: leave it unwatched, and
+        # its effect shows up as an unlabelled step at the next watched return
+        if a["call"].rpartition(".")[0] == owner:
+            calls[a["call"]] = None if a["call"] in calls else a["name"]  # two actions on one call: action unknown
     obs = [{"name": v["name"], **v["observe"]} for v in m["variables"] if "observe" in v]
     # shortcut: every `self.` expression is read from the self of each watched call, so a merged target (Cart+Inventory)
     # would read Cart's expressions off an Inventory; merged targets go unobserved until variables name their class

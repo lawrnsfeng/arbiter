@@ -817,3 +817,33 @@ def test_sandbox_mounts_tool_dirs_read_only(tmp_path, monkeypatch):
     assert not writes(cache / "bin" / "everystate")
     assert not writes(cache / "z3" / "z3")
     assert writes(cache / "cov" / "out.json")
+
+
+def test_methods_cover_every_function_of_the_target_files(tmp_path):
+    src = (
+        "class Worker:\n    def run(self):\n        return 1\n\n\n"
+        "class Pool:\n    def submit(self):\n        self.n = 1\n\n\ndef helper():\n    return 2\n"
+    )
+    files = _files(tmp_path, {"m.py": src})
+    files[0]["hunks"] = [{"added": [(8, "")]}]  # only Pool.submit changed
+    [t] = statecheck.targets(tmp_path, files)
+    assert t["scope"] == "Pool"
+    assert t["methods"] == ["Worker.run", "Pool.submit", "helper"]
+
+
+def test_observe_spec_watches_only_the_targets_own_calls():
+    m = order()
+    m["actions"][2]["call"] = "Worker.run"
+    [entry] = statecheck.observe_spec(NOWT, TARGET, m)
+    assert entry["calls"] == {"Order.pay": "pay", "Order.ship": "ship"}
+
+
+def test_component_without_actions_renders_and_agrees(tmp_path):
+    m = order()
+    m["variables"].append({"name": "mode", "domain": ["pipe", "kafka"], "init": ["pipe", "kafka"], "code": f"{P}:8"})
+    e = statecheck.enumerate_(m)
+    assert e["states"] == 4 * 2
+    tla = statecheck.render_tla(statecheck.components(m)[1])[0]
+    assert "Next == FALSE\n" in tla
+    if HAS_ES:
+        assert statecheck.check(tmp_path, m)[1] is None
