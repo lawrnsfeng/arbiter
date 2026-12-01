@@ -210,6 +210,11 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-39 | The model fills a JSON machine contract; arbiter renders the TLA+ and enumerates the states; the Rust checker everystate must agree, else the step is incomplete | adopted |
 | T-40 | A judge agent (SJ) checks each model against the code before its results count; one repair round; rubric from SysMoBench's four metrics and the "see it fail" rule | adopted |
 | T-41 | Fully covered = every changed branch mapped to an action or marked stateless, and every changed branch and action executed by a test (stdlib tracer plugin) | adopted |
+| T-42 | Split each machine into independent components and check each alone (exact: the reachable set is the product) | adopted |
+| T-43 | Above the Python cap: everystate (workers, SQLite store) plus z3 BMC to its depth, else z3 k-induction, else one ST repair, else depth-limited (incomplete) | adopted |
+| T-44 | Liveness from stated contracts, checked by arbiter (fair-SCC search) and everystate | adopted |
+| T-45 | Collaborating changed classes share one model; concurrent targets split actions at await and lock boundaries | adopted |
+| T-46 | Variables carry observe maps checked against the code's own comparisons; test runs are recorded and checked with `everystate conform` | adopted |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |
