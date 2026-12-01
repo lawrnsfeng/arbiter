@@ -321,6 +321,15 @@ def test_covplugin_records_observed_run(tmp_path):
     }
 
 
+def test_covplugin_records_async_call_once(tmp_path):
+    src = ORDER_SRC.replace("    def pay(self):\n", "    async def pay(self):\n        await asyncio.sleep(0)\n")
+    test = ORDER_TEST.replace("o.pay()", "asyncio.run(o.pay())").replace("from order", "import asyncio\nfrom order")
+    _, got = _run_plugin(tmp_path, {"order.py": "import asyncio\n" + src, "test_order.py": test}, _order_observe)
+    [run] = got["traces"]["s01"]
+    assert [o.get("action") for o in run] == [None, "pay", "ship"]
+    assert run[1]["state"] == {"paid": "true", "shipped": "false"}
+
+
 @pytest.mark.skipif(not HAS_ES, reason="everystate not installed")
 def test_conform(tmp_path):
     run = [
@@ -502,6 +511,17 @@ def test_targets_merge_collaborating_classes(tmp_path):
     [t] = statecheck.targets(tmp_path, files)
     assert (t["paths"], t["scope"]) == (["a.py", "b.py"], "Cart+Inventory")
     assert {f["path"] for f in t["functions"]} == {"a.py", "b.py"}
+
+
+def test_targets_do_not_merge_on_common_method_names(tmp_path):
+    files = _files(
+        tmp_path,
+        {
+            "a.py": "class Endpoint:\n    def get(self, request):\n        return request.data.get('x')\n",
+            "b.py": "def process(batch):\n    return batch.get('y')\n",
+        },
+    )
+    assert [t["scope"] for t in statecheck.targets(tmp_path, files)] == ["Endpoint", "<module>"]
 
 
 def test_concurrent_target_needs_actions_at_boundaries(tmp_path):

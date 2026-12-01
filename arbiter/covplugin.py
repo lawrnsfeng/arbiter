@@ -4,7 +4,9 @@ ARBITER_OBSERVE names, into ARBITER_COV_OUT (JSON: {"lines": {file: [line]}, "tr
 # shortcut: traces only the pytest process and its threads, not subprocesses or xdist workers; upgrade to
 # coverage.py with subprocess support when a reviewed repo needs it.
 import ast
+import dis
 import enum
+import inspect
 import json
 import os
 import sys
@@ -26,6 +28,8 @@ HIT: dict[str, set[int]] = {}
 TRACES: dict[str, dict[int, list[dict[str, Any]]]] = {}
 RAISED: set[int] = set()
 BUSY = threading.local()
+# frames that return at each await or yield and resume later
+RESUMABLE = inspect.CO_COROUTINE | inspect.CO_GENERATOR | inspect.CO_ASYNC_GENERATOR | inspect.CO_ITERABLE_COROUTINE
 
 
 def _ev(n: ast.expr, self_: Any, globals_: dict[str, Any]) -> Any:
@@ -88,6 +92,13 @@ def _qualname(frame: FrameType) -> str:
     return getattr(frame.f_code, "co_qualname", frame.f_code.co_name)  # co_qualname is Python 3.11+
 
 
+def _suspended(frame: FrameType) -> bool:
+    """A coroutine or generator frame that returns at an await or yield, not at its end: not a finished call."""
+    if not frame.f_code.co_flags & RESUMABLE or id(frame) in RAISED:
+        return False
+    return dis.opname[frame.f_code.co_code[frame.f_lasti]] not in ("RETURN_VALUE", "RETURN_CONST")
+
+
 def _trace(frame: FrameType, event: str, arg: Any) -> Any:
     name = frame.f_code.co_filename
     if name not in FILES or getattr(BUSY, "on", False):
@@ -95,10 +106,13 @@ def _trace(frame: FrameType, event: str, arg: Any) -> Any:
     if event == "line":
         HIT.setdefault(name, set()).add(frame.f_lineno)
     elif event in ("call", "return") and (w := WATCH.get((name, _qualname(frame)))):
+        if event == "return" and _suspended(frame):
+            return _trace
         _observe(frame, event, w)
         if event == "return":
             RAISED.discard(id(frame))
-    elif event == "exception":
+    # resuming after an await raises StopIteration inside the frame; that is not a failed call
+    elif event == "exception" and not issubclass(arg[0], StopIteration | StopAsyncIteration):
         RAISED.add(id(frame))
     return _trace
 

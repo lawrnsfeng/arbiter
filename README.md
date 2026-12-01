@@ -213,7 +213,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-42 | Split each machine into independent components and check each alone (exact: the reachable set is the product) | adopted |
 | T-43 | Above the Python cap: everystate (workers, SQLite store) plus z3 BMC to its depth, else z3 k-induction, else one ST repair, else depth-limited (incomplete) | adopted |
 | T-44 | Liveness from stated contracts, checked by arbiter (fair-SCC search) and everystate | adopted |
-| T-45 | Collaborating changed classes share one model; concurrent targets split actions at await and lock boundaries | adopted |
+| T-45 | Collaborating changed classes share one model; concurrent targets split actions at await and lock boundaries | adopted: 2026-12-02: calls by builtin container method names and HTTP verbs no longer merge classes, after the first martian sentry run merged an endpoint's get() with an unrelated span buffer through dict.get |
 | T-46 | Variables carry observe maps checked against the code's own comparisons; test runs are recorded and checked with `everystate conform` | adopted |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |

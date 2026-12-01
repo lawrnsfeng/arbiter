@@ -52,6 +52,12 @@ DEFECT_KINDS = (
 # component methods that settle a component; "bounded" and "incomplete" do not
 COMPLETE = frozenset({"enumerated", "checker+bmc", "checker+replay", "induction", "induction-bmc"})
 CONCURRENCY = ("threading", "asyncio", "concurrent.futures", "multiprocessing")
+# method names too common to tie two classes together: builtin container methods and HTTP handler verbs
+# (martian sentry: a dict.get merged an endpoint's get() with an unrelated span buffer)
+COMMON_METHODS = frozenset(
+    {n for t in (dict, list, set, str, bytes, tuple, object) for n in dir(t)}
+    | {"get", "post", "put", "patch", "delete", "head", "options"}
+)
 # names the rendered module defines itself, and TLA+ keywords: a model name equal to one breaks the module
 RESERVED = frozenset({
     "vars", "Init", "Next", "Spec", "TypeOK", "TRUE", "FALSE", "BOOLEAN", "IF", "THEN", "ELSE", "CASE", "OTHER",
@@ -353,6 +359,7 @@ def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
             if isinstance(c, ast.Call)
             and isinstance(c.func, ast.Attribute)
             and not (isinstance(c.func.value, ast.Name) and c.func.value.id == "self")
+            and c.func.attr not in COMMON_METHODS
         }
         for k in keys
     }
