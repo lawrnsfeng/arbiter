@@ -25,6 +25,8 @@ from .common import (
     review,
     share,
     stamp,
+    state_stats,
+    state_totals,
     write_summary,
 )
 
@@ -147,7 +149,7 @@ def run(a: argparse.Namespace) -> dict[str, Any]:
         if r.report is None:
             rows.append({"url": url, "status": f"arbiter exit {r.exit_code}", "stderr": r.stderr[-300:]})
             continue
-        rows.append({"url": url, "status": "ok", **_score_pr(r.main, pr["comments"])})
+        rows.append({"url": url, "status": "ok", **_score_pr(r.main, pr["comments"]), "state": state_stats(r.report)})
         print(
             f"{url}: findings {rows[-1]['findings']} tp {rows[-1]['tp']} "
             f"core {rows[-1]['core_hit']}/{rows[-1]['core']}",
@@ -165,6 +167,7 @@ def run(a: argparse.Namespace) -> dict[str, Any]:
         "maintainability_recall": share(sum(r["maint_hit"] for r in ok), sum(r["maint"] for r in ok)),
         "f1": fbeta(precision, recall, 1),
         "f2": fbeta(precision, recall, 2),
+        "state_totals": state_totals([r["state"] for r in ok]),
         **models(settings),
         "source": json.loads((GOLDEN / "SOURCE.json").read_text()),
         "rows": rows,
