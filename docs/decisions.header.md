@@ -24,3 +24,4 @@ Source keys (`[DV-S4]`, `[DH-D10]`, `[AT-…]`, `[LR-…]`, `[CQ-…]`, `[LD1]`)
 | LD | `research/research-leader-approaches.md` |
 | RC, RP, RS, RM, RA | `research/research-report-{cognition,prior-art,render-stack,components,situations}.md`, synthesised in `research/research-report-ux.md` |
 | CE | `research/research-clean-code-evidence.md` |
+| SV | `research/research-state-verification.md` |
