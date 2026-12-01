@@ -703,6 +703,7 @@ def _plan_run(tmp_path):
     [
         ("logic", "should-fix", [("logic", "block", ["A1a", "ST"])]),
         ("docs", "nit", [("docs", "nit", ["A1a"]), ("logic", "block", ["ST"])]),
+        ("performance", "should-fix", [("performance", "should-fix", ["A1a"]), ("logic", "block", ["ST"])]),
     ],
 )
 def test_merge_keeps_the_state_violations_severity(tmp_path, axis, severity, want):

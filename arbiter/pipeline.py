@@ -23,7 +23,6 @@ from . import lang as langmod
 from .gates import gate_finding, gates
 from .harness import Tools
 from .model import (
-    EVOLVABILITY,
     Axis,
     Decompose,
     Effort,
@@ -90,6 +89,8 @@ DECIDE_PLACEMENTS = frozenset({Placement.MAIN, Placement.SUSPECTED, Placement.PR
 DISMISSIBLE = frozenset({Tier.SHOULD, Tier.VERIFY, Tier.OPTIONAL})
 STATE_MODES = ("enforce", "report", "off")
 STATE_DONE = frozenset({"modelled", "stateless"})
+# finding axes that can describe the same issue as a state-machine violation (pipeline.merge)
+STATE_AXES = frozenset({Axis.LOGIC, Axis.EDGE, Axis.DATA, Axis.CONCURRENCY})
 TESTS_OK = frozenset({"ran", "not needed"})
 COVPLUGIN = Path(__file__).with_name("covplugin.py")
 
@@ -771,16 +772,16 @@ def merge(run: RunDir, p: Plan) -> list[Finding]:
     sast_raw = _sast_candidates(run, p, merged) if os.environ.get("ARBITER_SAST_CANDIDATES") == "1" else []
     sast, sast_rejected = F.merge(sast_raw, {"run": pr_ranges(p)}, set())
     merged += sast
-    # like the SAST hits: a violation an agent already reported at the same place is one issue, not two. Only a
-    # behavioural finding can be that issue (a docs nit next to it is another one); the nearest, then most severe, takes
-    # the violation, and keeps the more severe of the two, since a model-checked contract break outranks a finder's
-    # guess at severity
+    # like the SAST hits: a violation an agent already reported at the same place is one issue, not two. Only a finding
+    # about the same kind of behaviour can be that issue (a docs nit or a SAST hit next to it is another one); the
+    # nearest, then most severe, takes the violation, and keeps the more severe of the two, since a model-checked
+    # contract break outranks a finder's guess at severity
     st_raw = []
     for c in run.load("state_raw.json", []):
         near = [
             f
             for f in merged
-            if f["file"] == c["file"] and abs(f["line"] - c["line"]) <= F.NEAR and f["axis"] not in EVOLVABILITY
+            if f["file"] == c["file"] and abs(f["line"] - c["line"]) <= F.NEAR and f["axis"] in STATE_AXES
         ]
         if not near:
             st_raw.append(c)
