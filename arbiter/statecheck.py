@@ -1543,3 +1543,12 @@ def clean_traces(raw: object) -> dict[str, list[list[dict[str, Any]]]]:
                 kept.append(obs)
         out[target] = kept
     return out
+
+
+def clean_lines(raw: object, files: dict[str, str]) -> dict[str, set[int]]:
+    """The tracer's executed lines (sandbox output, untrusted shape), keyed by the repo path of each traced file."""
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        files[k]: {n for n in v if isinstance(n, int)} for k, v in raw.items() if k in files and isinstance(v, list)
+    }

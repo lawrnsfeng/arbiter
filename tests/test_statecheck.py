@@ -762,10 +762,17 @@ def test_clean_traces_drops_malformed_and_caps(monkeypatch):
     assert statecheck.clean_traces([1]) == {}
 
 
+def test_clean_lines_drops_malformed():
+    files = {"/wt/a.py": "a.py", "/wt/b.py": "b.py"}
+    assert statecheck.clean_lines({"/wt/a.py": [1, "2", 3], "/wt/b.py": 1, "/x.py": [4]}, files) == {"a.py": {1, 3}}
+    assert statecheck.clean_lines([], files) == {}
+
+
 def test_covplugin_keeps_action_after_a_raising_helper(tmp_path):
-    src = ORDER_SRC + "\n\ndef helper():\n    try:\n        raise KeyError\n    except KeyError:\n        return 1\n"
-    test = "from order import Order, helper\n\n\ndef test_x():\n    for _ in range(20):\n        helper()\n"
-    test += "        o = Order()\n        o.pay()\n"
+    # the helper raises out of its own frame, so the old tracer kept its frame id in RAISED for a later pay() to reuse
+    src = "def helper():\n    raise KeyError(1)\n\n\n" + ORDER_SRC
+    test = "from order import Order, helper\n\n\ndef test_x():\n    for _ in range(50):\n        try:\n"
+    test += "            helper()\n        except KeyError:\n            pass\n        o = Order()\n        o.pay()\n"
     _, got = _run_plugin(tmp_path, {"order.py": src, "test_order.py": test}, _order_observe)
     assert all([o.get("action") for o in run] == [None, "pay"] for run in got["traces"]["s01"])
 

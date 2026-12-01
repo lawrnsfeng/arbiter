@@ -602,12 +602,7 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]], observe: list
     got = json.loads(out.read_text())  # written inside the sandbox: untrusted shape
     out.unlink()
     got = got if isinstance(got, dict) else {}
-    lines_hit = got.get("lines")
-    hit = {
-        files[k]: {n for n in v if isinstance(n, int)}
-        for k, v in (lines_hit.items() if isinstance(lines_hit, dict) else [])
-        if k in files and isinstance(v, list)
-    }
+    hit = statecheck.clean_lines(got.get("lines"), files)
     return TestRun("ran", rec["exec_id"], hit, (s, rec), statecheck.clean_traces(got.get("traces")))
 
 
