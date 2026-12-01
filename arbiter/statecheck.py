@@ -39,6 +39,8 @@ K_MAX = 8
 BOUNDED_DEPTH = 20
 SIM_RUNS, SIM_DEPTH = 10_000, 100
 MAX_OBS_TRACES, MAX_OBS_STEPS = 200, 500  # the tracer's caps, passed to it with the observe spec
+MAX_OBS_KEYS, MAX_OBS_KEY = 64, 100  # observe.map size: the spec travels in one argv entry (128 KiB on Linux)
+MAX_ACTIONS = 30
 DEFECT_KINDS = (
     "missing_variable",
     "missing_action",
@@ -441,6 +443,7 @@ def _code(v: object, target: Target, where: str, wt: Path | None = None) -> None
         and path.endswith(".py")
         and not PurePosixPath(path).is_absolute()
         and ".." not in PurePosixPath(path).parts
+        and (wt / path).resolve().is_relative_to(wt.resolve())
         and (wt / path).is_file()
     )
     _need(path in target["paths"] or outside, f"{where}: code must cite {' or '.join(target['paths'])}")
@@ -462,6 +465,11 @@ def _chain(n: ast.expr) -> bool:
     while isinstance(n, ast.Attribute):
         n, depth = n.value, depth + 1
     return isinstance(n, ast.Name) and (n.id != "self" or depth > 0)
+
+
+def _norm(expr: str) -> str:
+    """An observe expression in the form distinctions use (ast.unparse), so spacing or parentheses cannot dodge them."""
+    return ast.unparse(ast.parse(expr, mode="eval"))
 
 
 def observe_ok(expr: str) -> bool:
@@ -497,7 +505,7 @@ def _machine(m: object, target: Target, wt: Path) -> None:
     ident(m.get("name"))
     vs, acts, invs, lvs = m.get("variables"), m.get("actions"), m.get("invariants", []), m.get("liveness", [])
     _need(isinstance(vs, list) and 1 <= len(vs) <= 8, "machine needs 1-8 variables")
-    _need(isinstance(acts, list) and 1 <= len(acts) <= 30, "machine needs 1-30 actions")
+    _need(isinstance(acts, list) and 1 <= len(acts) <= MAX_ACTIONS, f"machine needs 1-{MAX_ACTIONS} actions")
     _need(isinstance(invs, list) and len(invs) <= 20, "machine allows 0-20 invariants")
     _need(isinstance(lvs, list) and len(lvs) <= 10, "machine allows 0-10 liveness properties")
     m["invariants"], m["liveness"] = invs, lvs
@@ -520,12 +528,19 @@ def _machine(m: object, target: Target, wt: Path) -> None:
         if "observe" in v:
             o = v["observe"]
             _need(isinstance(o, dict) and _str(o.get("expr")), f"{where}: observe needs expr and map")
+            _need(len(o["expr"]) <= MAX_OBS_KEY, f"{where}: observe.expr is over {MAX_OBS_KEY} characters")
             _need(observe_ok(o["expr"]), f"{where}: observe.expr must be self.a.b, name.b, len(...) or ... is None")
             mp = o.get("map")
-            _need(isinstance(mp, dict) and mp, f"{where}: observe.map must be a non-empty object")
-            _need(all(_str(k) and x in d for k, x in mp.items()), f"{where}: observe.map values must be in the domain")
+            _need(
+                isinstance(mp, dict) and 0 < len(mp) <= MAX_OBS_KEYS,
+                f"{where}: observe.map needs 1-{MAX_OBS_KEYS} keys",
+            )
+            _need(
+                all(_str(k) and len(k) <= MAX_OBS_KEY and x in d for k, x in mp.items()),
+                f"{where}: observe.map keys need at most {MAX_OBS_KEY} characters and values must be in the domain",
+            )
         doms[str(v.get("name"))] = d
-    observed = {v["observe"]["expr"]: v for v in vs if "observe" in v}  # type: ignore[union-attr]
+    observed = {_norm(v["observe"]["expr"]): v for v in vs if "observe" in v}  # type: ignore[union-attr]
     for dd in target["distinctions"]:
         if (ov := observed.get(dd["expr"])) and dd["key"] not in ov["observe"]["map"]:
             raise Invalid(
@@ -583,6 +598,7 @@ def validate_extraction(
         _need(isinstance(e, dict) and _str(e.get("stateless")), "branch_map entries need a non-empty stateless reason")
         seen.append(e.get("branch"))
     if v["stateless"]:
+        _need(keep_observe is None, "a conformance repair must keep the machine, not declare the target stateless")
         _need(_str(v.get("stateless_reason")), "stateless: true needs stateless_reason")
         _need(v.get("machine") is None, "stateless: true takes no machine")
     else:
@@ -717,6 +733,7 @@ def _sccs(nodes: list[int], succ: Callable[[int], list[int]]) -> dict[int, int]:
     on: set[int] = set()
     stack: list[int] = []
     comp: dict[int, int] = {}
+    count = 0
     for r in nodes:
         if r in index:
             continue
@@ -740,7 +757,7 @@ def _sccs(nodes: list[int], succ: Callable[[int], list[int]]) -> dict[int, int]:
                 if work:
                     low[work[-1][0]] = min(low[work[-1][0]], low[v])
                 if low[v] == index[v]:
-                    c = len(set(comp.values()))
+                    c, count = count, count + 1
                     while True:
                         w = stack.pop()
                         on.discard(w)
@@ -1482,7 +1499,9 @@ def observe_spec(wt: Path, t: Target, m: Machine) -> list[dict[str, Any]]:
     for a in m["actions"]:
         calls[a["call"]] = None if a["call"] in calls else a["name"]  # two actions on one call: action unknown
     obs = [{"name": v["name"], **v["observe"]} for v in m["variables"] if "observe" in v]
-    if not obs:
+    # shortcut: every `self.` expression is read from the self of each watched call, so a merged target (Cart+Inventory)
+    # would read Cart's expressions off an Inventory; merged targets go unobserved until variables name their class
+    if not obs or "+" in t["scope"]:
         return []
     return [
         {
@@ -1494,3 +1513,28 @@ def observe_spec(wt: Path, t: Target, m: Machine) -> list[dict[str, Any]]:
         }
         for p in t["paths"]
     ]
+
+
+def clean_traces(raw: object) -> dict[str, list[list[dict[str, Any]]]]:
+    """The tracer's output is written inside the sandbox by code under review: keep only well-formed observations,
+    within the tracer's own caps, before conform() spends a checker run per trace."""
+    out: dict[str, list[list[dict[str, Any]]]] = {}
+    if not isinstance(raw, dict):
+        return out
+    for target, runs in raw.items():
+        if not isinstance(target, str) or not isinstance(runs, list):
+            continue
+        kept = []
+        for run in runs[:MAX_OBS_TRACES]:
+            obs = [
+                o
+                for o in (run if isinstance(run, list) else [])[:MAX_OBS_STEPS]
+                if isinstance(o, dict)
+                and isinstance(o.get("state"), dict)
+                and all(isinstance(k, str) and isinstance(x, str) for k, x in o["state"].items())
+                and isinstance(o.get("action", ""), str)
+            ]
+            if obs:
+                kept.append(obs)
+        out[target] = kept
+    return out

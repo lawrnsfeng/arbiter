@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import os
 import shutil
@@ -433,6 +434,10 @@ def test_induction_and_bmc(tmp_path):
     [v] = statecheck.bmc(tmp_path, order(), 3)
     assert [s["action"] for s in v["trace"] if s["action"]] == ["pay", "ship", "refund"]
     assert statecheck.replay(order(), v["trace"])
+    # the unguarded refund breaks ShippedPaid at depth 3: induction must not prove it, and its base case finds it
+    assert statecheck.induct(tmp_path, order()) is None
+    k, [found] = statecheck._induct(tmp_path, order(), [])
+    assert k is None and [s["action"] for s in found["trace"] if s["action"]] == ["pay", "ship", "refund"]
 
 
 def test_replay_rejects_reordered_trace():
@@ -595,6 +600,148 @@ def test_install_zip(tmp_path, monkeypatch):
     with zipfile.ZipFile(z, "w") as f:
         f.writestr("pkg/bin/z3", "#!/bin/sh\necho ok\n")
         f.writestr("pkg/bin/libz3.so", "")
-    assert tools._install_zip("z3", z.as_uri()) is None
+    digest = hashlib.sha256(z.read_bytes()).hexdigest()
+    assert tools._install_zip("z3", z.as_uri(), "0" * 64).startswith("sha256 ")
+    assert not (tools.BIN / "z3").exists()
+    assert tools._install_zip("z3", z.as_uri(), digest) is None
     assert (tools.BIN / "z3").is_symlink()
     assert subprocess.run([str(tools.BIN / "z3")], capture_output=True, text=True).stdout == "ok\n"
+
+
+def test_covplugin_separates_objects_that_reuse_an_id(tmp_path):
+    test = (
+        "from order import Order\n\n\ndef test_many():\n    for _ in range(50):\n        o = Order()\n        o.pay()\n"
+    )
+    _, got = _run_plugin(tmp_path, {"order.py": ORDER_SRC, "test_order.py": test}, _order_observe)
+    runs = got["traces"]["s01"]
+    assert len(runs) == 50
+    assert all([o.get("action") for o in run] == [None, "pay"] for run in runs)
+
+
+def test_observe_spec_skips_merged_targets():
+    assert statecheck.observe_spec(NOWT, TARGET, order())
+    assert statecheck.observe_spec(NOWT, {**TARGET, "scope": "Order+Cart"}, order()) == []
+
+
+@pytest.mark.parametrize(
+    "expr", ["self", "self.a()", "self.a[0]", "len(self.a, 1)", "self.a == 1", "self.a is not None", "f(self.a)", "1"]
+)
+def test_observe_ok_rejects(expr):
+    assert not statecheck.observe_ok(expr)
+
+
+def test_distinction_check_ignores_spelling_of_the_observe_expr():
+    t = {**TARGET, "distinctions": [{"expr": "self.paid", "key": "None", "line": 9, "path": P}]}
+    x = extraction()
+    x["machine"]["variables"][0]["observe"]["expr"] = "(self .paid)"
+    with pytest.raises(F.Invalid, match=r"observe\.map has no entry"):
+        statecheck.validate_extraction(x, t, wt=NOWT)
+
+
+def test_lasso_accepts_unfair_free_loop_and_rejects_starved_fair_action():
+    m = _live(["ship"])
+    pay = {"paid": "true", "shipped": "false"}
+    lasso = [
+        {"action": None, "state": {"paid": "false", "shipped": "false"}},
+        {"action": "pay", "state": pay},
+        {"action": "refund", "state": {"paid": "false", "shipped": "false"}},
+    ]
+    assert statecheck._lasso(m, m["liveness"][0], lasso, 1)  # ship is disabled at paid=false: fairness allows it
+    stuck = lasso[:2]  # stutter at paid=true forever while ship stays enabled: weak fairness forbids it
+    assert not statecheck._lasso(m, m["liveness"][0], stuck, 1)
+    assert statecheck._lasso(_live([]), _live([])["liveness"][0], stuck, 1)
+
+
+def test_gap_and_state_stats():
+    comp = {"name": "M", "variables": ["a"], "states": None, "depth": None}
+    e = {"components": [{**comp, "method": "enumerated", "states": 4}, {**comp, "method": "bounded"}]}
+    assert statecheck.gap(e).startswith("bounded (depth 20")
+    e["components"].append({**comp, "name": "M_3", "method": "incomplete", "reason": "no checker"})
+    assert statecheck.gap(e) == "M_3: no checker"
+    from arbiter.eval.common import state_stats, state_totals
+
+    rows = [
+        {"status": "modelled", "components": [{"method": "enumerated", "states": 4}], "seconds": 1.25},
+        {"status": "stateless", "components": [], "seconds": 0.5},
+    ]
+    one = state_stats({"state": {"targets": rows, "incomplete": ["x"]}})
+    assert one == {
+        "targets": 2,
+        "status": {"modelled": 1, "stateless": 1},
+        "methods": {"enumerated": 1},
+        "max_component_states": 4,
+        "incomplete": 1,
+        "seconds": 1.8,
+    }
+    assert state_stats(None) == {} and state_stats({"state": None}) == {}
+    both = state_totals([one, {}, {**one, "max_component_states": 9}])
+    assert (both["targets"], both["incomplete"], both["max_component_states"]) == (4, 2, 9)
+    assert both["status"] == {"modelled": 2, "stateless": 2}
+
+
+def _plan_run(tmp_path):
+    run = RunDir(tmp_path / "run")
+    (run.path / "wt" / "shop").mkdir(parents=True)
+    (run.path / "wt" / P).write_text("".join(f"line{i}\n" for i in range(1, 30)))
+    p = {"repo": str(tmp_path), "base": "a" * 12, "head": "b" * 12, "effort": "standard", "files": []}
+    return run, p
+
+
+def _script(monkeypatch, replies):
+    """Fake agents: each call takes the next scripted reply for its agent and runs arbiter's validator on it."""
+    calls = []
+    monkeypatch.setattr(pipeline.agents, "build_prompt", lambda agent, langs, inputs: (json.dumps(inputs), None))
+
+    def run(agent, role, prompt, validate, **kw):
+        calls.append((agent, json.loads(prompt)))
+        try:
+            return validate(copy.deepcopy(replies[agent].pop(0))), None
+        except F.Invalid as e:
+            return None, str(e)
+
+    monkeypatch.setattr(pipeline.agents, "run", run)
+    return calls
+
+
+UNMAPPED = [{"branch": "b1", "stateless": "x"}, {"branch": "b2", "stateless": "x"}]
+FAITHFUL = {"target": "s01", "faithful": True, "defects": []}
+
+
+def test_model_target_repairs_once_each(tmp_path, monkeypatch):
+    run, p = _plan_run(tmp_path)
+    monkeypatch.setattr(statecheck, "PY_MAX_STATES", 50)
+    monkeypatch.setattr(statecheck, "CHECKER", NOWT)
+    monkeypatch.setattr(statecheck, "Z3", NOWT)
+    grid = {"target": "s01", "stateless": False, "machine": _grid(False), "branch_map": UNMAPPED}
+    bad = {"target": "s01", "faithful": False, "defects": [{"kind": "wrong_guard", "detail": "d", "code": f"{P}:12"}]}
+    calls = _script(monkeypatch, {"ST": [grid, grid, grid, grid], "SJ": [bad, FAITHFUL, FAITHFUL, FAITHFUL]})
+    r = pipeline._model_target(run, p, TARGET, "")
+    assert [a for a, _ in calls] == ["ST", "SJ", "ST", "SJ", "ST", "SJ"]
+    assert calls[2][1]["Judge defects"] and "State space" not in calls[2][1]
+    assert "component M has more than 50" in calls[4][1]["State space"]
+    assert r["status"] == "M: no checker for a component above the cap"
+    assert r["status"] not in pipeline.STATE_DONE
+
+
+def test_conformance_repair(tmp_path, monkeypatch):
+    run, p = _plan_run(tmp_path)
+
+    def check(d, m, bounded=True):  # arbiter's own search only; the checker is not under test here
+        statecheck._write_module(d, m)
+        return statecheck.enumerate_(m), None
+
+    monkeypatch.setattr(statecheck, "check", check)
+    verdicts = iter(["fails: Order trace 1: {}", "conforms (1 traces)"])
+    monkeypatch.setattr(statecheck, "conform", lambda d, m, tr: next(verdicts))
+    first = {"status": "modelled", "ext": extraction(), "enum": None, "calls": ["ST@s01", "SJ@s01"], "failures": []}
+    stateless = {"target": "s01", "stateless": True, "stateless_reason": "no", "machine": None, "branch_map": UNMAPPED}
+    calls = _script(monkeypatch, {"ST": [stateless], "SJ": []})
+    r = pipeline._conform(run, p, TARGET, first, tr=[[{"state": {}}]], reqs="")
+    assert r["status"] == "extraction failed" and r["conformance"].startswith("fails:")
+    assert "keep the machine" in r["failures"][0]
+    verdicts = iter(["fails: Order trace 1: {}", "conforms (1 traces)"])
+    calls = _script(monkeypatch, {"ST": [extraction()], "SJ": [FAITHFUL]})
+    r = pipeline._conform(run, p, TARGET, first, tr=[[{"state": {}}]], reqs="")
+    assert [a for a, _ in calls] == ["ST", "SJ"] and "Conformance failure" in calls[0][1]
+    assert (r["status"], r["conformance"]) == ("modelled", "conforms (1 traces)")
+    assert r["calls"] == ["ST@s01", "SJ@s01", "ST@s01", "SJ@s01"]

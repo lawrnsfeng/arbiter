@@ -4,6 +4,7 @@ ARBITER_OBSERVE names, into ARBITER_COV_OUT (JSON: {"lines": {file: [line]}, "tr
 # shortcut: traces only the pytest process and its threads, not subprocesses or xdist workers; upgrade to
 # coverage.py with subprocess support when a reviewed repo needs it.
 import ast
+import contextlib
 import dis
 import enum
 import inspect
@@ -11,6 +12,7 @@ import json
 import os
 import sys
 import threading
+import weakref
 from pathlib import Path
 from types import FrameType
 from typing import Any
@@ -24,8 +26,9 @@ for _e in OBSERVE:
     for _q, _a in _e["calls"].items():
         WATCH.setdefault((_e["file"], _q), []).append((_e, _a))
 HIT: dict[str, set[int]] = {}
-# shortcut: id() of a collected object can be reused for a new one; upgrade to weakrefs when traces mix objects
+# target -> id(subject) -> observations of a live object; a run moves to CLOSED when its object is collected
 TRACES: dict[str, dict[int, list[dict[str, Any]]]] = {}
+CLOSED: dict[str, list[list[dict[str, Any]]]] = {}
 RAISED: set[int] = set()
 BUSY = threading.local()
 # frames that return at each await or yield and resume later
@@ -59,6 +62,12 @@ def _value(n: ast.expr, mp: dict[str, str], self_: Any, globals_: dict[str, Any]
     return mp.get(key, f"__unmapped__ {key}")
 
 
+def _close(target: str, key: int) -> None:
+    """The subject died: its run is over, and a new object that reuses its id() starts a new one."""
+    if obs := TRACES.get(target, {}).pop(key, None):
+        CLOSED.setdefault(target, []).append(obs)
+
+
 def _observe(frame: FrameType, event: str, watched: list[tuple[dict[str, Any], str | None]]) -> None:
     self_ = frame.f_locals.get("self")
     subject = self_ if self_ is not None and "." in _qualname(frame) else frame.f_globals
@@ -66,12 +75,17 @@ def _observe(frame: FrameType, event: str, watched: list[tuple[dict[str, Any], s
     BUSY.on = True
     try:
         for entry, action in watched:
-            runs = TRACES.setdefault(entry["target"], {})
+            target = entry["target"]
+            runs = TRACES.setdefault(target, {})
             max_runs, max_steps = entry["caps"]
             if key not in runs:
-                if event != "call" or len(runs) >= max_runs:
+                if event != "call" or len(runs) + len(CLOSED.get(target, [])) >= max_runs:
                     continue
                 runs[key] = []
+                # shortcut: a subject that takes no weak reference (module globals) keeps one run per session;
+                # upgrade when module-scope targets need a run per test
+                with contextlib.suppress(TypeError):
+                    weakref.finalize(subject, _close, target, key)
             obs = runs[key]
             if len(obs) >= max_steps:
                 continue
@@ -112,7 +126,11 @@ def _trace(frame: FrameType, event: str, arg: Any) -> Any:
         if event == "return":
             RAISED.discard(id(frame))
     # resuming after an await raises StopIteration inside the frame; that is not a failed call
-    elif event == "exception" and not issubclass(arg[0], StopIteration | StopAsyncIteration):
+    elif (
+        event == "exception"
+        and (name, _qualname(frame)) in WATCH
+        and not issubclass(arg[0], StopIteration | StopAsyncIteration)
+    ):
         RAISED.add(id(frame))
     return _trace
 
@@ -126,7 +144,7 @@ def pytest_unconfigure(config: Any) -> None:
     sys.settrace(None)
     out = {
         "lines": {k: sorted(v) for k, v in HIT.items()},
-        "traces": {t: list(runs.values()) for t, runs in TRACES.items()},
+        "traces": {t: CLOSED.get(t, []) + list(TRACES.get(t, {}).values()) for t in {*TRACES, *CLOSED}},
     }
     with Path(os.environ["ARBITER_COV_OUT"]).open("w") as f:
         json.dump(out, f)

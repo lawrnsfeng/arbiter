@@ -467,6 +467,11 @@ def _model_target(
         ),
     }
     out: dict[str, Any] = {"status": "", "ext": None, "enum": None, "raw": [], "calls": [], "failures": []}
+    if t["concurrent"] and len(t["awaits"]) > statecheck.MAX_ACTIONS:
+        # each boundary needs its own action, so no valid machine exists: do not spend agent calls on it
+        out["status"] = f"{len(t['awaits'])} suspension or lock boundaries, over {statecheck.MAX_ACTIONS} actions"
+        out["seconds"] = time.monotonic() - start
+        return out
 
     def call(agent: str, inputs: dict[str, str], validate: Callable[[object], Any]) -> Any:
         prompt, _ = agents.build_prompt(agent, [], inputs)
@@ -588,10 +593,11 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]], observe: list
     if rec["timed_out"] or rec["exit_code"] not in (0, 1) or not out.exists():
         out.unlink(missing_ok=True)
         return TestRun(f"not run: pytest exit {rec['exit_code']}", rec["exec_id"], {}, (s, rec), {})
-    got = json.loads(out.read_text())
+    got = json.loads(out.read_text())  # written inside the sandbox: untrusted shape
     out.unlink()
+    got = got if isinstance(got, dict) else {}
     hit = {files[k]: set(v) for k, v in got.get("lines", {}).items() if k in files}
-    return TestRun("ran", rec["exec_id"], hit, (s, rec), got.get("traces", {}))
+    return TestRun("ran", rec["exec_id"], hit, (s, rec), statecheck.clean_traces(got.get("traces")))
 
 
 def _conform(
@@ -599,22 +605,23 @@ def _conform(
 ) -> dict[str, Any]:
     """Check the model against the recorded test runs; on a mismatch, one ST repair that keeps every observe map,
     then the check, judge and conformance again. Returns the target's (possibly repaired) result."""
+    start = time.monotonic()
     m = r["ext"]["machine"]
     td = run / "state" / t["id"]
     res = statecheck.conform(td, m, tr)
     if not res.startswith("fails:"):
-        return {**r, "conformance": res}
+        return {**r, "conformance": res, "seconds": r.get("seconds", 0.0) + time.monotonic() - start}
     n = int(mt[1]) if (mt := re.search(r" trace (\d+):", res)) else 1
     keep = {v["name"]: v["observe"] for v in m["variables"] if "observe" in v}
     failure = f"{res}\n\nobserved run (one object, in call order):\n{json.dumps(tr[n - 1], indent=1)}"
     r2 = _model_target(run, p, t, reqs, repair={"Conformance failure": failure}, keep=keep, prior=len(r["calls"]))
     r2["calls"], r2["failures"] = r["calls"] + r2["calls"], r["failures"] + r2["failures"]
-    r2["seconds"] += r.get("seconds", 0.0)
     if r2["status"] == "modelled":
         res = statecheck.conform(td, r2["ext"]["machine"], tr)
         if res.startswith("fails:"):
             r2["status"] = "model does not match the test run"
-    return {**r2, "conformance": res}
+    # the repair's own time is inside this span, so it replaces r2's seconds rather than adding to them
+    return {**r2, "conformance": res, "seconds": r.get("seconds", 0.0) + time.monotonic() - start}
 
 
 def state(run: RunDir, p: Plan, jobs: int) -> None:
