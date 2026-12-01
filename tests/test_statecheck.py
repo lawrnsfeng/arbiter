@@ -323,13 +323,23 @@ def test_covplugin_records_observed_run(tmp_path):
     }
 
 
-def test_covplugin_records_async_call_once(tmp_path):
-    src = ORDER_SRC.replace("    def pay(self):\n", "    async def pay(self):\n        await asyncio.sleep(0)\n")
+ASYNC_PAY = {
+    "await first": "    async def pay(self):\n        await asyncio.sleep(0)\n        self.paid = True\n",
+    "mutate first": "    async def pay(self):\n        self.paid = True\n        await asyncio.sleep(0)\n",
+}
+
+
+@pytest.mark.parametrize("body", ASYNC_PAY.values(), ids=ASYNC_PAY.keys())
+def test_covplugin_records_async_call_once(tmp_path, body):
+    src = ORDER_SRC.replace("    def pay(self):\n        self.paid = True\n", body)
+    assert src != ORDER_SRC
     test = ORDER_TEST.replace("o.pay()", "asyncio.run(o.pay())").replace("from order", "import asyncio\nfrom order")
     _, got = _run_plugin(tmp_path, {"order.py": "import asyncio\n" + src, "test_order.py": test}, _order_observe)
     [run] = got["traces"]["s01"]
     assert [o.get("action") for o in run] == [None, "pay", "ship"]
     assert run[1]["state"] == {"paid": "true", "shipped": "false"}
+    if HAS_ES:
+        assert statecheck.conform(tmp_path, order(), [run]) == "conforms (1 traces)"
 
 
 @pytest.mark.skipif(not HAS_ES, reason="everystate not installed")
@@ -686,6 +696,21 @@ def _plan_run(tmp_path):
     (run.path / "wt" / P).write_text("".join(f"line{i}\n" for i in range(1, 30)))
     p = {"repo": str(tmp_path), "base": "a" * 12, "head": "b" * 12, "effort": "standard", "files": []}
     return run, p
+
+
+def test_merge_keeps_the_state_violations_severity(tmp_path):
+    run, p = _plan_run(tmp_path)
+    p |= {
+        "units": [{"id": "u01", "ranges": {P: [(19, 20)]}}],
+        "files": [{"path": P, "excluded": None, "hunks": [{"new_start": 19, "new_count": 2, "added": [(20, "")]}]}],
+    }
+    m = order()
+    [st] = statecheck.candidates(TARGET, m, statecheck.enumerate_(m), Effort.STANDARD, {P: [(19, 20)]})
+    agent = {**st, "severity": "should-fix", "agent": "A1a", "unit": "u01", "claim": "refund clears paid after ship"}
+    run.save("raw.json", [agent])
+    run.save("state_raw.json", [st])
+    [f] = pipeline.merge(run, p)
+    assert (f["severity"], f["agents"]) == ("block", ["A1a", "ST"])
 
 
 def _script(monkeypatch, replies):

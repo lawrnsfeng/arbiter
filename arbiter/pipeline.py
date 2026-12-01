@@ -456,10 +456,11 @@ def _model_target(
     td = run / "state" / t["id"]
     td.mkdir(parents=True, exist_ok=True)
     wt = run / "wt"
+    code = _code_text(wt, t)
     ctx = {
         "Run facts": _facts(p),
         "Target": _target_text(t),
-        "Code": _code_text(wt, t),
+        "Code": code,
         "Concurrency": (
             "concurrent: await, lock and thread boundaries below split actions"
             + (
@@ -471,7 +472,13 @@ def _model_target(
         if t["concurrent"]
         else "",
         "Boundaries": "\n".join(t["awaits"]) if t["concurrent"] else "",
-        "Functions an action may name in call": ", ".join(t["methods"]),
+        # the target's own functions, plus the others its changed code names; validation accepts any of t["methods"]
+        "Functions an action may name in call": ", ".join(
+            q
+            for q in t["methods"]
+            if q.rpartition(".")[0] in {"" if s == "<module>" else s for s in t["scope"].split("+")}
+            or re.search(rf"\b{re.escape(q.rpartition('.')[2])}\b", code)
+        ),
         "Distinctions the code makes": "\n".join(
             f"{x['path']}:{x['line']} {x['expr']} == {x['key']}" for x in t["distinctions"]
         ),
@@ -763,12 +770,17 @@ def merge(run: RunDir, p: Plan) -> list[Finding]:
     sast_raw = _sast_candidates(run, p, merged) if os.environ.get("ARBITER_SAST_CANDIDATES") == "1" else []
     sast, sast_rejected = F.merge(sast_raw, {"run": pr_ranges(p)}, set())
     merged += sast
-    # like the SAST hits: a violation an agent already reported at the same place is one issue, not two
-    st_raw = [
-        c
-        for c in run.load("state_raw.json", [])
-        if not any(f["file"] == c["file"] and abs(f["line"] - c["line"]) <= F.NEAR for f in merged)
-    ]
+    # like the SAST hits: a violation an agent already reported at the same place is one issue, not two; the issue
+    # keeps the more severe of the two, since a model-checked contract break outranks a finder's guess at severity
+    st_raw = []
+    for c in run.load("state_raw.json", []):
+        same = next((f for f in merged if f["file"] == c["file"] and abs(f["line"] - c["line"]) <= F.NEAR), None)
+        if same is None:
+            st_raw.append(c)
+            continue
+        same["agents"] = sorted({*same["agents"], c["agent"]})
+        if Severity(c["severity"]).rank < Severity(same["severity"]).rank:
+            same["severity"] = c["severity"]
     st, st_rejected = F.merge(st_raw, {"run": pr_ranges(p)}, set())
     merged += st
     for n, m in enumerate(merged, 1):

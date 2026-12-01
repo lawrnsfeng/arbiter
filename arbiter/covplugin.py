@@ -32,6 +32,7 @@ HIT: dict[str, set[int]] = {}
 TRACES: dict[str, dict[int, list[dict[str, Any]]]] = {}
 CLOSED: dict[str, list[list[dict[str, Any]]]] = {}
 RAISED: set[int] = set()
+STARTED: set[int] = set()  # coroutine and generator frames between their first call and their final return
 BUSY = threading.local()
 # frames that return at each await or yield and resume later
 RESUMABLE = inspect.CO_COROUTINE | inspect.CO_GENERATOR | inspect.CO_ASYNC_GENERATOR | inspect.CO_ITERABLE_COROUTINE
@@ -126,9 +127,14 @@ def _trace(frame: FrameType, event: str, arg: Any) -> Any:
     elif event in ("call", "return") and (w := WATCH.get((name, _qualname(frame)))):
         if event == "return" and _suspended(frame):
             return _trace
+        if event == "call" and frame.f_code.co_flags & RESUMABLE:
+            if id(frame) in STARTED:  # a resume after an await or yield, not a new call
+                return _trace
+            STARTED.add(id(frame))
         _observe(frame, event, w)
         if event == "return":
             RAISED.discard(id(frame))
+            STARTED.discard(id(frame))
     # resuming after an await raises StopIteration inside the frame; that is not a failed call
     elif (
         event == "exception"
