@@ -66,6 +66,9 @@ def _parser() -> argparse.ArgumentParser:
         choices=("1", "2"),
         help="per-unit finder passes merged by location (ARBITER_FINDER_PASSES, default 2)",
     )
+    r.add_argument(
+        "--state", choices=("enforce", "report", "off"), help="state-machine gate (ARBITER_STATE, default enforce)"
+    )
     r.add_argument("--out", type=Path)
     r.add_argument("--jobs", type=_positive, default=os.environ.get("ARBITER_JOBS", "8"), help="agent calls at once")
     r.add_argument("--max-agents", type=int, default=300)
@@ -136,6 +139,7 @@ def _dispatch(a: argparse.Namespace) -> int:
                 ("verify_model", "ARBITER_VERIFY_MODEL"),
                 ("decide", "ARBITER_DECIDE"),
                 ("finder_passes", "ARBITER_FINDER_PASSES"),
+                ("state", "ARBITER_STATE"),
             ):
                 if value := getattr(a, flag):
                     os.environ[env] = value

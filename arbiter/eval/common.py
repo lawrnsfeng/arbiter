@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -28,6 +29,7 @@ RUN_FLAGS = (
     ("decide", "ARBITER_DECIDE"),
     ("finder_passes", "ARBITER_FINDER_PASSES"),
     ("judge", "ARBITER_JUDGE"),
+    ("state", "ARBITER_STATE"),
 )
 
 
@@ -45,6 +47,34 @@ def git(repo: Path, *args: str) -> int:
         return 124
 
 
+def git_quiet(repo: Path, *args: str) -> None:
+    # fixture repos are throwaway eval inputs; they are not signed
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=arbiter-eval",
+            "-c",
+            "user.email=arbiter-eval@localhost",
+            *args,
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def copy_repo(src: Path, dst: Path) -> None:
+    """A fresh one-commit git repository at dst holding a copy of src."""
+    shutil.copytree(src, dst, symlinks=True)
+    subprocess.run(["git", "init", "-q", "-b", "master", str(dst)], check=True)
+    git_quiet(dst, "add", "-A")
+    git_quiet(dst, "commit", "-q", "-m", "chore: initial project")
+
+
 def _review_home() -> Path:
     """The arbiter checkout that reviews: --review-from DIR (an A/B arm), else this one."""
     d = os.environ.get("ARBITER_REVIEW_FROM")
@@ -57,6 +87,8 @@ def apply_models(a: argparse.Namespace) -> harness.Settings:
     for flag, var in RUN_FLAGS:
         if value := getattr(a, flag, None):
             os.environ[var] = value
+    # benchmarks must always reach a verdict; the state step still runs and its findings are scored (E-17)
+    os.environ.setdefault("ARBITER_STATE", "report")
     if (home := _review_home()) != HOME and not (home / ".venv/bin/python").exists():
         raise SystemExit(f"arbiter: --review-from {home}: no .venv/bin/python (run uv sync there)")
     s = harness.settings()
@@ -76,6 +108,7 @@ def models(s: harness.Settings) -> dict[str, Any]:
         "decide": os.environ.get("ARBITER_DECIDE", ""),
         "finder_passes": os.environ.get("ARBITER_FINDER_PASSES", "2"),
         "judge": os.environ.get("ARBITER_JUDGE", "auto"),
+        "state": os.environ.get("ARBITER_STATE", "report"),
         **({"judge_clef": clef.stats()} if clef.STATS else {}),
     }
 

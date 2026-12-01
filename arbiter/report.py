@@ -25,7 +25,7 @@ NEXT_ACTION = {
     "block": "fix every must-fix item, then fix or reply `decision: <why>` to each should-fix item.",
     "follow-ups": "fix or reply `decision: <why>` to each should-fix item; a human checks each verify item.",
     "pass": "none required.",
-    "incomplete": "rerun; too many agent calls failed to give a verdict.",
+    "incomplete": "rerun or complete the missing step named under Coverage; no verdict was given.",
 }
 
 
@@ -160,6 +160,12 @@ def _coverage(p: Plan, cov: dict[str, Any]) -> Iterator[str]:
     yield f"- harness: {cov.get('harness')}; models: {cov.get('models')}"
     yield from (f"- excluded from units: {x['path']} ({x['reason']})" for x in cov.get("excluded", []))
     yield from (f"- note: {n}" for n in cov.get("notes", []))
+    if st := cov.get("state"):
+        yield (
+            f"- state: {st.get('mode')}, {st.get('targets', 0)} targets, {st.get('modelled', 0)} modelled, "
+            f"{st.get('stateless', 0)} stateless"
+        )
+        yield from (f"- state incomplete: {r}" for r in st.get("incomplete", []))
     yield f"- wall time: {cov.get('wall_time_s', '?')} s"
 
 
@@ -172,6 +178,7 @@ def refactor_handoff(numbered: list[Finding], base: str) -> dict[str, Any]:
 def write(run_path: Path, p: Plan, allf: list[Finding], verdict: str) -> None:
     run = RunDir(run_path)
     cov, gates, intent = run.load("coverage.json", {}), run.load("gates.json", {}), run.load("intent.json", {})
+    state = run.load("state.json")
     decision = run.load("decision.json")
     reqs = intent.get("requirements", [])
     reported = [f for f in allf if f.get("placement") in REPORTED]
@@ -225,6 +232,20 @@ def write(run_path: Path, p: Plan, allf: list[Finding], verdict: str) -> None:
         md += [f"- `{f['file']}:{f['line']}` {f['axis']}: {f['claim']}" for f in pre]
         md += [f"- gate: `{x['cmd']}` also fails on base" for x in pre_gates]
         md.append("")
+    if state and state.get("targets"):
+        md += [
+            "## State machines",
+            "",
+            "| Target | Status | States | Actions | Invariants | Violations | Untested lines |",
+            "|---|---|---|---|---|---|---|",
+            *(
+                f"| {t['id']} `{t['path']}` {t['scope']} | {t['status']} | {t['states']} | {t['actions']} | "
+                f"{t['invariants']} | {', '.join(t['violations']) or '-'} | "
+                f"{', '.join(map(str, t['untested_lines'])) or '-'} |"
+                for t in state["targets"]
+            ),
+            "",
+        ]
     if refactor["needed"]:
         refs = ", ".join(f"#{num[id(f)]}" for f in numbered if f["id"] in refactor["findings"])
         md += [
@@ -257,5 +278,6 @@ def write(run_path: Path, p: Plan, allf: list[Finding], verdict: str) -> None:
             "refactor": refactor,
             "findings": [{**f, "tier": tier(f), "sarif_level": SARIF[tier(f)]} for f in reported],
             "coverage": cov,
+            "state": state,
         },
     )

@@ -25,6 +25,7 @@ EPHEMERAL = {
     "semgrep": ("uv", "semgrep"),
     "staticcheck": ("go", "honnef.co/go/tools/cmd/staticcheck@latest"),
     "gosec": ("go", "github.com/securego/gosec/v2/cmd/gosec@latest"),
+    "everystate": ("cargo", "everystate@0.4.5"),  # TLA+ checker for the state gate (ledger T-39)
 }
 INSTALLED = ("golangci-lint", "govulncheck", "cargo-deny")
 SEMGREP_PACKS = {Lang.PYTHON: "p/python", Lang.RUST: "p/rust", Lang.TYPESCRIPT: "p/typescript"}
@@ -263,7 +264,13 @@ def prefetch(log: Callable[[str], None]) -> dict[str, str]:
     versions = {}
     for name, (installer, pkg) in EPHEMERAL.items():
         if not (BIN / name).exists():
-            cmd = ["uv", "tool", "install", "--quiet", pkg] if installer == "uv" else ["go", "install", pkg]
+            match installer:
+                case "uv":
+                    cmd = ["uv", "tool", "install", "--quiet", pkg]
+                case "go":
+                    cmd = ["go", "install", pkg]
+                case _:  # cargo: --root CACHE installs into CACHE/bin, which is BIN
+                    cmd = ["cargo", "install", "--quiet", "--locked", "--root", str(CACHE), pkg]
             p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
             if p.returncode:
                 log(f"prefetch {name} failed: {p.stderr.strip()[-300:]}")

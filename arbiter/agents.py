@@ -41,6 +41,8 @@ class Output(StrEnum):
     PROOF = "proof"
     INTENT = "intent"
     DECISION = "decision"
+    MACHINE = "machine"
+    MACHINE_VERDICT = "machine_verdict"
 
     @property
     def schema_heading(self) -> str:
@@ -50,6 +52,8 @@ class Output(StrEnum):
             "proof": "Proof",
             "intent": "Intent",
             "decision": "Decision",
+            "machine": "Machine",
+            "machine_verdict": "MachineVerdict",
         }[self]
 
     @property

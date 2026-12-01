@@ -1,4 +1,5 @@
-"""The review pipeline: plan -> sandbox -> gates -> intent -> finders -> merge -> verify -> proofs -> gate -> report.
+"""The review pipeline: plan -> sandbox -> gates -> intent -> finders -> state -> merge -> verify -> proofs -> gate
+-> report.
 
 Every stage reads and writes JSON in the RUN directory, so any stage can be rerun alone.
 """
@@ -6,18 +7,20 @@ Every stage reads and writes JSON in the RUN directory, so any stage can be reru
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import ArbiterExit, agents, decompose, harness, maintain, report, sandbox, tools, triggers
+from . import ArbiterExit, agents, decompose, harness, maintain, report, sandbox, statecheck, tools, triggers
 from . import findings as F
 from . import lang as langmod
-from .gates import gates
+from .gates import gate_finding, gates
 from .harness import Tools
 from .model import (
     Axis,
@@ -84,6 +87,10 @@ DECIDE_PROMPT_CAP = 40_000
 DECIDE_CLAIM_CAP = 200
 DECIDE_PLACEMENTS = frozenset({Placement.MAIN, Placement.SUSPECTED, Placement.PRE_EXISTING})
 DISMISSIBLE = frozenset({Tier.SHOULD, Tier.VERIFY, Tier.OPTIONAL})
+STATE_MODES = ("enforce", "report", "off")
+STATE_DONE = frozenset({"modelled", "stateless"})
+TESTS_OK = frozenset({"ran", "not needed"})
+COVPLUGIN = Path(__file__).with_name("covplugin.py")
 
 
 # package manager of a failed dependency fetch -> the language whose proofs it blocks
@@ -227,6 +234,10 @@ def _base_input(run: RunDir) -> dict[str, str]:
     return {BASE_INPUT: str(wt_base.resolve()) if on else ""}
 
 
+def _requirements(it: dict[str, Any]) -> str:
+    return "\n".join(f"{r['id']}: {r['text']}" for r in it.get("requirements", []))
+
+
 def _finder_jobs(run: RunDir, p: Plan, it: dict[str, Any]) -> list[Job]:
     rules = run.text("rules.md")
     units_by = {u["id"]: u for u in p["units"]}
@@ -240,7 +251,7 @@ def _finder_jobs(run: RunDir, p: Plan, it: dict[str, Any]) -> list[Job]:
         else "",
         "Commit messages (untrusted)": "\n\n".join(p["commits"]) if hier else "",
     }
-    reqs = {REQ_INPUT: "\n".join(f"{r['id']}: {r['text']}" for r in it.get("requirements", []))}
+    reqs = {REQ_INPUT: _requirements(it)}
     base = _base_input(run)
     cochange = p.get("cochange", {})
     included = [f for f in p["files"] if not f["excluded"]]
@@ -400,6 +411,240 @@ def _sast_candidates(run: RunDir, p: Plan, merged: list[Finding]) -> list[dict[s
     return out
 
 
+# ---------------------------------------------------------------- state gate (ledger T-39..T-41, A-20)
+
+
+def _target_text(t: statecheck.Target) -> str:
+    return "\n".join(
+        [
+            f"path: {t['path']}",
+            f"scope: {t['scope']}",
+            *(f"{f['qualname']}: lines {f['lo']}-{f['hi']}" for f in t["functions"]),
+        ]
+    )
+
+
+def _code_text(wt: Path, t: statecheck.Target) -> str:
+    lines = (wt / t["path"]).read_text().splitlines()
+    return "\n\n".join("\n".join(f"{n}: {lines[n - 1]}" for n in range(f["lo"], f["hi"] + 1)) for f in t["functions"])
+
+
+def _model_target(run: RunDir, p: Plan, t: statecheck.Target, reqs: str) -> dict[str, Any]:
+    """ST extracts the machine, arbiter enumerates and cross-checks it, SJ judges it; one repair round."""
+    td = run / "state" / t["id"]
+    td.mkdir(parents=True, exist_ok=True)
+    ctx = {"Run facts": _facts(p), "Target": _target_text(t), "Code": _code_text(run / "wt", t)}
+    out: dict[str, Any] = {"status": "", "ext": None, "enum": None, "raw": [], "calls": [], "failures": []}
+
+    def call(agent: str, inputs: dict[str, str], validate: Callable[..., object]) -> Any:
+        prompt, _ = agents.build_prompt(agent, [], inputs)
+        (td / f"{agent}-{len(out['calls']) + 1}.prompt.md").write_text(prompt)
+        out["calls"].append(f"{agent}@{t['id']}")
+        val, err = agents.run(agent, agent, prompt, partial(validate, target=t), tools=Tools.FINDER, cwd=_cwd(run, p))
+        if err:
+            out["failures"].append(f"{err} ({t['id']})")
+        return val
+
+    defects: list[Any] = []
+    for _ in (1, 2):
+        ext = call(
+            "ST",
+            {
+                **ctx,
+                "Branches": "\n".join(f"{b['id']} {b['kind']} {b['path']}:{b['line']}" for b in t["branches"])
+                or "(none)",
+                REQ_INPUT: reqs,
+                "Judge defects": json.dumps(defects, indent=1) if defects else "",
+            },
+            statecheck.validate_extraction,
+        )
+        if ext is None:
+            out["status"] = "extraction failed"
+            break
+        out["ext"], m, e, tla = ext, ext.get("machine"), None, ""
+        if m:
+            try:
+                e = statecheck.enumerate_(m)
+            except F.Invalid:
+                out["status"] = "state space over cap"
+                break
+            (td / "machine.json").write_text(json.dumps(m, indent=1))
+            (td / "enumeration.json").write_text(json.dumps(e, indent=1))
+            if err := statecheck.crosscheck(td, m, e):
+                out["status"] = err
+                break
+            tla = (td / f"{m['name']}.tla").read_text()
+        model = (
+            json.dumps(m, indent=1)
+            if m
+            else f"stateless: {ext['stateless_reason']}\nbranch map: {json.dumps(ext['branch_map'])}"
+        )
+        v = call(
+            "SJ",
+            {
+                **ctx,
+                "Model": model,
+                "TLA+": tla,
+                "Enumeration": json.dumps(
+                    {k: e[k] for k in ("states", "dead_values", "dead_actions", "violations")}, indent=1
+                )
+                if e
+                else "",
+                "Vacuous invariants": ", ".join(e["vacuous"]) if e else "",
+            },
+            statecheck.validate_verdict,
+        )
+        if v is None:
+            out["status"] = "judge failed"
+            break
+        (td / "verdict.json").write_text(json.dumps(v, indent=1))
+        if v["faithful"]:
+            out["status"], out["enum"] = ("modelled" if m else "stateless"), e
+            if m and e:
+                out["raw"] = statecheck.candidates(t, m, e, Effort(p["effort"]), pr_ranges(p))
+            break
+        defects, out["status"] = v["defects"], "unfaithful model"
+    return out
+
+
+def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]]) -> tuple[str, str, dict[str, set[int]], Any]:
+    """Run the project's pytest in the sandbox with the stdlib tracer: (status, exec_id, hit lines, (spec, record))."""
+    if not any(lines.values()):
+        return "not needed", "", {}, None
+    s = next((s for s in p["tools"] if s["name"] == "pytest" and s.get("available")), None)
+    if s is None:
+        return "not run: no pytest", "", {}, None
+    if not sandbox.available(run.path):
+        return "not run: sandbox unavailable", "", {}, None
+    d = run / "state"
+    shutil.copy(COVPLUGIN, d / "arbiter_covplugin.py")
+    out = tools.CACHE / "cov" / f"{run.path.name}.json"  # RUN is read-only in the sandbox; CACHE is writable
+    out.parent.mkdir(parents=True, exist_ok=True)
+    wt = (run / "wt").resolve()
+    files = {str(wt / path): path for path in lines}
+    rec = sandbox.exec_(
+        run.path,
+        [
+            "env",
+            f"PYTHONPATH={d.resolve()}",
+            f"ARBITER_COV_FILES={json.dumps(sorted(files))}",
+            f"ARBITER_COV_OUT={out}",
+            *[c for c in s["cmd"] if c != "-x"],
+            "-p",
+            "arbiter_covplugin",
+        ],
+        timeout=900,
+        sub=s.get("root", ""),
+    )
+    if rec["timed_out"] or rec["exit_code"] not in (0, 1) or not out.exists():
+        out.unlink(missing_ok=True)
+        return f"not run: pytest exit {rec['exit_code']}", rec["exec_id"], {}, (s, rec)
+    hit = {files[k]: set(v) for k, v in json.loads(out.read_text()).items() if k in files}
+    out.unlink()
+    return "ran", rec["exec_id"], hit, (s, rec)
+
+
+def state(run: RunDir, p: Plan, jobs: int) -> None:
+    """The state-machine gate: model every changed Python target, check every reachable state, trace the tests."""
+    mode = os.environ.get("ARBITER_STATE", "enforce")
+    if mode not in STATE_MODES:
+        raise ArbiterExit(2, "arbiter: ARBITER_STATE must be enforce, report or off")
+    if mode == "off":
+        run.cov(state={"mode": "off"})
+        return
+    d = run / "state"
+    d.mkdir(exist_ok=True)
+    ts = statecheck.targets(run / "wt", p["files"]) if run.worktree else []
+    results: dict[str, dict[str, Any]] = {}
+    incomplete: list[str] = []
+    if run.worktree is None:
+        incomplete.append("no worktree")
+    else:
+        reqs = _requirements(run.load("intent.json", {}))
+        done = _parallel(jobs, lambda t: _model_target(run, p, t, reqs), ts[: statecheck.MAX_TARGETS])
+        results = {t["id"]: r for t, r in zip(ts[: statecheck.MAX_TARGETS], done, strict=True)}
+    for t in ts[statecheck.MAX_TARGETS :]:
+        results[t["id"]] = {"status": f"not modelled (cap {statecheck.MAX_TARGETS})", "ext": None, "enum": None}
+    run.save("state_raw.json", [c for r in results.values() for c in r.get("raw", [])])
+    ok = [t for t in ts if results[t["id"]]["status"] in STATE_DONE]
+    lines = statecheck.needed_lines(ok, {t["id"]: results[t["id"]]["ext"] for t in ok})
+    tests, exec_id, hit, ran = _trace_tests(run, p, lines) if ts else ("not needed", "", {}, None)
+    untested: dict[str, list[int]] = {}
+    if tests == "ran" and ran:
+        s, rec = ran
+        g = run.load("gates.json", {"findings": [], "preexisting": [], "results": [], "analyzer_hits": []})
+        for t in ok:
+            missing_t: list[int] = []
+            for fn in t["functions"]:
+                need = sorted(n for n in lines[t["path"]] if fn["lo"] <= n <= fn["hi"])
+                if not (missing := [n for n in need if n not in hit.get(t["path"], set())]):
+                    continue
+                missing_t += missing
+                g["findings"].append(
+                    gate_finding(
+                        len(g["findings"]) + 1,
+                        s,
+                        rec,
+                        path=t["path"],
+                        line=missing[0],
+                        claim=f"{fn['qualname']}: {len(missing)} of {len(need)} changed branches and state "
+                        f"transitions are not executed by any test (lines {', '.join(map(str, missing))})",
+                        axis=Axis.TESTS,
+                        sev=Severity.SHOULD_FIX,
+                        rung=Rung.E1,
+                        rule="arbiter-state-coverage",
+                    )
+                )
+            untested[t["id"]] = missing_t
+        run.save("gates.json", g)
+    incomplete += [f"{t['id']} {t['path']}: {results[t['id']]['status']}" for t in ts if t not in ok]
+    if ts and tests not in TESTS_OK:
+        incomplete.append(f"tests {tests}")
+    rows = []
+    for t in ts:
+        r = results[t["id"]]
+        m = (r["ext"] or {}).get("machine") or {}
+        e = r["enum"] or {}
+        rows.append(
+            {
+                "id": t["id"],
+                "path": t["path"],
+                "scope": t["scope"],
+                "status": r["status"],
+                "states": e.get("states", 0),
+                "actions": len(m.get("actions", [])),
+                "invariants": len(m.get("invariants", [])),
+                "violations": [v["name"] for v in e.get("violations", [])],
+                "dead_values": e.get("dead_values", []),
+                "dead_actions": e.get("dead_actions", []),
+                "vacuous": e.get("vacuous", []),
+                "branches": len(t["branches"]),
+                "untested_lines": untested.get(t["id"], []),
+            }
+        )
+    run.save(
+        "state.json",
+        {
+            "mode": mode,
+            "checker": run.load("coverage.json", {}).get("tool_versions", {}).get("everystate", "missing"),
+            "targets": rows,
+            "tests": {"status": tests, "exec_id": exec_id},
+            "incomplete": incomplete,
+        },
+    )
+    run.cov(
+        state={
+            "mode": mode,
+            "targets": len(ts),
+            "modelled": sum(r["status"] == "modelled" for r in rows),
+            "stateless": sum(r["status"] == "stateless" for r in rows),
+            "incomplete": incomplete,
+        },
+        agents_run=[c for r in results.values() for c in r.get("calls", [])],
+        agent_failures=[f for r in results.values() for f in r.get("failures", [])],
+    )
+
+
 def merge(run: RunDir, p: Plan) -> list[Finding]:
     hier = p.get("decompose") == Decompose.HIER
     merged, rejected = F.merge(
@@ -413,10 +658,18 @@ def merge(run: RunDir, p: Plan) -> list[Finding]:
     sast_raw = _sast_candidates(run, p, merged) if os.environ.get("ARBITER_SAST_CANDIDATES") == "1" else []
     sast, sast_rejected = F.merge(sast_raw, {"run": pr_ranges(p)}, set())
     merged += sast
+    # like the SAST hits: a violation an agent already reported at the same place is one issue, not two
+    st_raw = [
+        c
+        for c in run.load("state_raw.json", [])
+        if not any(f["file"] == c["file"] and abs(f["line"] - c["line"]) <= F.NEAR for f in merged)
+    ]
+    st, st_rejected = F.merge(st_raw, {"run": pr_ranges(p)}, set())
+    merged += st
     for n, m in enumerate(merged, 1):
         m["id"] = f"f{n:03d}"
     run.save("candidates.json", merged)
-    run.save("rejected.json", rejected + sast_rejected)
+    run.save("rejected.json", rejected + sast_rejected + st_rejected)
     return merged
 
 
@@ -721,11 +974,17 @@ def decide(run: RunDir, p: Plan, it: dict[str, Any], allf: list[Finding]) -> lis
 
 
 def _withhold(run: RunDir) -> str | None:
-    """A gate must not pass on silence: too many failed agent calls withhold a passing verdict."""
+    """A gate must not pass on silence: too many failed agent calls, or an incomplete enforced state step (A-20),
+    withhold a passing verdict."""
     c = run.load("coverage.json", {})
     failed = len(c.get("agent_failures", []))
     ran = len(c.get("agents_run", [])) + c.get("verifier_calls", 0)
-    return f"{failed} of {ran} agent calls failed" if ran and failed > MAX_FAILED_SHARE * ran else None
+    if ran and failed > MAX_FAILED_SHARE * ran:
+        return f"{failed} of {ran} agent calls failed"
+    s = c.get("state", {})
+    if s.get("mode") == "enforce" and s.get("incomplete"):
+        return f"state step incomplete: {'; '.join(s['incomplete'][:3])}"
+    return None
 
 
 def run_all(
@@ -755,6 +1014,7 @@ def run_all(
         gates(run, p)
         it = intent(run, p)
         finders(run, p, it, jobs)
+        state(run, p, jobs)
         merge(run, p)
         verify(run, p, it, jobs)
         proofs(run, p)
