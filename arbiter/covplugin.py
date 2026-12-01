@@ -1,7 +1,10 @@
-"""pytest plugin: record executed lines of the files in ARBITER_COV_FILES into ARBITER_COV_OUT (JSON)."""
+"""pytest plugin: record executed lines of the files in ARBITER_COV_FILES, and the observed runs of the objects
+ARBITER_OBSERVE names, into ARBITER_COV_OUT (JSON: {"lines": {file: [line]}, "traces": {target: [[obs]]}})."""
 
 # shortcut: traces only the pytest process and its threads, not subprocesses or xdist workers; upgrade to
 # coverage.py with subprocess support when a reviewed repo needs it.
+import ast
+import enum
 import json
 import os
 import sys
@@ -10,16 +13,93 @@ from pathlib import Path
 from types import FrameType
 from typing import Any
 
-FILES = frozenset(json.loads(os.environ.get("ARBITER_COV_FILES", "[]")))
+OBSERVE: list[dict[str, Any]] = json.loads(os.environ.get("ARBITER_OBSERVE", "[]"))
+FILES = frozenset(json.loads(os.environ.get("ARBITER_COV_FILES", "[]"))) | {e["file"] for e in OBSERVE}
+# (file, qualname) -> [(entry, action name or None)]: the calls whose return is one step of the model
+WATCH: dict[tuple[str, str], list[tuple[dict[str, Any], str | None]]] = {}
+for _e in OBSERVE:
+    _e["parsed"] = [(v["name"], ast.parse(v["expr"], mode="eval").body, v["map"]) for v in _e["vars"]]
+    for _q, _a in _e["calls"].items():
+        WATCH.setdefault((_e["file"], _q), []).append((_e, _a))
 HIT: dict[str, set[int]] = {}
+# shortcut: id() of a collected object can be reused for a new one; upgrade to weakrefs when traces mix objects
+TRACES: dict[str, dict[int, list[dict[str, Any]]]] = {}
+RAISED: set[int] = set()
+BUSY = threading.local()
+
+
+def _ev(n: ast.expr, self_: Any, globals_: dict[str, Any]) -> Any:
+    """Interpreter for the validated observe grammar: attribute chains, len(chain), chain is None."""
+    if isinstance(n, ast.Name):
+        return self_ if n.id == "self" else globals_[n.id]
+    if isinstance(n, ast.Attribute):
+        return getattr(_ev(n.value, self_, globals_), n.attr)
+    if isinstance(n, ast.Call):
+        return len(_ev(n.args[0], self_, globals_))
+    if isinstance(n, ast.Compare):
+        return _ev(n.left, self_, globals_) is None
+    raise ValueError(ast.dump(n))
+
+
+def _value(n: ast.expr, mp: dict[str, str], self_: Any, globals_: dict[str, Any]) -> str:
+    try:
+        v = _ev(n, self_, globals_)
+    except Exception:  # a failed read is recorded, never raised into the test
+        return "__unmapped__ error"
+    key = f"{type(v).__name__}.{v.name}" if isinstance(v, enum.Enum) else repr(v)
+    if isinstance(n, ast.Call) and isinstance(v, int):  # len(): an exact count, else the largest "N+" bucket below
+        key = str(v)
+        if key not in mp:
+            plus = [int(k[:-1]) for k in mp if k.endswith("+") and k[:-1].isdigit() and int(k[:-1]) <= v]
+            key = f"{max(plus)}+" if plus else key
+    return mp.get(key, f"__unmapped__ {key}")
+
+
+def _observe(frame: FrameType, event: str, watched: list[tuple[dict[str, Any], str | None]]) -> None:
+    self_ = frame.f_locals.get("self")
+    subject = self_ if self_ is not None and "." in _qualname(frame) else frame.f_globals
+    key = id(subject)
+    BUSY.on = True
+    try:
+        for entry, action in watched:
+            runs = TRACES.setdefault(entry["target"], {})
+            max_runs, max_steps = entry["caps"]
+            if key not in runs:
+                if event != "call" or len(runs) >= max_runs:
+                    continue
+                runs[key] = []
+            obs = runs[key]
+            if len(obs) >= max_steps:
+                continue
+            if event == "call":
+                if not obs:  # the pre-state, once per object
+                    state = {v: _value(n, mp, self_, frame.f_globals) for v, n, mp in entry["parsed"]}
+                    obs.append({"state": state})
+                continue
+            o: dict[str, Any] = {"state": {v: _value(n, mp, self_, frame.f_globals) for v, n, mp in entry["parsed"]}}
+            if action is not None and id(frame) not in RAISED:
+                o = {"action": action, **o}
+            obs.append(o)
+    finally:
+        BUSY.on = False
+
+
+def _qualname(frame: FrameType) -> str:
+    return getattr(frame.f_code, "co_qualname", frame.f_code.co_name)  # co_qualname is Python 3.11+
 
 
 def _trace(frame: FrameType, event: str, arg: Any) -> Any:
     name = frame.f_code.co_filename
-    if name not in FILES:
+    if name not in FILES or getattr(BUSY, "on", False):
         return None
     if event == "line":
         HIT.setdefault(name, set()).add(frame.f_lineno)
+    elif event in ("call", "return") and (w := WATCH.get((name, _qualname(frame)))):
+        _observe(frame, event, w)
+        if event == "return":
+            RAISED.discard(id(frame))
+    elif event == "exception":
+        RAISED.add(id(frame))
     return _trace
 
 
@@ -30,5 +110,9 @@ def pytest_configure(config: Any) -> None:
 
 def pytest_unconfigure(config: Any) -> None:
     sys.settrace(None)
+    out = {
+        "lines": {k: sorted(v) for k, v in HIT.items()},
+        "traces": {t: list(runs.values()) for t, runs in TRACES.items()},
+    }
     with Path(os.environ["ARBITER_COV_OUT"]).open("w") as f:
-        json.dump({k: sorted(v) for k, v in HIT.items()}, f)
+        json.dump(out, f)

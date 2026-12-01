@@ -4,11 +4,14 @@ import os
 import shutil
 import subprocess
 import sys
+import time
+import zipfile
+from pathlib import Path
 
 import pytest
 
 from arbiter import findings as F
-from arbiter import pipeline, statecheck
+from arbiter import pipeline, statecheck, tools
 from arbiter.model import Effort
 from arbiter.rundir import RunDir
 
@@ -16,13 +19,22 @@ P = "shop/order.py"
 TARGET = {
     "id": "s01",
     "path": P,
+    "paths": [P],
     "scope": "Order",
-    "functions": [{"qualname": "Order.refund", "lo": 19, "hi": 20}],
+    "functions": [{"qualname": "Order.refund", "path": P, "lo": 19, "hi": 20}],
     "branches": [
         {"id": "b1", "path": P, "line": 10, "body_line": 11, "kind": "If"},
         {"id": "b2", "path": P, "line": 15, "body_line": 16, "kind": "If"},
     ],
+    "methods": ["Order.__init__", "Order.pay", "Order.ship", "Order.refund"],
+    "concurrent": False,
+    "awaits": [],
+    "distinctions": [],
 }
+NOWT = Path("/nonexistent")
+BOOL = {"False": "false", "True": "true"}
+HAS_ES = statecheck.CHECKER.exists()
+HAS_Z3 = statecheck.Z3.exists()
 
 
 def order(refund_guard=None, ship_enforced=True):
@@ -30,13 +42,26 @@ def order(refund_guard=None, ship_enforced=True):
     return {
         "name": "Order",
         "variables": [
-            {"name": "paid", "domain": ["false", "true"], "init": ["false"], "code": f"{P}:6"},
-            {"name": "shipped", "domain": ["false", "true"], "init": ["false"], "code": f"{P}:7"},
+            {
+                "name": "paid",
+                "domain": ["false", "true"],
+                "init": ["false"],
+                "code": f"{P}:6",
+                "observe": {"expr": "self.paid", "map": BOOL},
+            },
+            {
+                "name": "shipped",
+                "domain": ["false", "true"],
+                "init": ["false"],
+                "code": f"{P}:7",
+                "observe": {"expr": "self.shipped", "map": BOOL},
+            },
         ],
         "actions": [
             {
                 "name": "pay",
                 "code": f"{P}:12",
+                "call": "Order.pay",
                 "guard": [{"var": "shipped", "in": ["false"]}],
                 "guard_enforced": True,
                 "effect": [{"var": "paid", "to": "true"}],
@@ -45,6 +70,7 @@ def order(refund_guard=None, ship_enforced=True):
             {
                 "name": "ship",
                 "code": f"{P}:17",
+                "call": "Order.ship",
                 "guard": [{"var": "paid", "in": ["true"]}],
                 "guard_enforced": ship_enforced,
                 "effect": [{"var": "shipped", "to": "true"}],
@@ -53,6 +79,7 @@ def order(refund_guard=None, ship_enforced=True):
             {
                 "name": "refund",
                 "code": f"{P}:20",
+                "call": "Order.refund",
                 "guard": refund_guard or [],
                 "guard_enforced": True,
                 "effect": [{"var": "paid", "to": "false"}],
@@ -108,7 +135,7 @@ def test_targets_one_class_two_branches(tmp_path):
 
 
 def test_validate_extraction_accepts_order():
-    assert statecheck.validate_extraction(extraction(), TARGET)["machine"]["name"] == "Order"
+    assert statecheck.validate_extraction(extraction(), TARGET, wt=NOWT)["machine"]["name"] == "Order"
 
 
 def _bad_unmapped(x):
@@ -145,7 +172,7 @@ def test_validate_extraction_rejects(mutate, msg):
     x = copy.deepcopy(extraction())
     mutate(x)
     with pytest.raises(F.Invalid, match=msg):
-        statecheck.validate_extraction(x, TARGET)
+        statecheck.validate_extraction(x, TARGET, wt=NOWT)
 
 
 def test_enumerate_finds_refund_after_ship():
@@ -187,14 +214,14 @@ def test_render_tla_exact():
     assert cfg == "SPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Inv_ShippedPaid\nCHECK_DEADLOCK FALSE\n"
 
 
-@pytest.mark.skipif(not statecheck.CHECKER.exists(), reason="everystate not installed")
+@pytest.mark.skipif(not HAS_ES, reason="everystate not installed")
 @pytest.mark.parametrize("m", [order(), order(GUARDED), order(GUARDED, ship_enforced=False)])
 def test_crosscheck_agrees(tmp_path, m):
     assert statecheck.crosscheck(tmp_path, m, statecheck.enumerate_(m)) is None
-    assert (tmp_path / "Order.tla").exists() and (tmp_path / "checker.out").exists()
+    assert (tmp_path / "Order.tla").exists() and (tmp_path / "Order.checker.out").exists()
 
 
-@pytest.mark.skipif(not statecheck.CHECKER.exists(), reason="everystate not installed")
+@pytest.mark.skipif(not HAS_ES, reason="everystate not installed")
 def test_crosscheck_reports_disagreement(tmp_path):
     e = statecheck.enumerate_(order())
     e["violations"] = []  # arbiter claims clean; the checker finds Inv_ShippedPaid
@@ -216,19 +243,43 @@ def test_needed_lines():
     assert lines == {P: {11, 16, 12, 17, 20}}
 
 
-def test_covplugin_records_executed_lines(tmp_path):
+ORDER_SRC = """class Order:
+    def __init__(self):
+        self.paid = False
+        self.shipped = False
+
+    def pay(self):
+        self.paid = True
+
+    def ship(self):
+        if not self.paid:
+            raise ValueError("unpaid")
+        self.shipped = True
+"""
+ORDER_TEST = """from order import Order
+
+
+def test_flow():
+    o = Order()
+    o.pay()
+    o.ship()
+"""
+
+
+def _run_plugin(tmp_path, files, observe=None):
     proj, plug = tmp_path / "proj", tmp_path / "plug"
     proj.mkdir()
     plug.mkdir()
     shutil.copy(pipeline.COVPLUGIN, plug / "arbiter_covplugin.py")
-    (proj / "mod.py").write_text("def f(x):\n    if x:\n        return 1\n    return 2\n")
-    (proj / "test_mod.py").write_text("from mod import f\n\n\ndef test_f():\n    assert f(0) == 2\n")
-    mod, out = str((proj / "mod.py").resolve()), tmp_path / "cov.json"
+    for name, text in files.items():
+        (proj / name).write_text(text)
+    out = tmp_path / "cov.json"
     env = {
         **os.environ,
         "PYTHONPATH": str(plug),
-        "ARBITER_COV_FILES": json.dumps([mod]),
+        "ARBITER_COV_FILES": json.dumps([str((proj / n).resolve()) for n in files if not n.startswith("test_")]),
         "ARBITER_COV_OUT": str(out),
+        "ARBITER_OBSERVE": json.dumps(observe(proj) if observe else []),
     }
     p = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "arbiter_covplugin", "-p", "no:cacheprovider"],
@@ -238,9 +289,49 @@ def test_covplugin_records_executed_lines(tmp_path):
         text=True,
     )
     assert p.returncode == 0, p.stdout + p.stderr
-    hit = json.loads(out.read_text())[mod]
+    return proj, json.loads(out.read_text())
+
+
+def test_covplugin_records_executed_lines(tmp_path):
+    files = {
+        "mod.py": "def f(x):\n    if x:\n        return 1\n    return 2\n",
+        "test_mod.py": "from mod import f\n\n\ndef test_f():\n    assert f(0) == 2\n",
+    }
+    proj, got = _run_plugin(tmp_path, files)
+    hit = got["lines"][str((proj / "mod.py").resolve())]
     assert 4 in hit and 2 in hit
     assert 3 not in hit
+
+
+def _order_observe(proj):
+    t = {**TARGET, "paths": ["order.py"]}
+    return statecheck.observe_spec(proj, t, order())
+
+
+def test_covplugin_records_observed_run(tmp_path):
+    _, got = _run_plugin(tmp_path, {"order.py": ORDER_SRC, "test_order.py": ORDER_TEST}, _order_observe)
+    assert got["traces"] == {
+        "s01": [
+            [
+                {"state": {"paid": "false", "shipped": "false"}},
+                {"action": "pay", "state": {"paid": "true", "shipped": "false"}},
+                {"action": "ship", "state": {"paid": "true", "shipped": "true"}},
+            ]
+        ]
+    }
+
+
+@pytest.mark.skipif(not HAS_ES, reason="everystate not installed")
+def test_conform(tmp_path):
+    run = [
+        {"state": {"paid": "false", "shipped": "false"}},
+        {"action": "pay", "state": {"paid": "true", "shipped": "false"}},
+        {"action": "ship", "state": {"paid": "true", "shipped": "true"}},
+    ]
+    assert statecheck.conform(tmp_path, order(), [run]) == "conforms (1 traces)"
+    bad = [run[0], {"action": "ship", "state": {"paid": "false", "shipped": "true"}}]
+    assert statecheck.conform(tmp_path, order(), [bad]).startswith("fails:")
+    assert statecheck.conform(tmp_path, order(), []) == "no traces"
 
 
 def test_withhold_on_incomplete_state(tmp_path):
@@ -250,3 +341,240 @@ def test_withhold_on_incomplete_state(tmp_path):
     assert pipeline._withhold(run).startswith("state step incomplete")
     run.save("coverage.json", {"agents_run": ["A0"], "state": {**state, "mode": "report"}})
     assert pipeline._withhold(run) is None
+
+
+def _counter(name, n_values, coupled_to=None, init="0"):
+    """Variable `name` with values "0".."n-1" and one inc action per value; coupled_to adds a guard that unions."""
+    vals = [str(i) for i in range(n_values)]
+    acts = [
+        {
+            "name": f"{name}{i}",
+            "code": f"{P}:12",
+            "call": "Order.pay",
+            "guard": [{"var": name, "in": [str(i)]}] + ([{"var": coupled_to, "in": vals}] if coupled_to else []),
+            "guard_enforced": True,
+            "effect": [{"var": name, "to": str(i + 1)}],
+            "branches": [],
+        }
+        for i in range(n_values - 1)
+    ]
+    return {"name": name, "domain": vals, "init": [init], "code": f"{P}:6"}, acts
+
+
+def _machine(parts, invariants=()):
+    return {
+        "name": "M",
+        "variables": [v for v, _ in parts],
+        "actions": [a for _, acts in parts for a in acts],
+        "invariants": list(invariants),
+    }
+
+
+def test_split_independent_counters():
+    m = _machine([_counter(f"v{i}", 12) for i in range(8)])
+    assert len(statecheck.components(m)) == 8
+    t = time.monotonic()
+    e = statecheck.enumerate_(m)
+    assert time.monotonic() - t < 2
+    assert e["states"] == 12**8
+    assert {c["method"] for c in e["components"]} == {"enumerated"}
+
+
+def test_split_lifts_violation_to_all_variables():
+    a, acts_a = _counter("a", 3, coupled_to="b")
+    b, acts_b = _counter("b", 3)
+    c = {"name": "c", "domain": ["x", "y"], "init": ["x"], "code": f"{P}:7"}
+    flip = {**acts_b[0], "name": "flip", "guard": [], "effect": [{"var": "c", "to": "y"}]}
+    inv = {"name": "NotTop", "forbid": [{"var": "a", "in": ["2"]}, {"var": "b", "in": ["2"]}], "source": "s"}
+    m = _machine([(a, acts_a), (b, acts_b), (c, [flip])], [inv])
+    assert [x["name"] for x in statecheck.components(m)] == ["M_1", "M_2"]
+    [v] = statecheck.enumerate_(m)["violations"]
+    assert all(s["state"]["c"] == "x" for s in v["trace"])
+    assert v["trace"][-1]["state"] == {"a": "2", "b": "2", "c": "x"}
+
+
+def _grid(broken):
+    """Three coupled 6-value counters (216 states, depth 16); broken adds an invariant 4 steps deep."""
+    parts = [_counter(x, 6, coupled_to=nxt) for x, nxt in (("a", "b"), ("b", "c"), ("c", "a"))]
+    inv = {"name": "NotTwoTwo", "forbid": [{"var": "a", "in": ["2"]}, {"var": "b", "in": ["2"]}], "source": "s"}
+    return _machine(parts, [inv] if broken else [])
+
+
+@pytest.mark.skipif(not (HAS_ES and HAS_Z3), reason="everystate or z3 not installed")
+@pytest.mark.parametrize("broken", [True, False])
+def test_ladder_above_cap(tmp_path, monkeypatch, broken):
+    full = statecheck.enumerate_(_grid(broken))
+    monkeypatch.setattr(statecheck, "PY_MAX_STATES", 50)
+    e, err = statecheck.check(tmp_path, _grid(broken))
+    assert err is None
+    [c] = e["components"]
+    if broken:
+        assert c["method"] == "checker+replay"
+        [v] = e["violations"]
+        assert len([s for s in v["trace"] if s["action"]]) == len(full["violations"][0]["trace"]) - 1 == 4
+    else:
+        assert (c["method"], c["states"], c["depth"]) == ("checker+bmc", 216, full["components"][0]["depth"])
+    assert statecheck.gap(e) is None
+
+
+@pytest.mark.skipif(not HAS_Z3, reason="z3 not installed")
+def test_induction_and_bmc(tmp_path):
+    k = statecheck.induct(tmp_path, order(GUARDED))
+    assert k is not None and k <= statecheck.K_MAX
+    [v] = statecheck.bmc(tmp_path, order(), 3)
+    assert [s["action"] for s in v["trace"] if s["action"]] == ["pay", "ship", "refund"]
+    assert statecheck.replay(order(), v["trace"])
+
+
+def test_replay_rejects_reordered_trace():
+    [v] = statecheck.enumerate_(order())["violations"]
+    assert statecheck.replay(order(), v["trace"])
+    swapped = copy.deepcopy(v["trace"])
+    swapped[1]["action"], swapped[2]["action"] = "ship", "pay"
+    assert not statecheck.replay(order(), swapped)
+
+
+def _live(fair, refund=True):
+    m = order()
+    if not refund:
+        m["actions"] = [a for a in m["actions"] if a["name"] != "refund"]
+    m["liveness"] = [
+        {
+            "name": "Ships",
+            "when": [{"var": "paid", "in": ["true"]}],
+            "then": [{"var": "shipped", "in": ["true"]}],
+            "fair": fair,
+            "source": "a paid order ships",
+        }
+    ]
+    return m
+
+
+# with refund, pay/refund forever never ships: ship is enabled only every other state, so weak fairness lets it wait
+@pytest.mark.parametrize(
+    ("m", "loop"), [(_live(["ship"], refund=False), None), (_live([], refund=False), 1), (_live(["ship"]), 1)]
+)
+def test_liveness(tmp_path, m, loop):
+    e = statecheck.enumerate_(m)
+    got = [v for v in e["violations"] if v["kind"] == "liveness"]
+    if loop is None:
+        assert got == []
+    else:
+        [v] = got
+        assert v["loop_from"] == loop
+        assert v["trace"][1] == {"action": "pay", "state": {"paid": "true", "shipped": "false"}}
+    if HAS_ES:
+        assert statecheck.crosscheck(tmp_path, m, e) is None
+
+
+def test_liveness_without_fairness_stutters_at_the_last_state():
+    [v] = [v for v in statecheck.enumerate_(_live([], refund=False))["violations"] if v["kind"] == "liveness"]
+    assert v["loop_from"] == len(v["trace"]) - 1
+    c = statecheck.candidates(
+        TARGET,
+        _live([], refund=False),
+        {**statecheck.enumerate_(_live([])), "violations": [v]},
+        Effort.STANDARD,
+        {P: [(19, 20)]},
+    )
+    assert F.validate_candidate(c[0])["severity"] == "block"
+    assert "forever without reaching" in c[0]["claim"]
+
+
+def _files(tmp_path, srcs):
+    for name, text in srcs.items():
+        (tmp_path / name).write_text(text)
+    return [
+        {"path": n, "excluded": None, "hunks": [{"added": [(i, "") for i in range(1, t.count("\n") + 2)]}]}
+        for n, t in srcs.items()
+    ]
+
+
+def test_targets_merge_collaborating_classes(tmp_path):
+    files = _files(
+        tmp_path,
+        {
+            "a.py": "class Cart:\n    def __init__(self, inv):\n        self.inv = inv\n\n"
+            "    def checkout(self):\n        self.inv.reserve(1)\n",
+            "b.py": "class Inventory:\n    def reserve(self, n):\n        self.n = n\n",
+        },
+    )
+    [t] = statecheck.targets(tmp_path, files)
+    assert (t["paths"], t["scope"]) == (["a.py", "b.py"], "Cart+Inventory")
+    assert {f["path"] for f in t["functions"]} == {"a.py", "b.py"}
+
+
+def test_concurrent_target_needs_actions_at_boundaries(tmp_path):
+    src = "class Pay:\n    async def pay(self):\n        await self.gateway.charge()\n        self.paid = True\n"
+    [t] = statecheck.targets(tmp_path, _files(tmp_path, {"m.py": src}))
+    assert t["concurrent"] and t["awaits"] == ["m.py:3"]
+    m = {
+        "name": "Pay",
+        "variables": [{"name": "paid", "domain": ["no", "yes"], "init": ["no"], "code": "m.py:4"}],
+        "actions": [
+            {
+                "name": "pay",
+                "code": "m.py:4",
+                "call": "Pay.pay",
+                "guard": [],
+                "guard_enforced": True,
+                "effect": [{"var": "paid", "to": "yes"}],
+                "branches": [],
+            }
+        ],
+        "invariants": [],
+    }
+    x = {"target": t["id"], "stateless": False, "machine": m, "branch_map": []}
+    with pytest.raises(F.Invalid, match="suspension or lock boundary"):
+        statecheck.validate_extraction(x, t, wt=tmp_path)
+
+
+def test_observe_map_must_cover_the_codes_distinctions(tmp_path):
+    src = (
+        "class Box:\n    def __init__(self):\n        self.status = 'new'\n\n    def go(self):\n"
+        "        if self.status == 'refunded':\n            return 1\n        self.status = 'refunded'\n"
+    )
+    [t] = statecheck.targets(tmp_path, _files(tmp_path, {"m.py": src}))
+    assert {"expr": "self.status", "key": "'refunded'", "line": 6, "path": "m.py"} in t["distinctions"]
+    m = {
+        "name": "Box",
+        "variables": [
+            {
+                "name": "status",
+                "domain": ["new", "refunded"],
+                "init": ["new"],
+                "code": "m.py:3",
+                "observe": {"expr": "self.status", "map": {"'new'": "new"}},
+            }
+        ],
+        "actions": [
+            {
+                "name": "go",
+                "code": "m.py:8",
+                "call": "Box.go",
+                "guard": [],
+                "guard_enforced": True,
+                "effect": [{"var": "status", "to": "refunded"}],
+                "branches": ["b1"],
+            }
+        ],
+        "invariants": [],
+    }
+    x = {"target": t["id"], "stateless": False, "machine": m, "branch_map": []}
+    with pytest.raises(F.Invalid, match=r"observe\.map has no entry"):
+        statecheck.validate_extraction(x, t, wt=tmp_path)
+    m["variables"][0]["observe"]["map"]["'refunded'"] = "refunded"
+    assert statecheck.validate_extraction(x, t, wt=tmp_path)
+
+
+def test_install_zip(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(tools, "BIN", tmp_path / "cache" / "bin")
+    tools.BIN.mkdir(parents=True)
+    z = tmp_path / "z3.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("pkg/bin/z3", "#!/bin/sh\necho ok\n")
+        f.writestr("pkg/bin/libz3.so", "")
+    assert tools._install_zip("z3", z.as_uri()) is None
+    assert (tools.BIN / "z3").is_symlink()
+    assert subprocess.run([str(tools.BIN / "z3")], capture_output=True, text=True).stdout == "ok\n"

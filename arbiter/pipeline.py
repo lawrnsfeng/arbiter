@@ -411,111 +411,159 @@ def _sast_candidates(run: RunDir, p: Plan, merged: list[Finding]) -> list[dict[s
     return out
 
 
-# ---------------------------------------------------------------- state gate (ledger T-39..T-41, A-20)
+# ---------------------------------------------------------------- state gate (ledger T-39..T-46, A-20)
 
 
 def _target_text(t: statecheck.Target) -> str:
     return "\n".join(
         [
-            f"path: {t['path']}",
+            *(f"path: {path}" for path in t["paths"]),
             f"scope: {t['scope']}",
-            *(f"{f['qualname']}: lines {f['lo']}-{f['hi']}" for f in t["functions"]),
+            *(f"{f['qualname']}: {f['path']} lines {f['lo']}-{f['hi']}" for f in t["functions"]),
         ]
     )
 
 
 def _code_text(wt: Path, t: statecheck.Target) -> str:
-    lines = (wt / t["path"]).read_text().splitlines()
-    return "\n\n".join("\n".join(f"{n}: {lines[n - 1]}" for n in range(f["lo"], f["hi"] + 1)) for f in t["functions"])
+    files = {path: (wt / path).read_text().splitlines() for path in t["paths"]}
+    return "\n\n".join(
+        f"# {f['path']}\n" + "\n".join(f"{n}: {files[f['path']][n - 1]}" for n in range(f["lo"], f["hi"] + 1))
+        for f in t["functions"]
+    )
 
 
-def _model_target(run: RunDir, p: Plan, t: statecheck.Target, reqs: str) -> dict[str, Any]:
-    """ST extracts the machine, arbiter enumerates and cross-checks it, SJ judges it; one repair round."""
+def _unsettled(e: statecheck.Enumeration) -> str | None:
+    """The first component the checkers could neither enumerate, prove nor search depth-limited."""
+    return next(
+        (c["name"] for c in e["components"] if c["method"] not in statecheck.COMPLETE and c["method"] != "bounded"),
+        None,
+    )
+
+
+def _model_target(
+    run: RunDir,
+    p: Plan,
+    t: statecheck.Target,
+    reqs: str,
+    *,
+    repair: dict[str, str] | None = None,
+    keep: dict[str, Any] | None = None,
+    prior: int = 0,
+) -> dict[str, Any]:
+    """ST extracts the machine, arbiter checks it component by component, SJ judges it. One judge repair and one
+    over-cap repair, each at most once. With `repair` (conformance), one ST call with those inputs and no other."""
+    start = time.monotonic()
     td = run / "state" / t["id"]
     td.mkdir(parents=True, exist_ok=True)
-    ctx = {"Run facts": _facts(p), "Target": _target_text(t), "Code": _code_text(run / "wt", t)}
+    wt = run / "wt"
+    ctx = {
+        "Run facts": _facts(p),
+        "Target": _target_text(t),
+        "Code": _code_text(wt, t),
+        "Concurrency": "concurrent: await, lock and thread boundaries below split actions" if t["concurrent"] else "",
+        "Boundaries": "\n".join(t["awaits"]) if t["concurrent"] else "",
+        "Distinctions the code makes": "\n".join(
+            f"{x['path']}:{x['line']} {x['expr']} == {x['key']}" for x in t["distinctions"]
+        ),
+    }
     out: dict[str, Any] = {"status": "", "ext": None, "enum": None, "raw": [], "calls": [], "failures": []}
 
-    def call(agent: str, inputs: dict[str, str], validate: Callable[..., object]) -> Any:
+    def call(agent: str, inputs: dict[str, str], validate: Callable[[object], Any]) -> Any:
         prompt, _ = agents.build_prompt(agent, [], inputs)
-        (td / f"{agent}-{len(out['calls']) + 1}.prompt.md").write_text(prompt)
+        (td / f"{agent}-{prior + len(out['calls']) + 1}.prompt.md").write_text(prompt)
         out["calls"].append(f"{agent}@{t['id']}")
-        val, err = agents.run(agent, agent, prompt, partial(validate, target=t), tools=Tools.FINDER, cwd=_cwd(run, p))
+        val, err = agents.run(agent, agent, prompt, validate, tools=Tools.FINDER, cwd=_cwd(run, p))
         if err:
             out["failures"].append(f"{err} ({t['id']})")
         return val
 
+    st = partial(statecheck.validate_extraction, target=t, wt=wt, keep_observe=keep)
+    sj = partial(statecheck.validate_verdict, target=t)
+    branches = "\n".join(f"{b['id']} {b['kind']} {b['path']}:{b['line']}" for b in t["branches"]) or "(none)"
     defects: list[Any] = []
-    for _ in (1, 2):
-        ext = call(
-            "ST",
-            {
-                **ctx,
-                "Branches": "\n".join(f"{b['id']} {b['kind']} {b['path']}:{b['line']}" for b in t["branches"])
-                or "(none)",
-                REQ_INPUT: reqs,
-                "Judge defects": json.dumps(defects, indent=1) if defects else "",
-            },
-            statecheck.validate_extraction,
-        )
+    extra = dict(repair or {})
+    used = {"judge", "over cap"} if repair else set()
+    while True:
+        judge = json.dumps(defects, indent=1) if defects else ""
+        ext = call("ST", {**ctx, "Branches": branches, REQ_INPUT: reqs, "Judge defects": judge, **extra}, st)
         if ext is None:
             out["status"] = "extraction failed"
             break
         out["ext"], m, e, tla = ext, ext.get("machine"), None, ""
         if m:
-            try:
-                e = statecheck.enumerate_(m)
-            except F.Invalid:
-                out["status"] = "state space over cap"
-                break
+            e, err = statecheck.check(td, m, bounded="over cap" in used)
             (td / "machine.json").write_text(json.dumps(m, indent=1))
             (td / "enumeration.json").write_text(json.dumps(e, indent=1))
-            if err := statecheck.crosscheck(td, m, e):
+            if err:
                 out["status"] = err
                 break
-            tla = (td / f"{m['name']}.tla").read_text()
+            tla = "\n".join((td / f"{c['name']}.tla").read_text() for c in e["components"])
         model = (
             json.dumps(m, indent=1)
             if m
             else f"stateless: {ext['stateless_reason']}\nbranch map: {json.dumps(ext['branch_map'])}"
         )
+        keys = ("states", "components", "dead_values", "dead_actions", "violations")
         v = call(
             "SJ",
             {
                 **ctx,
                 "Model": model,
                 "TLA+": tla,
-                "Enumeration": json.dumps(
-                    {k: e[k] for k in ("states", "dead_values", "dead_actions", "violations")}, indent=1
-                )
-                if e
-                else "",
+                "Enumeration": json.dumps({k: x for k, x in e.items() if k in keys}, indent=1) if e else "",
                 "Vacuous invariants": ", ".join(e["vacuous"]) if e else "",
             },
-            statecheck.validate_verdict,
+            sj,
         )
         if v is None:
             out["status"] = "judge failed"
             break
         (td / "verdict.json").write_text(json.dumps(v, indent=1))
-        if v["faithful"]:
-            out["status"], out["enum"] = ("modelled" if m else "stateless"), e
-            if m and e:
-                out["raw"] = statecheck.candidates(t, m, e, Effort(p["effort"]), pr_ranges(p))
-            break
-        defects, out["status"] = v["defects"], "unfaithful model"
+        if not v["faithful"]:
+            out["status"] = "unfaithful model"
+            if "judge" in used:
+                break
+            used.add("judge")
+            defects, extra = v["defects"], {}
+            continue
+        if e and (name := _unsettled(e)) and "over cap" not in used:
+            out["status"] = statecheck.gap(e)
+            used.add("over cap")
+            defects, extra = (
+                [],
+                {
+                    "State space": f"component {name} has more than {statecheck.PY_MAX_STATES} reachable states and "
+                    "could not be proved symbolically; merge values the code does not distinguish (see 'Distinctions "
+                    "the code makes') or separate independent state"
+                },
+            )
+            continue
+        out["status"], out["enum"] = (statecheck.gap(e) if e else None) or ("modelled" if m else "stateless"), e
+        if m and e:
+            out["raw"] = statecheck.candidates(t, m, e, Effort(p["effort"]), pr_ranges(p))
+        break
+    out["seconds"] = time.monotonic() - start
     return out
 
 
-def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]]) -> tuple[str, str, dict[str, set[int]], Any]:
-    """Run the project's pytest in the sandbox with the stdlib tracer: (status, exec_id, hit lines, (spec, record))."""
+class TestRun(NamedTuple):
+    status: str
+    exec_id: str
+    hit: dict[str, set[int]]
+    ran: Any  # (spec, record) of the pytest run, or None
+    traces: dict[str, list[list[dict[str, Any]]]]  # target id -> one observed run per object
+
+
+def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]], observe: list[dict[str, Any]]) -> TestRun:
+    """Run the project's pytest in the sandbox with the stdlib tracer: executed lines, and the observed runs of
+    every modelled object (ARBITER_OBSERVE)."""
     if not any(lines.values()):
-        return "not needed", "", {}, None
+        return TestRun("not needed", "", {}, None, {})
     s = next((s for s in p["tools"] if s["name"] == "pytest" and s.get("available")), None)
     if s is None:
-        return "not run: no pytest", "", {}, None
+        return TestRun("not run: no pytest", "", {}, None, {})
     if not sandbox.available(run.path):
-        return "not run: sandbox unavailable", "", {}, None
+        return TestRun("not run: sandbox unavailable", "", {}, None, {})
     d = run / "state"
     shutil.copy(COVPLUGIN, d / "arbiter_covplugin.py")
     out = tools.CACHE / "cov" / f"{run.path.name}.json"  # RUN is read-only in the sandbox; CACHE is writable
@@ -529,6 +577,7 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]]) -> tuple[str,
             f"PYTHONPATH={d.resolve()}",
             f"ARBITER_COV_FILES={json.dumps(sorted(files))}",
             f"ARBITER_COV_OUT={out}",
+            f"ARBITER_OBSERVE={json.dumps(observe)}",
             *[c for c in s["cmd"] if c != "-x"],
             "-p",
             "arbiter_covplugin",
@@ -538,14 +587,39 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]]) -> tuple[str,
     )
     if rec["timed_out"] or rec["exit_code"] not in (0, 1) or not out.exists():
         out.unlink(missing_ok=True)
-        return f"not run: pytest exit {rec['exit_code']}", rec["exec_id"], {}, (s, rec)
-    hit = {files[k]: set(v) for k, v in json.loads(out.read_text()).items() if k in files}
+        return TestRun(f"not run: pytest exit {rec['exit_code']}", rec["exec_id"], {}, (s, rec), {})
+    got = json.loads(out.read_text())
     out.unlink()
-    return "ran", rec["exec_id"], hit, (s, rec)
+    hit = {files[k]: set(v) for k, v in got.get("lines", {}).items() if k in files}
+    return TestRun("ran", rec["exec_id"], hit, (s, rec), got.get("traces", {}))
+
+
+def _conform(
+    run: RunDir, p: Plan, t: statecheck.Target, r: dict[str, Any], *, tr: list[Any], reqs: str
+) -> dict[str, Any]:
+    """Check the model against the recorded test runs; on a mismatch, one ST repair that keeps every observe map,
+    then the check, judge and conformance again. Returns the target's (possibly repaired) result."""
+    m = r["ext"]["machine"]
+    td = run / "state" / t["id"]
+    res = statecheck.conform(td, m, tr)
+    if not res.startswith("fails:"):
+        return {**r, "conformance": res}
+    n = int(mt[1]) if (mt := re.search(r" trace (\d+):", res)) else 1
+    keep = {v["name"]: v["observe"] for v in m["variables"] if "observe" in v}
+    failure = f"{res}\n\nobserved run (one object, in call order):\n{json.dumps(tr[n - 1], indent=1)}"
+    r2 = _model_target(run, p, t, reqs, repair={"Conformance failure": failure}, keep=keep, prior=len(r["calls"]))
+    r2["calls"], r2["failures"] = r["calls"] + r2["calls"], r["failures"] + r2["failures"]
+    r2["seconds"] += r.get("seconds", 0.0)
+    if r2["status"] == "modelled":
+        res = statecheck.conform(td, r2["ext"]["machine"], tr)
+        if res.startswith("fails:"):
+            r2["status"] = "model does not match the test run"
+    return {**r2, "conformance": res}
 
 
 def state(run: RunDir, p: Plan, jobs: int) -> None:
-    """The state-machine gate: model every changed Python target, check every reachable state, trace the tests."""
+    """The state-machine gate: model every changed Python target, check every reachable state, trace the tests,
+    and check the models against the traced runs."""
     mode = os.environ.get("ARBITER_STATE", "enforce")
     if mode not in STATE_MODES:
         raise ArbiterExit(2, "arbiter: ARBITER_STATE must be enforce, report or off")
@@ -557,27 +631,28 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
     ts = statecheck.targets(run / "wt", p["files"]) if run.worktree else []
     results: dict[str, dict[str, Any]] = {}
     incomplete: list[str] = []
+    reqs = _requirements(run.load("intent.json", {}))
     if run.worktree is None:
         incomplete.append("no worktree")
     else:
-        reqs = _requirements(run.load("intent.json", {}))
         done = _parallel(jobs, lambda t: _model_target(run, p, t, reqs), ts[: statecheck.MAX_TARGETS])
         results = {t["id"]: r for t, r in zip(ts[: statecheck.MAX_TARGETS], done, strict=True)}
     for t in ts[statecheck.MAX_TARGETS :]:
         results[t["id"]] = {"status": f"not modelled (cap {statecheck.MAX_TARGETS})", "ext": None, "enum": None}
-    run.save("state_raw.json", [c for r in results.values() for c in r.get("raw", [])])
     ok = [t for t in ts if results[t["id"]]["status"] in STATE_DONE]
+    machines = {t["id"]: m for t in ok if (m := (results[t["id"]]["ext"] or {}).get("machine"))}
     lines = statecheck.needed_lines(ok, {t["id"]: results[t["id"]]["ext"] for t in ok})
-    tests, exec_id, hit, ran = _trace_tests(run, p, lines) if ts else ("not needed", "", {}, None)
+    observe = [x for t in ok if t["id"] in machines for x in statecheck.observe_spec(run / "wt", t, machines[t["id"]])]
+    tr = _trace_tests(run, p, lines, observe) if ts else TestRun("not needed", "", {}, None, {})
     untested: dict[str, list[int]] = {}
-    if tests == "ran" and ran:
-        s, rec = ran
+    if tr.status == "ran" and tr.ran:
+        s, rec = tr.ran
         g = run.load("gates.json", {"findings": [], "preexisting": [], "results": [], "analyzer_hits": []})
         for t in ok:
             missing_t: list[int] = []
             for fn in t["functions"]:
-                need = sorted(n for n in lines[t["path"]] if fn["lo"] <= n <= fn["hi"])
-                if not (missing := [n for n in need if n not in hit.get(t["path"], set())]):
+                need = sorted(n for n in lines.get(fn["path"], set()) if fn["lo"] <= n <= fn["hi"])
+                if not (missing := [n for n in need if n not in tr.hit.get(fn["path"], set())]):
                     continue
                 missing_t += missing
                 g["findings"].append(
@@ -585,7 +660,7 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
                         len(g["findings"]) + 1,
                         s,
                         rec,
-                        path=t["path"],
+                        path=fn["path"],
                         line=missing[0],
                         claim=f"{fn['qualname']}: {len(missing)} of {len(need)} changed branches and state "
                         f"transitions are not executed by any test (lines {', '.join(map(str, missing))})",
@@ -597,9 +672,17 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
                 )
             untested[t["id"]] = missing_t
         run.save("gates.json", g)
-    incomplete += [f"{t['id']} {t['path']}: {results[t['id']]['status']}" for t in ts if t not in ok]
-    if ts and tests not in TESTS_OK:
-        incomplete.append(f"tests {tests}")
+        for t in ok:
+            if t["id"] in machines:
+                results[t["id"]] = _conform(run, p, t, results[t["id"]], tr=tr.traces.get(t["id"], []), reqs=reqs)
+    run.save("state_raw.json", [c for r in results.values() for c in r.get("raw", [])])
+    incomplete += [
+        f"{t['id']} {t['path']}: {results[t['id']]['status']}"
+        for t in ts
+        if results[t["id"]]["status"] not in STATE_DONE
+    ]
+    if ts and tr.status not in TESTS_OK:
+        incomplete.append(f"tests {tr.status}")
     rows = []
     for t in ts:
         r = results[t["id"]]
@@ -612,14 +695,20 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
                 "scope": t["scope"],
                 "status": r["status"],
                 "states": e.get("states", 0),
+                "components": e.get("components", []),
                 "actions": len(m.get("actions", [])),
                 "invariants": len(m.get("invariants", [])),
+                "liveness": [x["name"] for x in m.get("liveness", [])],
+                "concurrent": t["concurrent"],
                 "violations": [v["name"] for v in e.get("violations", [])],
                 "dead_values": e.get("dead_values", []),
                 "dead_actions": e.get("dead_actions", []),
                 "vacuous": e.get("vacuous", []),
+                "notes": e.get("notes", []),
                 "branches": len(t["branches"]),
                 "untested_lines": untested.get(t["id"], []),
+                "conformance": r.get("conformance", "not run"),
+                "seconds": round(r.get("seconds", 0.0), 1),
             }
         )
     run.save(
@@ -628,7 +717,7 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
             "mode": mode,
             "checker": run.load("coverage.json", {}).get("tool_versions", {}).get("everystate", "missing"),
             "targets": rows,
-            "tests": {"status": tests, "exec_id": exec_id},
+            "tests": {"status": tr.status, "exec_id": tr.exec_id},
             "incomplete": incomplete,
         },
     )

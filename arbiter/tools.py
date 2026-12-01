@@ -25,7 +25,9 @@ EPHEMERAL = {
     "semgrep": ("uv", "semgrep"),
     "staticcheck": ("go", "honnef.co/go/tools/cmd/staticcheck@latest"),
     "gosec": ("go", "github.com/securego/gosec/v2/cmd/gosec@latest"),
-    "everystate": ("cargo", "everystate@0.4.5"),  # TLA+ checker for the state gate (ledger T-39)
+    "everystate": ("cargo", "everystate@0.4.5 --features sqlite"),  # TLA+ checker for the state gate (ledger T-39)
+    # SMT solver for the state gate's symbolic rungs (ledger T-43); the release keeps libz3 beside the binary
+    "z3": ("zip", "https://github.com/Z3Prover/z3/releases/download/z3-5.3.3/z3-5.3.3-x64-glibc-2.39.zip"),
 }
 INSTALLED = ("golangci-lint", "govulncheck", "cargo-deny")
 SEMGREP_PACKS = {Lang.PYTHON: "p/python", Lang.RUST: "p/rust", Lang.TYPESCRIPT: "p/typescript"}
@@ -256,6 +258,31 @@ def resolve(spec: ToolSpec) -> ToolSpec:
     return spec
 
 
+def _install_zip(name: str, url: str) -> str | None:
+    """Download a release zip, unpack it into CACHE/name and link its bin/<name> into BIN; None or the error text."""
+    import urllib.request
+    import zipfile
+
+    dl, dst = CACHE / "dl" / f"{name}.zip", CACHE / name
+    dl.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with urllib.request.urlopen(url, timeout=300) as r:
+            dl.write_bytes(r.read())
+        shutil.rmtree(dst, ignore_errors=True)
+        with zipfile.ZipFile(dl) as z:
+            z.extractall(dst)
+            members = [m for m in z.namelist() if m.endswith(f"/bin/{name}")]
+    except (OSError, zipfile.BadZipFile) as e:
+        return str(e)
+    if len(members) != 1:
+        return f"expected one */bin/{name} in the archive, found {len(members)}"
+    exe = dst / members[0]
+    exe.chmod(0o755)
+    (BIN / name).unlink(missing_ok=True)
+    (BIN / name).symlink_to(exe)
+    return None
+
+
 def prefetch(log: Callable[[str], None]) -> dict[str, str]:
     """Install ephemeral analyzers into CACHE (network on, outside the reviewed repo). Returns name -> version."""
     BIN.mkdir(parents=True, exist_ok=True)
@@ -263,18 +290,30 @@ def prefetch(log: Callable[[str], None]) -> dict[str, str]:
     env = {**os.environ, "UV_TOOL_DIR": str(CACHE / "uvtools"), "UV_TOOL_BIN_DIR": str(BIN), "GOBIN": str(BIN)}
     versions = {}
     for name, (installer, pkg) in EPHEMERAL.items():
-        if not (BIN / name).exists():
+        marker = CACHE / "installed" / name
+        # cargo and zip installs record their spec, so a changed spec (version, features) reinstalls once
+        stale = installer in ("cargo", "zip") and (not marker.exists() or marker.read_text() != pkg)
+        if stale or not (BIN / name).exists():
             match installer:
                 case "uv":
                     cmd = ["uv", "tool", "install", "--quiet", pkg]
                 case "go":
                     cmd = ["go", "install", pkg]
-                case _:  # cargo: --root CACHE installs into CACHE/bin, which is BIN
-                    cmd = ["cargo", "install", "--quiet", "--locked", "--root", str(CACHE), pkg]
-            p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
-            if p.returncode:
-                log(f"prefetch {name} failed: {p.stderr.strip()[-300:]}")
+                case "cargo":  # --root CACHE installs into CACHE/bin, which is BIN
+                    cmd = ["cargo", "install", "--quiet", "--locked", "--root", str(CACHE), *pkg.split()]
+                case _:
+                    cmd = []
+            if cmd:
+                p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
+                err = p.stderr.strip()[-300:] if p.returncode else None
+            else:
+                err = _install_zip(name, pkg)
+            if err is not None:
+                log(f"prefetch {name} failed: {err}")
                 continue
+            if installer in ("cargo", "zip"):
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.write_text(pkg)
         versions[name] = _version([str(BIN / name)])
     for pack in SEMGREP_PACKS.values():
         dst = SEMGREP_RULES / f"{pack.replace('/', '-')}.yml"

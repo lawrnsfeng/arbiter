@@ -169,6 +169,10 @@ def _coverage(p: Plan, cov: dict[str, Any]) -> Iterator[str]:
     yield f"- wall time: {cov.get('wall_time_s', '?')} s"
 
 
+def _dash(v: object) -> str:
+    return "-" if v is None or v == "" else str(v)
+
+
 def refactor_handoff(numbered: list[Finding], base: str) -> dict[str, Any]:
     """Clean-code findings on Python files hand off to the refactorer; the review itself stays on behaviour."""
     ids = [f["id"] for f in numbered if Axis(f["axis"]).group == Group.EVOLVABILITY and str(f["file"]).endswith(".py")]
@@ -236,12 +240,13 @@ def write(run_path: Path, p: Plan, allf: list[Finding], verdict: str) -> None:
         md += [
             "## State machines",
             "",
-            "| Target | Status | States | Actions | Invariants | Violations | Untested lines |",
-            "|---|---|---|---|---|---|---|",
+            "| Target | Status | States | Method | Actions | Invariants | Violations | Untested lines | Conformance |",
+            "|---|---|---|---|---|---|---|---|---|",
             *(
-                f"| {t['id']} `{t['path']}` {t['scope']} | {t['status']} | {t['states']} | {t['actions']} | "
+                f"| {t['id']} `{t['path']}` {t['scope']} | {t['status']} | {_dash(t['states'])} | "
+                f"{'+'.join(dict.fromkeys(c['method'] for c in t.get('components', []))) or '-'} | {t['actions']} | "
                 f"{t['invariants']} | {', '.join(t['violations']) or '-'} | "
-                f"{', '.join(map(str, t['untested_lines'])) or '-'} |"
+                f"{', '.join(map(str, t['untested_lines'])) or '-'} | {_dash(t.get('conformance'))} |"
                 for t in state["targets"]
             ),
             "",
