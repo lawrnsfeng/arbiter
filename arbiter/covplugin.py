@@ -1,5 +1,7 @@
-"""pytest plugin: record executed lines of the files in ARBITER_COV_FILES, and the observed runs of the objects
-ARBITER_OBSERVE names, into ARBITER_COV_OUT (JSON: {"lines": {file: [line]}, "traces": {target: [[obs]]}})."""
+"""pytest plugin: record executed lines of the files in ARBITER_COV_FILES, and the observed runs of the objects the
+JSON file at ARBITER_OBSERVE names, into ARBITER_COV_OUT.
+
+Output: {"lines": {file: [line]}, "traces": {target: [[observation]]}}."""
 
 # shortcut: traces only the pytest process and its threads, not subprocesses or xdist workers; upgrade to
 # coverage.py with subprocess support when a reviewed repo needs it.
@@ -17,7 +19,7 @@ from pathlib import Path
 from types import FrameType
 from typing import Any
 
-OBSERVE: list[dict[str, Any]] = json.loads(os.environ.get("ARBITER_OBSERVE", "[]"))
+OBSERVE: list[dict[str, Any]] = json.loads(Path(p).read_text()) if (p := os.environ.get("ARBITER_OBSERVE")) else []
 FILES = frozenset(json.loads(os.environ.get("ARBITER_COV_FILES", "[]"))) | {e["file"] for e in OBSERVE}
 # (file, qualname) -> [(entry, action name or None)]: the calls whose return is one step of the model
 WATCH: dict[tuple[str, str], list[tuple[dict[str, Any], str | None]]] = {}
@@ -82,8 +84,8 @@ def _observe(frame: FrameType, event: str, watched: list[tuple[dict[str, Any], s
                 if event != "call" or len(runs) + len(CLOSED.get(target, [])) >= max_runs:
                     continue
                 runs[key] = []
-                # shortcut: a subject that takes no weak reference (module globals) keeps one run per session;
-                # upgrade when module-scope targets need a run per test
+                # shortcut: a subject that takes no weak reference (module globals, __slots__ classes without
+                # __weakref__) keeps one run per id() for the session; upgrade when such targets need a run per object
                 with contextlib.suppress(TypeError):
                     weakref.finalize(subject, _close, target, key)
             obs = runs[key]

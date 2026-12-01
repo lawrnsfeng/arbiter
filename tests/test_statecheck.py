@@ -274,13 +274,14 @@ def _run_plugin(tmp_path, files, observe=None):
     shutil.copy(pipeline.COVPLUGIN, plug / "arbiter_covplugin.py")
     for name, text in files.items():
         (proj / name).write_text(text)
-    out = tmp_path / "cov.json"
+    out, spec = tmp_path / "cov.json", tmp_path / "observe.json"
+    spec.write_text(json.dumps(observe(proj) if observe else []))
     env = {
         **os.environ,
         "PYTHONPATH": str(plug),
         "ARBITER_COV_FILES": json.dumps([str((proj / n).resolve()) for n in files if not n.startswith("test_")]),
         "ARBITER_COV_OUT": str(out),
-        "ARBITER_OBSERVE": json.dumps(observe(proj) if observe else []),
+        "ARBITER_OBSERVE": str(spec),
     }
     p = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "arbiter_covplugin", "-p", "no:cacheprovider"],
@@ -745,3 +746,67 @@ def test_conformance_repair(tmp_path, monkeypatch):
     assert [a for a, _ in calls] == ["ST", "SJ"] and "Conformance failure" in calls[0][1]
     assert (r["status"], r["conformance"]) == ("modelled", "conforms (1 traces)")
     assert r["calls"] == ["ST@s01", "SJ@s01", "ST@s01", "SJ@s01"]
+    merged = pipeline._conform(run, p, {**TARGET, "scope": "Order+Cart"}, first, tr=[], reqs="")
+    assert merged["conformance"] == "not observable"
+
+
+def test_clean_traces_drops_malformed_and_caps(monkeypatch):
+    monkeypatch.setattr(statecheck, "MAX_OBS_TRACES", 2)
+    ok = {"action": "pay", "state": {"paid": "true"}}
+    raw = {
+        "s01": [[ok, {"state": {"paid": 1}}, "x", {"action": 3, "state": {}}], [], [ok], [ok]],
+        "s02": "nope",
+        3: [[ok]],
+    }
+    assert statecheck.clean_traces(raw) == {"s01": [[ok]]}
+    assert statecheck.clean_traces([1]) == {}
+
+
+def test_covplugin_keeps_action_after_a_raising_helper(tmp_path):
+    src = ORDER_SRC + "\n\ndef helper():\n    try:\n        raise KeyError\n    except KeyError:\n        return 1\n"
+    test = "from order import Order, helper\n\n\ndef test_x():\n    for _ in range(20):\n        helper()\n"
+    test += "        o = Order()\n        o.pay()\n"
+    _, got = _run_plugin(tmp_path, {"order.py": src, "test_order.py": test}, _order_observe)
+    assert all([o.get("action") for o in run] == [None, "pay"] for run in got["traces"]["s01"])
+
+
+def test_variable_code_cannot_escape_the_worktree_by_symlink(tmp_path):
+    wt, outside = tmp_path / "wt", tmp_path / "secret.py"
+    wt.mkdir()
+    outside.write_text("x = 1\n")
+    (wt / "link.py").symlink_to(outside)
+    (wt / "real.py").write_text("x = 1\n")
+    x = extraction()
+    x["machine"]["variables"][0]["code"] = "real.py:1"
+    statecheck.validate_extraction(copy.deepcopy(x), TARGET, wt=wt)
+    x["machine"]["variables"][0]["code"] = "link.py:1"
+    with pytest.raises(F.Invalid, match="code must cite"):
+        statecheck.validate_extraction(x, TARGET, wt=wt)
+
+
+def test_too_many_boundaries_allow_only_stateless():
+    t = {**TARGET, "concurrent": True, "awaits": [f"{P}:{n}" for n in range(1, 32)]}
+    with pytest.raises(F.Invalid, match="only stateless: true can pass"):
+        statecheck.validate_extraction(extraction(), t, wt=NOWT)
+    stateless = {"target": "s01", "stateless": True, "stateless_reason": "r", "machine": None, "branch_map": UNMAPPED}
+    assert statecheck.validate_extraction(stateless, t, wt=NOWT)["stateless"]
+
+
+@pytest.mark.skipif(shutil.which("bwrap") is None, reason="bwrap not installed")
+def test_sandbox_mounts_tool_dirs_read_only(tmp_path, monkeypatch):
+    from arbiter import sandbox
+
+    cache = tmp_path / "cache"
+    for sub in ("bin", "z3", "cov"):
+        (cache / sub).mkdir(parents=True)
+    monkeypatch.setattr(sandbox, "CACHE", cache)
+    run = tmp_path / "run"
+    run.mkdir()
+    argv = sandbox.bwrap_argv(run, run, net=False)
+
+    def writes(path):
+        return subprocess.run([*argv, "/bin/sh", "-c", f"touch {path}"], capture_output=True).returncode == 0
+
+    assert not writes(cache / "bin" / "everystate")
+    assert not writes(cache / "z3" / "z3")
+    assert writes(cache / "cov" / "out.json")

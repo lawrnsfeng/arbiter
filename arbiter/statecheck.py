@@ -39,7 +39,7 @@ K_MAX = 8
 BOUNDED_DEPTH = 20
 SIM_RUNS, SIM_DEPTH = 10_000, 100
 MAX_OBS_TRACES, MAX_OBS_STEPS = 200, 500  # the tracer's caps, passed to it with the observe spec
-MAX_OBS_KEYS, MAX_OBS_KEY = 64, 100  # observe.map size: the spec travels in one argv entry (128 KiB on Linux)
+MAX_OBS_KEYS, MAX_OBS_KEY = 64, 100  # observe.map size: keeps the tracer's spec and prompts small
 MAX_ACTIONS = 30
 DEFECT_KINDS = (
     "missing_variable",
@@ -602,6 +602,11 @@ def validate_extraction(
         _need(_str(v.get("stateless_reason")), "stateless: true needs stateless_reason")
         _need(v.get("machine") is None, "stateless: true takes no machine")
     else:
+        _need(
+            not (target["concurrent"] and len(target["awaits"]) > MAX_ACTIONS),
+            f"{len(target['awaits'])} suspension or lock boundaries need more than {MAX_ACTIONS} actions: "
+            "only stateless: true can pass",
+        )
         m: dict[str, Any] = v["machine"] if isinstance(v.get("machine"), dict) else {}
         _machine(v.get("machine"), target, wt)
         v.setdefault("stateless_reason", "")

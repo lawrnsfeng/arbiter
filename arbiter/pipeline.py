@@ -460,18 +460,22 @@ def _model_target(
         "Run facts": _facts(p),
         "Target": _target_text(t),
         "Code": _code_text(wt, t),
-        "Concurrency": "concurrent: await, lock and thread boundaries below split actions" if t["concurrent"] else "",
+        "Concurrency": (
+            "concurrent: await, lock and thread boundaries below split actions"
+            + (
+                f"; there are more than {statecheck.MAX_ACTIONS}, so only `stateless: true` with a reason can pass"
+                if len(t["awaits"]) > statecheck.MAX_ACTIONS
+                else ""
+            )
+        )
+        if t["concurrent"]
+        else "",
         "Boundaries": "\n".join(t["awaits"]) if t["concurrent"] else "",
         "Distinctions the code makes": "\n".join(
             f"{x['path']}:{x['line']} {x['expr']} == {x['key']}" for x in t["distinctions"]
         ),
     }
     out: dict[str, Any] = {"status": "", "ext": None, "enum": None, "raw": [], "calls": [], "failures": []}
-    if t["concurrent"] and len(t["awaits"]) > statecheck.MAX_ACTIONS:
-        # each boundary needs its own action, so no valid machine exists: do not spend agent calls on it
-        out["status"] = f"{len(t['awaits'])} suspension or lock boundaries, over {statecheck.MAX_ACTIONS} actions"
-        out["seconds"] = time.monotonic() - start
-        return out
 
     def call(agent: str, inputs: dict[str, str], validate: Callable[[object], Any]) -> Any:
         prompt, _ = agents.build_prompt(agent, [], inputs)
@@ -571,6 +575,8 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]], observe: list
         return TestRun("not run: sandbox unavailable", "", {}, None, {})
     d = run / "state"
     shutil.copy(COVPLUGIN, d / "arbiter_covplugin.py")
+    # a file, not an argument: all targets' observe maps together can pass Linux's 128 KiB limit for one argument
+    (spec := d / "observe.json").write_text(json.dumps(observe))
     out = tools.CACHE / "cov" / f"{run.path.name}.json"  # RUN is read-only in the sandbox; CACHE is writable
     out.parent.mkdir(parents=True, exist_ok=True)
     wt = (run / "wt").resolve()
@@ -582,7 +588,7 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]], observe: list
             f"PYTHONPATH={d.resolve()}",
             f"ARBITER_COV_FILES={json.dumps(sorted(files))}",
             f"ARBITER_COV_OUT={out}",
-            f"ARBITER_OBSERVE={json.dumps(observe)}",
+            f"ARBITER_OBSERVE={spec.resolve()}",
             *[c for c in s["cmd"] if c != "-x"],
             "-p",
             "arbiter_covplugin",
@@ -596,7 +602,12 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]], observe: list
     got = json.loads(out.read_text())  # written inside the sandbox: untrusted shape
     out.unlink()
     got = got if isinstance(got, dict) else {}
-    hit = {files[k]: set(v) for k, v in got.get("lines", {}).items() if k in files}
+    lines_hit = got.get("lines")
+    hit = {
+        files[k]: {n for n in v if isinstance(n, int)}
+        for k, v in (lines_hit.items() if isinstance(lines_hit, dict) else [])
+        if k in files and isinstance(v, list)
+    }
     return TestRun("ran", rec["exec_id"], hit, (s, rec), statecheck.clean_traces(got.get("traces")))
 
 
@@ -606,6 +617,8 @@ def _conform(
     """Check the model against the recorded test runs; on a mismatch, one ST repair that keeps every observe map,
     then the check, judge and conformance again. Returns the target's (possibly repaired) result."""
     start = time.monotonic()
+    if "+" in t["scope"]:  # merged targets are not traced (statecheck.observe_spec)
+        return {**r, "conformance": "not observable"}
     m = r["ext"]["machine"]
     td = run / "state" / t["id"]
     res = statecheck.conform(td, m, tr)
