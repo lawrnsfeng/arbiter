@@ -698,7 +698,14 @@ def _plan_run(tmp_path):
     return run, p
 
 
-def test_merge_keeps_the_state_violations_severity(tmp_path):
+@pytest.mark.parametrize(
+    ("axis", "severity", "want"),
+    [
+        ("logic", "should-fix", [("logic", "block", ["A1a", "ST"])]),
+        ("docs", "nit", [("docs", "nit", ["A1a"]), ("logic", "block", ["ST"])]),
+    ],
+)
+def test_merge_keeps_the_state_violations_severity(tmp_path, axis, severity, want):
     run, p = _plan_run(tmp_path)
     p |= {
         "units": [{"id": "u01", "ranges": {P: [(19, 20)]}}],
@@ -706,11 +713,23 @@ def test_merge_keeps_the_state_violations_severity(tmp_path):
     }
     m = order()
     [st] = statecheck.candidates(TARGET, m, statecheck.enumerate_(m), Effort.STANDARD, {P: [(19, 20)]})
-    agent = {**st, "severity": "should-fix", "agent": "A1a", "unit": "u01", "claim": "refund clears paid after ship"}
+    agent = {**st, "axis": axis, "severity": severity, "agent": "A1a", "unit": "u01", "claim": "agent's claim"}
+    if axis == "docs":
+        agent["rule"] = "R1"  # evolvability findings must name the rule
     run.save("raw.json", [agent])
     run.save("state_raw.json", [st])
-    [f] = pipeline.merge(run, p)
-    assert (f["severity"], f["agents"]) == ("block", ["A1a", "ST"])
+    assert [(f["axis"], f["severity"], f["agents"]) for f in pipeline.merge(run, p)] == want
+
+
+def test_st_lists_own_functions_and_the_ones_the_change_names(tmp_path, monkeypatch):
+    run, p = _plan_run(tmp_path)
+    (run.path / "wt" / P).write_text(
+        "".join(f"line{i}\n" for i in range(1, 19)) + "    def refund(self):\n        w.run()\n"
+    )
+    t = {**TARGET, "methods": ["Order.pay", "Order.refund", "Worker.run", "Worker.stop", "helper"]}
+    calls = _script(monkeypatch, {"ST": [{"target": "nope"}]})
+    pipeline._model_target(run, p, t, "")
+    assert calls[0][1]["Functions an action may name in call"] == "Order.pay, Order.refund, Worker.run"
 
 
 def _script(monkeypatch, replies):

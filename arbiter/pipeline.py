@@ -23,6 +23,7 @@ from . import lang as langmod
 from .gates import gate_finding, gates
 from .harness import Tools
 from .model import (
+    EVOLVABILITY,
     Axis,
     Decompose,
     Effort,
@@ -770,14 +771,21 @@ def merge(run: RunDir, p: Plan) -> list[Finding]:
     sast_raw = _sast_candidates(run, p, merged) if os.environ.get("ARBITER_SAST_CANDIDATES") == "1" else []
     sast, sast_rejected = F.merge(sast_raw, {"run": pr_ranges(p)}, set())
     merged += sast
-    # like the SAST hits: a violation an agent already reported at the same place is one issue, not two; the issue
-    # keeps the more severe of the two, since a model-checked contract break outranks a finder's guess at severity
+    # like the SAST hits: a violation an agent already reported at the same place is one issue, not two. Only a
+    # behavioural finding can be that issue (a docs nit next to it is another one); the nearest, then most severe, takes
+    # the violation, and keeps the more severe of the two, since a model-checked contract break outranks a finder's
+    # guess at severity
     st_raw = []
     for c in run.load("state_raw.json", []):
-        same = next((f for f in merged if f["file"] == c["file"] and abs(f["line"] - c["line"]) <= F.NEAR), None)
-        if same is None:
+        near = [
+            f
+            for f in merged
+            if f["file"] == c["file"] and abs(f["line"] - c["line"]) <= F.NEAR and f["axis"] not in EVOLVABILITY
+        ]
+        if not near:
             st_raw.append(c)
             continue
+        same = min(near, key=lambda f: (abs(f["line"] - c["line"]), Severity(f["severity"]).rank))
         same["agents"] = sorted({*same["agents"], c["agent"]})
         if Severity(c["severity"]).rank < Severity(same["severity"]).rank:
             same["severity"] = c["severity"]
