@@ -21,6 +21,17 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Added
 
+- State gate at scale (ledger T-42..T-46, E-19). Each changed class's state machine is split into independent
+  components, and each is enumerated and cross-checked with `everystate` (now built with its SQLite store). A component
+  over 200,000 states goes to everystate plus a z3 bounded check to its depth, else z3 k-induction, else one model
+  repair, else a depth-limited search that never completes the step. Liveness properties from stated contracts are
+  checked by arbiter and everystate. Collaborating changed classes share one model, concurrent targets must split
+  actions at every `await` and lock, and variables carry `observe` maps that the test tracer records and
+  `everystate conform` checks against the model. `state.json` rows and the report's State machines table show each
+  component's method and the conformance result; eval summaries add `state_totals`. z3 5.3.3 is installed from its
+  release zip, pinned by SHA-256, and the sandbox now mounts the host-run tool directories read-only.
+  **Approach:** splitting by shared variables is exact (the reachable set is the product), so the cap applies per
+  component. The first 5 martian sentry PRs had no component above 80 states.
 - RefactorBench adoption into the refactorer (R40 C6, R36 C3/C4, R77 C7, new R90 import-from-defining-module, a
   progress ledger, target check, leftover sweep and retry cap in `python-refactor`, a `--request` mode, and
   multi-module `bad/` / `good/` examples in `replay.py`). **Approach:** RefactorBench's tasks say what to change, so
