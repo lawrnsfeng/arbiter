@@ -112,7 +112,7 @@ def exec_tool(run: RunDir, s: ToolSpec, base: bool = False) -> ExecRecord | dict
     return sandbox.exec_(run.path, s["cmd"], base=base, timeout=timeout, sub=root)
 
 
-def _gate_finding(
+def gate_finding(
     n: int,
     s: ToolSpec,
     r: ExecRecord | dict[str, Any],
@@ -162,7 +162,7 @@ def gates(run: RunDir, p: Plan) -> Gates:
     wt = str((run / "wt").resolve())
 
     def add(*args: Any, **kw: Any) -> None:
-        out["findings"].append(_gate_finding(len(out["findings"]) + 1, *args, **kw))
+        out["findings"].append(gate_finding(len(out["findings"]) + 1, *args, **kw))
 
     for s in p["tools"]:
         name, kind = s["name"], ToolKind(s["kind"])

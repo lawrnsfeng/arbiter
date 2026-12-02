@@ -54,3 +54,37 @@ class ParcelApi:
     def create_parcel(self, *, sender=None, recipient=None, weight_g=0, width=0, height=0, depth=0):  # expect-llm: R77
         dims = f"{width}x{height}x{depth}"
         self._transport.send("create", {"from": sender, "to": recipient, "grams": weight_g, "dims": dims})
+
+
+# data clump: (station, start, end, unit) travels through three signatures
+def fetch_readings(station: str, start: str, end: str, unit: str) -> list[float]:  # expect: R77
+    return _query(station, start, end, unit)
+
+
+def summarise(station: str, start: str, end: str, unit: str) -> str:  # expect: R77
+    values = _query(station, start=start, end=end, unit=unit)
+    return f"{station}: {min(values)}..{max(values)} {unit}"
+
+
+def _query(station: str, start: str, end: str, unit: str) -> list[float]:
+    return []
+
+
+class ArchiveReader:
+    def extract(self, path: str, level: int, chunk_size: int) -> bytes:  # expect: R77
+        return self._inflate(path, level, chunk_size)
+
+    def verify(self, path: str, level: int, chunk_size: int) -> bool:
+        return bool(path) and level > 0 and chunk_size > 0
+
+    def _inflate(self, path: str, level: int, chunk_size: int) -> bytes:
+        return b""
+
+
+# the same clump in only two signatures still counts (C7); the detector waits for a third carrier
+def export_window(gauge: str, since: str, until: str, scale: str) -> bytes:  # expect-llm: R77
+    return _render(gauge, since, until, scale)
+
+
+def _render(gauge: str, since: str, until: str, scale: str) -> bytes:
+    return b""

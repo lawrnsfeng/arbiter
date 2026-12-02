@@ -38,7 +38,9 @@ Body sections, in order: `## Rule` (one bullet per clause, ending with its claus
 `semantic`), `## LLM scan` (present iff the tier contains `semantic`: what the model must look for beyond the
 detector, and what not to flag).
 
-`bad.py` and `good.py` must parse with `ast.parse`; they are never executed, so undefined names are fine. In
+`bad.py` and `good.py` must parse with `ast.parse`; they are never executed, so undefined names are fine. A rule that
+needs several modules (a cross-module rule) uses `bad/` and `good/` packages instead: every `*.py` under them is passed
+to `check` together, and markers may sit in any of those files. In
 `bad.py` a line the detector must report ends with `# expect: R46`; a line only the model can catch ends with
 `# expect-llm: R46`.
 

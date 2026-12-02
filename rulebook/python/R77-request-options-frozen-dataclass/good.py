@@ -44,3 +44,36 @@ class ParcelApi:
         self._transport.set_region(region)
         self._transport.set_logging(verbose, tag)
         self._transport.set_cache(cache)
+
+
+@dataclass(frozen=True)
+class ReadingWindow:
+    station: str
+    start: str
+    end: str
+    unit: str
+
+
+def fetch_readings(window: ReadingWindow) -> list[float]:
+    return query_readings(window)
+
+
+def summarise(window: ReadingWindow) -> list[float]:
+    return query_readings(window)
+
+
+def query_readings(window: ReadingWindow) -> list[float]:
+    return []
+
+
+def open_log(path: str, mode: str, encoding: str) -> object:
+    # forwarding to a function outside the module is not a clump of this module's signatures
+    return open(path, mode, encoding=encoding)
+
+
+def label(station: str, unit: str, precision: int) -> str:
+    return pad(station, unit)
+
+
+def pad(station: str, unit: str) -> str:
+    return station.ljust(8) + unit

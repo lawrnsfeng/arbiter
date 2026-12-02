@@ -36,7 +36,7 @@ Later research:
 - [research/research-report-ux.md](research/research-report-ux.md) (2026-11-26): the human-facing report design (layers, five markup components, UML-style diagrams, the eight reporting situations S1–S8, `report.json` schema, render stack, plan), synthesised from `research-report-{cognition,prior-art,render-stack,components,situations}.md` plus the [mock-ups](research/mockups/); how it was produced, with the prompts, is in [research-report-log.md](research/research-report-log.md)
 - [research/refactorer-context.md](research/refactorer-context.md) (2026-11-26, draft): context for a refactorer specialist: how design and clean code are reviewed today, where a user rulebook plugs in, measured maintainability recall, open concerns; draft Fable prompt in [research/prompts/](research/prompts/)
 - [research/rulebook-feasibility/README.md](research/rulebook-feasibility/README.md) (2026-11-26): can the owner's × / ✓ rulebook become scanners that miss nothing? Sample OOP rules run on 3,819 sentry files
-- [rulebook/](rulebook/README.md): the owner's Python rulebook, R1–R89 (OOP, design patterns, maintainability), one folder per rule with clauses, × / ✓ examples, a stdlib-`ast` detector and/or model-scan instructions; `replay.py` curates it, `scan.py` runs every rule over code (`--diff REF` for changed code only)
+- [rulebook/](rulebook/README.md): the owner's Python rulebook, R1–R90 (OOP, design patterns, maintainability), one folder per rule with clauses, × / ✓ examples, a stdlib-`ast` detector and/or model-scan instructions; `replay.py` curates it, `scan.py` runs every rule over code (`--diff REF` for changed code only)
 
 Skills and agent prompts:
 - [skills/arbiter-review/SKILL.md](skills/arbiter-review/SKILL.md): the core launcher
@@ -79,7 +79,7 @@ Claude Code can load the same skills and agents as a plugin instead of `make ins
 ```bash
 arbiter run [--repo .] [--base REF] [--effort quick|standard|deep] \
   [--lang python,go,rust,typescript] [--harness omp|claude] [--model M] [--verify-model M] [--out RUN] [--jobs N] [--max-agents N] \
-  [--decompose ocr|hier|hier-split] [--decide] [--finder-passes 1|2]
+  [--decompose ocr|hier|hier-split] [--decide] [--finder-passes 1|2] [--state enforce|report|off]
 ```
 
 The report is `RUN/report.md` (human) and `RUN/report.json` (machine). `report.md` opens with the verdict, the
@@ -105,6 +105,18 @@ with its own file order, and the candidates are merged by location before the ve
 §3.11](docs/benchmarks.md)). `--finder-passes 1` (or `ARBITER_FINDER_PASSES=1`) runs one pass. Over the agent
 budget, the second pass is the last thing dropped, after deep mode's k.
 
+The state step (`--state`, or `ARBITER_STATE`; default `enforce`) runs at every effort on changed Python code. For
+each changed class or module, agent ST writes the implicit state machine down as JSON (variables with small string
+domains, guarded actions, invariants quoted from a stated contract) and maps every changed branch to an action or
+marks it stateless. arbiter enumerates every reachable state, renders the TLA+ (`RUN/state/<id>/`) and requires the
+Rust checker everystate (installed into `~/.cache/arbiter/bin`) to agree; agent SJ then judges the model against the
+code, with one repair round. An invariant break becomes a `logic` candidate that the verifiers and the proof agent
+must replay before it can block. The project's pytest runs once more in the sandbox with a line tracer, and each
+changed branch or modelled transition no test executes is a should-fix finding (`arbiter-state-coverage`). Under
+`enforce`, a target that could not be modelled, checked and judged, or tests that could not run, withhold a passing
+verdict (exit 5); `report` records the gap and keeps the verdict; `off` skips the step. The `State machines` section
+of `report.md` and `RUN/state.json` list each target; the `state-check` skill and `state-judge` agent explain them.
+
 Three recall techniques measured in wave 2a are off by default ([benchmarks §3.9](docs/benchmarks.md)):
 `ARBITER_BASE_READS=1` gives finders and the verifier the base checkout path, `ARBITER_COCHANGE=1` lists files
 that often changed together with each unit's files, and `ARBITER_SAST_CANDIDATES=1` turns analyzer hits on added
@@ -126,13 +138,15 @@ arbiter eval martian fetch|run --repo sentry|grafana|cal_dot_com [--limit N] [--
 arbiter eval swr fetch|sample|run [--limit N] [--skip-scored FILE]
 arbiter eval aacr fetch|run [--lang python,ts,go,rust] [--pr TEXT]... [--limit N]
 arbiter eval aacr rescore --runs TS TS... --label NAME --label NAME...
+arbiter eval refactor rules|rb-fetch|rb-baseline|rb-run|mine|sample|labels [--filter TEXT] [--limit N] [--runs N] [--repo sentry] [--n N]
 ```
 
-Every `run` takes `--effort`, `--harness`, `--model`, `--verify-model`, `--decompose`, `--review-from DIR` and `--decide`:
+Every `run` takes `--effort`, `--harness`, `--model`, `--verify-model`, `--decompose`, `--review-from DIR`, `--decide` and `--state` (default `report` in evals, so every review reaches a verdict):
 - `--pr TEXT` (repeatable, `martian` and `aacr`) keeps only PRs whose URL ends with the text, such as `sentry-greptile/pull/3`.
 - `--review-from DIR` reviews with the arbiter checkout at `DIR` (its `.venv`), so an old and a new version run the same items on the same day.
 - `aacr` reviews AACR-Bench v2 PRs from the dataset's pinned repository snapshots and scores them with its file-level semantic coverage.
 - `aacr rescore` judges the main findings of several finished runs (folders under `eval/results/aacr/`) in one pass with one judge, and adds the union of the first two runs, raw and merged by location.
+- `refactor` measures the python-refactor skill: `rules` refactors each `ast`-tier rule's `bad` example until its detector is silent; `rb-fetch`, `rb-baseline` and `rb-run` run RefactorBench pinned at `210b2d15` (pristine-passing tasks go to `eval/refactor/excluded.json`; a multi-run over all tasks needs `--yes`); `mine` measures how many real refactoring commits the detectors cover (no model); `sample` appends detector hits to `eval/refactor/labels.jsonl` for the owner to label `accept`, `reject` or `wrong-rule`, and `labels` reports precision per rule.
 - `--judge auto` (the default for `martian` and `aacr`) asks Cloudflare's Clef decision model first whether a finding and a reference describe the same concern, and uses its answer only when its confidence is at least `ARBITER_CLEF_MIN_CONF` (default 0.8, [benchmarks §3.10](docs/benchmarks.md)). Clef runs only inside the account's free Workers AI allowance: arbiter keeps a per-UTC-day neuron ledger in `~/.cache/arbiter/clef-usage.json`, stops at 9,000 of the 10,000 free neurons, and stops for the day on Workers AI's daily-allocation error. Every other case (no credentials, allowance spent, API error or rate limit, low confidence) falls back to the LLM judge. Credentials come from `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AUTH_TOKEN`, or `~/.config/arbiter/cloudflare.env` (mode 600). `--judge sonnet` skips Clef.
 
 The decision ledger is `docs/decisions.jsonl`; `docs/decisions.md` is rendered from it. `arbiter ledger list
@@ -145,7 +159,7 @@ The decision ledger is `docs/decisions.jsonl`; `docs/decisions.md` is rendered f
 | 2 | usage/config error |
 | 3 | empty diff |
 | 4 | diff too large (cap 500 files / 8000 lines) |
-| 5 | internal failure |
+| 5 | internal failure, or a passing verdict withheld (too many failed agent calls, or an incomplete `--state enforce` step) |
 
 | | quick | standard (default) | deep |
 |---|---|---|---|
@@ -175,6 +189,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | A-11 | Proofs run one at a time | adopted |
 | A-12 | bubblewrap sandbox: network off, `$HOME` hidden, env cleared | adopted: open concern |
 | A-16 | omp advisor forced off on every arbiter call; one strictly capped Opus decision call per review (`--decide`) | adopted: opt-in, wave 2a |
+| A-20 | An incomplete state step withholds a passing verdict (exit 5); a violation blocks only after the proof agent replays it | adopted |
 | M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24 |
 | M-03 | Resolve models from omp roles (`arbiter-finder` or `smol`; `arbiter-verify`) | adopted |
 | M-04 | Cost ceiling `ARBITER_BLOCKED_MODELS` (default `opus,fable`) applied to the resolved model | adopted |
@@ -191,6 +206,15 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-13 | Repair a finding with empty `evidence_lines` from its `file:line` instead of rejecting it | adopted: wave 1, 2026-11-24 |
 | T-18 | Anchor a finding by its quoted code snippet (OCR `existing_code`: match the diff hunks, then the whole file, then one LLM relocation) instead of rejecting findings with a bad line or empty evidence | adopted: wave 1, 2026-11-24, merged with T-13; hunk match only |
 | T-19 | Let finders read the base side (OCR #1915: `side: old` on read and search tools); today they see the base only as `-` lines in the diff | switch: `ARBITER_BASE_READS=1`, wave 2a |
+| T-38 | State step in review: find implicit state machines in the changed code, write states, events, transitions and invariants down, enumerate the reachable states, and replay each violating event sequence as a proof | adopted: every effort, Python; `--state enforce\|report\|off` |
+| T-39 | The model fills a JSON machine contract; arbiter renders the TLA+ and enumerates the states; the Rust checker everystate must agree, else the step is incomplete | adopted |
+| T-40 | A judge agent (SJ) checks each model against the code before its results count; one repair round; rubric from SysMoBench's four metrics and the "see it fail" rule | adopted |
+| T-41 | Fully covered = every changed branch mapped to an action or marked stateless, and every changed branch and action executed by a test (stdlib tracer plugin) | adopted |
+| T-42 | Split each machine into independent components and check each alone (exact: the reachable set is the product) | adopted |
+| T-43 | Above the Python cap: everystate (workers, SQLite store) plus z3 BMC to its depth, else z3 k-induction, else one ST repair, else depth-limited (incomplete) | adopted |
+| T-44 | Liveness from stated contracts, checked by arbiter (fair-SCC search) and everystate | adopted |
+| T-45 | Collaborating changed classes share one model; concurrent targets split actions at await and lock boundaries | adopted: 2026-12-02: calls by builtin container method names and HTTP verbs no longer merge classes, after the first martian sentry run merged an endpoint's get() with an unrelated span buffer through dict.get |
+| T-46 | Variables carry observe maps checked against the code's own comparisons; test runs are recorded and checked with `everystate conform` | adopted |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |

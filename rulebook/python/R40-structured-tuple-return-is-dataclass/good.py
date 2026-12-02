@@ -59,3 +59,35 @@ def lanes(parcel) -> tuple[Lane, Lane]: ...
 
 
 def ids(parcel) -> tuple[ParcelId, LockerId]: ...
+
+
+# split (C6): one accessor per part, on a str subclass of the raw line (R9)
+class ReadingLine(str):
+    """A raw `station=reading` line.
+
+    >>> line = ReadingLine("north = 12.5")
+    >>> line.station, line.value
+    ('north', 12.5)
+    """
+
+    @property
+    def station(self) -> str:
+        return self.partition("=")[0].strip()
+
+    @property
+    def value(self) -> float:
+        return float(self.partition("=")[2])
+
+
+# look-alike: a caller uses both parts of the tuple
+def bounds(readings: list[float]) -> tuple[float, float]:
+    return min(readings), max(readings)
+
+
+def spread(readings: list[float]) -> float:
+    low, high = bounds(readings)
+    return high - low
+
+
+# look-alike: no caller in the scanned code
+def corners(parcel) -> tuple[int, int]: ...

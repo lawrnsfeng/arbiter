@@ -3,7 +3,6 @@
 import argparse
 import json
 import shutil
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, NotRequired, TypedDict
@@ -11,7 +10,20 @@ from typing import Any, NotRequired, TypedDict
 from .. import HOME
 from ..findings import NEAR
 from ..model import EVOLVABILITY
-from .common import RESULTS, apply_models, models, ratio, review, share, stamp, write_summary
+from .common import (
+    RESULTS,
+    apply_models,
+    copy_repo,
+    git_quiet,
+    models,
+    ratio,
+    review,
+    share,
+    stamp,
+    state_stats,
+    state_totals,
+    write_summary,
+)
 
 CORPUS = HOME / "eval" / "seeded"
 REPOS = RESULTS / "repos"
@@ -23,26 +35,6 @@ class Expected(TypedDict):
     axes: list[str]
     must: NotRequired[bool]
     note: NotRequired[str]
-
-
-def _git(repo: Path, *args: str) -> None:
-    # fixture repos are throwaway eval inputs; they are not signed
-    subprocess.run(
-        [
-            "git",
-            "-C",
-            str(repo),
-            "-c",
-            "commit.gpgsign=false",
-            "-c",
-            "user.name=arbiter-eval",
-            "-c",
-            "user.email=arbiter-eval@localhost",
-            *args,
-        ],
-        check=True,
-        capture_output=True,
-    )
 
 
 def case_name(case: Path) -> str:
@@ -64,13 +56,10 @@ def build(cs: list[Path]) -> None:
         dst = REPOS / case_name(c)
         if dst.exists():
             shutil.rmtree(dst)
-        shutil.copytree(c / "base", dst)
-        subprocess.run(["git", "init", "-q", "-b", "master", str(dst)], check=True)
-        _git(dst, "add", "-A")
-        _git(dst, "commit", "-q", "-m", "chore: initial project")
-        _git(dst, "apply", str((c / "change.patch").resolve()))
-        _git(dst, "add", "-A")
-        _git(dst, "commit", "-q", "-m", "feat: extend the project")
+        copy_repo(c / "base", dst)
+        git_quiet(dst, "apply", str((c / "change.patch").resolve()))
+        git_quiet(dst, "add", "-A")
+        git_quiet(dst, "commit", "-q", "-m", "feat: extend the project")
         print(f"built {dst}")
 
 
@@ -119,7 +108,7 @@ def run(cs: list[Path], a: argparse.Namespace) -> dict[str, Any]:
         if not repo.exists():
             return {"case": repo.name, "error": "not built; run `arbiter eval seeded build`"}
         r = review(repo, "HEAD~1", a.effort, out_dir / repo.name)
-        row = score(c, r.report) | {"exit_code": r.exit_code, "wall_s": r.wall_s}
+        row = score(c, r.report) | {"exit_code": r.exit_code, "wall_s": r.wall_s, "state": state_stats(r.report)}
         print(
             f"{row['case']}: exit {r.exit_code} main {row.get('main')} matched {row.get('matched')} "
             f"must {row.get('must_hit')}/{row.get('must')}",
@@ -140,6 +129,7 @@ def run(cs: list[Path], a: argparse.Namespace) -> dict[str, Any]:
         "clean_case_findings": sum(r["main"] for r in clean),
         "suspected": sum(r["suspected"] for r in scored),
         "errors": [r for r in rows if "error" in r],
+        "state_totals": state_totals([r.get("state", {}) for r in rows]),
         "rows": rows,
         "runs": str(out_dir),
     }

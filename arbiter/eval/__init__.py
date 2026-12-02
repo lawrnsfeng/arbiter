@@ -1,15 +1,17 @@
-"""Accuracy eval: seeded corpus, the Martian golden set, SWR-Bench and AACR-Bench."""
+"""Accuracy eval: seeded corpus, the Martian golden set, SWR-Bench, AACR-Bench and the refactor benchmark."""
 
 import argparse
 
 from ..model import Decompose
-from . import aacr, martian, seeded, swr
+from . import aacr, martian, refactor, seeded, swr
 
 REVIEW_FROM = "review with the arbiter checkout at DIR (its .venv), for A/B runs"
 PR_HELP = "only PRs whose URL ends with this text (owner/repo/pull/N or repo/pull/N); repeatable"
 DECIDE = "one capped Opus decision call per review (exports ARBITER_DECIDE)"
 JUDGE = "auto (default): Clef first while the free Workers AI allowance lasts, else the LLM judge; sonnet: LLM only"
 PASSES = "per-unit finder passes merged by location (exports ARBITER_FINDER_PASSES)"
+STATE = "state-machine gate mode for the reviews (exports ARBITER_STATE; default report)"
+STATE_MODES = ("enforce", "report", "off")
 
 
 def _non_negative(text: str) -> int:
@@ -33,6 +35,7 @@ def main(argv: list[str]) -> int:
     s.add_argument("--parallel", type=int, default=2, help="cases reviewed at once")
     s.add_argument("--review-from", metavar="DIR", help=REVIEW_FROM)
     s.add_argument("--decide", action="store_const", const="1", help=DECIDE)
+    s.add_argument("--state", choices=STATE_MODES, help=STATE)
     m = sub.add_parser("martian")
     m.add_argument("action", choices=("fetch", "run"))
     m.add_argument("--repo", choices=("sentry", "grafana", "cal_dot_com"))
@@ -48,6 +51,7 @@ def main(argv: list[str]) -> int:
     m.add_argument("--decide", action="store_const", const="1", help=DECIDE)
     m.add_argument("--finder-passes", choices=("1", "2"), help=PASSES)
     m.add_argument("--judge", choices=("auto", "sonnet"), help=JUDGE)
+    m.add_argument("--state", choices=STATE_MODES, help=STATE)
     w = sub.add_parser("swr", help="SWR-Bench: fetch the pinned upstream, draw the sample, run and judge")
     w.add_argument("action", choices=("fetch", "sample", "run"))
     w.add_argument("--issue", type=int, default=28, help="sample: PRs with a functional issue")
@@ -63,6 +67,7 @@ def main(argv: list[str]) -> int:
     w.add_argument("--decompose", choices=[d.value for d in Decompose], help="review units (exports ARBITER_DECOMPOSE)")
     w.add_argument("--review-from", metavar="DIR", help=REVIEW_FROM)
     w.add_argument("--decide", action="store_const", const="1", help=DECIDE)
+    w.add_argument("--state", choices=STATE_MODES, help=STATE)
     r = sub.add_parser("aacr", help="AACR-Bench v2: fetch the pinned dataset, run and judge (file-level coverage)")
     r.add_argument("action", choices=("fetch", "run", "rescore"))
     r.add_argument("--runs", nargs="+", metavar="TS", help="rescore: result folders under eval/results/aacr/")
@@ -79,5 +84,20 @@ def main(argv: list[str]) -> int:
     r.add_argument("--decide", action="store_const", const="1", help=DECIDE)
     r.add_argument("--finder-passes", choices=("1", "2"), help=PASSES)
     r.add_argument("--judge", choices=("auto", "sonnet"), help=JUDGE)
+    r.add_argument("--state", choices=STATE_MODES, help=STATE)
+    rf = sub.add_parser("refactor", help="python-refactor skill: rule round trip, RefactorBench, mined commits, labels")
+    rf.add_argument("action", choices=("rules", "rb-fetch", "rb-baseline", "rb-run", "mine", "sample", "labels"))
+    rf.add_argument("--harness")
+    rf.add_argument("--model")
+    rf.add_argument("--verify-model")
+    rf.add_argument("--parallel", type=int, default=3, help="tasks run at once")
+    rf.add_argument("--limit", type=int)
+    rf.add_argument("--filter", help="substring of the rule folder or task name")
+    rf.add_argument("--runs", type=int, default=1, help="rb-run: runs per task")
+    rf.add_argument("--seed", type=int, default=20261130)
+    rf.add_argument("--repo", default="sentry", help="mine/sample: repository key")
+    rf.add_argument("--n", type=int, default=30, help="mine: commits; sample: hits")
+    rf.add_argument("--yes", action="store_true", help="rb-run: confirm a full multi-run")
     a = ap.parse_args(argv)
-    return {"seeded": seeded, "martian": martian, "swr": swr, "aacr": aacr}[a.suite].main(a)
+    suites = {"seeded": seeded, "martian": martian, "swr": swr, "aacr": aacr, "refactor": refactor}
+    return suites[a.suite].main(a)

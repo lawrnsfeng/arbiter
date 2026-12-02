@@ -4,9 +4,11 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -28,6 +30,7 @@ RUN_FLAGS = (
     ("decide", "ARBITER_DECIDE"),
     ("finder_passes", "ARBITER_FINDER_PASSES"),
     ("judge", "ARBITER_JUDGE"),
+    ("state", "ARBITER_STATE"),
 )
 
 
@@ -45,6 +48,34 @@ def git(repo: Path, *args: str) -> int:
         return 124
 
 
+def git_quiet(repo: Path, *args: str) -> None:
+    # fixture repos are throwaway eval inputs; they are not signed
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=arbiter-eval",
+            "-c",
+            "user.email=arbiter-eval@localhost",
+            *args,
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def copy_repo(src: Path, dst: Path) -> None:
+    """A fresh one-commit git repository at dst holding a copy of src."""
+    shutil.copytree(src, dst, symlinks=True)
+    subprocess.run(["git", "init", "-q", "-b", "master", str(dst)], check=True)
+    git_quiet(dst, "add", "-A")
+    git_quiet(dst, "commit", "-q", "-m", "chore: initial project")
+
+
 def _review_home() -> Path:
     """The arbiter checkout that reviews: --review-from DIR (an A/B arm), else this one."""
     d = os.environ.get("ARBITER_REVIEW_FROM")
@@ -57,6 +88,8 @@ def apply_models(a: argparse.Namespace) -> harness.Settings:
     for flag, var in RUN_FLAGS:
         if value := getattr(a, flag, None):
             os.environ[var] = value
+    # benchmarks must always reach a verdict; the state step still runs and its findings are scored (E-17)
+    os.environ.setdefault("ARBITER_STATE", "report")
     if (home := _review_home()) != HOME and not (home / ".venv/bin/python").exists():
         raise SystemExit(f"arbiter: --review-from {home}: no .venv/bin/python (run uv sync there)")
     s = harness.settings()
@@ -76,6 +109,7 @@ def models(s: harness.Settings) -> dict[str, Any]:
         "decide": os.environ.get("ARBITER_DECIDE", ""),
         "finder_passes": os.environ.get("ARBITER_FINDER_PASSES", "2"),
         "judge": os.environ.get("ARBITER_JUDGE", "auto"),
+        "state": os.environ.get("ARBITER_STATE", "report"),
         **({"judge_clef": clef.stats()} if clef.STATS else {}),
     }
 
@@ -150,3 +184,31 @@ def write_summary(name: str, summary: dict[str, Any]) -> Path:
     path = RESULTS / f"{name}.json"
     path.write_text(json.dumps(summary, indent=2))
     return path
+
+
+def state_stats(report: dict[str, Any] | None) -> dict[str, Any]:
+    """The state step of one review (ledger E-19): statuses, component methods, the largest component, time."""
+    if not report or not (st := report.get("state")):
+        return {}
+    rows = st.get("targets", [])
+    sizes = [c["states"] for r in rows for c in r.get("components", []) if c.get("states") is not None]
+    return {
+        "targets": len(rows),
+        "status": dict(Counter(r["status"] for r in rows)),
+        "methods": dict(Counter(c["method"] for r in rows for c in r.get("components", []))),
+        "max_component_states": max(sizes, default=None),
+        "incomplete": len(st.get("incomplete", [])),
+        "seconds": round(sum(r.get("seconds", 0.0) for r in rows), 1),
+    }
+
+
+def state_totals(stats: list[dict[str, Any]]) -> dict[str, Any]:
+    """state_stats summed over the reviews of one eval run."""
+    sizes = [s["max_component_states"] for s in stats if s.get("max_component_states") is not None]
+    return {
+        **{k: sum(s.get(k, 0) for s in stats) for k in ("targets", "incomplete")},
+        "seconds": round(sum(s.get("seconds", 0.0) for s in stats), 1),
+        "status": dict(sum((Counter(s.get("status", {})) for s in stats), Counter())),
+        "methods": dict(sum((Counter(s.get("methods", {})) for s in stats), Counter())),
+        "max_component_states": max(sizes, default=None),
+    }

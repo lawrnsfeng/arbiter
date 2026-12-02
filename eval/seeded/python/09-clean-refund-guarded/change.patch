@@ -1,0 +1,36 @@
+diff --git a/shop/order.py b/shop/order.py
+index 9cbf599..3f9e01f 100644
+--- a/shop/order.py
++++ b/shop/order.py
+@@ -15,3 +15,8 @@ class Order:
+         if not self.paid:
+             raise ValueError("unpaid")
+         self.shipped = True
++
++    def refund(self) -> None:
++        if self.shipped:
++            raise ValueError("already shipped")
++        self.paid = False
+diff --git a/tests/test_order.py b/tests/test_order.py
+index 486253b..b8a61ff 100644
+--- a/tests/test_order.py
++++ b/tests/test_order.py
+@@ -13,3 +13,18 @@ def test_pay_then_ship():
+ def test_ship_unpaid_raises():
+     with pytest.raises(ValueError):
+         Order().ship()
++
++
++def test_refund_after_pay():
++    o = Order()
++    o.pay()
++    o.refund()
++    assert not o.paid
++
++
++def test_refund_after_ship_raises():
++    o = Order()
++    o.pay()
++    o.ship()
++    with pytest.raises(ValueError):
++        o.refund()

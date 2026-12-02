@@ -88,6 +88,23 @@ Source: `research/research-leader-approaches.md`, ledger §4b, §4c and §8.
 | 2 | T-19 base-side reads; T-27 reasoning-first output; T-26 `--effort auto`; R-00 base-branch rules; X-06 secrets scan; MA-08 non-Python facts; P4 hier A/B; AACR Python + TS (39 PRs), both arms | Martian 20 PRs and AACR Python+TS: recall +5 points with precision non-inferior; maintainability recall ≥ 0.30 |
 | 3 | Learned rules R-01..R-05 with T-21..T-25; T-30; T-28 with P0.1; M-08 cascade | Time-split eval (R-05): suppression lifts precision without Core recall loss |
 
+## Phase R: refactor benchmark
+
+The refactorer (`python-refactor`, rulebook R1–R90) has its own scoring, apart from the review benchmarks. It answers two
+questions: **find** (does it flag what should change) and **fix** (does the change land, behaviour intact).
+The review sets (AACR, Martian, SWR) cannot score it: their ground truth is defects and requirements.
+
+| # | Arm | Ground truth | Scores | Cost |
+|---|---|---|---|---|
+| R1 | **Rule round trip (regression gate).** Run the refactorer on each rule's `bad/` copy | The rule's own `good/` examples and detector | detector clears the hit; no new hit; example tests green; same-form as `good/` is not required | about 90 runs, cheap model; CI-able |
+| R2 | **RefactorBench, fix.** All 100 tasks, 3 runs, Sonnet | Its AST-aware tests | tasks solved and subtests passed, mean and spread; failures split into real misses vs exact-form grader expectations (the 10-task trial had 3 of 5) | about 300 runs |
+| R3 | **Mined commits, find.** Pure-refactoring commits in the cached Python repos, found with PyRef or ActRef then filtered to refactoring-only | The developer's own edit (lines changed) and the repo's tests at the parent commit | recall of the changed lines by detector plus model; precision by owner labels on a sample | build the set once (about 50 commits) |
+| R4 | **Owner-labelled hits, rulebook precision.** `scan.py` over sentry, ComfyUI, ragflow, browser-use and vllm; owner labels 30 hits per batch as accept / reject / wrong-rule | The owner's verdict: the only ground truth for the owner's conventions | per-rule precision, rules ranked for fixing; labels kept in `eval/refactor/labels.jsonl` | about 30 min of owner time per batch |
+| R5 | **Behaviour preservation.** On R2–R4 runs, compare test results and public signatures before and after | The repo's tests, plus an AST diff of public signatures | no test regression; no changed assertion; no changed public signature unless the ledger says `needs-owner` | free |
+
+Order: R1 first (cheap, protects the rulebook from regressions), R4 next (the only measure of what is unique to the
+owner), then R2 and R3. Rule for every step as in Phase P: record numbers in `benchmarks.md` with the commit hash.
+
 ## Phase L: the other languages
 
 1. Port the P1 core fixes; they are language-neutral.

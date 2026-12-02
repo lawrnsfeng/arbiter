@@ -1,0 +1,1564 @@
+"""The state gate's deterministic half (ledger T-39, T-42..T-46): targets, the Machine contract, enumeration, TLA+ and
+SMT rendering, the external checkers, conformance to the test run, and the candidates a violation becomes. No model
+calls; the pipeline drives the agents.
+
+The model never writes TLA+: it fills the Machine JSON contract. arbiter splits the machine into independent
+components and enumerates each itself, and the Rust checker everystate must agree on the rendered module. A
+component too large to enumerate goes to everystate plus a z3 bounded check to its depth, else z3 k-induction,
+else a depth-limited search that never counts as complete.
+"""
+
+import ast
+import itertools
+import json
+import math
+import re
+import subprocess
+from collections import deque
+from collections.abc import Callable
+from pathlib import Path, PurePosixPath
+from typing import Any, Literal, NotRequired, TypedDict
+
+from .findings import LOC, Invalid
+from .maintain import BRANCHES
+from .model import DiffFile, Effort
+from .tools import BIN, PY_TEST_FILE
+
+MAX_TARGETS = 20
+MAX_GROUP = 3  # collaborating classes merged into one target
+PY_MAX_STATES = 200_000  # per component, for arbiter's own breadth-first search
+IDENT = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
+VALUE = re.compile(r'^[^"\\\n]{1,60}$')
+CHECKER = BIN / "everystate"
+CHECKER_TIMEOUT_S = 120
+ES_TIMEOUT_S = 600
+CONFORM_TIMEOUT_S = 120
+Z3 = BIN / "z3"
+Z3_TIMEOUT_S = 60
+K_MAX = 8
+BOUNDED_DEPTH = 20
+SIM_RUNS, SIM_DEPTH = 10_000, 100
+MAX_OBS_TRACES, MAX_OBS_STEPS = 200, 500  # the tracer's caps, passed to it with the observe spec
+MAX_OBS_KEYS, MAX_OBS_KEY = 64, 100  # observe.map size: keeps the tracer's spec and prompts small
+MAX_ACTIONS = 30
+DEFECT_KINDS = (
+    "missing_variable",
+    "missing_action",
+    "wrong_guard",
+    "wrong_effect",
+    "wrong_invariant",
+    "wrong_stateless",
+    "over_abstraction",
+    "missing_interleaving",
+)
+# component methods that settle a component; "bounded" and "incomplete" do not
+COMPLETE = frozenset({"enumerated", "checker+bmc", "checker+replay", "induction", "induction-bmc"})
+CONCURRENCY = ("threading", "asyncio", "concurrent.futures", "multiprocessing")
+# method names too common to tie two classes together: builtin container methods and HTTP handler verbs
+# (martian sentry: a dict.get merged an endpoint's get() with an unrelated span buffer)
+COMMON_METHODS = frozenset(
+    {n for t in (dict, list, set, str, bytes, tuple, object) for n in dir(t)}
+    | {"get", "post", "put", "patch", "delete", "head", "options"}
+)
+# names the rendered module defines itself, and TLA+ keywords: a model name equal to one breaks the module
+RESERVED = frozenset({
+    "vars", "Init", "Next", "Spec", "TypeOK", "TRUE", "FALSE", "BOOLEAN", "IF", "THEN", "ELSE", "CASE", "OTHER",
+    "LET", "IN", "EXCEPT", "CHOOSE", "DOMAIN", "SUBSET", "UNION", "UNCHANGED", "ENABLED", "VARIABLE", "VARIABLES",
+    "CONSTANT", "CONSTANTS", "MODULE", "EXTENDS", "INSTANCE", "ASSUME", "THEOREM", "LOCAL",
+})  # fmt: skip
+
+type State = tuple[str, ...]
+type FnNode = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+class Branch(TypedDict):
+    id: str
+    path: str
+    line: int
+    body_line: int
+    kind: str
+
+
+class Fn(TypedDict):
+    qualname: str
+    path: str
+    lo: int
+    hi: int
+
+
+class Distinction(TypedDict):
+    expr: str
+    key: str
+    line: int
+    path: str
+
+
+class Target(TypedDict):
+    id: str
+    path: str
+    paths: list[str]
+    scope: str
+    functions: list[Fn]
+    branches: list[Branch]
+    methods: list[str]
+    concurrent: bool
+    awaits: list[str]  # path:line of every suspension or lock boundary in the target's functions
+    distinctions: list[Distinction]
+
+
+Cond = TypedDict("Cond", {"var": str, "in": list[str]})
+
+
+class Effect(TypedDict):
+    var: str
+    to: str
+
+
+class Observe(TypedDict):
+    expr: str
+    map: dict[str, str]
+
+
+class Variable(TypedDict):
+    name: str
+    domain: list[str]
+    init: list[str]
+    code: str
+    observe: NotRequired[Observe]
+
+
+class Action(TypedDict):
+    name: str
+    code: str
+    call: str
+    guard: list[Cond]
+    guard_enforced: bool
+    effect: list[Effect]
+    branches: list[str]
+
+
+class Invariant(TypedDict):
+    name: str
+    forbid: list[Cond]
+    source: str
+
+
+class Liveness(TypedDict):
+    name: str
+    when: list[Cond]
+    then: list[Cond]
+    fair: list[str]
+    source: str
+
+
+class Machine(TypedDict):
+    name: str
+    variables: list[Variable]
+    actions: list[Action]
+    invariants: list[Invariant]
+    liveness: NotRequired[list[Liveness]]
+
+
+class BranchMap(TypedDict):
+    branch: str
+    stateless: str
+
+
+class Extraction(TypedDict):
+    target: str
+    stateless: bool
+    stateless_reason: str
+    machine: NotRequired[Machine | None]
+    branch_map: list[BranchMap]
+
+
+class Step(TypedDict):
+    action: str | None
+    state: dict[str, str]
+
+
+class Violation(TypedDict):
+    kind: Literal["invariant", "unguarded", "liveness"]
+    name: str
+    trace: list[Step]
+    loop_from: NotRequired[int]  # liveness: after the last state the run returns to trace[loop_from], forever
+
+
+class DeadValue(TypedDict):
+    var: str
+    value: str
+
+
+class Component(TypedDict):
+    name: str
+    variables: list[str]
+    states: int | None
+    depth: int | None
+    method: str
+    reason: NotRequired[str]
+
+
+class Enumeration(TypedDict):
+    states: int | None
+    violations: list[Violation]
+    dead_values: list[DeadValue]
+    dead_actions: list[str]
+    vacuous: list[str]
+    components: list[Component]
+    unenumerated: list[str]  # components whose dead values, dead actions and vacuity are unknown
+    notes: NotRequired[list[str]]
+
+
+# ---------------------------------------------------------------- targets
+
+
+def _span(node: ast.AST) -> tuple[int, int]:
+    if isinstance(node, ast.match_case):
+        return node.pattern.lineno, node.body[-1].end_lineno or node.pattern.lineno
+    return node.lineno, node.end_lineno or node.lineno  # type: ignore[attr-defined]
+
+
+def _defs(body: list[ast.stmt], prefix: str) -> list[tuple[str, FnNode]]:
+    """Outermost functions of a module or class body, with qualnames; nested classes are walked, functions not."""
+    out: list[tuple[str, FnNode]] = []
+    for node in body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            out.append((f"{prefix}{node.name}", node))
+        elif isinstance(node, ast.ClassDef):
+            out += _defs(node.body, f"{prefix}{node.name}.")
+    return out
+
+
+def _imports_concurrency(tree: ast.Module) -> bool:
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            mods = [a.name for a in n.names]
+        elif isinstance(n, ast.ImportFrom):
+            mods = [n.module or ""]
+        else:
+            continue
+        if any(m == c or m.startswith(f"{c}.") for m in mods for c in CONCURRENCY):
+            return True
+    return False
+
+
+def _boundaries(fn: FnNode, path: str) -> list[str]:
+    """Lines where another call can interleave: await, async with/for, and with-statements on a lock."""
+    return [
+        f"{path}:{n.lineno}"
+        for n in ast.walk(fn)
+        if isinstance(n, ast.Await | ast.AsyncWith | ast.AsyncFor)
+        or (isinstance(n, ast.With) and any("lock" in ast.unparse(i.context_expr).lower() for i in n.items))
+    ]
+
+
+def _subject(n: ast.expr, globals_: set[str]) -> bool:
+    """self.a(.b)* or a module-level name(.b)*: state the comparison reads."""
+    root, depth = n, 0
+    while isinstance(root, ast.Attribute):
+        root, depth = root.value, depth + 1
+    return isinstance(root, ast.Name) and ((root.id == "self" and depth > 0) or root.id in globals_)
+
+
+def _value_key(n: ast.expr) -> str | None:
+    """A literal's repr, or an enum-like Name.attr chain ("Status.PAID")."""
+    if isinstance(n, ast.Constant):
+        return repr(n.value)
+    root = n
+    while isinstance(root, ast.Attribute):
+        root = root.value
+    return ast.unparse(n) if isinstance(n, ast.Attribute) and isinstance(root, ast.Name) else None
+
+
+def _distinctions(fns: list[FnNode], path: str, globals_: set[str]) -> list[Distinction]:
+    out: list[Distinction] = []
+
+    def add(subject: ast.expr, key: str | None, line: int) -> None:
+        if key is not None:
+            out.append(Distinction(expr=ast.unparse(subject), key=key, line=line, path=path))
+
+    for fn in fns:
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Compare) and len(n.ops) == 1:
+                op, left, right = n.ops[0], n.left, n.comparators[0]
+                if isinstance(op, ast.Eq | ast.NotEq | ast.Is | ast.IsNot):
+                    if _subject(left, globals_):
+                        add(left, _value_key(right), n.lineno)
+                    elif _subject(right, globals_):
+                        add(right, _value_key(left), n.lineno)
+                elif (
+                    isinstance(op, ast.In)
+                    and _subject(left, globals_)
+                    and isinstance(right, ast.Tuple | ast.List)
+                    and all(isinstance(e, ast.Constant) for e in right.elts)
+                ):
+                    for e in right.elts:
+                        add(left, _value_key(e), n.lineno)
+            elif isinstance(n, ast.Match) and _subject(n.subject, globals_):
+                for case in n.cases:
+                    p = case.pattern
+                    if isinstance(p, ast.MatchValue):
+                        add(n.subject, _value_key(p.value), p.lineno)
+                    elif isinstance(p, ast.MatchSingleton):
+                        add(n.subject, repr(p.value), p.lineno)
+    return out
+
+
+class _Group(TypedDict):
+    fns: list[Fn]
+    nodes: list[FnNode]
+    brs: list[tuple[str, int, int, ast.AST]]
+
+
+def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
+    """One target per (changed Python file, top-level class or module scope) holding a function the diff touched;
+    targets that call each other's methods are merged, up to MAX_GROUP scopes per target."""
+    found: dict[tuple[str, str], _Group] = {}
+    trees: dict[str, ast.Module] = {}
+    for f in files:
+        path = f["path"]
+        if f["excluded"] or not path.endswith(".py") or PY_TEST_FILE.search(path):
+            continue
+        added = {n for h in f["hunks"] for n, _ in h["added"]}
+        try:
+            tree = ast.parse((wt / path).read_text())
+        except (SyntaxError, OSError):
+            continue
+        trees[path] = tree
+        for node in tree.body:
+            scope = node.name if isinstance(node, ast.ClassDef) else "<module>"
+            body = node.body if isinstance(node, ast.ClassDef) else [node]
+            prefix = f"{node.name}." if isinstance(node, ast.ClassDef) else ""
+            for qualname, fn in _defs(body, prefix):
+                lo, hi = fn.lineno, fn.end_lineno or fn.lineno
+                if not any(lo <= n <= hi for n in added):
+                    continue
+                g = found.setdefault((path, scope), _Group(fns=[], nodes=[], brs=[]))
+                g["fns"].append(Fn(qualname=qualname, path=path, lo=lo, hi=hi))
+                g["nodes"].append(fn)
+                for b in ast.walk(fn):
+                    if isinstance(b, BRANCHES) and any(a <= n <= z for a, z in [_span(b)] for n in added):
+                        line = b.pattern.lineno if isinstance(b, ast.match_case) else b.lineno
+                        col = b.pattern.col_offset if isinstance(b, ast.match_case) else b.col_offset
+                        g["brs"].append((path, line, col, b))
+    keys = sorted(found)
+    every: dict[tuple[str, str], list[tuple[str, FnNode]]] = {}
+    for path, scope in keys:
+        tree = trees[path]
+        if scope == "<module>":
+            every[path, scope] = _defs([n for n in tree.body if not isinstance(n, ast.ClassDef)], "")
+        else:
+            cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == scope)
+            every[path, scope] = _defs(cls.body, f"{scope}.")
+    defined = {
+        k: {q.rpartition(".")[2] for q, _ in every[k] if not q.rpartition(".")[2].startswith("__")} for k in keys
+    }
+    called = {
+        k: {
+            c.func.attr
+            for fn in found[k]["nodes"]
+            for c in ast.walk(fn)
+            if isinstance(c, ast.Call)
+            and isinstance(c.func, ast.Attribute)
+            and not (isinstance(c.func.value, ast.Name) and c.func.value.id == "self")
+            and c.func.attr not in COMMON_METHODS
+        }
+        for k in keys
+    }
+    parent = {k: k for k in keys}
+
+    def root(k: tuple[str, str]) -> tuple[str, str]:
+        while parent[k] != k:
+            k = parent[k]
+        return k
+
+    for k in keys:
+        for name in sorted(called[k]):
+            owners = [o for o in keys if o != k and name in defined[o]]
+            if (
+                len(owners) == 1
+                and (ra := root(k)) != (rb := root(owners[0]))
+                and sum(root(x) in (ra, rb) for x in keys) <= MAX_GROUP
+            ):
+                parent[max(ra, rb)] = min(ra, rb)
+    groups: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    for k in keys:
+        groups.setdefault(root(k), []).append(k)
+    out: list[Target] = []
+    for n, members in enumerate(sorted(groups.values()), 1):
+        paths = sorted({p for p, _ in members})
+        brs = sorted((b for k in members for b in found[k]["brs"]), key=lambda x: (x[0], x[1], x[2]))
+        branches = []
+        for i, (path, line, _, b) in enumerate(brs, 1):
+            body_line = b.body.lineno if isinstance(b, ast.IfExp) else b.body[0].lineno  # type: ignore[attr-defined]
+            branches.append(Branch(id=f"b{i}", path=path, line=line, body_line=body_line, kind=type(b).__name__))
+        nodes = [(k[0], fn) for k in members for fn in found[k]["nodes"]]
+        distinctions: list[Distinction] = []
+        for path, scope in members:
+            tree = trees[path]
+            globals_ = {
+                t.id
+                for s in tree.body
+                if isinstance(s, ast.Assign | ast.AnnAssign | ast.AugAssign)
+                for t in (s.targets if isinstance(s, ast.Assign) else [s.target])
+                if isinstance(t, ast.Name)
+            }
+            distinctions += _distinctions([fn for _, fn in every[path, scope]], path, globals_)
+        out.append(
+            Target(
+                id=f"s{n:02d}",
+                path=paths[0],
+                paths=paths,
+                scope="+".join(s for _, s in members),
+                functions=[fn for k in members for fn in found[k]["fns"]],
+                branches=branches,
+                # every function of the target's files: a worker thread or collaborator in the same file performs
+                # actions too (martian sentry: queue workers in FixedQueuePool's module)
+                methods=list(dict.fromkeys(q for p in paths for q, _ in _defs(trees[p].body, ""))),
+                concurrent=any(isinstance(fn, ast.AsyncFunctionDef) for _, fn in nodes)
+                or any(_imports_concurrency(trees[p]) for p in paths),
+                awaits=sorted({x for path, fn in nodes for x in _boundaries(fn, path)}),
+                distinctions=distinctions,
+            )
+        )
+    return out
+
+
+# ---------------------------------------------------------------- validation
+
+
+def _need(cond: object, msg: str) -> None:
+    if not cond:
+        raise Invalid(msg)
+
+
+def _str(v: object) -> bool:
+    return isinstance(v, str) and bool(v.strip())
+
+
+def _code(v: object, target: Target, where: str, wt: Path | None = None) -> None:
+    """A path:line citation inside the target; with wt, a variable may also cite another .py file of the worktree."""
+    _need(isinstance(v, str) and LOC.match(v), f"{where}: code must be path:line")
+    path = str(v).rpartition(":")[0]
+    outside = (
+        wt is not None
+        and path.endswith(".py")
+        and not PurePosixPath(path).is_absolute()
+        and ".." not in PurePosixPath(path).parts
+        and (wt / path).resolve().is_relative_to(wt.resolve())
+        and (wt / path).is_file()
+    )
+    _need(path in target["paths"] or outside, f"{where}: code must cite {' or '.join(target['paths'])}")
+
+
+def _conds(v: object, doms: dict[str, list[str]], where: str) -> None:
+    _need(isinstance(v, list), f"{where} must be a list")
+    for c in v:  # type: ignore[attr-defined]
+        _need(isinstance(c, dict) and c.get("var") in doms, f"{where}: var must name a variable")
+        vals = c.get("in")
+        _need(
+            isinstance(vals, list) and vals and all(x in doms[c["var"]] for x in vals),
+            f"{where}: in must be a non-empty subset of {c['var']}'s domain",
+        )
+
+
+def _chain(n: ast.expr) -> bool:
+    depth = 0
+    while isinstance(n, ast.Attribute):
+        n, depth = n.value, depth + 1
+    return isinstance(n, ast.Name) and (n.id != "self" or depth > 0)
+
+
+def _norm(expr: str) -> str:
+    """An observe expression in the form distinctions use (ast.unparse), so spacing or parentheses cannot dodge them."""
+    return ast.unparse(ast.parse(expr, mode="eval"))
+
+
+def observe_ok(expr: str) -> bool:
+    """self.a(.b)*, name(.b)*, len(<chain>) or <chain> is None; nothing else, so the tracer can evaluate it safely."""
+    try:
+        n = ast.parse(expr, mode="eval").body
+    except SyntaxError:
+        return False
+    if isinstance(n, ast.Call):
+        return (isinstance(n.func, ast.Name) and n.func.id == "len" and len(n.args) == 1 and not n.keywords) and _chain(
+            n.args[0]
+        )
+    if isinstance(n, ast.Compare):
+        return (
+            len(n.ops) == 1
+            and isinstance(n.ops[0], ast.Is)
+            and isinstance(n.comparators[0], ast.Constant)
+            and n.comparators[0].value is None
+            and _chain(n.left)
+        )
+    return _chain(n)
+
+
+def _machine(m: object, target: Target, wt: Path) -> None:
+    _need(isinstance(m, dict), "machine must be an object")
+    assert isinstance(m, dict)
+    names: list[str] = []
+
+    def ident(n: object) -> None:
+        _need(isinstance(n, str) and IDENT.match(n) and n not in RESERVED, f"bad identifier {n!r}")
+        names.append(str(n))
+
+    ident(m.get("name"))
+    vs, acts, invs, lvs = m.get("variables"), m.get("actions"), m.get("invariants", []), m.get("liveness", [])
+    _need(isinstance(vs, list) and 1 <= len(vs) <= 8, "machine needs 1-8 variables")
+    _need(isinstance(acts, list) and 1 <= len(acts) <= MAX_ACTIONS, f"machine needs 1-{MAX_ACTIONS} actions")
+    _need(isinstance(invs, list) and len(invs) <= 20, "machine allows 0-20 invariants")
+    _need(isinstance(lvs, list) and len(lvs) <= 10, "machine allows 0-10 liveness properties")
+    m["invariants"], m["liveness"] = invs, lvs
+    doms: dict[str, list[str]] = {}
+    for v in vs:  # type: ignore[union-attr]
+        _need(isinstance(v, dict), "variable must be an object")
+        ident(v.get("name"))
+        where = f"variable {v.get('name')}"
+        d = v.get("domain")
+        _need(
+            isinstance(d, list)
+            and 2 <= len(d) <= 12
+            and len(set(d)) == len(d)
+            and all(isinstance(x, str) and VALUE.match(x) for x in d),
+            f"{where}: domain needs 2-12 unique short string values",
+        )
+        i = v.get("init")
+        _need(isinstance(i, list) and i and set(i) <= set(d), f"{where}: init must be a subset of domain")
+        _code(v.get("code"), target, where, wt)
+        if "observe" in v:
+            o = v["observe"]
+            _need(isinstance(o, dict) and _str(o.get("expr")), f"{where}: observe needs expr and map")
+            _need(len(o["expr"]) <= MAX_OBS_KEY, f"{where}: observe.expr is over {MAX_OBS_KEY} characters")
+            _need(observe_ok(o["expr"]), f"{where}: observe.expr must be self.a.b, name.b, len(...) or ... is None")
+            mp = o.get("map")
+            _need(
+                isinstance(mp, dict) and 0 < len(mp) <= MAX_OBS_KEYS,
+                f"{where}: observe.map needs 1-{MAX_OBS_KEYS} keys",
+            )
+            _need(
+                all(_str(k) and len(k) <= MAX_OBS_KEY and x in d for k, x in mp.items()),
+                f"{where}: observe.map keys need at most {MAX_OBS_KEY} characters and values must be in the domain",
+            )
+        doms[str(v.get("name"))] = d
+    observed = {_norm(v["observe"]["expr"]): v for v in vs if "observe" in v}  # type: ignore[union-attr]
+    for dd in target["distinctions"]:
+        if (ov := observed.get(dd["expr"])) and dd["key"] not in ov["observe"]["map"]:
+            raise Invalid(
+                f"{dd['path']}:{dd['line']} compares {dd['expr']} to {dd['key']}; "
+                f"variable {ov['name']}'s observe.map has no entry for it"
+            )
+    for a in acts:  # type: ignore[union-attr]
+        _need(isinstance(a, dict), "action must be an object")
+        where = f"action {a.get('name')}"
+        ident(a.get("name"))
+        _code(a.get("code"), target, where)
+        _need(
+            a.get("call") in target["methods"],
+            f"{where}: call must name a function of the target's files, one of {target['methods'][:40]}",
+        )
+        _conds(a.get("guard"), doms, f"{where} guard")
+        _need(isinstance(a.get("guard_enforced"), bool), f"{where}: guard_enforced must be a bool")
+        eff = a.get("effect")
+        _need(isinstance(eff, list) and eff, f"{where}: needs at least one effect")
+        for e in eff:
+            _need(isinstance(e, dict) and e.get("var") in doms, f"{where}: effect var must name a variable")
+            _need(e.get("to") in doms[e["var"]], f"{where}: effect to must be in {e['var']}'s domain")
+        _need(len({e["var"] for e in eff}) == len(eff), f"{where}: at most one effect per variable")
+        br = a.setdefault("branches", [])
+        _need(isinstance(br, list) and all(isinstance(x, str) for x in br), f"{where}: branches must be a list of ids")
+    for inv in invs:
+        _need(isinstance(inv, dict), "invariant must be an object")
+        ident(inv.get("name"))
+        where = f"invariant {inv.get('name')}"
+        _conds(inv.get("forbid"), doms, f"{where} forbid")
+        _need(inv["forbid"], f"{where}: forbid must be non-empty")
+        _need(_str(inv.get("source")), f"{where}: source required (the stated contract it comes from)")
+    act_names = {a["name"] for a in acts}  # type: ignore[union-attr]
+    for p in lvs:
+        _need(isinstance(p, dict), "liveness property must be an object")
+        ident(p.get("name"))
+        where = f"liveness {p.get('name')}"
+        for k in ("when", "then"):
+            _conds(p.get(k), doms, f"{where} {k}")
+            _need(p[k], f"{where}: {k} must be non-empty")
+        fair = p.get("fair")
+        _need(isinstance(fair, list) and set(fair) <= act_names, f"{where}: fair must list action names")
+        _need(_str(p.get("source")), f"{where}: source required (the stated contract it comes from)")
+    _need(len(set(names)) == len(names), "machine, variable, action and invariant names must be unique")
+
+
+def validate_extraction(
+    v: object, target: Target, *, wt: Path, keep_observe: dict[str, Any] | None = None
+) -> Extraction:
+    _need(isinstance(v, dict), "extraction must be an object")
+    assert isinstance(v, dict)
+    _need(v.get("target") == target["id"], f"target must be {target['id']}")
+    _need(isinstance(v.get("stateless"), bool), "stateless must be a bool")
+    bm = v.setdefault("branch_map", [])
+    _need(isinstance(bm, list), "branch_map must be a list")
+    seen: list[str] = []
+    for e in bm:
+        _need(isinstance(e, dict) and _str(e.get("stateless")), "branch_map entries need a non-empty stateless reason")
+        seen.append(e.get("branch"))
+    if v["stateless"]:
+        _need(keep_observe is None, "a conformance repair must keep the machine, not declare the target stateless")
+        _need(_str(v.get("stateless_reason")), "stateless: true needs stateless_reason")
+        _need(v.get("machine") is None, "stateless: true takes no machine")
+    else:
+        _need(
+            not (target["concurrent"] and len(target["awaits"]) > MAX_ACTIONS),
+            f"{len(target['awaits'])} suspension or lock boundaries need more than {MAX_ACTIONS} actions: "
+            "only stateless: true can pass",
+        )
+        m: dict[str, Any] = v["machine"] if isinstance(v.get("machine"), dict) else {}
+        _machine(v.get("machine"), target, wt)
+        v.setdefault("stateless_reason", "")
+        seen += [b for a in m["actions"] for b in a["branches"]]
+        if target["concurrent"]:
+            codes = {a["code"] for a in m["actions"]}
+            for loc in target["awaits"]:
+                _need(loc in codes, f"{loc} is a suspension or lock boundary but no action cites it")
+        got = {x["name"]: x.get("observe") for x in m["variables"]}
+        for name, obs in (keep_observe or {}).items():
+            _need(got.get(name) == obs, f"variable {name}: keep observe unchanged ({json.dumps(obs)})")
+    ids = [b["id"] for b in target["branches"]]
+    _need(not (unknown := sorted(set(seen) - set(ids), key=str)), f"unknown branch ids {unknown}")
+    _need(not (missing := [b for b in ids if b not in seen]), f"branches not mapped: {missing}")
+    _need(not (twice := sorted({b for b in seen if seen.count(b) > 1})), f"branches mapped twice: {twice}")
+    return v  # type: ignore[return-value]
+
+
+def validate_verdict(v: object, target: Target) -> dict[str, Any]:
+    _need(isinstance(v, dict), "verdict must be an object")
+    assert isinstance(v, dict)
+    _need(v.get("target") == target["id"], f"target must be {target['id']}")
+    _need(isinstance(v.get("faithful"), bool), "faithful must be a bool")
+    ds = v.get("defects")
+    _need(isinstance(ds, list), "defects must be a list")
+    for d in ds:  # type: ignore[union-attr]
+        _need(isinstance(d, dict) and d.get("kind") in DEFECT_KINDS, f"defect kind must be one of {DEFECT_KINDS}")
+        _need(_str(d.get("detail")), "defect detail required")
+        _need(isinstance(d.get("code"), str) and LOC.match(d["code"]), "defect code must be path:line")
+    _need(v["faithful"] == (not ds), "faithful must be true exactly when defects is empty")
+    return v
+
+
+# ---------------------------------------------------------------- components
+
+
+def components(m: Machine) -> list[Machine]:
+    """Split the machine into classes of variables no action, invariant or liveness property couples. Exact: actions of
+    different classes never read or write each other's variables, so the reachable set is the product of the classes'
+    reachable sets, and every property lives in one class."""
+    parent = {v["name"]: v["name"] for v in m["variables"]}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = x = parent[parent[x]]
+        return x
+
+    def union(xs: list[str]) -> None:
+        for x in xs[1:]:
+            parent[find(x)] = find(xs[0])
+
+    acts = {a["name"]: a for a in m["actions"]}
+    for a in m["actions"]:
+        union([c["var"] for c in a["guard"]] + [e["var"] for e in a["effect"]])
+    for inv in m["invariants"]:
+        union([c["var"] for c in inv["forbid"]])
+    for p in m.get("liveness", []):
+        fair = [e["var"] for f in p["fair"] for e in acts[f]["effect"]]
+        union([c["var"] for c in p["when"] + p["then"]] + fair)
+    classes: dict[str, set[str]] = {}
+    for v in m["variables"]:
+        classes.setdefault(find(v["name"]), set()).add(v["name"])
+    if len(classes) == 1:
+        return [m]
+    return [
+        Machine(
+            name=f"{m['name']}_{i}",
+            variables=[v for v in m["variables"] if v["name"] in names],
+            actions=[a for a in m["actions"] if a["effect"][0]["var"] in names],
+            invariants=[inv for inv in m["invariants"] if inv["forbid"][0]["var"] in names],
+            liveness=[p for p in m.get("liveness", []) if p["when"][0]["var"] in names],
+        )
+        for i, names in enumerate(classes.values(), 1)
+    ]
+
+
+# ---------------------------------------------------------------- enumeration
+
+
+def _idx(m: Machine) -> dict[str, int]:
+    return {v["name"]: i for i, v in enumerate(m["variables"])}
+
+
+def _holds(conds: list[Cond], s: State, idx: dict[str, int]) -> bool:
+    return all(s[idx[c["var"]]] in c["in"] for c in conds)
+
+
+def _apply(a: Action, s: State, idx: dict[str, int]) -> State:
+    t = list(s)
+    for e in a["effect"]:
+        t[idx[e["var"]]] = e["to"]
+    return tuple(t)
+
+
+def _bfs(m: Machine, guards: bool) -> tuple[list[State], dict[State, tuple[State, str] | None]]:
+    idx = _idx(m)
+    init = [tuple(s) for s in itertools.product(*(v["init"] for v in m["variables"]))]
+    pred: dict[State, tuple[State, str] | None] = dict.fromkeys(init)
+    order, q = list(init), deque(init)
+    while q:
+        s = q.popleft()
+        for a in m["actions"]:
+            if guards and not _holds(a["guard"], s, idx):
+                continue
+            if (nxt := _apply(a, s, idx)) not in pred:
+                if len(pred) >= PY_MAX_STATES:
+                    raise Invalid(f"state space over {PY_MAX_STATES} in {m['name']}")
+                pred[nxt] = (s, a["name"])
+                order.append(nxt)
+                q.append(nxt)
+    return order, pred
+
+
+def _trace(m: Machine, s: State, pred: dict[State, tuple[State, str] | None]) -> list[Step]:
+    names = [v["name"] for v in m["variables"]]
+    steps: list[Step] = []
+    cur: State | None = s
+    while cur is not None:
+        p = pred[cur]
+        steps.append(Step(action=p[1] if p else None, state=dict(zip(names, cur, strict=True))))
+        cur = p[0] if p else None
+    return steps[::-1]
+
+
+def _sccs(nodes: list[int], succ: Callable[[int], list[int]]) -> dict[int, int]:
+    """Iterative Tarjan: node -> strongly connected component id."""
+    index: dict[int, int] = {}
+    low: dict[int, int] = {}
+    on: set[int] = set()
+    stack: list[int] = []
+    comp: dict[int, int] = {}
+    count = 0
+    for r in nodes:
+        if r in index:
+            continue
+        index[r] = low[r] = len(index)
+        stack.append(r)
+        on.add(r)
+        work = [(r, iter(succ(r)))]
+        while work:
+            v, it = work[-1]
+            for w in it:
+                if w not in index:
+                    index[w] = low[w] = len(index)
+                    stack.append(w)
+                    on.add(w)
+                    work.append((w, iter(succ(w))))
+                    break
+                if w in on:
+                    low[v] = min(low[v], index[w])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[v])
+                if low[v] == index[v]:
+                    c, count = count, count + 1
+                    while True:
+                        w = stack.pop()
+                        on.discard(w)
+                        comp[w] = c
+                        if w == v:
+                            break
+    return comp
+
+
+def _path(src: int, succ: Callable[[int], list[tuple[int, str]]], goal: Callable[[int], bool]) -> list[tuple[int, str]]:
+    """Shortest (node, action) steps from src to a node meeting goal; [] when src meets it; src must reach one."""
+    pred: dict[int, tuple[int, str] | None] = {src: None}
+    q = deque([src])
+    while q:
+        v = q.popleft()
+        if goal(v):
+            out = []
+            while (p := pred[v]) is not None:
+                out.append((v, p[1]))
+                v = p[0]
+            return out[::-1]
+        for w, a in succ(v):
+            if w not in pred:
+                pred[w] = (v, a)
+                q.append(w)
+    raise AssertionError("goal unreachable")
+
+
+def _liveness(m: Machine, order: list[State], pred: dict[State, tuple[State, str] | None]) -> list[Violation]:
+    """Per property: a reachable state where `when` holds and `then` fails that can reach, through states where
+    `then` keeps failing, a strongly connected component a weakly fair run can stay in forever."""
+    props = m.get("liveness") or []
+    if not props:
+        return []
+    idx = _idx(m)
+    pos = {s: i for i, s in enumerate(order)}
+    edges: list[list[tuple[int, str]]] = []
+    enabled: list[set[str]] = []
+    for s in order:
+        # a step that leaves every variable unchanged is a stutter: under WF_vars it neither enables nor takes an action
+        moves = [(a["name"], t) for a in m["actions"] if _holds(a["guard"], s, idx) and (t := _apply(a, s, idx)) != s]
+        enabled.append({a for a, _ in moves})
+        edges.append([(pos[t], a) for a, t in moves])
+    return [v for p in props if (v := _live_one(m, p=p, order=order, pred=pred, edges=edges, enabled=enabled))]
+
+
+def _live_one(
+    m: Machine,
+    *,
+    p: Liveness,
+    order: list[State],
+    pred: dict[State, tuple[State, str] | None],
+    edges: list[list[tuple[int, str]]],
+    enabled: list[set[str]],
+) -> Violation | None:
+    idx, names = _idx(m), [v["name"] for v in m["variables"]]
+    bad = [not _holds(p["then"], s, idx) for s in order]
+    nodes = [i for i, b in enumerate(bad) if b]
+
+    def inside(i: int) -> list[tuple[int, str]]:
+        return [(j, a) for j, a in edges[i] if bad[j]]
+
+    comp = _sccs(nodes, lambda i: [j for j, _ in inside(i)])
+    members: dict[int, list[int]] = {}
+    for i in nodes:
+        members.setdefault(comp[i], []).append(i)
+
+    def fair_in(c: int, cs: list[int]) -> bool:
+        # weak fairness lets a run stay in C when each fair action is disabled somewhere in C or taken inside it
+        return all(
+            any(f not in enabled[i] for i in cs) or any(a == f and comp.get(j) == c for i in cs for j, a in edges[i])
+            for f in p["fair"]
+        )
+
+    fair_cs = {c for c, cs in members.items() if fair_in(c, cs)}
+    reach = {i for i in nodes if comp[i] in fair_cs}
+    rev: dict[int, list[int]] = {}
+    for i in nodes:
+        for j, _ in inside(i):
+            rev.setdefault(j, []).append(i)
+    q = deque(reach)
+    while q:
+        for i in rev.get(q.popleft(), []):
+            if i not in reach:
+                reach.add(i)
+                q.append(i)
+    s = next((i for i in nodes if i in reach and _holds(p["when"], order[i], idx)), None)
+    if s is None:
+        return None
+    lead = _path(s, inside, lambda i: comp[i] in fair_cs)
+    c = lead[-1][0] if lead else s
+    cid = comp[c]
+
+    def in_c(i: int) -> list[tuple[int, str]]:
+        return [(j, a) for j, a in edges[i] if comp.get(j) == cid]
+
+    cycle: list[tuple[int, str]] = []
+    cur = c
+    for f in p["fair"]:
+        if off := {i for i in members[cid] if f not in enabled[i]}:
+            cycle += _path(cur, in_c, off.__contains__)
+        else:
+            src = next(i for i in members[cid] if any(a == f for _, a in in_c(i)))
+            cycle += _path(cur, in_c, src.__eq__)
+            cycle.append(next((j, a) for j, a in in_c(src) if a == f))
+        cur = cycle[-1][0] if cycle else cur
+    if cycle:  # close the loop and drop its last step: it returns to c, which the trace already holds
+        cycle = (cycle + _path(cur, in_c, c.__eq__))[:-1] if cur != c else cycle[:-1]
+    trace = _trace(m, order[s], pred)
+    trace += [Step(action=a, state=dict(zip(names, order[i], strict=True))) for i, a in lead + cycle]
+    return Violation(kind="liveness", name=p["name"], trace=trace, loop_from=len(trace) - 1 - len(cycle))
+
+
+def _enumerate_one(m: Machine) -> Enumeration:
+    """Breadth-first search of one component; raises Invalid when it has more than PY_MAX_STATES states."""
+    idx = _idx(m)
+    order, pred = _bfs(m, guards=True)
+    vio: list[Violation] = [
+        Violation(kind="invariant", name=inv["name"], trace=_trace(m, bad, pred))
+        for inv in m["invariants"]
+        if (bad := next((s for s in order if _holds(inv["forbid"], s, idx)), None))
+    ]
+    vio += [
+        Violation(kind="unguarded", name=a["name"], trace=_trace(m, bad, pred))
+        for a in _checked_pre(m)
+        if (bad := next((s for s in order if not _holds(a["guard"], s, idx)), None))
+    ]
+    vio += _liveness(m, order, pred)
+    seen = [{s[i] for s in order} for i in range(len(idx))]
+    violated = {v["name"] for v in vio if v["kind"] == "invariant"}
+    # an invariant that no state breaks even with every guard dropped is vacuous: it checks nothing
+    try:
+        loose: list[State] | None = _bfs(m, guards=False)[0] if len(violated) < len(m["invariants"]) else []
+    except Invalid:
+        loose = None  # unguarded space over the cap: vacuity unknown
+    return Enumeration(
+        states=len(order),
+        violations=vio,
+        dead_values=[
+            DeadValue(var=v["name"], value=x)
+            for i, v in enumerate(m["variables"])
+            for x in v["domain"]
+            if x not in seen[i]
+        ],
+        dead_actions=[a["name"] for a in m["actions"] if not any(_holds(a["guard"], s, idx) for s in order)],
+        vacuous=[]
+        if loose is None
+        else [
+            inv["name"]
+            for inv in m["invariants"]
+            if inv["name"] not in violated and not any(_holds(inv["forbid"], s, idx) for s in loose)
+        ],
+        components=[
+            Component(
+                name=m["name"],
+                variables=list(idx),
+                states=len(order),
+                # breadth-first order ends at a deepest state; depth counts states, as everystate's does
+                depth=len(_trace(m, order[-1], pred)),
+                method="enumerated",
+            )
+        ],
+        unenumerated=[],
+    )
+
+
+def _combine(m: Machine, es: list[Enumeration], notes: list[str] | None = None) -> Enumeration:
+    """Per-component results as one enumeration of m: traces lifted to every variable, the others held at init."""
+    names = [v["name"] for v in m["variables"]]
+    base = {v["name"]: v["init"][0] for v in m["variables"]}
+    vio: list[Violation] = []
+    for e in es:
+        for v in e["violations"]:
+            lifted = Violation(
+                kind=v["kind"],
+                name=v["name"],
+                trace=[
+                    Step(action=s["action"], state={n: s["state"].get(n, base[n]) for n in names}) for s in v["trace"]
+                ],
+            )
+            if "loop_from" in v:
+                lifted["loop_from"] = v["loop_from"]
+            vio.append(lifted)
+    counts = [c["states"] for e in es for c in e["components"]]
+    out = Enumeration(
+        states=None if None in counts else math.prod(n for n in counts if n is not None),
+        violations=vio,
+        dead_values=[x for e in es for x in e["dead_values"]],
+        dead_actions=[x for e in es for x in e["dead_actions"]],
+        vacuous=[x for e in es for x in e["vacuous"]],
+        components=[c for e in es for c in e["components"]],
+        unenumerated=[x for e in es for x in e["unenumerated"]],
+    )
+    if notes:
+        out["notes"] = notes
+    return out
+
+
+def enumerate_(m: Machine) -> Enumeration:
+    """arbiter's own check, component by component; raises Invalid when a component is over PY_MAX_STATES."""
+    return _combine(m, [_enumerate_one(c) for c in components(m)])
+
+
+def replay(m: Machine, trace: list[Step]) -> bool:
+    """True when the trace is a run of m under arbiter's semantics: an initial state, then enabled actions only."""
+    idx, names = _idx(m), [v["name"] for v in m["variables"]]
+    acts = {a["name"]: a for a in m["actions"]}
+    try:
+        states = [tuple(s["state"][n] for n in names) for s in trace]
+    except (KeyError, TypeError):
+        return False
+    if not states or any(states[0][i] not in v["init"] for i, v in enumerate(m["variables"])):
+        return False
+    for prev, step, cur in zip(states, trace[1:], states[1:], strict=False):
+        a = acts.get(step["action"] or "")
+        if a is None or not _holds(a["guard"], prev, idx) or _apply(a, prev, idx) != cur:
+            return False
+    return True
+
+
+def _lasso(m: Machine, p: Liveness, trace: list[Step], loop: int) -> bool:
+    """arbiter's check of a checker's liveness counterexample: a run, a closing step back to trace[loop], a state
+    where `when` holds after which `then` never does, and a loop that a weakly fair run may take forever."""
+    if not replay(m, trace) or not 0 <= loop < len(trace):
+        return False
+    idx, names = _idx(m), [v["name"] for v in m["variables"]]
+    states = [tuple(s["state"][n] for n in names) for s in trace]
+    last, back = states[-1], states[loop]
+    closing = {
+        a["name"]
+        for a in m["actions"]
+        if back != last and _holds(a["guard"], last, idx) and _apply(a, last, idx) == back
+    }
+    if last != back and not closing:
+        return False
+    if not any(
+        _holds(p["when"], s, idx) and not any(_holds(p["then"], t, idx) for t in states[min(i, loop) :])
+        for i, s in enumerate(states)
+    ):
+        return False
+    taken = {s["action"] for s in trace[loop + 1 :]} | closing
+    acts = {a["name"]: a for a in m["actions"]}
+
+    def moves(f: str, s: State) -> bool:
+        return _holds(acts[f]["guard"], s, idx) and _apply(acts[f], s, idx) != s
+
+    return all(f in taken or not all(moves(f, s) for s in states[loop:]) for f in p["fair"])
+
+
+# ---------------------------------------------------------------- TLA+
+
+
+def _set(xs: list[str]) -> str:
+    return "{" + ", ".join(map(json.dumps, xs)) + "}"
+
+
+def cond_text(conds: list[Cond]) -> str:
+    return " /\\ ".join(f"{c['var']} \\in {_set(c['in'])}" for c in conds) or "TRUE"
+
+
+def _checked_pre(m: Machine) -> list[Action]:
+    return [a for a in m["actions"] if not a["guard_enforced"] and a["guard"]]
+
+
+def render_tla(m: Machine) -> tuple[str, str]:
+    """(module text, cfg text) for the machine; TypeOK, one Inv_ per invariant, one Pre_ per unenforced guard, one
+    Live_ per liveness property under weak fairness of its fair actions."""
+    names = [v["name"] for v in m["variables"]]
+    props = m.get("liveness") or []
+    lines = [
+        f"---- MODULE {m['name']} ----",
+        f"VARIABLES {', '.join(names)}",
+        f"vars == <<{', '.join(names)}>>",
+        "Init == " + " /\\ ".join(f"{v['name']} \\in {_set(v['init'])}" for v in m["variables"]),
+    ]
+    for a in m["actions"]:
+        touched = {e["var"] for e in a["effect"]}
+        parts = [cond_text(a["guard"]), *(f"{e['var']}' = {json.dumps(e['to'])}" for e in a["effect"])]
+        if rest := [n for n in names if n not in touched]:
+            parts.append(f"UNCHANGED <<{', '.join(rest)}>>")
+        lines.append(f"{a['name']} == " + " /\\ ".join(parts))
+    fair = [a["name"] for a in m["actions"] if any(a["name"] in p["fair"] for p in props)]
+    lines += [
+        # a component no action changes (a value fixed at construction) only stutters
+        "Next == " + (" \\/ ".join(a["name"] for a in m["actions"]) or "FALSE"),
+        "Spec == Init /\\ [][Next]_vars" + "".join(f" /\\ WF_vars({a})" for a in fair),
+        "TypeOK == " + " /\\ ".join(f"{v['name']} \\in {_set(v['domain'])}" for v in m["variables"]),
+        *(f"Inv_{inv['name']} == ~({cond_text(inv['forbid'])})" for inv in m["invariants"]),
+        *(f"Pre_{a['name']} == {cond_text(a['guard'])}" for a in _checked_pre(m)),
+        *(f"Live_{p['name']} == [](({cond_text(p['when'])}) => <>({cond_text(p['then'])}))" for p in props),
+        "====",
+    ]
+    cfg = [
+        "SPECIFICATION Spec",
+        "INVARIANT TypeOK",
+        *(f"INVARIANT Inv_{inv['name']}" for inv in m["invariants"]),
+        *(f"INVARIANT Pre_{a['name']}" for a in _checked_pre(m)),
+        *(f"PROPERTY Live_{p['name']}" for p in props),
+        "CHECK_DEADLOCK FALSE",
+    ]
+    return "\n".join(lines) + "\n", "\n".join(cfg) + "\n"
+
+
+def _write_module(d: Path, m: Machine) -> None:
+    tla, cfg = render_tla(m)
+    (d / f"{m['name']}.tla").write_text(tla)
+    (d / f"{m['name']}.cfg").write_text(cfg)
+
+
+def _es(d: Path, name: str, args: list[str], timeout: int, out: str) -> tuple[dict[str, Any] | None, int | None]:
+    """Run everystate on d/name.tla; (its last JSON line or None, exit code or None on timeout)."""
+    try:
+        p = subprocess.run(
+            [str(CHECKER), *args, "-config", f"{name}.cfg", f"{name}.tla"],
+            cwd=d,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return None, None
+    (d / out).write_text(f"{p.stdout}\n--- stderr ---\n{p.stderr}")
+    try:
+        last = json.loads([x for x in p.stdout.splitlines() if x.strip()][-1])
+    except (json.JSONDecodeError, IndexError):
+        return None, p.returncode
+    return (last if isinstance(last, dict) else None), p.returncode
+
+
+def crosscheck(d: Path, m: Machine, e: Enumeration) -> str | None:
+    """Render the module into d and run everystate on it; None when it agrees with arbiter's enumeration."""
+    name = m["name"]
+    _write_module(d, m)
+    if not CHECKER.exists():
+        return "checker everystate not installed"
+    prefix = {"invariant": "Inv_", "unguarded": "Pre_", "liveness": "Live_"}
+    names = {prefix[v["kind"]] + v["name"] for v in e["violations"]}
+    last, code = _es(d, name, ["-json"], CHECKER_TIMEOUT_S, f"{name}.checker.out")
+    status = "timeout" if code is None else "unparsable" if last is None else str(last.get("status"))
+    bad, distinct = str((last or {}).get("name") or ""), (last or {}).get("distinct")
+    # everystate 0.4.5 reports "invariant-init" when an initial state already breaks the invariant
+    if (status == "ok" and not names and distinct == e["states"]) or (
+        status in ("invariant", "invariant-init", "liveness") and bad in names
+    ):
+        return None
+    return f"checker disagreement: {status} {bad}; arbiter found {sorted(names)} in {e['states']} states"
+
+
+def _es_violation(m: Machine, r: dict[str, Any]) -> Violation | None:
+    """everystate's counterexample as a Violation, only when arbiter's own semantics accept it."""
+    raw, names = str(r.get("name") or ""), [v["name"] for v in m["variables"]]
+    try:  # everystate prints each value JSON-encoded inside a string: "\"false\""
+        trace = [Step(action=s.get("action"), state={n: json.loads(s["state"][n]) for n in names}) for s in r["trace"]]
+    except (KeyError, TypeError, AttributeError, json.JSONDecodeError):
+        return None
+    if raw.startswith("Live_"):
+        p = next((p for p in m.get("liveness", []) if f"Live_{p['name']}" == raw), None)
+        loop = r.get("loopTo")
+        if p is None or not isinstance(loop, int) or not _lasso(m, p, trace, loop):
+            return None
+        return Violation(kind="liveness", name=p["name"], trace=trace, loop_from=loop)
+    if not replay(m, trace):
+        return None
+    got = _broken(m, trace[-1]["state"])
+    return (
+        Violation(kind=got[0], name=got[1], trace=trace) if got and raw in (f"Inv_{got[1]}", f"Pre_{got[1]}") else None
+    )
+
+
+def _broken(m: Machine, state: dict[str, str]) -> tuple[Literal["invariant", "unguarded"], str] | None:
+    """The first invariant, then unenforced guard, the state breaks."""
+    idx = _idx(m)
+    s = tuple(state[v["name"]] for v in m["variables"])
+    if inv := next((i for i in m["invariants"] if _holds(i["forbid"], s, idx)), None):
+        return "invariant", inv["name"]
+    if a := next((a for a in _checked_pre(m) if not _holds(a["guard"], s, idx)), None):
+        return "unguarded", a["name"]
+    return None
+
+
+# ---------------------------------------------------------------- SMT (z3)
+
+
+def _all(xs: list[str]) -> str:
+    return "true" if not xs else xs[0] if len(xs) == 1 else f"(and {' '.join(xs)})"
+
+
+def _any(xs: list[str]) -> str:
+    return "false" if not xs else xs[0] if len(xs) == 1 else f"(or {' '.join(xs)})"
+
+
+def render_smt(m: Machine, k: int, query: Literal["base", "step"]) -> str:
+    """SMT-LIB for k steps of m: each variable at step t is an Int holding its domain index.
+
+    base: a run from Init of k steps (stuttering allowed) that breaks P at some step, with the values to read it back.
+    step: k+1 distinct states on a path, P in the first k, not P in the last (k-induction's step case)."""
+    vs = m["variables"]
+    ix = {v["name"]: {x: i for i, x in enumerate(v["domain"])} for v in vs}
+
+    def x(n: str, t: int) -> str:
+        return f"|{n}@{t}|"
+
+    def holds(cs: list[Cond], t: int) -> str:
+        return _all([_any([f"(= {x(c['var'], t)} {ix[c['var']][val]})" for val in c["in"]]) for c in cs])
+
+    def trans(t: int) -> str:
+        names = [v["name"] for v in vs]
+        acts = [
+            _all(
+                [
+                    holds(a["guard"], t),
+                    *(f"(= {x(e['var'], t + 1)} {ix[e['var']][e['to']]})" for e in a["effect"]),
+                    *(f"(= {x(n, t + 1)} {x(n, t)})" for n in names if n not in {e["var"] for e in a["effect"]}),
+                ]
+            )
+            for a in m["actions"]
+        ]
+        return _any([*acts, _all([f"(= {x(n, t + 1)} {x(n, t)})" for n in names])])
+
+    def good(t: int) -> str:
+        return _all(
+            [
+                *(f"(not {holds(inv['forbid'], t)})" for inv in m["invariants"]),
+                *(holds(a["guard"], t) for a in _checked_pre(m)),
+            ]
+        )
+
+    out = ["(set-logic QF_LIA)"]
+    for t in range(k + 1):
+        for v in vs:
+            out += [
+                f"(declare-fun {x(v['name'], t)} () Int)",
+                f"(assert (and (<= 0 {x(v['name'], t)}) (< {x(v['name'], t)} {len(v['domain'])})))",
+            ]
+    out += [f"(assert {trans(t)})" for t in range(k)]
+    if query == "base":
+        out.append(
+            f"(assert {_all([_any([f'(= {x(v["name"], 0)} {ix[v["name"]][i]})' for i in v['init']]) for v in vs])})"
+        )
+        out.append(f"(assert {_any([f'(not {good(t)})' for t in range(k + 1)])})")
+        out += ["(check-sat)", f"(get-value ({' '.join(x(v['name'], t) for t in range(k + 1) for v in vs)}))"]
+    else:
+        out += [f"(assert {good(t)})" for t in range(k)]
+        out.append(f"(assert (not {good(k)}))")
+        for i, j in itertools.combinations(range(k + 1), 2):
+            out.append(f"(assert {_any([f'(not (= {x(v["name"], i)} {x(v["name"], j)}))' for v in vs])})")
+        out.append("(check-sat)")
+    return "\n".join(out) + "\n"
+
+
+def _z3(path: Path) -> tuple[str, str]:
+    """(sat | unsat | unknown, stdout) of one z3 query."""
+    try:
+        p = subprocess.run(
+            [str(Z3), "-smt2", f"-T:{Z3_TIMEOUT_S}", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=Z3_TIMEOUT_S + 30,
+        )
+    except subprocess.TimeoutExpired:
+        return "unknown", ""
+    first = p.stdout.split("\n", 1)[0].strip()
+    return (first if first in ("sat", "unsat") else "unknown"), p.stdout
+
+
+def _bmc(d: Path, m: Machine, depth: int, notes: list[str]) -> tuple[str, list[Violation]]:
+    f = d / f"{m['name']}.k{depth}.base.smt2"
+    f.write_text(render_smt(m, depth, "base"))
+    verdict, out = _z3(f)
+    if verdict != "sat":
+        return verdict, []
+    vals = {(n, int(t)): int(x) for n, t, x in re.findall(r"\(\|([A-Za-z0-9_]+)@(\d+)\| (\d+)\)", out)}
+    idx, vs = _idx(m), m["variables"]
+    try:
+        states = [tuple(v["domain"][vals[v["name"], t]] for v in vs) for t in range(depth + 1)]
+    except (KeyError, IndexError):
+        notes.append(f"{m['name']}: z3 model unreadable")
+        return verdict, []
+    trace = [Step(action=None, state=dict(zip(idx, states[0], strict=True)))]
+    for prev, cur in itertools.pairwise(states):
+        if cur == prev:
+            continue  # stuttering
+        a = next((a for a in m["actions"] if _holds(a["guard"], prev, idx) and _apply(a, prev, idx) == cur), None)
+        trace.append(Step(action=a["name"] if a else None, state=dict(zip(idx, cur, strict=True))))
+    end = next((i for i, s in enumerate(trace) if _broken(m, s["state"])), None)
+    if end is None or not replay(m, trace := trace[: end + 1]):
+        notes.append(f"{m['name']}: z3 trace did not replay")
+        return verdict, []
+    kind, name = _broken(m, trace[-1]["state"])  # type: ignore[misc]
+    return verdict, [Violation(kind=kind, name=name, trace=trace)]
+
+
+def bmc(d: Path, m: Machine, depth: int, notes: list[str] | None = None) -> list[Violation]:
+    """z3 bounded check: a violation of an invariant or unenforced guard within depth steps, replayed by arbiter."""
+    return _bmc(d, m, depth, [] if notes is None else notes)[1]
+
+
+def _induct(d: Path, m: Machine, notes: list[str]) -> tuple[int | None, list[Violation]]:
+    for k in range(1, K_MAX + 1):
+        verdict, vs = _bmc(d, m, k, notes)
+        if verdict != "unsat":
+            return None, vs
+        f = d / f"{m['name']}.k{k}.step.smt2"
+        f.write_text(render_smt(m, k, "step"))
+        if _z3(f)[0] == "unsat":
+            return k, []
+    return None, []
+
+
+def induct(d: Path, m: Machine) -> int | None:
+    """The k (1..K_MAX) at which z3 k-induction proves every invariant and unenforced guard, else None."""
+    return _induct(d, m, [])[0]
+
+
+# ---------------------------------------------------------------- the ladder above the cap
+
+
+def _bounded(d: Path, m: Machine, notes: list[str]) -> list[Violation]:
+    """Depth-limited search: everystate random simulation and z3 BMC to BOUNDED_DEPTH. Finds, never proves."""
+    vs: list[Violation] = []
+    if CHECKER.exists():
+        sim = ["-json", "-simulate", f"num={SIM_RUNS}", "-depth", str(SIM_DEPTH), "-seed", "1"]
+        r, _ = _es(d, m["name"], sim, ES_TIMEOUT_S, f"{m['name']}.simulate.out")
+        if r and r.get("status") in ("invariant", "invariant-init", "liveness") and (v := _es_violation(m, r)):
+            vs.append(v)
+    if Z3.exists():
+        vs += [v for v in bmc(d, m, BOUNDED_DEPTH, notes) if v["name"] not in {x["name"] for x in vs}]
+    return vs
+
+
+def _ladder(d: Path, m: Machine, bounded: bool, notes: list[str]) -> tuple[Enumeration, str | None]:
+    """Settle a component over PY_MAX_STATES: everystate plus z3 BMC to its depth, else z3 k-induction, else (when
+    bounded) a depth-limited search that leaves the component incomplete."""
+    name, live = m["name"], bool(m.get("liveness"))
+
+    def done(
+        method: str,
+        states: int | None = None,
+        depth: int | None = None,
+        vio: list[Violation] | None = None,
+        why: str = "",
+    ) -> Enumeration:
+        c = Component(
+            name=name, variables=[v["name"] for v in m["variables"]], states=states, depth=depth, method=method
+        )
+        if why:
+            c["reason"] = why
+        return Enumeration(
+            states=states,
+            violations=vio or [],
+            dead_values=[],
+            dead_actions=[],
+            vacuous=[],
+            components=[c],
+            unenumerated=[name],
+        )
+
+    _write_module(d, m)
+    no_live = "liveness unchecked by arbiter above the cap"
+    if CHECKER.exists():
+        db = d / f"{name}.db"
+        args = ["-json", *([] if live else ["-workers", "auto"]), "-store", f"sqlite:{db}"]
+        r, _ = _es(d, name, args, ES_TIMEOUT_S, f"{name}.checker.out")
+        db.unlink(missing_ok=True)
+        status = (r or {}).get("status")
+        if r and status == "ok":
+            if live:
+                return done("incomplete", r.get("distinct"), r.get("depth"), why=no_live), None
+            if Z3.exists() and isinstance(depth := r.get("depth"), int):
+                verdict, vs = _bmc(d, m, depth, notes)
+                if verdict == "unsat":
+                    return done("checker+bmc", r.get("distinct"), depth), None
+                if vs:
+                    return done("incomplete", why="checkers disagree"), (
+                        f"checker disagreement: everystate ok; z3 found {vs[0]['name']} within {depth} steps"
+                    )
+        elif r and status in ("invariant", "invariant-init", "liveness") and (v := _es_violation(m, r)):
+            return done("checker+replay", vio=[v]), None
+    if Z3.exists():
+        k, vs = _induct(d, m, notes)
+        if vs:
+            return done("induction-bmc", vio=vs), None
+        if k is not None:
+            return (done("incomplete", why=no_live) if live else done("induction", depth=k)), None
+    if not bounded:
+        return done("incomplete", why=f"over {PY_MAX_STATES} states and not proved symbolically"), None
+    if not CHECKER.exists() and not Z3.exists():
+        return done("incomplete", why="no checker for a component above the cap"), None
+    return done("bounded", vio=_bounded(d, m, notes)), None
+
+
+def check(d: Path, m: Machine, bounded: bool = True) -> tuple[Enumeration, str | None]:
+    """Every component: arbiter's search cross-checked by everystate, or the ladder when over PY_MAX_STATES.
+    (combined enumeration, first checker disagreement or None)."""
+    es: list[Enumeration] = []
+    err: str | None = None
+    notes: list[str] = []
+    for c in components(m):
+        try:
+            e = _enumerate_one(c)
+        except Invalid:
+            e, x = _ladder(d, c, bounded, notes)
+        else:
+            x = crosscheck(d, c, e)
+        err = err or x
+        es.append(e)
+    return _combine(m, es, notes), err
+
+
+def gap(e: Enumeration) -> str | None:
+    """Why the enumeration does not settle the machine: an incomplete component's reason, or the bounded status."""
+    cs = e["components"]
+    if c := next((c for c in cs if c["method"] not in COMPLETE and c["method"] != "bounded"), None):
+        return f"{c['name']}: {c.get('reason', c['method'])}"
+    if any(c["method"] == "bounded" for c in cs):
+        return f"bounded (depth {BOUNDED_DEPTH}, simulation {SIM_RUNS}x{SIM_DEPTH})"
+    return None
+
+
+# ---------------------------------------------------------------- conformance to the test run
+
+
+def conform(d: Path, m: Machine, traces: list[list[dict[str, Any]]]) -> str:
+    """Check the recorded test runs against each observed component with `everystate conform`."""
+    observed = [c for c in components(m) if any("observe" in v for v in c["variables"])]
+    if not observed:
+        return "not observable"
+    if not traces:
+        return "no traces"
+    if not CHECKER.exists():
+        return "error: checker everystate not installed"
+    for c in observed:
+        _write_module(d, c)
+        names = {v["name"] for v in c["variables"] if "observe" in v}
+        acts = {a["name"] for a in c["actions"]}
+        for n, tr in enumerate(traces, 1):
+            f = d / f"{c['name']}.trace{n}.jsonl"
+            steps = []
+            for ob in tr:
+                step: dict[str, Any] = {"state": {k: x for k, x in ob.get("state", {}).items() if k in names}}
+                if ob.get("action") in acts:
+                    step = {"action": ob["action"], **step}
+                steps.append(step)
+            f.write_text("".join(json.dumps(s) + "\n" for s in steps))
+            r, code = _es(
+                d, c["name"], ["conform", "-json", "-stutter", "-trace", f.name], CONFORM_TIMEOUT_S, f"{f.stem}.out"
+            )
+            if code == 20:
+                failed = (r or {}).get("failed", {}).get("observation", (r or {}).get("message", ""))
+                return f"fails: {c['name']} trace {n}: {json.dumps(failed)}"
+            if code != 0:
+                return f"error: exit {code}"
+    return f"conforms ({len(traces)} traces)"
+
+
+# ---------------------------------------------------------------- findings
+
+
+def _line(code: str) -> int:
+    return int(code.rpartition(":")[2])
+
+
+def candidates(
+    t: Target, m: Machine, e: Enumeration, effort: Effort, ranges: dict[str, list[tuple[int, int]]]
+) -> list[dict[str, Any]]:
+    """One raw verifier candidate per violation (agent ST), shaped for findings.validate_candidate."""
+    codes = {a["name"]: a["code"] for a in m["actions"]}
+    inside = sorted(
+        (fn["path"], n)
+        for fn in t["functions"]
+        for lo, hi in ranges.get(fn["path"], [])
+        for n in range(max(lo, fn["lo"]), min(hi, fn["hi"]) + 1)
+    )
+    out = []
+    for v in e["violations"]:
+        acts = [s["action"] for s in v["trace"] if s["action"]]
+        seq = " → ".join(acts) or "the initial state"
+        state = ", ".join(f"{k}={x}" for k, x in v["trace"][-1]["state"].items())
+        code = codes[acts[-1]] if acts else m["variables"][0]["code"]
+        path, line = code.rpartition(":")[0], _line(code)
+        if not any(lo <= line <= hi for lo, hi in ranges.get(path, [])) and inside:
+            path, line = inside[0]
+        idea = "drive the call sequence through the public methods and assert the contract stated at "
+        sev = "block"
+        if v["kind"] == "invariant":
+            inv = next(i for i in m["invariants"] if i["name"] == v["name"])
+            claim = f"state machine {m['name']}: {inv['name']} ({inv['source']}) is violated after {seq}: {state}"
+            idea += inv["source"]
+        elif v["kind"] == "liveness":
+            p = next(p for p in m.get("liveness", []) if p["name"] == v["name"])
+            claim = (
+                f"state machine {m['name']}: {p['name']} ({p['source']}) fails: after {seq} the code can stay in "
+                f"{state} forever without reaching {cond_text(p['then'])}"
+            )
+            idea = (
+                f"drive the call sequence, retry the fair actions ({', '.join(p['fair']) or 'none'}), and assert "
+                f"that {cond_text(p['then'])} is never reached, against the contract stated at {p['source']}"
+            )
+        else:
+            guard = next(a["guard"] for a in m["actions"] if a["name"] == v["name"])
+            claim = (
+                f"state machine {m['name']}: {v['name']}() does not check its precondition {cond_text(guard)}; "
+                f"reachable state {state} breaks it"
+            )
+            idea += f"the docstring of {v['name']}"
+            sev = "should-fix"
+        out.append(
+            {
+                "axis": "logic",
+                "severity": sev,
+                "file": path,
+                "line": line,
+                "claim": claim,
+                "trigger": f"call sequence from the initial state: {seq}",
+                "evidence_lines": list(dict.fromkeys(codes[a] for a in acts)) or [m["variables"][0]["code"]],
+                "proof_plan": {"rung": "E3" if effort == Effort.QUICK else "E4", "idea": idea},
+                "agent": "ST",
+                "pass": 0,
+                "unit": "run",
+            }
+        )
+    return out
+
+
+def needed_lines(ts: list[Target], exts: dict[str, Extraction]) -> dict[str, set[int]]:
+    """Lines a test must execute: every changed branch body and every model action's cited line, per path."""
+    out: dict[str, set[int]] = {}
+    for t in ts:
+        for b in t["branches"]:
+            out.setdefault(b["path"], set()).add(b["body_line"])
+        if (x := exts.get(t["id"])) and (m := x.get("machine")):
+            for a in m["actions"]:
+                out.setdefault(a["code"].rpartition(":")[0], set()).add(_line(a["code"]))
+    return out
+
+
+def observe_spec(wt: Path, t: Target, m: Machine) -> list[dict[str, Any]]:
+    """The tracer's ARBITER_OBSERVE entries for one target: per target file, the calls to watch and what to read."""
+    owner = "" if t["scope"] == "<module>" else t["scope"]
+    calls: dict[str, str | None] = {}
+    for a in m["actions"]:
+        # a call on another class (a worker thread in the same file) runs with another self: leave it unwatched, and
+        # its effect shows up as an unlabelled step at the next watched return
+        if a["call"].rpartition(".")[0] == owner:
+            calls[a["call"]] = None if a["call"] in calls else a["name"]  # two actions on one call: action unknown
+    obs = [{"name": v["name"], **v["observe"]} for v in m["variables"] if "observe" in v]
+    # shortcut: every `self.` expression is read from the self of each watched call, so a merged target (Cart+Inventory)
+    # would read Cart's expressions off an Inventory; merged targets go unobserved until variables name their class
+    if not obs or "+" in t["scope"]:
+        return []
+    return [
+        {
+            "target": t["id"],
+            "file": str((wt / p).resolve()),
+            "calls": calls,
+            "vars": obs,
+            "caps": [MAX_OBS_TRACES, MAX_OBS_STEPS],
+        }
+        for p in t["paths"]
+    ]
+
+
+def clean_traces(raw: object) -> dict[str, list[list[dict[str, Any]]]]:
+    """The tracer's output is written inside the sandbox by code under review: keep only well-formed observations,
+    within the tracer's own caps, before conform() spends a checker run per trace."""
+    out: dict[str, list[list[dict[str, Any]]]] = {}
+    if not isinstance(raw, dict):
+        return out
+    for target, runs in raw.items():
+        if not isinstance(target, str) or not isinstance(runs, list):
+            continue
+        kept = []
+        for run in runs[:MAX_OBS_TRACES]:
+            obs = [
+                o
+                for o in (run if isinstance(run, list) else [])[:MAX_OBS_STEPS]
+                if isinstance(o, dict)
+                and isinstance(o.get("state"), dict)
+                and all(isinstance(k, str) and isinstance(x, str) for k, x in o["state"].items())
+                and isinstance(o.get("action", ""), str)
+            ]
+            if obs:
+                kept.append(obs)
+        out[target] = kept
+    return out
+
+
+def clean_lines(raw: object, files: dict[str, str]) -> dict[str, set[int]]:
+    """The tracer's executed lines (sandbox output, untrusted shape), keyed by the repo path of each traced file."""
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        files[k]: {n for n in v if isinstance(n, int)} for k, v in raw.items() if k in files and isinstance(v, list)
+    }

@@ -123,3 +123,53 @@ The decision agent DECIDE replies with one Decision object. Finding ids are the 
  "challenge": [],
  "missed": [{"file": "src/pager.py", "line": 50, "axis": "edge", "claim": "size=0 divides by zero.", "addresses": "R1"}]}
 ```
+
+## Machine
+
+The state-machine extractor ST replies with one Machine object for the one target in its inputs. arbiter checks it
+strictly; an invalid object is retried once, then the target is reported incomplete.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `target` | string | yes | The target id from the inputs (`s01`). |
+| `stateless` | bool | yes | True only when the target reads and writes no state that outlives one call. |
+| `stateless_reason` | string | when `stateless` | Why no state outlives a call. |
+| `machine` | object or null | when not `stateless` | `null` or absent when `stateless` is true. |
+| `machine.name` | identifier | yes | `[A-Za-z][A-Za-z0-9_]*`, at most 40 characters; every name in the machine is unique. |
+| `machine.variables` | list | yes | 1–8 of `{"name", "domain", "init", "code", "observe"}`: `domain` 2–12 unique strings (no `"`, `\` or newline, at most 60 characters); `init` a non-empty subset of `domain`; `code` the `path:line` where the state lives (a target file, or another `.py` file of the repo when a collaborator holds the state). |
+| `machine.variables[].observe` | object | no | `{"expr", "map"}`: how the test tracer reads the variable. `expr` is `self.a(.b)*`, `name(.b)*`, `len(<one of those>)` or `<one of those> is None`. `map` turns observed keys into domain values: `repr(v)` (`"False"`, `"'paid'"`), `"Cls.NAME"` for an enum member, a decimal or `"N+"` (N or more) for `len`. It must cover every value the code compares the same expression to ("Distinctions the code makes"). |
+| `machine.actions` | list | yes | 1–30 of `{"name", "code", "call", "guard", "guard_enforced", "effect", "branches"}`. `call`: the qualified name of the function whose call performs the action (`Order.pay`), defined in one of the target's files. `guard`: list of `{"var", "in"}`, `in` a non-empty subset of the variable's domain (empty list = always enabled). `guard_enforced`: true only when the code raises or returns before the effect when the guard is false. `effect`: at least one `{"var", "to"}`, at most one per variable, `to` in the domain. `branches`: the branch ids this action implements. `code`: `path:line` in a target file; a concurrent target needs an action citing every listed boundary. |
+| `machine.invariants` | list | yes | 0–20 of `{"name", "forbid", "source"}`: the invariant is broken in any state where every `forbid` condition holds; `source` quotes the stated contract it comes from. |
+| `machine.liveness` | list | no | 0–10 of `{"name", "when", "then", "fair", "source"}`: always, a state where every `when` condition holds is followed by one where every `then` condition holds, under weak fairness of the `fair` actions. `when` and `then` are non-empty condition lists; `fair` names actions; `source` quotes the stated contract. |
+| `branch_map` | list | yes | `{"branch", "stateless"}` for each branch id that no action lists, with the reason it changes no state. Each branch id appears exactly once across actions and `branch_map`. |
+
+```json
+{"target": "s01", "stateless": false, "stateless_reason": "",
+ "machine": {"name": "Order",
+  "variables": [{"name": "paid", "domain": ["false", "true"], "init": ["false"], "code": "shop/order.py:6",
+                 "observe": {"expr": "self.paid", "map": {"False": "false", "True": "true"}}},
+                {"name": "shipped", "domain": ["false", "true"], "init": ["false"], "code": "shop/order.py:7"}],
+  "actions": [{"name": "pay", "code": "shop/order.py:12", "call": "Order.pay", "guard": [{"var": "shipped", "in": ["false"]}],
+               "guard_enforced": true, "effect": [{"var": "paid", "to": "true"}], "branches": ["b1"]},
+              {"name": "ship", "code": "shop/order.py:17", "call": "Order.ship", "guard": [{"var": "paid", "in": ["true"]}],
+               "guard_enforced": true, "effect": [{"var": "shipped", "to": "true"}], "branches": ["b2"]}],
+  "invariants": [{"name": "ShippedIsPaid", "forbid": [{"var": "shipped", "in": ["true"]}, {"var": "paid", "in": ["false"]}],
+                  "source": "shop/order.py:1 \"a shipped order is always paid\""}]},
+ "branch_map": []}
+```
+
+## MachineVerdict
+
+The state-machine judge SJ replies with one MachineVerdict object for the one target in its inputs.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `target` | string | yes | The target id from the inputs. |
+| `faithful` | bool | yes | True exactly when `defects` is empty. |
+| `defects` | list | yes | `{"kind", "detail", "code"}`: `kind` one of `missing_variable`, `missing_action`, `wrong_guard`, `wrong_effect`, `wrong_invariant`, `wrong_stateless`, `over_abstraction`, `missing_interleaving`; `detail` a non-empty sentence; `code` the `path:line` that shows it. |
+
+```json
+{"target": "s01", "faithful": false,
+ "defects": [{"kind": "wrong_guard", "detail": "ship() raises when paid is false, so guard_enforced must be true.",
+              "code": "shop/order.py:16"}]}
+```

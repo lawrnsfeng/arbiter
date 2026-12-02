@@ -23,8 +23,9 @@ TOOL_NAMES = {
     "omp": {Tools.FINDER: "read,grep,glob", Tools.PROOF: "read,grep,glob,bash,edit,write"},
     "claude": {Tools.NONE: "", Tools.FINDER: "Read,Grep,Glob", Tools.PROOF: "Read,Grep,Glob,Bash,Edit,Write"},
 }
-VERIFY_ROLES = frozenset({"V", "P", "judge"})
-HIGH_THINKING = frozenset({"V", "P"})
+REFACTOR = "refactor"
+VERIFY_ROLES = frozenset({"V", "P", "ST", "SJ", "judge", REFACTOR})
+HIGH_THINKING = frozenset({"V", "P", "ST", "SJ"})
 HARNESSES = ("omp", "claude", "fake")
 # omp model roles tried in order for each arbiter role; a model is then passed explicitly, so the session
 # default (often a premium model) is never used. `arbiter-finder` / `arbiter-verify` are optional custom roles.
@@ -220,7 +221,7 @@ def argv(role: str, tools: Tools | str) -> list[str]:
             if role == DECIDE:
                 cmd += ["--thinking", "medium", "--no-tools", "--max-cost", decide_max_usd()]
                 return [*cmd, "--model", decide_model()]
-            cmd += ["--thinking", "high" if role in HIGH_THINKING else "low"]
+            cmd += ["--thinking", "high" if role in HIGH_THINKING else "medium" if role == REFACTOR else "low"]
             cmd += ["--tools", TOOL_NAMES["omp"][tools], "--approval-mode", "yolo"] if tools else ["--no-tools"]
         case "claude":
             if role == DECIDE:
@@ -254,6 +255,8 @@ FAKE_DEFAULTS = {
     "P": '{"rung": "E3", "result": "not_reproduced", "before": {"exec_id": "", "cmd": "", "exit_code": 0, '
     '"output_excerpt": ""}, "artifact": ""}',
     "judge": '{"match": false}',
+    "ST": '{"target": "s01", "stateless": true, "stateless_reason": "fake", "branch_map": []}',
+    "SJ": '{"target": "s01", "faithful": true, "defects": []}',
     "decide": '{"summary": "fake", "next_action": "none", "links": {}, "dismiss": [], "challenge": [], "missed": []}',
 }
 
