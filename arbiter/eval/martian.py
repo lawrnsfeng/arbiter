@@ -82,8 +82,9 @@ def _judge(finding: dict[str, Any], comment: str) -> bool | None:
     return None
 
 
-def _prepare_pr(url: str) -> tuple[Path, str] | None:
-    """Check out the PR head in a cached blob-less clone; returns (repo, base ref) or None if unavailable."""
+def _prepare_pr(url: str, commit: str = "") -> tuple[Path, str] | None:
+    """Check out the PR head (or `commit`, the commit its reviewers saw) in a cached blob-less clone; returns
+    (repo, base ref) or None if unavailable."""
     if not (m := PR_URL.match(url)):
         return None
     owner, name, n = m.groups()
@@ -98,11 +99,58 @@ def _prepare_pr(url: str) -> tuple[Path, str] | None:
             ["git", "clone", "-q", "--filter=blob:none", f"https://github.com/{owner}/{name}", str(repo)], check=True
         )
     base = pr["base"]["ref"]
-    for ref in (f"+refs/heads/{base}:refs/remotes/origin/{base}", f"+pull/{n}/head:refs/arbiter/pr-{n}"):
-        if git(repo, "fetch", "-q", "origin", ref):
+    fetched = not any(
+        git(repo, "fetch", "-q", "origin", ref)
+        for ref in (f"+refs/heads/{base}:refs/remotes/origin/{base}", f"+pull/{n}/head:refs/arbiter/pr-{n}")
+    )
+    if fetched and (not commit or not git(repo, "fetch", "-q", "origin", commit)):
+        subprocess.run(
+            ["git", "-C", str(repo), "checkout", "-q", "--detach", commit or f"refs/arbiter/pr-{n}"], check=True
+        )
+        return repo, f"origin/{base}"
+    return _rebuild_commit(repo, owner, name, n, base_sha=pr["base"]["sha"], commit=commit or pr["head"]["sha"])
+
+
+def _rebuild_commit(
+    repo: Path, owner: str, name: str, n: str, *, base_sha: str, commit: str
+) -> tuple[Path, str] | None:
+    """A PR git cannot check out directly (its base branch deleted, as in stacked PRs) rebuilt from the GitHub API:
+    the base commit plus every file the PR changed, at `commit`. Returns (repo, parent sha) or None."""
+    try:
+        cmp = json.loads(gh(f"repos/{owner}/{name}/compare/{base_sha}...{commit}"))
+    except RuntimeError:
+        return None
+    # parent: the PR's base commit itself, so a stacked PR's diff holds only its own files; else the merge base
+    mb = base_sha if not git(repo, "fetch", "-q", "origin", base_sha) else cmp["merge_base_commit"]["sha"]
+    if mb != base_sha and git(repo, "fetch", "-q", "origin", mb):
+        return None
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "--detach", mb], check=True)
+    for f in cmp.get("files", []):
+        path = repo / f["filename"]
+        if f.get("previous_filename"):
+            git(repo, "rm", "-q", "--ignore-unmatch", f["previous_filename"])
+        if f["status"] == "removed":
+            git(repo, "rm", "-q", "--ignore-unmatch", f["filename"])
+            continue
+        raw = subprocess.run(
+            [
+                "gh",
+                "api",
+                "-H",
+                "Accept: application/vnd.github.raw",
+                f"repos/{owner}/{name}/contents/{f['filename']}?ref={commit}",
+            ],
+            capture_output=True,
+        )
+        if raw.returncode:
             return None
-    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "--detach", f"refs/arbiter/pr-{n}"], check=True)
-    return repo, f"origin/{base}"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw.stdout)
+        git(repo, "add", "--", f["filename"])
+    # an eval-cache commit that is never pushed: no signature, so a locked GPG agent cannot stall the benchmark
+    if git(repo, "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", f"PR #{n} at {commit[:12]}"):
+        return None
+    return repo, mb
 
 
 def _score_pr(main: list[dict[str, Any]], comments: list[dict[str, Any]]) -> dict[str, Any]:
@@ -141,7 +189,7 @@ def run(a: argparse.Namespace) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     for pr in golden:
         url = pr["url"]
-        if not (prep := _prepare_pr(url)):
+        if not (prep := _prepare_pr(url, pr.get("review_commit", ""))):
             rows.append({"url": url, "status": "unavailable"})
             continue
         repo, base = prep

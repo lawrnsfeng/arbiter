@@ -46,7 +46,7 @@ def test_martian_pr_filter(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
     (golden / "SOURCE.json").write_text("{}")
     seen: list[str] = []
     monkeypatch.setattr(martian, "GOLDEN", golden)
-    monkeypatch.setattr(martian, "_prepare_pr", seen.append)  # records the URL, returns None (unavailable)
+    monkeypatch.setattr(martian, "_prepare_pr", lambda url, commit="": seen.append(url))  # unavailable: None
     monkeypatch.setattr(martian, "apply_models", lambda a: harness.Settings("fake", "m", "v"))
     monkeypatch.setattr(martian, "write_summary", lambda *a: None)
     a = argparse.Namespace(repo="sentry", offset=0, limit=None, pr=["r/pull/3"], effort="standard")

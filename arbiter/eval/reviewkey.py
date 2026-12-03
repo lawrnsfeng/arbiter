@@ -1,14 +1,20 @@
-"""Answer keys for PRs no benchmark has labelled: the PR's own human review threads, labelled by the judge model.
+"""Answer keys for PRs no benchmark has labelled: the PR's own human review threads, labelled by Opus.
 
 Each root review comment by someone other than the PR author becomes one thread (with its replies and any later
 commit in the PR that touched the same file). One Opus round per PR (the capped decide call, so it carries omp's cost
 cap) labels the threads; it only classifies and restates what the humans raised, it adds no issue of its own. Only
 threads it calls a real issue enter the key, in the Martian golden format, so `arbiter eval martian run` scores
-against it. Opus is not a model the review itself uses, so the key is not graded by its own reviewer.
+against it.
+
+Reviewers comment on the commit they saw, and the PR head usually has their points fixed already. So the key is
+pinned to the review commit (the most-commented commit GitHub still has): only that commit's threads enter the key,
+and `martian run` checks the PR out at that commit, not at its head. Opus is not a model the review itself uses, so
+the key is not graded by its own reviewer.
 """
 
 import json
 import time
+from collections import Counter
 from typing import Any
 
 from .. import HOME, agents, harness
@@ -66,6 +72,7 @@ def _threads(owner: str, name: str, n: str, author: str) -> list[dict[str, Any]]
         out.append(
             {
                 "id": c["id"],
+                "commit": c.get("original_commit_id") or c.get("commit_id") or "",
                 "path": c["path"],
                 "line": c.get("line") or c.get("original_line") or 0,
                 "hunk": "\n".join(c.get("diff_hunk", "").splitlines()[-HUNK_LINES:]),
@@ -75,6 +82,14 @@ def _threads(owner: str, name: str, n: str, author: str) -> list[dict[str, Any]]
             }
         )
     return out
+
+
+def _exists(owner: str, name: str, sha: str) -> bool:
+    try:
+        gh(f"repos/{owner}/{name}/commits/{sha}", "--jq", ".sha")
+    except RuntimeError:
+        return False
+    return True
 
 
 def _label(title: str, batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -105,7 +120,13 @@ def build(url: str) -> dict[str, Any]:
         raise ValueError(f"not a GitHub PR URL: {url}")
     owner, name, n = m.groups()
     pr = json.loads(gh(f"repos/{owner}/{name}/pulls/{n}"))
-    threads = _threads(owner, name, n, pr["user"]["login"])
+    every = _threads(owner, name, n, pr["user"]["login"])
+    # the most-commented commit GitHub still has: a force-pushed-over commit is usually garbage-collected
+    commits = [
+        c for c, _ in Counter(t["commit"] for t in every if t["commit"]).most_common() if _exists(owner, name, c)
+    ]
+    review_commit = commits[0] if commits else pr["head"]["sha"]
+    threads = [t for t in every if t["commit"] == review_commit]
     labels = [lab for i in range(0, len(threads), BATCH) for lab in _label(pr["title"], threads[i : i + BATCH])]
     comments, tally = [], dict.fromkeys((*LABELS, "unlabelled"), 0)
     for t, lab in zip(threads, labels, strict=True):
@@ -124,7 +145,13 @@ def build(url: str) -> dict[str, Any]:
                 "thread": t["id"],
             }
         )
-    return {"pr_title": pr["title"], "url": url, "comments": comments, "threads": tally}
+    return {
+        "pr_title": pr["title"],
+        "url": url,
+        "review_commit": review_commit,
+        "comments": comments,
+        "threads": tally | {"on_other_commits": len(every) - len(threads)},
+    }
 
 
 def build_all(urls: list[str]) -> dict[str, Any]:
