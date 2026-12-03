@@ -62,7 +62,7 @@ def _parts_used(call: ast.Call, parents: dict[int, ast.AST], loaded: dict[int, s
         while scope is not None and not isinstance(scope, ast.FunctionDef | ast.AsyncFunctionDef | ast.Module):
             scope = parents.get(id(scope))
         reads = loaded.get(id(scope), set())
-        return sum(1 for t in targets if t.id != "_" and t.id in reads)
+        return sum(1 for t in targets if isinstance(t, ast.Name) and t.id != "_" and t.id in reads)
     return None
 
 

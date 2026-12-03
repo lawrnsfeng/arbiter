@@ -1,6 +1,8 @@
 """R70: counting validators over optional fields; union variants without forbid/tag; per-variant fallbacks."""
 
 import ast
+from collections.abc import Callable
+from functools import partial
 
 from rulekit import Hit, Module, classes
 
@@ -91,7 +93,7 @@ def exactly_one(fn: ast.FunctionDef, count: ast.Call, fields: int, counts_set: b
 
 
 def counting_hits(m: Module) -> list[Hit]:
-    hits = []
+    hits: list[Hit] = []
     for cls in classes(m.tree):
         if optional_fields(cls) < 2:
             continue
@@ -124,7 +126,11 @@ def unions(modules: list[Module]) -> dict[str, str]:
             for extra in extras:
                 if isinstance(extra, ast.Call) and name_of(extra.func) == "Field":
                     for kw in extra.keywords:
-                        if kw.arg == "discriminator" and isinstance(kw.value, ast.Constant):
+                        if (
+                            kw.arg == "discriminator"
+                            and isinstance(kw.value, ast.Constant)
+                            and isinstance(kw.value.value, str)
+                        ):
                             for n in ast.walk(union):
                                 if isinstance(n, ast.Name) and n.id not in {"Union", "Annotated"}:
                                     members[n.id] = kw.value.value
@@ -177,7 +183,9 @@ def has_tag_here(cls: ast.ClassDef, tag: str) -> bool:
     )
 
 
-def inherits(cls: ast.ClassDef, owned: dict[str, ast.ClassDef], test, seen: set[str]) -> bool:
+def inherits(
+    cls: ast.ClassDef, owned: dict[str, ast.ClassDef], test: Callable[[ast.ClassDef], bool], seen: set[str]
+) -> bool:
     if test(cls):
         return True
     seen.add(cls.name)
@@ -196,7 +204,7 @@ def variant_hits(modules: list[Module]) -> list[Hit]:
         missing = []
         if not inherits(cls, by_name, forbids_here, set()):
             missing.append('`extra="forbid"`')
-        if not inherits(cls, by_name, lambda c, t=tag: has_tag_here(c, t), set()):
+        if not inherits(cls, by_name, partial(has_tag_here, tag=tag), set()):
             missing.append(f"a `Literal` `{tag}` tag")
         if missing:
             hits.append(Hit(m.path, cls.lineno, f"{RULE} union variant `{name}` lacks {' and '.join(missing)}"))

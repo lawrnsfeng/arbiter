@@ -2,13 +2,18 @@
 
 import subprocess
 from itertools import pairwise
+from pathlib import Path
+from typing import cast
 
 import pytest
 from test_core import RANGES, cand, ffile, mkrepo
 
 from arbiter import cli, decompose, diff, plan, units
 from arbiter import findings as F
-from arbiter.model import Decompose, SymbolChange
+from arbiter.diff import Change
+from arbiter.model import Decompose, DiffFile, Range, Symbol, SymbolChange, Unit
+from arbiter.plan import Plan
+from arbiter.units import Reader
 
 
 def func(name: str, lines: int) -> str:
@@ -16,7 +21,9 @@ def func(name: str, lines: int) -> str:
     return f"def {name}(x):\n" + "    x += 1\n" * (lines - 3) + "    return x\n\n"
 
 
-def build(tmp_path, head: dict[str, str], base: dict[str, str] | None = None, mode=Decompose.HIER_SPLIT):
+def build(
+    tmp_path: Path, head: dict[str, str], base: dict[str, str] | None = None, mode: Decompose = Decompose.HIER_SPLIT
+) -> tuple[Path, Change, list[DiffFile], list[Unit], Reader]:
     repo = mkrepo(tmp_path, base or {"README": "x\n"}, head)
     d = diff.collect(repo, "master~1")
     tree = set(diff.git(repo, "ls-tree", "-r", "--name-only", "HEAD").splitlines())
@@ -30,11 +37,11 @@ def build(tmp_path, head: dict[str, str], base: dict[str, str] | None = None, mo
     return repo, d, files, us, read
 
 
-def lines_of(us, path):
+def lines_of(us: list[Unit], path: str) -> list[Range]:
     return [r for u in us for p in u["files"] if p["path"] == path for r in p.get("lines", [])]
 
 
-def test_single_hunk_new_file_split_into_sub_ranges(tmp_path):
+def test_single_hunk_new_file_split_into_sub_ranges(tmp_path: Path) -> None:
     src = "".join(func(f"f{i}", 20) for i in range(20))  # 400 lines, one hunk
     repo, d, files, us, _ = build(tmp_path, {"pkg/__init__.py": "", "pkg/big.py": src})
     big = [u for u in us if any(p["path"] == "pkg/big.py" for p in u["files"])]
@@ -44,7 +51,7 @@ def test_single_hunk_new_file_split_into_sub_ranges(tmp_path):
     assert all(a[1] + 1 == b[0] for a, b in pairwise(rs))
     assert all((lo - 1) % 20 == 0 for lo, _ in rs)  # every split falls on a definition boundary
     # the rendered unit diff shows its own sub-range plus context, not the whole 400-line hunk
-    p = {"repo": str(repo), "base": d["base"], "head": d["head"]}
+    p = cast(Plan, {"repo": str(repo), "base": d["base"], "head": d["head"]})  # unit_diff reads only these
     u = big[1]
     f = next(f for f in files if f["path"] == "pkg/big.py")
     u["ranges"] = {x["path"]: decompose.piece_ranges(x, f) for x in u["files"]}
@@ -55,7 +62,7 @@ def test_single_hunk_new_file_split_into_sub_ranges(tmp_path):
     assert plan.GAP in text
 
 
-def test_class_over_budget_splits_by_method(tmp_path):
+def test_class_over_budget_splits_by_method(tmp_path: Path) -> None:
     methods = "".join(
         f"    def m{i}(self):\n" + "        self.x += 1\n" * 22 + "        return 1\n\n" for i in range(8)
     )
@@ -72,18 +79,18 @@ def test_class_over_budget_splits_by_method(tmp_path):
     assert "self.x += 1" not in ctx
 
 
-def test_floor_merges_small_sibling(tmp_path):
+def test_floor_merges_small_sibling(tmp_path: Path) -> None:
     # greedy packing leaves [100] [140] [20]; the 20-line leftover joins the 100-line sibling
     *_, us, _ = build(tmp_path, {"m.py": func("a", 100) + func("b", 140) + func("c", 20)})
     assert sorted(u["churn"] for u in us) == [120, 140]
 
 
-def test_syntax_error_falls_back_to_hunks(tmp_path):
+def test_syntax_error_falls_back_to_hunks(tmp_path: Path) -> None:
     *_, us, _ = build(tmp_path, {"bad.py": "def broken(:\n" + "    x = 1\n" * 299})
     assert len(us) == 1 and us[0]["churn"] == 300 and "lines" not in us[0]["files"][0]
 
 
-def test_manifest_signature_change_and_pure_rename(tmp_path):
+def test_manifest_signature_change_and_pure_rename(tmp_path: Path) -> None:
     base = {"m.py": "def a(x):\n    return x + 1\n\n\ndef old(y):\n    return y * 2\n"}
     head = {"m.py": "def a(x, z=0):\n    return x + 1\n\n\ndef new(y):\n    return y * 2\n"}
     repo, d, files, _, read = build(tmp_path, head, base)
@@ -94,7 +101,7 @@ def test_manifest_signature_change_and_pure_rename(tmp_path):
     assert syms["new"]["change"] == SymbolChange.RENAMED and syms["new"]["old_qualname"] == "old"
 
 
-def test_pure_rename_gets_no_finder_unit(tmp_path):
+def test_pure_rename_gets_no_finder_unit(tmp_path: Path) -> None:
     repo, d, files, _, read = build(
         tmp_path, {"r.py": "def new(y):\n    return y * 2\n"}, {"r.py": "def old(y):\n    return y * 2\n"}
     )
@@ -104,7 +111,7 @@ def test_pure_rename_gets_no_finder_unit(tmp_path):
     assert units.build(files, {"r.py"}, mode=Decompose.HIER, read=read, skip=skip) == []
 
 
-def test_widened_merge_accepts_cross_unit_finding_only_in_hier():
+def test_widened_merge_accepts_cross_unit_finding_only_in_hier() -> None:
     ranges = {**RANGES, "u02": {"b.py": [(20, 30)]}}
     c = cand(file="b.py", line=25, evidence_lines=["b.py:25"])  # raised by u01's finder, on u02's hunk
     ocr, rejected = F.merge([dict(c)], ranges, set())
@@ -116,8 +123,17 @@ def test_widened_merge_accepts_cross_unit_finding_only_in_hier():
     assert not outside and "every changed hunk" in rejected[0]["reject_reason"]
 
 
-def test_root_cause_clustering_on_changed_signature():
-    sym = {"path": "a.py", "qualname": "f", "kind": "function", "change": SymbolChange.SIGNATURE, "lines": (8, 12)}
+def test_root_cause_clustering_on_changed_signature() -> None:
+    sym: Symbol = {
+        "path": "a.py",
+        "qualname": "f",
+        "kind": "function",
+        "change": SymbolChange.SIGNATURE,
+        "old_sig": "",
+        "new_sig": "",
+        "unit": "",
+        "lines": (8, 12),
+    }
     pr = {"a.py": [(8, 12)], "b.py": [(20, 30)], "c.py": [(1, 5)]}
     stale = [
         cand(file="b.py", line=22, evidence_lines=["b.py:22", "a.py:8"], unit="u02"),
@@ -138,12 +154,12 @@ def test_root_cause_clustering_on_changed_signature():
         [ffile(f"m{i // 4}/f{i}.py", [10]) for i in range(12)],
     ],
 )
-def test_ocr_mode_is_todays_units(files):
+def test_ocr_mode_is_todays_units(files: list[DiffFile]) -> None:
     us = units.build(files, set(), mode=Decompose.OCR, read=lambda _: "x = 1\n")
     assert us == units.build(files, set()) and not any("lines" in p for u in us for p in u["files"])
 
 
-def test_decompose_flag_and_env(monkeypatch):
+def test_decompose_flag_and_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cli._parser().parse_args(["plan", "r"]).decompose == "ocr"
     monkeypatch.setenv("ARBITER_DECOMPOSE", "hier")
     assert cli._parser().parse_args(["plan", "r"]).decompose == "hier"

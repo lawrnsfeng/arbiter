@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from . import ArbiterExit, agents, decompose, harness, maintain, report, sandbox, statecheck, tools, triggers
 from . import findings as F
@@ -208,8 +208,13 @@ def intent(run: RunDir, p: Plan) -> dict[str, Any]:
         "Trusted inputs, In-scope classes, Out-of-scope classes, DoS policy",
     }
     prompt, _ = agents.build_prompt("A0", [], inputs)
-    val, err = agents.run("A0", "A0", prompt, F.validate_intent, tools=Tools.FINDER, cwd=_cwd(run, p))
-    val = val or {"claims": [], "spec_source": "none", "threat_model_path": tm or "none", "unit_notes": {}}
+    got, err = agents.run("A0", "A0", prompt, F.validate_intent, tools=Tools.FINDER, cwd=_cwd(run, p))
+    val: dict[str, Any] = got or {
+        "claims": [],
+        "spec_source": "none",
+        "threat_model_path": tm or "none",
+        "unit_notes": {},
+    }
     tm_text, tm_path, drafted = "", tm, False
     if tm and (src := _cwd(run, p) / tm).exists():
         tm_text = src.read_text(errors="replace")[:THREAT_MODEL_CAP]
@@ -487,14 +492,14 @@ def _model_target(
     }
     out: dict[str, Any] = {"status": "", "ext": None, "enum": None, "raw": [], "calls": [], "failures": []}
 
-    def call(agent: str, inputs: dict[str, str], validate: Callable[[object], Any]) -> Any:
+    def call[T](agent: str, inputs: dict[str, str], validate: Callable[[object], T]) -> T | None:
         prompt, _ = agents.build_prompt(agent, [], inputs)
         (td / f"{agent}-{prior + len(out['calls']) + 1}.prompt.md").write_text(prompt)
         out["calls"].append(f"{agent}@{t['id']}")
         val, err = agents.run(agent, agent, prompt, validate, tools=Tools.FINDER, cwd=_cwd(run, p))
         if err:
             out["failures"].append(f"{err} ({t['id']})")
-        return val
+        return cast("T | None", val)  # agents.run returns the object the validator checked and returned
 
     st = partial(statecheck.validate_extraction, target=t, wt=wt, keep_observe=keep)
     sj = partial(statecheck.validate_verdict, target=t)
@@ -510,6 +515,9 @@ def _model_target(
             break
         out["ext"], m, e, tla = ext, ext.get("machine"), None, ""
         if m:
+            # a repaired model may name its components differently: leave only this round's checker files behind
+            for old in (f for pat in ("*.tla", "*.cfg", "*.out", "*.smt2") for f in td.glob(pat)):
+                old.unlink()
             e, err = statecheck.check(td, m, bounded="over cap" in used)
             (td / "machine.json").write_text(json.dumps(m, indent=1))
             (td / "enumeration.json").write_text(json.dumps(e, indent=1))
@@ -657,6 +665,9 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
     results: dict[str, dict[str, Any]] = {}
     incomplete: list[str] = []
     reqs = _requirements(run.load("intent.json", {}))
+    unparsed = statecheck.unparsed(run / "wt", p["files"]) if run.worktree else []
+    py = f"{sys.version_info.major}.{sys.version_info.minor}"
+    incomplete += [f"{path}: not modelled, Python {py} cannot parse it" for path in unparsed]
     if run.worktree is None:
         incomplete.append("no worktree")
     else:
@@ -742,6 +753,7 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
             "mode": mode,
             "checker": run.load("coverage.json", {}).get("tool_versions", {}).get("everystate", "missing"),
             "targets": rows,
+            "unparsed": unparsed,
             "tests": {"status": tr.status, "exec_id": tr.exec_id},
             "incomplete": incomplete,
         },

@@ -2,6 +2,7 @@
 
 import ast
 from pathlib import Path
+from typing import TypeGuard
 
 from rulekit import Hit, Module, classes
 
@@ -9,13 +10,13 @@ RULE = "R2"
 WRITES = {"update", "pop", "clear", "popitem"}
 
 
-def is_environ(node: ast.AST) -> bool:
+def is_environ(node: ast.AST) -> TypeGuard[ast.Attribute | ast.Name]:
     if isinstance(node, ast.Attribute):
         return node.attr == "environ" and isinstance(node.value, ast.Name) and node.value.id == "os"
     return isinstance(node, ast.Name) and node.id == "environ"
 
 
-def is_getenv(node: ast.AST) -> bool:
+def is_getenv(node: ast.AST) -> TypeGuard[ast.Call]:
     f = node.func if isinstance(node, ast.Call) else None
     return (
         isinstance(f, ast.Attribute) and f.attr == "getenv" and isinstance(f.value, ast.Name) and f.value.id == "os"

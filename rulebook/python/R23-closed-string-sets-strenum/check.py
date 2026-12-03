@@ -30,8 +30,12 @@ def check(modules: list[Module]) -> list[Hit]:
             target, value = stmt.targets[0], stmt.value
             if not (isinstance(target, ast.Name) and _CONSTANT.match(target.id)):
                 continue
-            literal = isinstance(value, ast.Constant) and isinstance(value.value, str) and _WORD.match(value.value)
-            if literal and (key := _group(target.id, value.value)):
+            if (
+                isinstance(value, ast.Constant)
+                and isinstance(value.value, str)
+                and _WORD.match(value.value)
+                and (key := _group(target.id, value.value))
+            ):
                 groups.setdefault(key, []).append(target)
         for (_, group), members in groups.items():
             if len(members) >= 2:

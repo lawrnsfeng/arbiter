@@ -5,7 +5,7 @@ OMP_AGENTS := $(HOME)/.omp/agent/agents
 CLAUDE_AGENTS := $(HOME)/.claude/agents
 AGENTS := $(notdir $(wildcard agents/*.md))
 
-.PHONY: install install-claude uninstall test check link-agents
+.PHONY: install install-claude uninstall test check typecheck link-agents
 
 # the `arbiter` command on PATH (editable: it runs this checkout) plus the skills for omp
 install:
@@ -51,9 +51,15 @@ uninstall:
 test:
 	uv run pytest -q
 
+# mypy and ty, as in ../mint; each rule detector is its own module named `check`, so mypy sees them one at a time
+typecheck:
+	uv run mypy
+	ls rulebook/python/*/check.py | xargs -P 8 -I {} uv run mypy --follow-imports=silent --cache-dir=.mypy_cache/rules/{} {}
+	uv run ty check
+
 check:
 	uv run ruff check arbiter tests rulebook
 	uv run ruff format --check arbiter tests rulebook
-	uv run mypy
+	$(MAKE) --no-print-directory typecheck
 	uv run pytest -q
 	uv run python rulebook/replay.py

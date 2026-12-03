@@ -10,13 +10,13 @@ RULE = "R76"
 HASH = re.compile(r"^[0-9a-f]{12}$")
 
 
-def header(tree: ast.Module) -> dict[str, ast.stmt]:
+def header(tree: ast.Module) -> dict[str, ast.Assign | ast.AnnAssign]:
     """Module-level `revision` / `down_revision` bindings, plain or annotated."""
-    out: dict[str, ast.stmt] = {}
+    out: dict[str, ast.Assign | ast.AnnAssign] = {}
     for node in tree.body:
-        targets = (
-            node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
-        )
+        if not isinstance(node, ast.Assign | ast.AnnAssign):
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         for t in targets:
             if isinstance(t, ast.Name) and t.id in {"revision", "down_revision"}:
                 out[t.id] = node
@@ -27,10 +27,9 @@ def strings(node: ast.expr | None) -> list[str] | None:
     """The id strings of a binding value; None when the value is not literal."""
     if isinstance(node, ast.Constant) and (node.value is None or isinstance(node.value, str)):
         return [] if node.value is None else [node.value]
-    if isinstance(node, ast.Tuple | ast.List) and all(
-        isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.elts
-    ):
-        return [e.value for e in node.elts]
+    if isinstance(node, ast.Tuple | ast.List):
+        values = [e.value for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+        return values if len(values) == len(node.elts) else None
     return None
 
 

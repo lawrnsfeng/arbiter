@@ -8,6 +8,7 @@ it is attached later as E2 supporting evidence.
 import re
 import subprocess
 import time
+from pathlib import Path
 from typing import Any, TypedDict
 
 from . import sandbox, tools
@@ -66,7 +67,7 @@ class Gates(TypedDict):
     analyzer_hits: list[AnalyzerHit]
 
 
-def _host_run(s: ToolSpec, cwd: Any) -> dict[str, Any]:
+def _host_run(s: ToolSpec, cwd: Path) -> dict[str, Any]:
     """Static tools and network-needing analyzers run outside bwrap: none of them executes repo code."""
     cmd = " ".join(s["cmd"])
     t0 = time.monotonic()
@@ -161,8 +162,34 @@ def gates(run: RunDir, p: Plan) -> Gates:
     (run / "tools").mkdir(exist_ok=True)
     wt = str((run / "wt").resolve())
 
-    def add(*args: Any, **kw: Any) -> None:
-        out["findings"].append(gate_finding(len(out["findings"]) + 1, *args, **kw))
+    def add(
+        s: ToolSpec,
+        r: ExecRecord | dict[str, Any],
+        *,
+        path: str,
+        line: int,
+        claim: str,
+        axis: Axis,
+        sev: Severity,
+        rung: Rung,
+        rule: str,
+        after: ProofRun | None = None,
+    ) -> None:
+        out["findings"].append(
+            gate_finding(
+                len(out["findings"]) + 1,
+                s,
+                r,
+                path=path,
+                line=line,
+                claim=claim,
+                axis=axis,
+                sev=sev,
+                rung=rung,
+                rule=rule,
+                after=after,
+            )
+        )
 
     for s in p["tools"]:
         name, kind = s["name"], ToolKind(s["kind"])

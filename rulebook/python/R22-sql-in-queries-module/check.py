@@ -20,7 +20,9 @@ def _text(node: ast.AST) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     if isinstance(node, ast.JoinedStr):
-        return "".join(v.value if isinstance(v, ast.Constant) else " x " for v in node.values)
+        return "".join(
+            v.value if isinstance(v, ast.Constant) and isinstance(v.value, str) else " x " for v in node.values
+        )
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add | ast.Mod):
         return _text(node.left)
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
@@ -81,7 +83,10 @@ def check(modules: list[Module]) -> list[Hit]:
         for fn in functions(m.tree):
             hits += _executes(m.path, local_nodes(fn))
         hits += _executes(m.path, local_nodes(m.tree))
-        holders = [m.tree, *(n for n in ast.walk(m.tree) if isinstance(n, ast.ClassDef))]
+        holders: list[ast.Module | ast.ClassDef] = [
+            m.tree,
+            *(n for n in ast.walk(m.tree) if isinstance(n, ast.ClassDef)),
+        ]
         hits += [
             Hit(m.path, stmt.lineno, f"{RULE} SQL constant outside the queries module")
             for holder in holders

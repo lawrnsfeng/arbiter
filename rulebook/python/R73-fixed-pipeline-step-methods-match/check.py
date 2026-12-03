@@ -1,6 +1,7 @@
 """R73: StrEnum order comparisons, IntEnum name converters, step registries, and attributes attached to functions."""
 
 import ast
+from typing import TypeGuard
 
 from rulekit import Hit, Module, classes, functions, local_nodes, params_of
 
@@ -75,8 +76,8 @@ def registries(m: Module, defs: set[str]) -> dict[str, bool]:
 def registry_hits(m: Module, defs: set[str]) -> list[Hit]:
     """Loops over a step registry; key dispatch through a registry that is also iterated (a pipeline, not a table)."""
     regs = registries(m, defs)
-    looped: dict[str, list[ast.AST]] = {}
-    keyed: dict[str, list[ast.AST]] = {}
+    looped: dict[str, list[ast.For | ast.AsyncFor]] = {}
+    keyed: dict[str, list[ast.Call]] = {}
     for node in ast.walk(m.tree):
         if isinstance(node, ast.For | ast.AsyncFor):
             it = node.iter
@@ -112,7 +113,7 @@ def decorator_names(m: Module) -> set[str]:
     return names
 
 
-def attached(node: ast.AST, owners: set[str]) -> bool:
+def attached(node: ast.AST, owners: set[str]) -> TypeGuard[ast.Assign | ast.AnnAssign | ast.AugAssign]:
     targets = (
         node.targets
         if isinstance(node, ast.Assign)

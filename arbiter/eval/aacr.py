@@ -13,6 +13,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -301,7 +302,7 @@ def rescore(a: argparse.Namespace) -> int:
     return 0
 
 
-def _recall(ok: list[dict[str, Any]], keep: Any) -> float | None:
+def _recall(ok: list[dict[str, Any]], keep: Callable[[str], bool]) -> float | None:
     pairs = [hc for r in ok for cat, hc in r["by_category"].items() if keep(cat)]
     return share(sum(h for h, _ in pairs), sum(t for _, t in pairs))
 
@@ -319,7 +320,7 @@ def run(a: argparse.Namespace) -> int:
     items = items[: a.limit or None]
     settings = apply_models(a)
     ts = stamp()
-    rows = []
+    rows: list[dict[str, Any]] = []
     for item in items:
         url = item["githubPrUrl"]
         if not (prep := _prepare(item)):
@@ -350,7 +351,7 @@ def run(a: argparse.Namespace) -> int:
         "recall": round(recall, 3),
         "f1": fbeta(precision, recall, 1),
         "f2": fbeta(precision, recall, 2),
-        "recall_by_category": {c: _recall(ok, lambda x, c=c: x == c) for c in cats},
+        "recall_by_category": {c: _recall(ok, c.__eq__) for c in cats},
         "maintainability_recall": _recall(ok, lambda x: x == MAINT),
         "functional_recall": _recall(ok, lambda x: x != MAINT),
         "evolvability_findings": sum(r["evolvability_findings"] for r in ok),

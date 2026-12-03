@@ -104,6 +104,7 @@ def _reader_of(fn: ast.stmt, dicts: dict[str, ast.Dict]) -> tuple[str, bool] | N
 def _pairs(m: Module, enumerated: set[str]) -> list[Hit]:
     out: list[Hit] = []
     dicts: dict[str, ast.Dict] = {}
+    value: ast.expr | None
     for stmt in m.tree.body:
         if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
             target, value = stmt.targets[0], stmt.value

@@ -67,7 +67,8 @@ def _members(cls: ast.ClassDef) -> list[tuple[str, int, str | None, bool]]:
     """(name, line, docstring, provides a path) of every non-dunder method and class attribute."""
     out: list[tuple[str, int, str | None, bool]] = []
     record: bool = _record(cls)
-    class_doc: list[str] = (ast.get_docstring(cls) or "").splitlines()
+    doc: str | None = ast.get_docstring(cls)
+    class_doc: list[str] = doc.splitlines() if doc else []
 
     def attr_doc(name: str) -> str | None:
         """The class docstring lines naming the attribute: a bare string after an assignment is no docstring."""

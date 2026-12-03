@@ -13,6 +13,7 @@ import re
 import urllib.error
 import urllib.request
 from collections import Counter, deque
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -46,7 +47,7 @@ def _creds() -> tuple[str, str] | None:
 
 
 @contextmanager
-def _usage() -> Any:
+def _usage() -> Generator[dict[str, Any]]:
     """The usage ledger under an exclusive lock (eval suites judge from parallel processes)."""
     USAGE.parent.mkdir(parents=True, exist_ok=True)
     with (USAGE.with_suffix(".lock")).open("w") as lock:

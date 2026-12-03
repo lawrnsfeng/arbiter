@@ -1,6 +1,7 @@
 """R82: a bare string literal at statement position that is not a module, class, or function docstring."""
 
 import ast
+from typing import TypeGuard
 
 from rulekit import Hit, Module
 
@@ -8,7 +9,7 @@ RULE = "R82"
 DOCSTRING_OWNERS = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 
 
-def is_bare_string(stmt: ast.stmt) -> bool:
+def is_bare_string(stmt: ast.stmt) -> TypeGuard[ast.Expr]:
     return isinstance(stmt, ast.Expr) and (
         isinstance(stmt.value, ast.JoinedStr)
         or (isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str))

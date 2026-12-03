@@ -69,7 +69,7 @@ def restates(line: str) -> bool:
 
 
 def docstring_hits(m: Module) -> list[Hit]:
-    hits = []
+    hits: list[Hit] = []
     for node in ast.walk(m.tree):
         body = getattr(node, "body", None)
         if not (body and isinstance(body, list) and isinstance(body[0], ast.Expr)):

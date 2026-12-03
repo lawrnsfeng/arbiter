@@ -44,7 +44,7 @@ def check(modules: list[Module]) -> list[Hit]:
             segs, calls = _segments(top)
             if len(segs) < 2 or calls < 2:
                 continue
-            breaks = [s.end_lineno > s.value.end_lineno for s in segs]
+            breaks = [(s.end_lineno or s.lineno) > (s.value.end_lineno or s.value.lineno) for s in segs]
             if any(breaks) and not all(breaks):
                 hits.append(Hit(m.path, top.lineno, "R37 method chain is half-wrapped; one line or one call per line"))
             elif all(breaks) and (stmt := stmt_of.get(id(top))):

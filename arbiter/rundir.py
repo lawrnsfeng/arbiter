@@ -28,7 +28,7 @@ class RunDir:
     def __truediv__(self, name: str) -> Path:
         return self.path / name
 
-    def load(self, name: str, default: Any = None) -> Any:
+    def load(self, name: str, default: Any = None) -> Any:  # noqa: ANN401 - JSON of a shape only the caller knows
         p = self.path / name
         return json.loads(p.read_text()) if p.exists() else default
 

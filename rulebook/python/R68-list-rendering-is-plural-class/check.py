@@ -1,6 +1,7 @@
 """R68: a call site rendering records as `items[0].<attr>` plus a join over `items[1:]` rendering each record."""
 
 import ast
+from collections.abc import Sequence
 
 from rulekit import Hit, Module, functions, local_nodes
 
@@ -53,7 +54,7 @@ def first_outside(stmt: ast.AST, subject: str, join: ast.Call) -> bool:
     return any(renders_first(n, subject) and id(n) not in inside for n in ast.walk(stmt))
 
 
-def seeds(statements: list[ast.stmt], name: str) -> list[ast.Assign]:
+def seeds(statements: Sequence[ast.stmt], name: str) -> list[ast.Assign]:
     return [
         s
         for s in statements

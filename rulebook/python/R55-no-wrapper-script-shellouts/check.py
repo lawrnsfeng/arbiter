@@ -40,8 +40,8 @@ def _program(elts: list[ast.expr]) -> ast.expr:
         i = 1
         while (
             i < len(elts) - 1
-            and isinstance(elts[i], ast.Constant)
-            and ("=" in str(elts[i].value) or str(elts[i].value).startswith("-"))
+            and isinstance(e := elts[i], ast.Constant)
+            and ("=" in str(e.value) or str(e.value).startswith("-"))
         ):
             i += 1
     return elts[min(i, len(elts) - 1)]
