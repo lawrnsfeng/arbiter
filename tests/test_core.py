@@ -648,6 +648,8 @@ def test_model_resolution(
     ("env", "roles"),
     [
         ({"ARBITER_MODEL": "anthropic/claude-opus-5-5"}, {}),
+        ({"ARBITER_MODEL": SONNET}, {}),
+        ({}, {"smol": SONNET + ":low"}),
         ({"ARBITER_VERIFY_MODEL": "anthropic/claude-fable-5"}, {}),
         ({}, {"smol": "anthropic/claude-opus-5-5"}),
         ({"ARBITER_MODEL": "@missing"}, {}),

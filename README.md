@@ -190,7 +190,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | A-12 | bubblewrap sandbox: network off, `$HOME` hidden, env cleared | adopted: open concern |
 | A-16 | omp advisor forced off on every arbiter call; one strictly capped Opus decision call per review (`--decide`) | adopted: opt-in, wave 2a |
 | A-20 | An incomplete state step withholds a passing verdict (exit 5); a violation blocks only after the proof agent replays it | adopted |
-| M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24 |
+| M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24; enforced 2026-12-03: a Sonnet-class finder model is refused (owner rule, after a Sonnet-finder SWR run used most of the usage window) |
 | M-03 | Resolve models from omp roles (`arbiter-finder` or `smol`; `arbiter-verify`) | adopted |
 | M-04 | Cost ceiling `ARBITER_BLOCKED_MODELS` (default `opus,fable`) applied to the resolved model | adopted |
 | M-05 | Preflight each model: read a file, answer JSON | adopted |

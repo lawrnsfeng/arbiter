@@ -49,7 +49,7 @@ Source keys (`[DV-S4]`, `[DH-D10]`, `[AT-…]`, `[LR-…]`, `[CQ-…]`, `[LD1]`)
 
 | ID | Date | Idea or concern | Status | Evidence | Where / next |
 |---|---|---|---|---|---|
-| M-02 | 2026-11-22 | Haiku finders, Sonnet verifier, proof agent and judge | adopted, confirmed 2026-11-24 | User decision; cheap independent finders, with the strong model where precision is decided `[AI-§4 #9]`. Confirmed by the 2026-11-23 matrix (benchmarks §3.7): see M-11 (§8) | `harness.FALLBACK_MODELS` |
+| M-02 | 2026-11-22 | Haiku finders, Sonnet verifier, proof agent and judge | adopted, confirmed 2026-11-24; enforced 2026-12-03: a Sonnet-class finder model is refused (owner rule, after a Sonnet-finder SWR run used most of the usage window) | User decision; cheap independent finders, with the strong model where precision is decided `[AI-§4 #9]`. Confirmed by the 2026-11-23 matrix (benchmarks §3.7): see M-11 (§8) | `harness.FALLBACK_MODELS`; `harness.FINDER_BLOCKED` |
 | M-03 | 2026-11-23 | Resolve models from omp roles (`arbiter-finder` or `smol`; `arbiter-verify`) | adopted | User asked for omp roles mapped to Haiku and Sonnet at most; `default` and `slow` are Opus here and never used | `harness.settings` |
 | M-04 | 2026-11-23 | Cost ceiling `ARBITER_BLOCKED_MODELS` (default `opus,fable`) applied to the resolved model | adopted | User set Sonnet as the ceiling | `harness._resolve` |
 | M-05 | 2026-11-23 | Preflight each model: read a file, answer JSON | adopted | An unconfigured model crashed every omp call after about 80 s | `harness.preflight` |

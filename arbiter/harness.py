@@ -37,6 +37,8 @@ FALLBACK_MODELS = {
     "fake": ("fake", "fake"),
 }
 DEFAULT_BLOCKED = "opus,fable"  # cost ceiling: Sonnet-class is the most expensive model arbiter calls by default
+# finders, A0 and SPEC are read-only and make most of the calls: never Sonnet-class or above (owner rule 2026-12-03)
+FINDER_BLOCKED = ("sonnet",)
 THINKING_SUFFIXES = frozenset({"off", "minimal", "low", "medium", "high", "xhigh", "max", "auto", "inherit"})
 ROLE_DEPTH = 5
 OVERLAY = Path(__file__).with_name("omp-overlay.yml")
@@ -122,6 +124,12 @@ def _resolve(harness: str, model: str, verify_model: str, blocked: str) -> Setti
     m, m_src = _pick(harness, model, "finder", finder_fallback)
     v, v_src = _pick(harness, verify_model, "verify", verify_fallback)
     tiers = [t.strip().lower() for t in blocked.split(",") if t.strip()]
+    if any(t in m.lower() for t in FINDER_BLOCKED):
+        raise ArbiterExit(
+            2,
+            f"arbiter: finder model {m} ({m_src}) is too expensive for the read-only finders; "
+            "use Haiku (or another cheap model) with --model, and Sonnet only with --verify-model",
+        )
     for name, src in ((m, m_src), (v, v_src)):
         if any(t in name.lower() for t in tiers):
             raise ArbiterExit(
