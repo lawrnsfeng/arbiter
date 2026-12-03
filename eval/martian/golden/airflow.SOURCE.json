@@ -1,0 +1,21 @@
+{
+ "built_from": "the PRs' human review threads, labelled by one Opus round per PR (arbiter eval martian golden)",
+ "labeller": "anthropic/claude-opus-5-5",
+ "built": "2026-12-03T17:17:39Z",
+ "threads": {
+  "https://github.com/apache/airflow/pull/75498": {
+   "issue": 18,
+   "nit": 4,
+   "question": 0,
+   "not_an_issue": 1,
+   "unlabelled": 0
+  },
+  "https://github.com/apache/airflow/pull/71672": {
+   "issue": 38,
+   "nit": 0,
+   "question": 2,
+   "not_an_issue": 0,
+   "unlabelled": 0
+  }
+ }
+}

@@ -1,0 +1,532 @@
+[
+ {
+  "pr_title": "Add the artifact store for manifest-backed versioned Dag bundles",
+  "url": "https://github.com/apache/airflow/pull/75498",
+  "comments": [
+   {
+    "comment": "ArtifactStore locator properties and methods such as root, ref_path, snapshots_root and snapshot_path return `Path | str`, which invites path operations on what should be opaque string identifiers. (airflow-core/src/airflow/dag_processing/bundles/artifact_store.py:89)",
+    "severity": "Low",
+    "category": "api",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/artifact_store.py",
+    "line": 89,
+    "addressed": true,
+    "thread": 4397695452
+   },
+   {
+    "comment": "ArtifactStore.read_ref takes caller-supplied missing_message/invalid_message error text instead of raising typed errors with backend messages for the caller to re-raise with context. (airflow-core/src/airflow/dag_processing/bundles/artifact_store.py:107)",
+    "severity": "Low",
+    "category": "api",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/artifact_store.py",
+    "line": 107,
+    "addressed": false,
+    "thread": 4397699357
+   },
+   {
+    "comment": "ArtifactStore.validate_source_paths checks source/local-cache overlap, which is a bundle concern that object-store backends cannot implement; it also adds a cache_versions_dir parameter alongside the constructor's cache_root with a different meaning. (airflow-core/src/airflow/dag_processing/bundles/artifact_store.py:135)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/artifact_store.py",
+    "line": 135,
+    "addressed": false,
+    "thread": 4397703326
+   },
+   {
+    "comment": "The publication_guard contract does not state that publish_snapshot, write_ref and sweep_publish_temps must be called inside the guard, and the guard does not run the temp sweep on acquire to enforce ordering. (airflow-core/src/airflow/dag_processing/bundles/artifact_store.py:141)",
+    "severity": "Medium",
+    "category": "concurrency",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/artifact_store.py",
+    "line": 141,
+    "addressed": true,
+    "thread": 4397708246
+   },
+   {
+    "comment": "publish_snapshot takes both `version` and `manifest[\"version\"]`; the filesystem implementation uses one for the target path and the other for the temp prefix without checking that they match. (airflow-core/src/airflow/dag_processing/bundles/artifact_store.py:167)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/artifact_store.py",
+    "line": 167,
+    "addressed": false,
+    "thread": 4397718066
+   },
+   {
+    "comment": "sweep_publish_temps does not require holding publication_guard, so it can delete another publisher's in-progress temp snapshot tree. (airflow-core/src/airflow/dag_processing/bundles/artifact_store.py:176)",
+    "severity": "High",
+    "category": "concurrency",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/artifact_store.py",
+    "line": 176,
+    "addressed": true,
+    "thread": 4397721210
+   },
+   {
+    "comment": "publication_guard calls flock(LOCK_EX) with no timeout or wait logging, so it can block forever, and the supported shared filesystems are not documented (NFSv3 needs lockd; FUSE/object mounts may ignore flock). (airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py:119)",
+    "severity": "Medium",
+    "category": "concurrency",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py",
+    "line": 119,
+    "addressed": true,
+    "thread": 4397752388
+   },
+   {
+    "comment": "fetch_snapshot uses shutil.copytree(..., dirs_exist_ok=True) into an existing destination, leaving stale files from a partial fetch and failing with PermissionError on read-only leftovers. (airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py:154)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py",
+    "line": 154,
+    "addressed": true,
+    "thread": 4397862281
+   },
+   {
+    "comment": "FilesystemArtifactStore.publish_snapshot is not idempotent under a race: a losing publisher's os.replace raises OSError instead of re-checking version_path and calling validate_existing, and there is no test for it. (airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py:176)",
+    "severity": "Medium",
+    "category": "concurrency",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py",
+    "line": 176,
+    "addressed": false,
+    "thread": 4397879124
+   },
+   {
+    "comment": "read_json_file only maps FileNotFoundError; other OSErrors escape raw instead of being wrapped as BundleManifestError. (airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py:188)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py",
+    "line": 188,
+    "addressed": true,
+    "thread": 4397885536
+   },
+   {
+    "comment": "Module-level helpers such as read_json_file and ensure_destination_is_within_root are public but appear internal-only and should be private. (airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py:183)",
+    "severity": "Low",
+    "category": "style",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py",
+    "line": 183,
+    "addressed": true,
+    "thread": 4397900068
+   },
+   {
+    "comment": "ArtifactStore base-class docstrings such as write_ref include platform-specific design details like S3 If-None-Match and GCS if_generation_match that belong in concrete subclasses. (airflow-core/src/airflow/dag_processing/bundles/artifact_store.py:176)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/artifact_store.py",
+    "line": 176,
+    "addressed": false,
+    "thread": 4509247698
+   },
+   {
+    "comment": "FilesystemArtifactStore never deletes published snapshots, so the snapshots directory grows without bound, and this is not exposed to users or handled. (airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py:93)",
+    "severity": "Medium",
+    "category": "data",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py",
+    "line": 93,
+    "addressed": false,
+    "thread": 4509263214
+   },
+   {
+    "comment": "fetch_snapshot copies with shutil.copy2 while _materialize_manifest_snapshot avoids it; the copy logic should use plain copy and be extracted into a documented helper so copy2 is not reintroduced. (airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py:248)",
+    "severity": "Low",
+    "category": "bug",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py",
+    "line": 248,
+    "addressed": true,
+    "thread": 4509297327
+   },
+   {
+    "comment": "publication_guard unlock handling, with a separate except BaseException unlock and a post-yield unlock, is hard to follow and should be a single try/finally that logs and suppresses OSError only while another exception is propagating. (airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py:189)",
+    "severity": "Low",
+    "category": "style",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py",
+    "line": 189,
+    "addressed": false,
+    "thread": 4509309147
+   },
+   {
+    "comment": "The directory-creation helper runs two fsync_directory calls on every call even when `missing` is empty, although it is called from multiple places. (airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py:466)",
+    "severity": "Low",
+    "category": "perf",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py",
+    "line": 466,
+    "addressed": true,
+    "thread": 4509335885
+   },
+   {
+    "comment": "ArtifactStore locator members still use `path` in their names (ref_path, snapshot_path), and the unused root/snapshots_root properties imply a hierarchical layout and should be removed. (airflow-core/src/airflow/dag_processing/bundles/artifact_store.py:148)",
+    "severity": "Low",
+    "category": "api",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/artifact_store.py",
+    "line": 148,
+    "addressed": false,
+    "thread": 4509362610
+   },
+   {
+    "comment": "_copy_tree_contents now creates fetched cache directories with umask mode instead of the snapshot's 0555, and no test asserts that the cache directory is writable. (airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py:325)",
+    "severity": "Low",
+    "category": "test_gap",
+    "path": "airflow-core/src/airflow/dag_processing/bundles/filesystem_artifact_store.py",
+    "line": 325,
+    "addressed": true,
+    "thread": 4610729962
+   }
+  ],
+  "threads": {
+   "issue": 18,
+   "nit": 4,
+   "question": 0,
+   "not_an_issue": 1,
+   "unlabelled": 0
+  }
+ },
+ {
+  "pr_title": "Add Islo backend for sandbox tools",
+  "url": "https://github.com/apache/airflow/pull/71672",
+  "comments": [
+   {
+    "comment": "_COMMAND_WRAPPER's `wait` on the tee/wc fifo drains blocks until any backgrounded child (e.g. `sleep 25 &`, `nohup ... &`) exits, because it inherits the fifo write end, so the command runs to the deadline and _destroy_after_timeout deletes the sandbox. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:68)",
+    "severity": "High",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 68,
+    "addressed": true,
+    "thread": 3963844130
+   },
+   {
+    "comment": "`umask 077` in _COMMAND_WRAPPER stays in effect for `sh -lc \"$1\"`, so every file and directory the agent's command creates gets 0600/0700 permissions. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:53)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 53,
+    "addressed": true,
+    "thread": 3963844135
+   },
+   {
+    "comment": "The wrapper's `trap 'rm -rf \"$dir\"' EXIT HUP INT TERM` has no `exit`, so on TERM it deletes the scratch dir and keeps running, emitting garbage stderr and possibly exit status 0. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:56)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 56,
+    "addressed": true,
+    "thread": 3963844142
+   },
+   {
+    "comment": "`tail -c` truncation in the wrapper cuts mid-record and neither _bound_result_stream nor truncate_output drops the leading partial line, so the model sees fragments (and list_directory can yield mangled entry names). (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:58)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 58,
+    "addressed": true,
+    "thread": 3963844148
+   },
+   {
+    "comment": "_request_options sets `max_retries: 0` on delete_sandbox too, and _destroy_after_timeout turns a cleanup failure into a task failure, so one transient error fails a run whose command merely timed out despite the delete_after TTL. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:197)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 197,
+    "addressed": true,
+    "thread": 3963844153
+   },
+   {
+    "comment": "_TERMINAL_EXEC_STATUSES only lists completed/failed/timeout, so any other exec status (e.g. cancelled, dead) is treated as running and _await_exec polls to the deadline, then destroys the sandbox and reports a timeout. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:46)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 46,
+    "addressed": true,
+    "thread": 3963844161
+   },
+   {
+    "comment": "create passes _new_sandbox_name() inline to create_sandbox, so if the call fails after the server provisioned the microVM the name is lost and the sandbox leaks without cleanup or logging. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:225)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 225,
+    "addressed": true,
+    "thread": 3963844167
+   },
+   {
+    "comment": "The sbx warning box and SbxSandboxBackend docstring still say no hosted backend ships, and the Islo credentials paragraph ignores that islo_conn_id=None reads ISLO_API_KEY from the worker environment. (providers/common/ai/docs/toolsets.rst:796)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "providers/common/ai/docs/toolsets.rst",
+    "line": 796,
+    "addressed": true,
+    "thread": 3963844171
+   },
+   {
+    "comment": "Unit tests mock exec_in_sandbox so _COMMAND_WRAPPER is never executed outside the live system test; it should be run through a local `sh` to cover the drains, umask and truncation behavior. (providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py:294)",
+    "severity": "High",
+    "category": "test_gap",
+    "path": "providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py",
+    "line": 294,
+    "addressed": true,
+    "thread": 3963844179
+   },
+   {
+    "comment": "The wrapper runs the command with `sh -lc`, so /etc/profile overrides create-time SandboxSpec.env values such as PATH, silently dropping them on Debian/Alpine images. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:77)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 77,
+    "addressed": true,
+    "thread": 4042149554
+   },
+   {
+    "comment": "_request_options defaults max_retries to 0 for all calls, so a single transient 5xx/reset during _await_exec polling raises SandboxTerminalError and fails the task, and the last poll gets only a 1-second HTTP timeout via max(1, ceil(remaining)). (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:213)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 213,
+    "addressed": true,
+    "thread": 4042149563
+   },
+   {
+    "comment": "The toolsets.rst timeout paragraph says unconfirmed deletion fails the task, but _destroy_after_timeout now only warns and run_command returns sandbox_terminated=True. (providers/common/ai/docs/toolsets.rst:864)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "providers/common/ai/docs/toolsets.rst",
+    "line": 864,
+    "addressed": true,
+    "thread": 4042149570
+   },
+   {
+    "comment": "The Islo backend relies on a 'generic' Airflow connection with no islo connection-type entry in provider.yaml, hook, ui-field-behaviour or connections docs page, leaving users to guess which fields hold the API key and URLs. (providers/common/ai/docs/toolsets.rst:829)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "providers/common/ai/docs/toolsets.rst",
+    "line": 829,
+    "addressed": true,
+    "thread": 4042149576
+   },
+   {
+    "comment": "read_file raises SandboxFileTooLargeError with len(data), which is always max_bytes+1, so the model is told the file size equals the read limit (e.g. '5.0MB, over the 5.0MB limit'). (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:385)",
+    "severity": "Low",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 385,
+    "addressed": true,
+    "thread": 4042149582
+   },
+   {
+    "comment": "_raise_file_not_found treats any successful get_sandbox as a healthy sandbox, ignoring SandboxResponse status/deleted_at, so a paused or stopped sandbox yields recoverable SandboxErrors instead of a terminal error (create also ignores status). (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:362)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 362,
+    "addressed": true,
+    "thread": 4042149587
+   },
+   {
+    "comment": "LifecyclePolicy(delete_after=3600) counts from creation and is never renewed, so an agent run longer than an hour has its in-use microVM deleted; pause_after_idle with auto_resume would be a better default. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:232)",
+    "severity": "High",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 232,
+    "addressed": true,
+    "thread": 4042149590
+   },
+   {
+    "comment": "Docs require `find -printf` without naming that it is GNU-only, so busybox/Alpine images fail list_directory and dump find's usage text to the model; supported image families and the server default should be stated. (providers/common/ai/docs/toolsets.rst:855)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "providers/common/ai/docs/toolsets.rst",
+    "line": 855,
+    "addressed": true,
+    "thread": 4042149596
+   },
+   {
+    "comment": "Docs claim the vendor's 1 MB output cap keeps the head, which is unsourced; if wrong, list_directory's drop-leading-record logic on stdout_truncated would drop the wrong entry, and that branch is untested. (providers/common/ai/docs/toolsets.rst:858)",
+    "severity": "Medium",
+    "category": "doc_defect",
+    "path": "providers/common/ai/docs/toolsets.rst",
+    "line": 858,
+    "addressed": true,
+    "thread": 4042149602
+   },
+   {
+    "comment": "ExecResultResponse.truncated is a single flag applied to both streams, so a server-trimmed stdout also marks an empty stderr as stderr_truncated. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:324)",
+    "severity": "Low",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 324,
+    "addressed": true,
+    "thread": 4042149606
+   },
+   {
+    "comment": "The :class:`~airflow.providers.common.ai.sandbox.IsloSandboxBackend` reference targets a name exported only via __getattr__, which sphinx-autoapi cannot resolve, so it renders as plain text. (providers/common/ai/docs/toolsets.rst:814)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "providers/common/ai/docs/toolsets.rst",
+    "line": 814,
+    "addressed": true,
+    "thread": 4042149610
+   },
+   {
+    "comment": "test_a_terminated_command_exits_nonzero_without_emitting_garbage passes even with the TERM trap removed or without its `exit 143`, so it does not guard the trap fix. (providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py:671)",
+    "severity": "Low",
+    "category": "test_gap",
+    "path": "providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py",
+    "line": 671,
+    "addressed": true,
+    "thread": 4042149615
+   },
+   {
+    "comment": "_backend_with_client uses MagicMock(spec=[\"sandboxes\"]), which does not check call signatures; mock.create_autospec(SandboxesClient, instance=True) would catch SDK signature drift. (providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py:83)",
+    "severity": "Low",
+    "category": "test_gap",
+    "path": "providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py",
+    "line": 83,
+    "addressed": true,
+    "thread": 4042149621
+   },
+   {
+    "comment": "test_a_long_lived_daemon_does_not_hold_the_command_open starts a real `sleep 300` that outlives the test with nothing reaping it, leaving stray processes on dev machines. (providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py:1178)",
+    "severity": "Low",
+    "category": "style",
+    "path": "providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py",
+    "line": 1178,
+    "addressed": true,
+    "thread": 4042149626
+   },
+   {
+    "comment": "islo is not in pyproject [dependency-groups].dev, so pytest.importorskip(\"islo\") skips all Islo unit tests in the main unit-test lane. (providers/common/ai/pyproject.toml:101)",
+    "severity": "Medium",
+    "category": "test_gap",
+    "path": "providers/common/ai/pyproject.toml",
+    "line": 101,
+    "addressed": true,
+    "thread": 4042149632
+   },
+   {
+    "comment": "The sandbox package __getattr__ lazy-import path for IsloSandboxBackend (missing optional SDK raising AirflowOptionalProviderFeatureException) is untested. (providers/common/ai/src/airflow/providers/common/ai/sandbox/__init__.py:57)",
+    "severity": "Low",
+    "category": "test_gap",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/__init__.py",
+    "line": 57,
+    "addressed": true,
+    "thread": 4042149641
+   },
+   {
+    "comment": "IsloHook is placed at common/ai/hooks/islo.py; Islo-specific code should be confined to the sandbox directory until a dedicated Islo provider exists. (providers/common/ai/src/airflow/providers/common/ai/hooks/islo.py:30)",
+    "severity": "Low",
+    "category": "style",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/hooks/islo.py",
+    "line": 30,
+    "addressed": true,
+    "thread": 4072136131
+   },
+   {
+    "comment": "create does not refuse SandboxSpec.allow_egress_to_cidrs, silently dropping it (internet_enabled=False) while the toolset tells the model those ranges are reachable. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:267)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 267,
+    "addressed": true,
+    "thread": 4109466367
+   },
+   {
+    "comment": "_destroy_after_timeout's warning claims the lifecycle policy will reclaim the sandbox even when delete_after=None, where the microVM actually leaks untracked. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:362)",
+    "severity": "Low",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 362,
+    "addressed": true,
+    "thread": 4109466373
+   },
+   {
+    "comment": "download_file/upload_file errors other than 401/404 (e.g. 400, 403, 409, 413, or a 404 with non-JSON body) become SandboxTerminalError and fail the task instead of a recoverable SandboxError for a bad path. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:480)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 480,
+    "addressed": true,
+    "thread": 4109466378
+   },
+   {
+    "comment": "connections/islo.rst and provider.yaml say extra.timeout applies to every SDK call, but IsloSandboxBackend's per-call request_options timeout overrides it, and the example eu.compute.islo.dev host does not resolve. (providers/common/ai/docs/connections/islo.rst:50)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "providers/common/ai/docs/connections/islo.rst",
+    "line": 50,
+    "addressed": true,
+    "thread": 4109466383
+   },
+   {
+    "comment": "The optional extra is named `sandbox-islo` while the Modal backend's extra is `modal`; it should be `islo` before release since renaming a published extra breaks installs. (providers/common/ai/pyproject.toml:121)",
+    "severity": "Low",
+    "category": "api",
+    "path": "providers/common/ai/pyproject.toml",
+    "line": 121,
+    "addressed": true,
+    "thread": 4109466388
+   },
+   {
+    "comment": "exec_in_sandbox is a non-idempotent POST sent with SDK retries enabled, so a lost response or 5xx makes the SDK resend it and the agent's command runs twice. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:446)",
+    "severity": "High",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 446,
+    "addressed": true,
+    "thread": 4211011500
+   },
+   {
+    "comment": "_get_client builds Islo() without checking ISLO_API_KEY, so a missing key surfaces only as an opaque HTTP error from create instead of a SandboxTerminalError naming the variable. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:320)",
+    "severity": "Low",
+    "category": "api",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 320,
+    "addressed": true,
+    "thread": 4211011512
+   },
+   {
+    "comment": "The server_truncated term in _bound_result_stream cannot change the outcome because the budget is clamped below _SERVER_STREAM_CAP, so it is dead, untested plumbing. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:167)",
+    "severity": "Low",
+    "category": "style",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 167,
+    "addressed": true,
+    "thread": 4211011521
+   },
+   {
+    "comment": "_ensure_sandbox_usable takes `info: Any` and reads fields via getattr (also _await_exec -> Any, getattr(result, \"truncated\")), hiding required SandboxResponse/ExecResultResponse fields from mypy. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:286)",
+    "severity": "Low",
+    "category": "style",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 286,
+    "addressed": true,
+    "thread": 4211011536
+   },
+   {
+    "comment": "backends.rst claims Islo's write_file replaces a symlink, but this behavior of the upload API was never measured or tested. (providers/common/ai/docs/sandbox/backends.rst:404)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "providers/common/ai/docs/sandbox/backends.rst",
+    "line": 404,
+    "addressed": true,
+    "thread": 4211011545
+   },
+   {
+    "comment": "test_applies_the_byte_cap_on_utf8_boundaries uses a 4-byte budget on '\u00e9\u00e9\u00e9', which always cuts on a character boundary and never exercises the replacement-character path. (providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py:381)",
+    "severity": "Low",
+    "category": "test_gap",
+    "path": "providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py",
+    "line": 381,
+    "addressed": true,
+    "thread": 4211011547
+   },
+   {
+    "comment": "The per-domain egress refusal test lacks create_sandbox.assert_not_called(), so a refusal checked after provisioning would still pass; the four refusal tests should be one parametrized test with that assertion. (providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py:139)",
+    "severity": "Low",
+    "category": "test_gap",
+    "path": "providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py",
+    "line": 139,
+    "addressed": true,
+    "thread": 4211011554
+   }
+  ],
+  "threads": {
+   "issue": 38,
+   "nit": 0,
+   "question": 2,
+   "not_an_issue": 0,
+   "unlabelled": 0
+  }
+ }
+]

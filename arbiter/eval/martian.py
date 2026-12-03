@@ -11,7 +11,7 @@ from typing import Any
 
 from .. import HOME, agents, harness
 from ..model import Axis, Group
-from . import clef
+from . import clef, reviewkey
 from .common import (
     NON_WORD,
     PR_URL,
@@ -169,7 +169,11 @@ def run(a: argparse.Namespace) -> dict[str, Any]:
         "f2": fbeta(precision, recall, 2),
         "state_totals": state_totals([r["state"] for r in ok]),
         **models(settings),
-        "source": json.loads((GOLDEN / "SOURCE.json").read_text()),
+        "source": json.loads(
+            (
+                GOLDEN / (f"{a.repo}.SOURCE.json" if (GOLDEN / f"{a.repo}.SOURCE.json").exists() else "SOURCE.json")
+            ).read_text()
+        ),
         "rows": rows,
     }
     write_summary(f"martian-{a.repo}-{ts}", summary)
@@ -186,6 +190,19 @@ def main(a: argparse.Namespace) -> int:
             fetch()
         case _ if not a.repo:
             print("arbiter: eval martian run needs --repo", file=sys.stderr)
+            return 2
+        case "golden" if not a.pr:
+            print("arbiter: eval martian golden needs --pr URL (repeatable) and --repo NAME", file=sys.stderr)
+            return 2
+        case "golden":
+            built = reviewkey.build_all(a.pr)
+            GOLDEN.mkdir(parents=True, exist_ok=True)
+            (GOLDEN / f"{a.repo}.json").write_text(json.dumps(built["entries"], indent=1))
+            (GOLDEN / f"{a.repo}.SOURCE.json").write_text(json.dumps(built["source"], indent=1))
+            for e in built["entries"]:
+                print(f"{e['url']}: {len(e['comments'])} issues from threads {e['threads']}")
+        case _ if not (GOLDEN / f"{a.repo}.json").exists():
+            print(f"arbiter: no golden set {GOLDEN / a.repo}.json (fetch or build it first)", file=sys.stderr)
             return 2
         case _:
             run(a)
