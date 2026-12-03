@@ -204,6 +204,19 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
     open obligations at E4. Weakening one shared assertion after the freeze turned the verdict WEAK (R12), with
     each affected obligation named.
 
+### Changed
+
+- Every Python file is fully typed under the strictness of `../mint`: mypy with `disallow_untyped_defs`,
+  `disallow_untyped_calls`, `disallow_any_generics` and `no_implicit_reexport` over `arbiter`, `tests` and
+  `rulebook` (each rule detector checked on its own), `ty check`, and ruff's `ANN` rules. `make typecheck` runs all
+  three and `make check` includes it. Validators of agent output take `object` and narrow it instead of `Any`.
+- The test tracer runs on Python 3.9 and later (the reviewed project's interpreter), and finds a method's qualified
+  name from its `self` before Python 3.11.
+- A changed Python file the state gate cannot parse (Python 2 sources in old SWR-Bench repos) is listed in
+  `state.json` `unparsed` and makes the step incomplete, instead of being skipped silently.
+- everystate 0.4.6 (same output, less memory per state); `arbiter eval swr` records `state` per row and
+  `state_totals`.
+
 ## [0.2.0] - 2026-11-23
 
 Cheap-model defaults, SWR-Bench, and a modern Python structure (PR #2, squash commit `8f04917`).
