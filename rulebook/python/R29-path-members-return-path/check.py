@@ -83,7 +83,10 @@ def check(modules: list[Module]) -> list[Hit]:
                             hits.append(
                                 Hit(m.path, n.lineno, f"{RULE} `{name}` holds a str path; store a pathlib.Path")
                             )
-        holders = [m.tree, *(n for n in ast.walk(m.tree) if isinstance(n, ast.ClassDef))]
+        holders: list[ast.Module | ast.ClassDef] = [
+            m.tree,
+            *(n for n in ast.walk(m.tree) if isinstance(n, ast.ClassDef)),
+        ]
         for holder in holders:
             for stmt in holder.body:
                 if isinstance(stmt, ast.Assign) and _string_path(stmt.value):

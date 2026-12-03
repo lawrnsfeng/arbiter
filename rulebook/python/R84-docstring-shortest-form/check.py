@@ -78,7 +78,7 @@ def skipped(line: str, patterns: set[str], migration: bool) -> bool:
     if migration and MIGRATION_HEADER.match(line):
         return True
     m = re.match(r"\s*`([A-Za-z_]\w*)`", line)
-    return bool(m) and m[1] in patterns
+    return m is not None and m[1] in patterns
 
 
 def check(modules: list[Module]) -> list[Hit]:

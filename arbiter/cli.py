@@ -12,6 +12,7 @@ from . import findings as F
 from . import pipeline as P
 from .lang import REVIEWED
 from .model import Decompose, Effort
+from .plan import Plan
 from .rundir import RunDir
 
 EFFORTS = [e.value for e in Effort]
@@ -119,7 +120,7 @@ def _langs(s: str | None) -> list[str] | None:
     return langs
 
 
-def _plan(run: RunDir) -> P.Plan:
+def _plan(run: RunDir) -> Plan:
     if (p := run.load("plan.json")) is None:
         raise ArbiterExit(2, f"arbiter: no plan.json in {run.path}")
     return p

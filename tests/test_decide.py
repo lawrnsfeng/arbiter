@@ -1,4 +1,7 @@
 import json
+from collections.abc import Iterator
+from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -6,33 +9,39 @@ from arbiter import ArbiterExit, harness
 from arbiter import findings as F
 from arbiter import pipeline as P
 from arbiter.harness import Tools
+from arbiter.model import Axis, Finding, Group, Hunk, Placement, Severity
+from arbiter.plan import Plan
 from arbiter.rundir import RunDir
 
-HUNK = {"old_start": 1, "old_count": 0, "new_start": 1, "new_count": 20, "added": [], "removed": []}
-PLAN = {
-    "repo": "/tmp/x",
-    "base": "a" * 40,
-    "head": "b" * 40,
-    "effort": "standard",
-    "files": [{"path": "a.py", "excluded": None, "hunks": [HUNK]}],
-}
+HUNK: Hunk = {"old_start": 1, "old_count": 0, "new_start": 1, "new_count": 20, "added": [], "removed": []}
+# a partial plan: decide reads only these keys
+PLAN = cast(
+    Plan,
+    {
+        "repo": "/tmp/x",
+        "base": "a" * 40,
+        "head": "b" * 40,
+        "effort": "standard",
+        "files": [{"path": "a.py", "excluded": None, "hunks": [HUNK]}],
+    },
+)
 
 
-def _f(fid, severity, placement):
+def _f(fid: str, severity: str, placement: str) -> Finding:
     return {
         "id": fid,
-        "axis": "logic",
-        "group": "functional",
-        "severity": severity,
+        "axis": Axis.LOGIC,
+        "group": Group.FUNCTIONAL,
+        "severity": Severity(severity),
         "file": "a.py",
         "line": 3,
         "claim": f"claim {fid}",
-        "placement": placement,
+        "placement": Placement(placement),
     }
 
 
 @pytest.fixture
-def decide_run(tmp_path, monkeypatch):
+def decide_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[RunDir, Path]]:
     fake = tmp_path / "fake"
     fake.mkdir()
     monkeypatch.setenv("ARBITER_HARNESS", "fake")
@@ -46,7 +55,7 @@ def decide_run(tmp_path, monkeypatch):
     harness._resolve.cache_clear()
 
 
-def test_decide_runs_once_per_run(decide_run):
+def test_decide_runs_once_per_run(decide_run: tuple[RunDir, Path]) -> None:
     run, _ = decide_run
     allf = [_f("f001", "should-fix", "main")]
     P.decide(run, PLAN, {}, allf)
@@ -56,7 +65,7 @@ def test_decide_runs_once_per_run(decide_run):
     assert "decide: already called for this RUN; not called again" in run.load("coverage.json")["notes"]
 
 
-def test_decide_effects_never_touch_blocks(decide_run):
+def test_decide_effects_never_touch_blocks(decide_run: tuple[RunDir, Path]) -> None:
     run, fake = decide_run
     reply = {
         "summary": "s",
@@ -78,7 +87,7 @@ def test_decide_effects_never_touch_blocks(decide_run):
     assert F.verdict([should, missed]) == "pass"
 
 
-def test_decide_never_dismisses_backed_evolvability(decide_run):
+def test_decide_never_dismisses_backed_evolvability(decide_run: tuple[RunDir, Path]) -> None:
     run, fake = decide_run
     reply = {
         "summary": "s",
@@ -90,12 +99,12 @@ def test_decide_never_dismisses_backed_evolvability(decide_run):
     }
     (fake / "decide.json").write_text(json.dumps(reply))
     backed = _f("f001", "should-fix", "main") | {
-        "axis": "maintainability",
-        "group": "evolvability",
+        "axis": Axis.MAINTAINABILITY,
+        "group": Group.EVOLVABILITY,
         "rule": "P8",
         "precedent": "a.py:9",
     }
-    lint = _f("f002", "nit", "main") | {"axis": "maintainability", "group": "evolvability", "rule": "E501"}
+    lint = _f("f002", "nit", "main") | {"axis": Axis.MAINTAINABILITY, "group": Group.EVOLVABILITY, "rule": "E501"}
     functional = _f("f003", "should-fix", "main")
     P.decide(run, PLAN, {}, [backed, lint, functional])
     assert [f["placement"] for f in (backed, lint, functional)] == ["main", "dropped", "dropped"]
@@ -103,7 +112,7 @@ def test_decide_never_dismisses_backed_evolvability(decide_run):
 
 
 @pytest.mark.parametrize("model", ["anthropic/claude-fable-5", "anthropic/claude-sonnet-5-5"])
-def test_decide_model_only_opus(monkeypatch, model):
+def test_decide_model_only_opus(monkeypatch: pytest.MonkeyPatch, model: str) -> None:
     monkeypatch.setenv("ARBITER_DECIDE_MODEL", model)
     with pytest.raises(ArbiterExit) as e:
         harness.decide_model()
@@ -111,7 +120,7 @@ def test_decide_model_only_opus(monkeypatch, model):
 
 
 @pytest.fixture
-def omp(monkeypatch):
+def omp(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(harness, "omp_roles", dict)
     harness._resolve.cache_clear()
     for k in ("ARBITER_HARNESS", "ARBITER_MODEL", "ARBITER_VERIFY_MODEL", "ARBITER_DECIDE_MODEL"):
@@ -121,14 +130,14 @@ def omp(monkeypatch):
     harness._resolve.cache_clear()
 
 
-def test_decide_argv_is_capped_toolless_and_advisor_off(omp):
+def test_decide_argv_is_capped_toolless_and_advisor_off(omp: None) -> None:
     cmd = harness.argv("decide", Tools.NONE)
     assert cmd[cmd.index("--max-cost") + 1] == "1.00"
     assert "--no-tools" in cmd
     assert cmd[cmd.index("--config") + 1].endswith("omp-overlay.yml")
 
 
-def test_finder_argv_has_overlay_and_no_opus(omp):
+def test_finder_argv_has_overlay_and_no_opus(omp: None) -> None:
     cmd = harness.argv("finder", Tools.FINDER)
     assert "--config" in cmd
     assert not any("opus" in x for x in cmd)

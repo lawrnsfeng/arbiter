@@ -50,7 +50,11 @@ def _scope(path: str, nodes: list[ast.AST]) -> list[Hit]:
     hits = []
     for node in nodes:
         target = _keyed(node)
-        if target is not None and (_is_read(target) or (isinstance(target, ast.Name) and target.id in raw)):
+        if (
+            isinstance(node, ast.Subscript | ast.Call)  # the only nodes `_keyed` accepts
+            and target is not None
+            and (_is_read(target) or (isinstance(target, ast.Name) and target.id in raw))
+        ):
             hits.append(
                 Hit(path, node.lineno, f"{RULE} `{ast.unparse(node)}` indexes a raw I/O dict; convert it at the read")
             )

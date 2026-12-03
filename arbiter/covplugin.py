@@ -5,6 +5,8 @@ Output: {"lines": {file: [line]}, "traces": {target: [[observation]]}}."""
 
 # shortcut: traces only the pytest process and its threads, not subprocesses or xdist workers; upgrade to
 # coverage.py with subprocess support when a reviewed repo needs it.
+from __future__ import annotations
+
 import ast
 import contextlib
 import dis
@@ -15,9 +17,17 @@ import os
 import sys
 import threading
 import weakref
+from collections.abc import Callable, Sized
 from pathlib import Path
 from types import FrameType
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:  # this file runs in the reviewed project's Python, which may predate the `type` statement
+    from typing import TypeAlias
+
+    import pytest
+
+    Tracer: TypeAlias = Callable[[FrameType, str, object], "Tracer | None"]
 
 OBSERVE: list[dict[str, Any]] = json.loads(Path(p).read_text()) if (p := os.environ.get("ARBITER_OBSERVE")) else []
 FILES = frozenset(json.loads(os.environ.get("ARBITER_COV_FILES", "[]"))) | {e["file"] for e in OBSERVE}
@@ -38,20 +48,22 @@ BUSY = threading.local()
 RESUMABLE = inspect.CO_COROUTINE | inspect.CO_GENERATOR | inspect.CO_ASYNC_GENERATOR | inspect.CO_ITERABLE_COROUTINE
 
 
-def _ev(n: ast.expr, self_: Any, globals_: dict[str, Any]) -> Any:
+def _ev(n: ast.expr, self_: object, globals_: dict[str, Any]) -> object:
     """Interpreter for the validated observe grammar: attribute chains, len(chain), chain is None."""
     if isinstance(n, ast.Name):
         return self_ if n.id == "self" else globals_[n.id]
     if isinstance(n, ast.Attribute):
         return getattr(_ev(n.value, self_, globals_), n.attr)
     if isinstance(n, ast.Call):
-        return len(_ev(n.args[0], self_, globals_))
+        if not isinstance(sized := _ev(n.args[0], self_, globals_), Sized):
+            raise TypeError(f"len() of {type(sized).__name__}")
+        return len(sized)
     if isinstance(n, ast.Compare):
         return _ev(n.left, self_, globals_) is None
     raise ValueError(ast.dump(n))
 
 
-def _value(n: ast.expr, mp: dict[str, str], self_: Any, globals_: dict[str, Any]) -> str:
+def _value(n: ast.expr, mp: dict[str, str], self_: object, globals_: dict[str, Any]) -> str:
     try:
         v = _ev(n, self_, globals_)
     except Exception:  # a failed read is recorded, never raised into the test
@@ -108,7 +120,12 @@ def _observe(frame: FrameType, event: str, watched: list[tuple[dict[str, Any], s
 
 
 def _qualname(frame: FrameType) -> str:
-    return getattr(frame.f_code, "co_qualname", frame.f_code.co_name)  # co_qualname is Python 3.11+
+    if (q := getattr(frame.f_code, "co_qualname", None)) is not None:
+        return str(q)
+    # before Python 3.11: a method's qualname from its self (a subclass's name for an inherited method; shortcut,
+    # upgrade by walking the MRO when such repos need it)
+    self_ = frame.f_locals.get("self")
+    return f"{type(self_).__qualname__}.{frame.f_code.co_name}" if self_ is not None else frame.f_code.co_name
 
 
 def _suspended(frame: FrameType) -> bool:
@@ -118,7 +135,7 @@ def _suspended(frame: FrameType) -> bool:
     return dis.opname[frame.f_code.co_code[frame.f_lasti]] not in ("RETURN_VALUE", "RETURN_CONST")
 
 
-def _trace(frame: FrameType, event: str, arg: Any) -> Any:
+def _trace(frame: FrameType, event: str, arg: object) -> Tracer | None:
     name = frame.f_code.co_filename
     if name not in FILES or getattr(BUSY, "on", False):
         return None
@@ -139,18 +156,19 @@ def _trace(frame: FrameType, event: str, arg: Any) -> Any:
     elif (
         event == "exception"
         and (name, _qualname(frame)) in WATCH
-        and not issubclass(arg[0], StopIteration | StopAsyncIteration)
+        and isinstance(arg, tuple)
+        and not (isinstance(arg[0], type) and issubclass(arg[0], (StopIteration, StopAsyncIteration)))
     ):
         RAISED.add(id(frame))
     return _trace
 
 
-def pytest_configure(config: Any) -> None:
+def pytest_configure(config: pytest.Config) -> None:
     sys.settrace(_trace)
     threading.settrace(_trace)
 
 
-def pytest_unconfigure(config: Any) -> None:
+def pytest_unconfigure(config: pytest.Config) -> None:
     sys.settrace(None)
     out = {
         "lines": {k: sorted(v) for k, v in HIT.items()},

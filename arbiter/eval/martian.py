@@ -138,7 +138,7 @@ def run(a: argparse.Namespace) -> dict[str, Any]:
         golden = [g for g in golden if any(g["url"].endswith(s) for s in a.pr)]
     settings = apply_models(a)
     ts = stamp()
-    rows = []
+    rows: list[dict[str, Any]] = []
     for pr in golden:
         url = pr["url"]
         if not (prep := _prepare_pr(url)):

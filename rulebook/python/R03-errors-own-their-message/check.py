@@ -4,6 +4,7 @@ silent leaf constructors, and HTTP error responses repeated per status code."""
 import ast
 import builtins
 from collections import defaultdict
+from typing import TypeGuard
 
 from rulekit import Hit, Module, base_name, classes, functions, local_nodes
 
@@ -48,7 +49,7 @@ def is_text(node: ast.AST) -> bool:
     return False
 
 
-def is_init_call(node: ast.AST) -> bool:
+def is_init_call(node: ast.AST) -> TypeGuard[ast.Call]:
     """`super().__init__(...)` or `Base.__init__(self, ...)`."""
     return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "__init__"
 

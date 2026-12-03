@@ -62,6 +62,8 @@ def _attributes(m: Module, cls: ast.ClassDef) -> list[Hit]:
     ]
     body: set[int] = {id(s) for s in cls.body}
     for node in [*cls.body, *methods]:
+        if not isinstance(node, ast.AnnAssign | ast.Assign):
+            continue
         target: ast.expr | None = None
         if isinstance(node, ast.AnnAssign) and _is_bool(node.annotation):
             target = node.target

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
+type Scope = Function | ast.ClassDef | ast.Module
 _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
@@ -49,7 +50,7 @@ def classes(tree: ast.AST) -> Iterator[ast.ClassDef]:
     return (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef))
 
 
-def local_nodes(fn: Function) -> list[ast.AST]:
+def local_nodes(fn: Scope) -> list[ast.AST]:
     """Every node in the body that is not inside a nested def/async def/class (the nested def node itself is kept)."""
     out: list[ast.AST] = []
     stack: list[ast.AST] = list(reversed(fn.body))
@@ -61,7 +62,7 @@ def local_nodes(fn: Function) -> list[ast.AST]:
     return out
 
 
-def params_of(fn: Function) -> list[ast.arg]:
+def params_of(fn: Function | ast.Lambda) -> list[ast.arg]:
     """Every parameter: positional-only, positional, *args, keyword-only, **kwargs."""
     a = fn.args
     return [*a.posonlyargs, *a.args, *([a.vararg] if a.vararg else []), *a.kwonlyargs, *([a.kwarg] if a.kwarg else [])]

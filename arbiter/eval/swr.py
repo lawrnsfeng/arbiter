@@ -17,7 +17,19 @@ from pathlib import Path
 from typing import Any
 
 from .. import HOME, agents, harness
-from .common import RESULTS, apply_models, fbeta, models, ratio, review, share, stamp, write_summary
+from .common import (
+    RESULTS,
+    apply_models,
+    fbeta,
+    models,
+    ratio,
+    review,
+    share,
+    stamp,
+    state_stats,
+    state_totals,
+    write_summary,
+)
 
 UPSTREAM = "https://github.com/ZZR0/SWRench"
 PIN = "67ae1d4395ac05f800d62b0e13678eadeb9fa5c7"
@@ -271,9 +283,13 @@ def run(a: argparse.Namespace) -> dict[str, Any]:
         text = render(r.report)
         if isinstance(res := judge(off, d, text), str):
             return {"instance_id": iid, "status": "judge failed", "reason": res}
-        row = _row(iid, d, r.report, text, res)
+        row = _row(iid, d, r.report, text, res) | {"state": state_stats(r.report)}
         detail = f"tp {row['tp']} fp {row['fp']} fn {row['fn']}" if row["issue"] else f"points {row['pred_points']}"
-        print(f"{iid}: {row['verdict']} main {row['main']} {detail}", flush=True)
+        st = row["state"]
+        print(
+            f"{iid}: {row['verdict']} main {row['main']} {detail} · state {st.get('status')} {st.get('methods')}",
+            flush=True,
+        )
         return row
 
     with ThreadPoolExecutor(max_workers=a.parallel) as ex:
@@ -308,6 +324,7 @@ def run(a: argparse.Namespace) -> dict[str, Any]:
         "clean_blocked": sum(r["verdict"] == "block" for r in cln),
         "issue_blocked": sum(r["verdict"] == "block" for r in iss),
         "unavailable": [r for r in rows if r["status"] != "ok"],
+        "state_totals": state_totals([r["state"] for r in ok]),
         "rows": rows,
         "runs": str(out_dir),
     }
