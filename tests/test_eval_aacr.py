@@ -1,12 +1,13 @@
 import argparse
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from arbiter import harness
-from arbiter.eval import aacr, martian
+from arbiter.eval import aacr, common, martian
 
 
 def _ref(path: str, category: str) -> dict[str, Any]:
@@ -94,3 +95,90 @@ def test_rescore_arms_and_union_dedup(monkeypatch: pytest.MonkeyPatch, tmp_path:
         "union": (4, 2, 0.5, 0.667, 0.625),
         "union_dedup": (3, 2, 0.667, 0.667, 0.667),
     }
+
+
+def _repo(tmp_path: Path) -> tuple[Path, str]:
+    repo = tmp_path / "r"
+    repo.mkdir()
+    for args in (
+        ("init", "-q"),
+        ("config", "user.name", "t"),
+        ("config", "user.email", "t@t"),
+        ("config", "commit.gpgsign", "false"),
+    ):
+        subprocess.run(["git", "-C", str(repo), *args], check=True)
+    (repo / "keep.py").write_text("k\n")
+    (repo / "old.py").write_text("o\n")
+    (repo / "gone.py").write_text("g\n")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+    sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    return repo, sha
+
+
+def _fake_api(monkeypatch: pytest.MonkeyPatch, files: list[dict[str, Any]], bodies: dict[str, bytes]) -> None:
+    real_run, real_git = subprocess.run, common.git
+    monkeypatch.setattr(martian, "gh", lambda path, *a: json.dumps({"merge_base_commit": {"sha": "x"}, "files": files}))
+    monkeypatch.setattr(martian, "git", lambda repo, *a: 0 if a[0] == "fetch" else real_git(repo, *a))
+
+    def run(argv: list[str], **kw: Any) -> "subprocess.CompletedProcess[bytes]":  # noqa: ANN401 - mirrors subprocess.run
+        if argv[0] != "gh":
+            out: subprocess.CompletedProcess[bytes] = real_run(argv, **kw)
+            return out
+        name = argv[-1].split("/contents/", 1)[1].split("?", 1)[0]
+        return subprocess.CompletedProcess(argv, 0, bodies[name], b"")
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+
+def test_rebuild_applies_adds_renames_and_removals_on_the_base(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo, base = _repo(tmp_path)
+    files = [
+        {"filename": "new dir/a b.py", "status": "added"},
+        {"filename": "renamed.py", "previous_filename": "old.py", "status": "renamed"},
+        {"filename": "gone.py", "status": "removed"},
+    ]
+    _fake_api(monkeypatch, files, {"new%20dir/a%20b.py": b"A\n", "renamed.py": b"o\n"})
+    got = martian._rebuild_commit(repo, "o", "r", "7", base_sha=base, commit="c" * 40)
+    assert got == (repo, base)
+    assert sorted(p.name for p in repo.iterdir() if p.name != ".git") == ["keep.py", "new dir", "renamed.py"]
+    assert (repo / "new dir" / "a b.py").read_bytes() == b"A\n"
+    diff = subprocess.run(
+        ["git", "-C", str(repo), "diff", "--name-status", "-M", f"{base}...HEAD"], capture_output=True, text=True
+    ).stdout
+    assert sorted(diff.splitlines()) == ["A	new dir/a b.py", "D	gone.py", "R100	old.py	renamed.py"]
+
+
+def test_rebuild_refuses_truncated_compare_and_paths_leaving_the_clone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo, base = _repo(tmp_path)
+    _fake_api(monkeypatch, [{"filename": f"f{i}", "status": "added"} for i in range(300)], {})
+    assert martian._rebuild_commit(repo, "o", "r", "7", base_sha=base, commit="c" * 40) is None
+    (tmp_path / "outside").mkdir()
+    (repo / "link").symlink_to(tmp_path / "outside")
+    _fake_api(monkeypatch, [{"filename": "link/x.py", "status": "added"}], {"link/x.py": b"x"})
+    assert martian._rebuild_commit(repo, "o", "r", "7", base_sha=base, commit="c" * 40) is None
+    assert not (tmp_path / "outside" / "x.py").exists()
+
+
+def test_prepare_refuses_a_non_sha_review_commit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(
+        martian, "gh", lambda *a: json.dumps({"base": {"ref": "main", "sha": "b"}, "head": {"sha": "h"}})
+    )
+    monkeypatch.setattr(martian, "CACHE", tmp_path)
+    (tmp_path / "r").mkdir()
+    monkeypatch.setattr(martian, "git", lambda *a: (_ for _ in ()).throw(AssertionError("git called")))
+    assert martian._prepare_pr("https://github.com/o/r/pull/1", "--upload-pack=touch /tmp/x") is None
+
+
+def test_review_key_labels_follow_thread_ids_not_answer_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    from arbiter.eval import reviewkey
+
+    batch = [
+        {"id": 1, "path": "a", "line": 1, "hunk": "", "comment": "c1", "replies": [], "later_change": ""},
+        {"id": 2, "path": "b", "line": 2, "hunk": "", "comment": "c2", "replies": [], "later_change": ""},
+    ]
+    answer = '{"threads": [{"id": 2, "label": "nit"}, {"id": 1, "label": "issue"}]}'
+    monkeypatch.setattr(harness, "call", lambda *a, **k: answer)
+    assert [x.get("label") for x in reviewkey._label("t", batch)] == ["issue", "nit"]

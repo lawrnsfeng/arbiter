@@ -108,8 +108,9 @@ def _label(title: str, batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
         except (harness.HarnessError, ValueError):
             continue
         rows = v.get("threads") if isinstance(v, dict) else None
-        if isinstance(rows, list) and len(rows) == len(batch):
-            return [r if isinstance(r, dict) else {} for r in rows]
+        if isinstance(rows, list):  # matched by id: a reordered or short answer must not shift labels
+            by_id = {str(r.get("id")): r for r in rows if isinstance(r, dict)}
+            return [by_id.get(str(t["id"]), {}) for t in batch]
     return [{} for _ in batch]  # the judge failed: these threads stay out of the key, and are counted below
 
 
@@ -122,10 +123,8 @@ def build(url: str) -> dict[str, Any]:
     pr = json.loads(gh(f"repos/{owner}/{name}/pulls/{n}"))
     every = _threads(owner, name, n, pr["user"]["login"])
     # the most-commented commit GitHub still has: a force-pushed-over commit is usually garbage-collected
-    commits = [
-        c for c, _ in Counter(t["commit"] for t in every if t["commit"]).most_common() if _exists(owner, name, c)
-    ]
-    review_commit = commits[0] if commits else pr["head"]["sha"]
+    ranked = Counter(t["commit"] for t in every if t["commit"]).most_common()
+    review_commit = next((c for c, _ in ranked if _exists(owner, name, c)), pr["head"]["sha"])
     threads = [t for t in every if t["commit"] == review_commit]
     labels = [lab for i in range(0, len(threads), BATCH) for lab in _label(pr["title"], threads[i : i + BATCH])]
     comments, tally = [], dict.fromkeys((*LABELS, "unlabelled"), 0)
