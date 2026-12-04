@@ -215,6 +215,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-44 | Liveness from stated contracts, checked by arbiter (fair-SCC search) and everystate | adopted |
 | T-45 | Collaborating changed classes share one model; concurrent targets split actions at await and lock boundaries | adopted: 2026-12-02: calls by builtin container method names and HTTP verbs no longer merge classes, after the first martian sentry run merged an endpoint's get() with an unrelated span buffer through dict.get |
 | T-46 | Variables carry observe maps checked against the code's own comparisons; test runs are recorded and checked with `everystate conform` | adopted |
+| A-21 | The author's intent is not the spec (preamble rule 12) | adopted |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |
