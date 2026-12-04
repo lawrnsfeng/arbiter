@@ -22,10 +22,12 @@ def _docstrings(tree: ast.Module) -> set[int]:
     return out
 
 
-def _text(node: ast.expr) -> str:
+def _text(node: ast.Constant | ast.JoinedStr) -> str:
     if isinstance(node, ast.Constant):
-        return node.value
-    return "".join(v.value if isinstance(v, ast.Constant) else PLACEHOLDER for v in node.values)
+        return str(node.value)
+    return "".join(
+        v.value if isinstance(v, ast.Constant) and isinstance(v.value, str) else PLACEHOLDER for v in node.values
+    )
 
 
 def _misaligned(text: str) -> bool:
@@ -50,8 +52,11 @@ def check(modules: list[Module]) -> list[Hit]:
         for node in ast.walk(m.tree):
             if id(node) in skip or id(node) in inner:
                 continue
-            is_text = isinstance(node, ast.Constant) and isinstance(node.value, str)
-            if (is_text or isinstance(node, ast.JoinedStr)) and "\n" in _text(node) and _misaligned(_text(node)):
+            if (
+                ((isinstance(node, ast.Constant) and isinstance(node.value, str)) or isinstance(node, ast.JoinedStr))
+                and "\n" in _text(node)
+                and _misaligned(_text(node))
+            ):
                 msg = "R41 listed items are hand-spaced; pad each column to the widest entry"
                 hits.append(Hit(m.path, node.lineno, msg))
     return hits

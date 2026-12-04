@@ -1,0 +1,239 @@
+[
+ {
+  "pr_title": "Add Islo backend for sandbox tools",
+  "url": "https://github.com/apache/airflow/pull/71672",
+  "comments": [
+   {
+    "comment": "exec_in_sandbox is a non-idempotent POST sent with SDK retries enabled, so a lost response or 5xx makes the SDK resend it and the agent's command runs twice. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:446)",
+    "severity": "High",
+    "category": "bug",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 446,
+    "addressed": true,
+    "thread": 4211011500
+   },
+   {
+    "comment": "_get_client builds Islo() without checking ISLO_API_KEY, so a missing key surfaces only as an opaque HTTP error from create instead of a SandboxTerminalError naming the variable. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:320)",
+    "severity": "Low",
+    "category": "api",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 320,
+    "addressed": true,
+    "thread": 4211011512
+   },
+   {
+    "comment": "The server_truncated term in _bound_result_stream cannot change the outcome because the budget is clamped below _SERVER_STREAM_CAP, so it is dead, untested plumbing. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:167)",
+    "severity": "Low",
+    "category": "style",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 167,
+    "addressed": true,
+    "thread": 4211011521
+   },
+   {
+    "comment": "_ensure_sandbox_usable takes `info: Any` and reads fields via getattr (also _await_exec -> Any, getattr(result, \"truncated\")), hiding required SandboxResponse/ExecResultResponse fields from mypy. (providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py:286)",
+    "severity": "Low",
+    "category": "style",
+    "path": "providers/common/ai/src/airflow/providers/common/ai/sandbox/islo.py",
+    "line": 286,
+    "addressed": true,
+    "thread": 4211011536
+   },
+   {
+    "comment": "backends.rst claims Islo's write_file replaces a symlink, but this behavior of the upload API was never measured or tested. (providers/common/ai/docs/sandbox/backends.rst:404)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "providers/common/ai/docs/sandbox/backends.rst",
+    "line": 404,
+    "addressed": true,
+    "thread": 4211011545
+   },
+   {
+    "comment": "test_applies_the_byte_cap_on_utf8_boundaries uses a 4-byte budget on '\u00e9\u00e9\u00e9', which always cuts on a character boundary and never exercises the replacement-character path. (providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py:381)",
+    "severity": "Low",
+    "category": "test_gap",
+    "path": "providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py",
+    "line": 381,
+    "addressed": true,
+    "thread": 4211011547
+   },
+   {
+    "comment": "The per-domain egress refusal test lacks create_sandbox.assert_not_called(), so a refusal checked after provisioning would still pass; the four refusal tests should be one parametrized test with that assertion. (providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py:139)",
+    "severity": "Low",
+    "category": "test_gap",
+    "path": "providers/common/ai/tests/unit/common/ai/sandbox/test_islo.py",
+    "line": 139,
+    "addressed": true,
+    "thread": 4211011554
+   }
+  ],
+  "threads": {
+   "issue": 38,
+   "nit": 0,
+   "question": 2,
+   "not_an_issue": 0,
+   "unlabelled": 0,
+   "on_other_commits": 33
+  },
+  "review_commit": "9dbf1feb3ddf9ba7fe82b09abd6353f1ba741f9a"
+ },
+ {
+  "pr_title": "Adds the ability to serve flows",
+  "url": "https://github.com/PrefectHQ/prefect/pull/10534",
+  "comments": [
+   {
+    "comment": "The serve CLI entrypoint argument defaults to None, so a missing entrypoint crashes with AttributeError in load_flow_from_entrypoint instead of a Typer usage error; it should use `...` to make the argument required. (src/prefect/cli/flow.py:54)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "src/prefect/cli/flow.py",
+    "line": 54,
+    "addressed": true,
+    "thread": 1309331175
+   },
+   {
+    "comment": "The module-level test_flow in tests/test_flows.py is shadowed by per-class test_flow fixtures, so one of the two duplicate definitions should be removed. (tests/test_flows.py:69)",
+    "severity": "Low",
+    "category": "style",
+    "path": "tests/test_flows.py",
+    "line": 69,
+    "addressed": true,
+    "thread": 1309351581
+   }
+  ],
+  "threads": {
+   "issue": 6,
+   "nit": 3,
+   "question": 2,
+   "not_an_issue": 0,
+   "unlabelled": 0,
+   "on_other_commits": 7
+  },
+  "review_commit": "4c2d7e75638e04fd782ef304b4d6da09b4d354f8"
+ },
+ {
+  "pr_title": "Add OpenTelemetry v2 integration with enhanced features and comprehensive testing",
+  "url": "https://github.com/temporalio/sdk-python/pull/1314",
+  "comments": [
+   {
+    "comment": "The new interceptor creates workflow/activity spans even when no parent span came from the client, dropping the old 'only create spans when a parent exists' behavior and producing undocumented orphan spans (e.g. schedule- or CLI-started workflows). (temporalio/contrib/opentelemetry/_otel_interceptor.py:173)",
+    "severity": "Medium",
+    "category": "doc_defect",
+    "path": "temporalio/contrib/opentelemetry/_otel_interceptor.py",
+    "line": 173,
+    "addressed": false,
+    "thread": 2774106909
+   },
+   {
+    "comment": "Public TracingInterceptorV2 lacks the 'experimental' warning given to OpenTelemetryPlugin (or should not be public yet). (temporalio/contrib/opentelemetry/_interceptor_v2.py:169)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "temporalio/contrib/opentelemetry/_interceptor_v2.py",
+    "line": 169,
+    "addressed": true,
+    "thread": 2774139380
+   },
+   {
+    "comment": "OpenTelemetryPlugin builds its own TracerProvider from a list of exporters wrapped in TemporalSpanProcessor, preventing users from choosing their own span processors or configuring the provider's resource. (temporalio/contrib/opentelemetry/_plugin.py:50)",
+    "severity": "High",
+    "category": "api",
+    "path": "temporalio/contrib/opentelemetry/_plugin.py",
+    "line": 50,
+    "addressed": true,
+    "thread": 2774162567
+   },
+   {
+    "comment": "The plugin depends on and controls the OpenTelemetry SDK (TracerProvider, SpanExporter) rather than using only the API, taking over the user's OTel setup instead of working alongside it. (temporalio/contrib/opentelemetry/_plugin.py:5)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "temporalio/contrib/opentelemetry/_plugin.py",
+    "line": 5,
+    "addressed": true,
+    "thread": 2774167946
+   },
+   {
+    "comment": "OpenTelemetryPlugin's run_context calls set_tracer_provider, mutating the global tracer provider so multiple workers clobber each other and users' own configured providers are overridden. (temporalio/contrib/opentelemetry/_plugin.py:56)",
+    "severity": "High",
+    "category": "api",
+    "path": "temporalio/contrib/opentelemetry/_plugin.py",
+    "line": 56,
+    "addressed": true,
+    "thread": 2774194351
+   },
+   {
+    "comment": "TemporalSpanProcessor subclasses BatchSpanProcessor, forcing batch processing on users just to skip replay spans; replay safety should not require a custom span processor. (temporalio/contrib/opentelemetry/_processor.py:1)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "temporalio/contrib/opentelemetry/_processor.py",
+    "line": 1,
+    "addressed": true,
+    "thread": 2774216774
+   }
+  ],
+  "threads": {
+   "issue": 14,
+   "nit": 7,
+   "question": 4,
+   "not_an_issue": 0,
+   "unlabelled": 0,
+   "on_other_commits": 12
+  },
+  "review_commit": "a838aebab70b8b9a926836783e95007f43fc8935"
+ },
+ {
+  "pr_title": "[AI-383] Add replay-safe OpenTelemetry meter and logger providers",
+  "url": "https://github.com/temporalio/sdk-python/pull/1710",
+  "comments": [
+   {
+    "comment": "The comment in _logger_provider.py says the opentelemetry._logs bridge API is pre-GA, but the OpenTelemetry logs API spec is stable; only the Python module is still underscore-prefixed. (temporalio/contrib/opentelemetry/_logger_provider.py:6)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "temporalio/contrib/opentelemetry/_logger_provider.py",
+    "line": 6,
+    "addressed": true,
+    "thread": 3761373221
+   },
+   {
+    "comment": "_skip_emitting uses workflow.unsafe.is_replaying() rather than is_replaying_history_events(), so log records emitted from queries and update validators that run during replay are wrongly dropped. (temporalio/contrib/opentelemetry/_logger_provider.py:22)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "temporalio/contrib/opentelemetry/_logger_provider.py",
+    "line": 22,
+    "addressed": true,
+    "thread": 3761376604
+   }
+  ],
+  "threads": {
+   "issue": 2,
+   "nit": 1,
+   "question": 0,
+   "not_an_issue": 0,
+   "unlabelled": 0,
+   "on_other_commits": 1
+  },
+  "review_commit": "aedf32732d244ab37efe50bb1a283e9993080719"
+ },
+ {
+  "pr_title": "[AI-303] google_adk_agents: graph workflows, dynamic workflows, and durable HITL (ADK v2)",
+  "url": "https://github.com/temporalio/sdk-python/pull/1675",
+  "comments": [
+   {
+    "comment": "_KIND_BY_FUNCTION_CALL_NAME exposes adk_request_credential as a pending HitlRequest of kind \"credential\", but no response helper exists to answer it (hitl_input_response emits adk_request_input, hitl_confirmation_response emits adk_request_confirmation), so auth pauses can never be resumed through the API. (temporalio/contrib/google_adk_agents/_hitl.py:36)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "temporalio/contrib/google_adk_agents/_hitl.py",
+    "line": 36,
+    "addressed": true,
+    "thread": 3937235988
+   }
+  ],
+  "threads": {
+   "issue": 1,
+   "nit": 0,
+   "question": 0,
+   "not_an_issue": 0,
+   "unlabelled": 0,
+   "on_other_commits": 0
+  },
+  "review_commit": "91f157dab4acb048f04f5535c7e947c1cd3c1f6a"
+ }
+]

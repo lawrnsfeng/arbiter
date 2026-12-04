@@ -40,6 +40,7 @@ def _site_value(name: str, value: object) -> bool:
 
 def _constant(node: ast.stmt) -> tuple[str, object] | None:
     """(name, literal) of `UPPER_NAME = literal` (plain or annotated) at module level."""
+    value: ast.expr | None
     if isinstance(node, ast.Assign) and len(node.targets) == 1:
         target, value = node.targets[0], node.value
     elif isinstance(node, ast.AnnAssign):

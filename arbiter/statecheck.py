@@ -17,7 +17,7 @@ import subprocess
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
-from typing import Any, Literal, NotRequired, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict, cast
 
 from .findings import LOC, Invalid
 from .maintain import BRANCHES
@@ -69,6 +69,8 @@ RESERVED = frozenset({
 
 type State = tuple[str, ...]
 type FnNode = ast.FunctionDef | ast.AsyncFunctionDef
+# the node types of maintain.BRANCHES
+type BranchNode = ast.If | ast.For | ast.AsyncFor | ast.While | ast.ExceptHandler | ast.IfExp | ast.match_case
 
 
 class Branch(TypedDict):
@@ -212,10 +214,10 @@ class Enumeration(TypedDict):
 # ---------------------------------------------------------------- targets
 
 
-def _span(node: ast.AST) -> tuple[int, int]:
+def _span(node: BranchNode) -> tuple[int, int]:
     if isinstance(node, ast.match_case):
         return node.pattern.lineno, node.body[-1].end_lineno or node.pattern.lineno
-    return node.lineno, node.end_lineno or node.lineno  # type: ignore[attr-defined]
+    return node.lineno, node.end_lineno or node.lineno
 
 
 def _defs(body: list[ast.stmt], prefix: str) -> list[tuple[str, FnNode]]:
@@ -307,7 +309,22 @@ def _distinctions(fns: list[FnNode], path: str, globals_: set[str]) -> list[Dist
 class _Group(TypedDict):
     fns: list[Fn]
     nodes: list[FnNode]
-    brs: list[tuple[str, int, int, ast.AST]]
+    brs: list[tuple[str, int, int, BranchNode]]
+
+
+def unparsed(wt: Path, files: list[DiffFile]) -> list[str]:
+    """Changed Python files the state gate cannot read (syntax this Python rejects, such as Python 2): `targets`
+    skips them, so the step must say it did not check them."""
+    out = []
+    for f in files:
+        path = f["path"]
+        if f["excluded"] or not path.endswith(".py") or PY_TEST_FILE.search(path) or not (wt / path).is_file():
+            continue
+        try:
+            ast.parse((wt / path).read_text())
+        except (SyntaxError, ValueError):  # ValueError: source with null bytes
+            out.append(path)
+    return out
 
 
 def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
@@ -322,7 +339,7 @@ def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
         added = {n for h in f["hunks"] for n, _ in h["added"]}
         try:
             tree = ast.parse((wt / path).read_text())
-        except (SyntaxError, OSError):
+        except (SyntaxError, ValueError, OSError):  # unparsed() reports these
             continue
         trees[path] = tree
         for node in tree.body:
@@ -390,7 +407,7 @@ def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
         brs = sorted((b for k in members for b in found[k]["brs"]), key=lambda x: (x[0], x[1], x[2]))
         branches = []
         for i, (path, line, _, b) in enumerate(brs, 1):
-            body_line = b.body.lineno if isinstance(b, ast.IfExp) else b.body[0].lineno  # type: ignore[attr-defined]
+            body_line = b.body.lineno if isinstance(b, ast.IfExp) else b.body[0].lineno
             branches.append(Branch(id=f"b{i}", path=path, line=line, body_line=body_line, kind=type(b).__name__))
         nodes = [(k[0], fn) for k in members for fn in found[k]["nodes"]]
         distinctions: list[Distinction] = []
@@ -451,9 +468,22 @@ def _code(v: object, target: Target, where: str, wt: Path | None = None) -> None
     _need(path in target["paths"] or outside, f"{where}: code must cite {' or '.join(target['paths'])}")
 
 
+def _obj(v: object, msg: str) -> dict[str, Any]:
+    """Untrusted JSON narrowed to an object, or Invalid."""
+    if not isinstance(v, dict):
+        raise Invalid(msg)
+    return v
+
+
+def _list(v: object, msg: str, lo: int = 0, hi: int | None = None) -> list[Any]:
+    """Untrusted JSON narrowed to a list of lo..hi items, or Invalid."""
+    if not (isinstance(v, list) and lo <= len(v) and (hi is None or len(v) <= hi)):
+        raise Invalid(msg)
+    return v
+
+
 def _conds(v: object, doms: dict[str, list[str]], where: str) -> None:
-    _need(isinstance(v, list), f"{where} must be a list")
-    for c in v:  # type: ignore[attr-defined]
+    for c in _list(v, f"{where} must be a list"):
         _need(isinstance(c, dict) and c.get("var") in doms, f"{where}: var must name a variable")
         vals = c.get("in")
         _need(
@@ -495,9 +525,8 @@ def observe_ok(expr: str) -> bool:
     return _chain(n)
 
 
-def _machine(m: object, target: Target, wt: Path) -> None:
-    _need(isinstance(m, dict), "machine must be an object")
-    assert isinstance(m, dict)
+def _machine(raw: object, target: Target, wt: Path) -> None:
+    m = _obj(raw, "machine must be an object")
     names: list[str] = []
 
     def ident(n: object) -> None:
@@ -505,14 +534,13 @@ def _machine(m: object, target: Target, wt: Path) -> None:
         names.append(str(n))
 
     ident(m.get("name"))
-    vs, acts, invs, lvs = m.get("variables"), m.get("actions"), m.get("invariants", []), m.get("liveness", [])
-    _need(isinstance(vs, list) and 1 <= len(vs) <= 8, "machine needs 1-8 variables")
-    _need(isinstance(acts, list) and 1 <= len(acts) <= MAX_ACTIONS, f"machine needs 1-{MAX_ACTIONS} actions")
-    _need(isinstance(invs, list) and len(invs) <= 20, "machine allows 0-20 invariants")
-    _need(isinstance(lvs, list) and len(lvs) <= 10, "machine allows 0-10 liveness properties")
+    vs = _list(m.get("variables"), "machine needs 1-8 variables", 1, 8)
+    acts = _list(m.get("actions"), f"machine needs 1-{MAX_ACTIONS} actions", 1, MAX_ACTIONS)
+    invs = _list(m.get("invariants", []), "machine allows 0-20 invariants", 0, 20)
+    lvs = _list(m.get("liveness", []), "machine allows 0-10 liveness properties", 0, 10)
     m["invariants"], m["liveness"] = invs, lvs
     doms: dict[str, list[str]] = {}
-    for v in vs:  # type: ignore[union-attr]
+    for v in vs:
         _need(isinstance(v, dict), "variable must be an object")
         ident(v.get("name"))
         where = f"variable {v.get('name')}"
@@ -542,14 +570,14 @@ def _machine(m: object, target: Target, wt: Path) -> None:
                 f"{where}: observe.map keys need at most {MAX_OBS_KEY} characters and values must be in the domain",
             )
         doms[str(v.get("name"))] = d
-    observed = {_norm(v["observe"]["expr"]): v for v in vs if "observe" in v}  # type: ignore[union-attr]
+    observed = {_norm(v["observe"]["expr"]): v for v in vs if "observe" in v}
     for dd in target["distinctions"]:
         if (ov := observed.get(dd["expr"])) and dd["key"] not in ov["observe"]["map"]:
             raise Invalid(
                 f"{dd['path']}:{dd['line']} compares {dd['expr']} to {dd['key']}; "
                 f"variable {ov['name']}'s observe.map has no entry for it"
             )
-    for a in acts:  # type: ignore[union-attr]
+    for a in acts:
         _need(isinstance(a, dict), "action must be an object")
         where = f"action {a.get('name')}"
         ident(a.get("name"))
@@ -575,7 +603,7 @@ def _machine(m: object, target: Target, wt: Path) -> None:
         _conds(inv.get("forbid"), doms, f"{where} forbid")
         _need(inv["forbid"], f"{where}: forbid must be non-empty")
         _need(_str(inv.get("source")), f"{where}: source required (the stated contract it comes from)")
-    act_names = {a["name"] for a in acts}  # type: ignore[union-attr]
+    act_names = {a["name"] for a in acts}
     for p in lvs:
         _need(isinstance(p, dict), "liveness property must be an object")
         ident(p.get("name"))
@@ -590,14 +618,12 @@ def _machine(m: object, target: Target, wt: Path) -> None:
 
 
 def validate_extraction(
-    v: object, target: Target, *, wt: Path, keep_observe: dict[str, Any] | None = None
+    raw: object, target: Target, *, wt: Path, keep_observe: dict[str, Any] | None = None
 ) -> Extraction:
-    _need(isinstance(v, dict), "extraction must be an object")
-    assert isinstance(v, dict)
+    v = _obj(raw, "extraction must be an object")
     _need(v.get("target") == target["id"], f"target must be {target['id']}")
     _need(isinstance(v.get("stateless"), bool), "stateless must be a bool")
-    bm = v.setdefault("branch_map", [])
-    _need(isinstance(bm, list), "branch_map must be a list")
+    bm = _list(v.setdefault("branch_map", []), "branch_map must be a list")
     seen: list[str] = []
     for e in bm:
         _need(isinstance(e, dict) and _str(e.get("stateless")), "branch_map entries need a non-empty stateless reason")
@@ -627,17 +653,15 @@ def validate_extraction(
     _need(not (unknown := sorted(set(seen) - set(ids), key=str)), f"unknown branch ids {unknown}")
     _need(not (missing := [b for b in ids if b not in seen]), f"branches not mapped: {missing}")
     _need(not (twice := sorted({b for b in seen if seen.count(b) > 1})), f"branches mapped twice: {twice}")
-    return v  # type: ignore[return-value]
+    return cast("Extraction", v)
 
 
-def validate_verdict(v: object, target: Target) -> dict[str, Any]:
-    _need(isinstance(v, dict), "verdict must be an object")
-    assert isinstance(v, dict)
+def validate_verdict(raw: object, target: Target) -> dict[str, Any]:
+    v = _obj(raw, "verdict must be an object")
     _need(v.get("target") == target["id"], f"target must be {target['id']}")
     _need(isinstance(v.get("faithful"), bool), "faithful must be a bool")
-    ds = v.get("defects")
-    _need(isinstance(ds, list), "defects must be a list")
-    for d in ds:  # type: ignore[union-attr]
+    ds = _list(v.get("defects"), "defects must be a list")
+    for d in ds:
         _need(isinstance(d, dict) and d.get("kind") in DEFECT_KINDS, f"defect kind must be one of {DEFECT_KINDS}")
         _need(_str(d.get("detail")), "defect detail required")
         _need(isinstance(d.get("code"), str) and LOC.match(d["code"]), "defect code must be path:line")
@@ -1108,7 +1132,7 @@ def crosscheck(d: Path, m: Machine, e: Enumeration) -> str | None:
     last, code = _es(d, name, ["-json"], CHECKER_TIMEOUT_S, f"{name}.checker.out")
     status = "timeout" if code is None else "unparsable" if last is None else str(last.get("status"))
     bad, distinct = str((last or {}).get("name") or ""), (last or {}).get("distinct")
-    # everystate 0.4.5 reports "invariant-init" when an initial state already breaks the invariant
+    # everystate (0.4.5+) reports "invariant-init" when an initial state already breaks the invariant
     if (status == "ok" and not names and distinct == e["states"]) or (
         status in ("invariant", "invariant-init", "liveness") and bad in names
     ):
@@ -1256,8 +1280,9 @@ def _bmc(d: Path, m: Machine, depth: int, notes: list[str]) -> tuple[str, list[V
     if end is None or not replay(m, trace := trace[: end + 1]):
         notes.append(f"{m['name']}: z3 trace did not replay")
         return verdict, []
-    kind, name = _broken(m, trace[-1]["state"])  # type: ignore[misc]
-    return verdict, [Violation(kind=kind, name=name, trace=trace)]
+    broken = _broken(m, trace[-1]["state"])
+    assert broken is not None  # the trace was cut at the first broken state
+    return verdict, [Violation(kind=broken[0], name=broken[1], trace=trace)]
 
 
 def bmc(d: Path, m: Machine, depth: int, notes: list[str] | None = None) -> list[Violation]:

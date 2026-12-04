@@ -1,30 +1,47 @@
 import json
+from pathlib import Path
+from typing import Unpack, cast
 
 from arbiter import findings as F
 from arbiter import report
 from arbiter.agents import axis_owners
-from arbiter.model import Axis
+from arbiter.model import Axis, Finding, Group, Placement, Proof, ProofResult, Rung, Severity
+from arbiter.plan import Plan
 
 
-def _f(fid, severity, placement, **kw):
-    base = {"id": fid, "axis": "logic", "group": "functional", "severity": severity, "file": "a.py", "line": 3}
-    return base | {"claim": f"claim {fid}", "placement": placement} | kw
+def _f(fid: str, severity: str, placement: str, /, **kw: Unpack[Finding]) -> Finding:
+    base: Finding = {
+        "id": fid,
+        "axis": Axis.LOGIC,
+        "group": Group.FUNCTIONAL,
+        "severity": Severity(severity),
+        "file": "a.py",
+        "line": 3,
+        "claim": f"claim {fid}",
+        "placement": Placement(placement),
+    }
+    return base | kw
 
 
-def test_report_tiers_requirements_and_patches(tmp_path):
-    plan = {"repo": str(tmp_path), "base": "a" * 40, "head": "b" * 40, "effort": "standard"}
+def test_report_tiers_requirements_and_patches(tmp_path: Path) -> None:
+    # a partial plan: report reads only these keys
+    plan = cast(Plan, {"repo": str(tmp_path), "base": "a" * 40, "head": "b" * 40, "effort": "standard"})
     reqs = [
         {"id": "R1", "text": "pages hold size items", "source": "none"},
         {"id": "R2", "text": "x", "source": "none"},
     ]
     (tmp_path / "intent.json").write_text(json.dumps({"claims": [], "requirements": reqs}))
-    proof = {"rung": "E4", "result": "confirmed", "before": {"cmd": "pytest", "exit_code": 1}}
-    patch = {"title": "minimal", "start_line": 5, "end_line": 5, "code": "x = 1"}
+    proof: Proof = {
+        "rung": Rung.E4,
+        "result": ProofResult.CONFIRMED,
+        "before": {"exec_id": "x01", "cmd": "pytest", "exit_code": 1},
+    }
+    patch: dict[str, object] = {"title": "minimal", "start_line": 5, "end_line": 5, "code": "x = 1"}
     allf = [
         _f("f001", "block", "main", proof=proof, addresses="R1"),
         _f("f002", "should-fix", "main", line=5, patches=[patch, patch | {"title": "cleaner"}]),
         _f("f003", "should-fix", "suspected", line=9),
-        *(_f(f"n{i:02d}", "nit", "main", axis="idiom", line=20 + i, rule="E501") for i in range(12)),
+        *(_f(f"n{i:02d}", "nit", "main", axis=Axis.IDIOM, line=20 + i, rule="E501") for i in range(12)),
     ]
     report.write(tmp_path, plan, allf, "block")
     md = (tmp_path / "report.md").read_text()
@@ -43,12 +60,12 @@ def test_report_tiers_requirements_and_patches(tmp_path):
     }
 
 
-def test_report_hands_clean_code_findings_to_refactorer(tmp_path):
-    plan = {"repo": str(tmp_path), "base": "c" * 40, "head": "d" * 40, "effort": "standard"}
+def test_report_hands_clean_code_findings_to_refactorer(tmp_path: Path) -> None:
+    plan = cast(Plan, {"repo": str(tmp_path), "base": "c" * 40, "head": "d" * 40, "effort": "standard"})
     allf = [
         _f("f001", "should-fix", "main"),
-        _f("f002", "should-fix", "main", axis="design", group="evolvability", line=7),
-        _f("f003", "should-fix", "suspected", axis="maintainability", group="evolvability", file="ui.ts"),
+        _f("f002", "should-fix", "main", axis=Axis.DESIGN, group=Group.EVOLVABILITY, line=7),
+        _f("f003", "should-fix", "suspected", axis=Axis.MAINTAINABILITY, group=Group.EVOLVABILITY, file="ui.ts"),
     ]
     report.write(tmp_path, plan, allf, "pass")
     md = (tmp_path / "report.md").read_text()
@@ -58,7 +75,7 @@ def test_report_hands_clean_code_findings_to_refactorer(tmp_path):
     assert out["refactor"] == {"needed": True, "findings": ["f002"], "scope": "branch", "base": "c" * 40}
 
 
-def test_validate_candidate_drops_bad_extras():
+def test_validate_candidate_drops_bad_extras() -> None:
     c = {
         "axis": "logic",
         "severity": "should-fix",
@@ -76,5 +93,5 @@ def test_validate_candidate_drops_bad_extras():
     assert "patches" not in out
 
 
-def test_axis_owners_reads_briefs():
+def test_axis_owners_reads_briefs() -> None:
     assert "A3" in axis_owners()[Axis.SECURITY]

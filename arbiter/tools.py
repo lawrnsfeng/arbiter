@@ -10,7 +10,7 @@ import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, TypedDict
+from typing import Any, TypedDict, Unpack
 
 from .model import Lang, ToolKind, ToolSpec
 from .units import project_root
@@ -25,7 +25,7 @@ EPHEMERAL = {
     "semgrep": ("uv", "semgrep"),
     "staticcheck": ("go", "honnef.co/go/tools/cmd/staticcheck@latest"),
     "gosec": ("go", "github.com/securego/gosec/v2/cmd/gosec@latest"),
-    "everystate": ("cargo", "everystate@0.4.5 --features sqlite"),  # TLA+ checker for the state gate (ledger T-39)
+    "everystate": ("cargo", "everystate@0.4.6 --features sqlite"),  # TLA+ checker for the state gate (ledger T-39)
     # SMT solver for the state gate's symbolic rungs (ledger T-43); the release keeps libz3 beside the binary.
     # zip: "<url> <sha256>", the digest GitHub lists for the asset
     "z3": (
@@ -75,8 +75,17 @@ def _rel(files: list[str], root: str) -> list[str]:
     return [f.removeprefix(f"{root}/") if root else f for f in files]
 
 
-def _spec(name: str, kind: ToolKind, cmd: list[str], **extra: Any) -> ToolSpec:
-    return ToolSpec(name=name, kind=kind, cmd=cmd, **extra)  # type: ignore[typeddict-item]
+class _SpecExtras(TypedDict, total=False):
+    """ToolSpec's optional keys, as _spec's keyword arguments."""
+
+    source: str
+    needs: str
+    parse: str
+    net: bool
+
+
+def _spec(name: str, kind: ToolKind, cmd: list[str], **extra: Unpack[_SpecExtras]) -> ToolSpec:
+    return ToolSpec(name=name, kind=kind, cmd=cmd, **extra)
 
 
 def _semgrep(lang: Lang, files: list[str]) -> ToolSpec:

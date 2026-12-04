@@ -55,8 +55,8 @@ def is_client(value: ast.expr | None) -> bool:
     return name.endswith(CLIENT_SUFFIXES) or name in CLIENT_FACTORIES
 
 
-def module_bindings(tree: ast.Module) -> list[tuple[str, ast.stmt]]:
-    out: list[tuple[str, ast.stmt]] = []
+def module_bindings(tree: ast.Module) -> list[tuple[str, ast.Assign | ast.AnnAssign]]:
+    out: list[tuple[str, ast.Assign | ast.AnnAssign]] = []
     for node in tree.body:
         if isinstance(node, ast.Assign):
             out += [(t.id, node) for t in node.targets if isinstance(t, ast.Name)]
@@ -125,9 +125,11 @@ def check(modules: list[Module]) -> list[Hit]:
                 hits.append(Hit(mod.path, node.lineno, f"R79 module-level container `{name}` is filled at runtime"))
             elif is_client(node.value):
                 hits.append(Hit(mod.path, node.lineno, f"R79 module-level client `{name}` has no owner or lifecycle"))
-        for fn in tree.body:
-            if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
-                continue
-            if any(called_name(d) in CACHES for d in fn.decorator_list) and returns_client(fn):
-                hits.append(Hit(mod.path, fn.lineno, f"R79 `{fn.name}` caches a client it can never close or evict"))
+        hits.extend(
+            Hit(mod.path, fn.lineno, f"R79 `{fn.name}` caches a client it can never close or evict")
+            for fn in tree.body
+            if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)
+            and any(called_name(d) in CACHES for d in fn.decorator_list)
+            and returns_client(fn)
+        )
     return hits

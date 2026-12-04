@@ -79,8 +79,12 @@ def check(modules: list[Module]) -> list[Hit]:
                 continue
             whole: dict[str, str] = {}  # locals holding a whole log read -> the read method
             for node in local_nodes(fn):
-                target = node.targets[0] if isinstance(node, ast.Assign) and len(node.targets) == 1 else None
-                if isinstance(target, ast.Name) and (read := whole_read(node.value)):
+                if (
+                    isinstance(node, ast.Assign)
+                    and len(node.targets) == 1
+                    and isinstance(target := node.targets[0], ast.Name)
+                    and (read := whole_read(node.value))
+                ):
                     whole[target.id] = read
                 if not isinstance(node, ast.Call):
                     continue

@@ -3,6 +3,7 @@
 import ast
 import builtins
 from collections import Counter
+from typing import TypeGuard
 
 from rulekit import Hit, Module, base_name, classes, local_nodes
 
@@ -69,7 +70,7 @@ def pure_return(fn: ast.FunctionDef, stated: set[str]) -> bool:
     return True
 
 
-def io_call(node: ast.AST) -> bool:
+def io_call(node: ast.AST) -> TypeGuard[ast.Call]:
     if not isinstance(node, ast.Call):
         return False
     f = node.func

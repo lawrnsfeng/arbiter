@@ -22,7 +22,7 @@ def terminal(expr: ast.expr) -> str | None:
 
 
 def credential(name: str | None) -> bool:
-    return bool(name) and bool(CREDENTIAL.search(name.lower())) and not CURSOR.search(name.lower())
+    return bool(name and CREDENTIAL.search(name.lower()) and not CURSOR.search(name.lower()))
 
 
 def leaks(expr: ast.expr | None, bound: dict[str, str]) -> str | None:
@@ -67,6 +67,8 @@ def scan(path: str, nodes: list[ast.AST]) -> list[Hit]:
     hits: list[Hit] = []
     bound: dict[str, str] = {}
     for node in nodes:
+        if not isinstance(node, ast.stmt | ast.expr):
+            continue  # neither binds nor emits; the remaining nodes carry a line
         name = None
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             value = node.value
@@ -94,5 +96,5 @@ def check(modules: list[Module]) -> list[Hit]:
     for mod in modules:
         scopes = [mod.tree, *functions(mod.tree), *classes(mod.tree)]
         for scope in scopes:
-            hits += scan(mod.path, local_nodes(scope))  # type: ignore[arg-type]  # any node with a body
+            hits += scan(mod.path, local_nodes(scope))
     return hits

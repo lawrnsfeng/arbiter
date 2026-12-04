@@ -300,12 +300,13 @@ Go and Rust (grafana, seeded go/rust) were postponed by the user. `ARBITER_JOBS=
   - **By severity**, H+S caught 3/3 Critical, 13/28 High, 8/25 Medium and 4/14 Low. Augment caught 23/28 High and 16/25 Medium, with 4.7 comments per PR against arbiter's 3.9.
 - **Decision.** H+S stays the default (ledger M-02). Sonnet finders cost Sonnet prices for a recall gain seen only on the two smaller sets. They cost precision everywhere, and lose outright on SWR-Bench.
 
-Commands (from the repo root):
+Commands (from the repo root; the S+S arm can no longer be run: since 2026-12-03 arbiter refuses a Sonnet-class
+finder model, the owner's rule after a Sonnet-finder run drained the usage window):
 
 ```sh
-arbiter eval seeded run --lang python,ts --parallel 2 [--model anthropic/claude-sonnet-5-5]
-arbiter eval martian run --repo sentry|cal_dot_com [--model anthropic/claude-sonnet-5-5]
-arbiter eval swr run --parallel 2 [--skip-scored eval/scores/swr-20261123031300.json] [--model anthropic/claude-sonnet-5-5]
+arbiter eval seeded run --lang python,ts --parallel 2
+arbiter eval martian run --repo sentry|cal_dot_com
+arbiter eval swr run --parallel 2 [--skip-scored eval/scores/swr-20261123031300.json]
 ```
 
 Each run was done once, and run-to-run variance was not measured (§5). Differences of a few points between setups may be noise; the SWR precision gap (0.67 against 0.38) is the only large one.

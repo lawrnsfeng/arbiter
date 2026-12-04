@@ -7,10 +7,14 @@ from rulekit import Hit, Module, functions, local_nodes, params_of
 RULE = "R67"
 
 
-def isinstance_subject(test: ast.expr) -> str | None:
-    call = test if isinstance(test, ast.Call) and isinstance(test.func, ast.Name) else None
-    if call is not None and call.func.id == "isinstance" and len(call.args) == 2:
-        return ast.dump(call.args[0])
+def isinstance_subject(test: ast.expr) -> ast.expr | None:
+    if (
+        isinstance(test, ast.Call)
+        and isinstance(test.func, ast.Name)
+        and test.func.id == "isinstance"
+        and len(test.args) == 2
+    ):
+        return test.args[0]
     return None
 
 
@@ -40,15 +44,16 @@ def ladder_hits(m: Module, body: list[ast.stmt], seen: set[int]) -> list[Hit]:
         runs.append([])
     for run in runs:
         seen.update(id(node) for node in run)
-        first: dict[str, ast.If] = {}
+        first: dict[str, tuple[ast.If, ast.expr]] = {}
         count: dict[str, int] = {}
         for node in run:
             if (subject := isinstance_subject(node.test)) is not None:
-                first.setdefault(subject, node)
-                count[subject] = count.get(subject, 0) + 1
-        for subject, node in first.items():
-            if count[subject] >= 2:
-                text = ast.unparse(node.test.args[0])
+                key = ast.dump(subject)
+                first.setdefault(key, (node, subject))
+                count[key] = count.get(key, 0) + 1
+        for key, (node, subject) in first.items():
+            if count[key] >= 2:
+                text = ast.unparse(subject)
                 hits.append(
                     Hit(m.path, node.lineno, f"{RULE} isinstance ladder on `{text}`: use `match` with class patterns")
                 )

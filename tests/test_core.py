@@ -1,18 +1,41 @@
 import json
 import shutil
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any, Unpack
 
 import pytest
 
 from arbiter import SKILLS, ArbiterExit, agents, cli, diff, harness, triggers, units
 from arbiter import findings as F
 from arbiter import plan as plan_mod
+from arbiter.harness import Tools
+from arbiter.model import (
+    Axis,
+    DiffFile,
+    Effort,
+    ExecRecord,
+    Finding,
+    Hunk,
+    Lang,
+    MaintFact,
+    Metric,
+    Piece,
+    Proof,
+    ProofResult,
+    Rung,
+    Severity,
+    Status,
+    Unit,
+    Verdict,
+    VoteRecord,
+)
 
 # ---------------------------------------------------------------- helpers
 
 
-def git(repo, *args):
+def git(repo: Path, *args: str) -> None:
     subprocess.run(
         ["git", "-C", str(repo), "-c", "commit.gpgsign=false", "-c", "user.name=t", "-c", "user.email=t@t", *args],
         check=True,
@@ -34,42 +57,62 @@ def mkrepo(tmp: Path, base: dict[str, str], head: dict[str, str]) -> Path:
     return repo
 
 
-def ffile(path: str, churns: list[int]) -> dict:
-    hunks, start = [], 1
+def hunk(start: int, added: list[str]) -> Hunk:
+    return {
+        "old_start": start,
+        "old_count": 0,
+        "new_start": start,
+        "new_count": len(added),
+        "added": [(start + i, t) for i, t in enumerate(added)],
+        "removed": [],
+    }
+
+
+def dfile(path: str, lang: Lang, hunks: list[Hunk], churn: int = 0) -> DiffFile:
+    return {
+        "path": path,
+        "old_path": None,
+        "lang": lang,
+        "added": churn,
+        "deleted": 0,
+        "churn": churn,
+        "binary": False,
+        "hunks": hunks,
+        "excluded": None,
+    }
+
+
+def ffile(path: str, churns: list[int]) -> DiffFile:
+    hunks: list[Hunk] = []
+    start = 1
     for c in churns:
-        hunks.append(
-            {
-                "churn": c,
-                "new_start": start,
-                "new_count": c,
-                "added": [[start + i, "x"] for i in range(c)],
-                "removed": [],
-            }
-        )
+        h = hunk(start, ["x"] * c)
+        h["churn"] = c
+        hunks.append(h)
         start += c + 10
-    return {"path": path, "lang": "python", "churn": sum(churns), "hunks": hunks}
+    return dfile(path, Lang.PYTHON, hunks, sum(churns))
 
 
 # ---------------------------------------------------------------- units
 
 
-def test_three_small_files_one_unit():
+def test_three_small_files_one_unit() -> None:
     us = units.build([ffile(f"a{i}.py", [50]) for i in range(3)], set())
     assert len(us) == 1 and us[0]["churn"] == 150
 
 
-def test_three_files_over_200_one_unit_each():
+def test_three_files_over_200_one_unit_each() -> None:
     us = units.build([ffile("a.py", [100]), ffile("b.py", [100]), ffile("c.py", [50])], set())
     assert len(us) == 3
 
 
-def test_big_file_chunked_by_hunks():
+def test_big_file_chunked_by_hunks() -> None:
     us = units.build([ffile("a.py", [100, 100, 100, 100])], set())
     assert len(us) == 4 and all(u["churn"] <= 150 for u in us)
     assert sorted(i for u in us for i in u["files"][0]["hunks"]) == [0, 1, 2, 3]
 
 
-def test_twelve_files_three_modules_merged():
+def test_twelve_files_three_modules_merged() -> None:
     fs = [ffile(f"m{m}/f{i}.py", [10]) for m in range(3) for i in range(4)]
     us = units.build(fs, set())
     assert sum(len(u["files"]) for u in us) == 12
@@ -78,35 +121,35 @@ def test_twelve_files_three_modules_merged():
 
 
 @pytest.mark.parametrize("churns,expected", [([49], False), ([50], True), ([40, 40, 19], False), ([40, 40, 20], True)])
-def test_plan_required_thresholds(churns, expected):
+def test_plan_required_thresholds(churns: list[int], expected: bool) -> None:
     us = units.build([ffile(f"f{i}.py", [c]) for i, c in enumerate(churns)], set())
     assert len(us) == 1 and us[0]["plan_required"] is expected
 
 
-def _one_unit():
+def _one_unit() -> list[Unit]:
     us = units.build([ffile("a.py", [10])], set())
     us[0]["triggers"] = []
     return us
 
 
-def test_two_finder_passes_double_every_per_unit_task():
-    one = plan_mod.schedule(_one_unit(), plan_mod.Effort.STANDARD, False, 300, [])
-    two = plan_mod.schedule(_one_unit(), plan_mod.Effort.STANDARD, False, 300, [], passes=2)
+def test_two_finder_passes_double_every_per_unit_task() -> None:
+    one = plan_mod.schedule(_one_unit(), Effort.STANDARD, False, 300, [])
+    two = plan_mod.schedule(_one_unit(), Effort.STANDARD, False, 300, [], passes=2)
     agents_ = [t.agent for t in one["tasks"]]
     assert sorted((t.agent, t.pass_) for t in two["tasks"]) == sorted((a, n) for a in agents_ for n in (0, 1))
     assert two["once"] == one["once"]
 
 
-def test_finder_passes_drop_to_one_over_budget():
-    single = plan_mod.schedule(_one_unit(), plan_mod.Effort.STANDARD, False, 300, [])
+def test_finder_passes_drop_to_one_over_budget() -> None:
+    single = plan_mod.schedule(_one_unit(), Effort.STANDARD, False, 300, [])
     notes: list[str] = []
     budget = len(single["once"]) + len(single["tasks"])  # fits one pass, not two
-    s = plan_mod.schedule(_one_unit(), plan_mod.Effort.STANDARD, False, budget, notes, passes=2)
+    s = plan_mod.schedule(_one_unit(), Effort.STANDARD, False, budget, notes, passes=2)
     assert s["tasks"] == single["tasks"] and {t.pass_ for t in s["tasks"]} == {0}
     assert "agent budget: finder passes reduced to 1" in notes
 
 
-def test_finder_passes_rejects_other_values(monkeypatch):
+def test_finder_passes_rejects_other_values(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ARBITER_FINDER_PASSES", "3")
     with pytest.raises(ArbiterExit) as e:
         plan_mod.finder_passes()
@@ -116,7 +159,7 @@ def test_finder_passes_rejects_other_values(monkeypatch):
 # ---------------------------------------------------------------- diff
 
 
-def test_lockfile_and_generated_excluded_but_listed(tmp_path):
+def test_lockfile_and_generated_excluded_but_listed(tmp_path: Path) -> None:
     repo = mkrepo(
         tmp_path,
         {"a.py": "x = 1\n"},
@@ -129,28 +172,28 @@ def test_lockfile_and_generated_excluded_but_listed(tmp_path):
     assert [x["path"] for u in us for x in u["files"]] == ["a.py"]
 
 
-def test_too_many_files_exit_4(tmp_path):
+def test_too_many_files_exit_4(tmp_path: Path) -> None:
     repo = mkrepo(tmp_path, {"seed.txt": "s\n"}, {f"d/f{i}.py": "x\n" for i in range(501)})
     with pytest.raises(ArbiterExit) as e:
         diff.collect(repo, diff.resolve_base(repo, "HEAD~1"))
     assert e.value.code == 4 and "501 files" in e.value.message
 
 
-def test_empty_diff_exit_3(tmp_path):
+def test_empty_diff_exit_3(tmp_path: Path) -> None:
     repo = mkrepo(tmp_path, {"a.py": "x\n"}, {})
     with pytest.raises(ArbiterExit) as e:
         diff.collect(repo, diff.resolve_base(repo, "HEAD~1"))
     assert e.value.code == 3 and e.value.message == "arbiter: empty diff"
 
 
-def test_bad_ref_exit_2(tmp_path):
+def test_bad_ref_exit_2(tmp_path: Path) -> None:
     repo = mkrepo(tmp_path, {"a.py": "x\n"}, {"a.py": "y\n"})
     with pytest.raises(ArbiterExit) as e:
         diff.resolve_base(repo, "nope")
     assert e.value.code == 2 and e.value.message == "arbiter: unknown base ref nope"
 
 
-def test_hunk_line_numbers(tmp_path):
+def test_hunk_line_numbers(tmp_path: Path) -> None:
     repo = mkrepo(tmp_path, {"a.py": "1\n2\n3\n4\n"}, {"a.py": "1\n2\nnew\n3\n4\n"})
     d = diff.collect(repo, diff.resolve_base(repo, "HEAD~1"))
     assert d["files"][0]["hunks"][0]["added"] == [(3, "new")]
@@ -159,9 +202,12 @@ def test_hunk_line_numbers(tmp_path):
 # ---------------------------------------------------------------- triggers
 
 
-def _unit(path: str, lang: str, added: list[str], removed=()):
-    f = {"path": path, "hunks": [{"added": [[i + 1, t] for i, t in enumerate(added)], "removed": list(removed)}]}
-    return {"files": [{"path": path, "lang": lang, "hunks": [0]}]}, {path: f}
+def _unit(path: str, lang: str, added: list[str]) -> tuple[Unit, dict[str, DiffFile]]:
+    lng = Lang(lang)
+    f = dfile(path, lng, [hunk(1, added)])
+    piece: Piece = {"path": path, "lang": lng, "hunks": [0], "churn": 0, "file_churn": 0}
+    u: Unit = {"id": "u01", "lang": lng, "langs": [lng], "files": [piece], "churn": 0, "plan_required": False}
+    return u, {path: f}
 
 
 POS_NEG = [
@@ -185,7 +231,7 @@ POS_NEG = [
 
 
 @pytest.mark.parametrize("agent,path,lang,pos,neg", POS_NEG)
-def test_trigger_positive_and_negative(agent, path, lang, pos, neg):
+def test_trigger_positive_and_negative(agent: str, path: str, lang: str, pos: str, neg: str) -> None:
     u, fs = _unit(path, lang, [pos])
     assert agent in triggers.for_unit(u, fs, ["fix"])
     u, fs = _unit(path, lang, [neg])
@@ -193,14 +239,14 @@ def test_trigger_positive_and_negative(agent, path, lang, pos, neg):
 
 
 @pytest.mark.parametrize("path,lang", [("ui/App.tsx", "typescript"), ("web/page.html", "other")])
-def test_a9_path_trigger(path, lang):
+def test_a9_path_trigger(path: str, lang: str) -> None:
     u, fs = _unit(path, lang, ["x"])
     assert "A9" in triggers.for_unit(u, fs, ["fix"])
     u, fs = _unit("lib/app.ts", "typescript", ["x"])
     assert "A9" not in triggers.for_unit(u, fs, ["fix"])
 
 
-def test_a9_rust_rsx():
+def test_a9_rust_rsx() -> None:
     u, fs = _unit("src/view.rs", "rust", ["rsx! { div {} }"])
     assert "A9" in triggers.for_unit(u, fs, ["fix"])
 
@@ -215,16 +261,16 @@ def test_a9_rust_rsx():
         ("src/main.py", False),
     ],
 )
-def test_a5b_supply_chain(path, fires):
-    assert triggers.run_level([{"path": path}]) is fires
+def test_a5b_supply_chain(path: str, fires: bool) -> None:
+    assert triggers.run_level([dfile(path, Lang.OTHER, [])]) is fires
 
 
-def test_a7_commit_subject():
+def test_a7_commit_subject() -> None:
     u, fs = _unit("x.py", "python", ["y = 1"])
     assert "A7" in triggers.for_unit(u, fs, ["perf: speed up lookup"])
 
 
-def test_a5_private_python_module_skipped():
+def test_a5_private_python_module_skipped() -> None:
     u, fs = _unit("pkg/_internal.py", "python", ["def helper():"])
     assert "A5" not in triggers.for_unit(u, fs, ["fix"])
 
@@ -232,16 +278,16 @@ def test_a5_private_python_module_skipped():
 # ---------------------------------------------------------------- findings
 
 
-def cand(**kw):
-    c = {
-        "axis": "logic",
-        "severity": "block",
+def cand(**kw: Unpack[Finding]) -> Finding:
+    c: Finding = {
+        "axis": Axis.LOGIC,
+        "severity": Severity.BLOCK,
         "file": "a.py",
         "line": 10,
         "claim": "wrong",
         "trigger": "x=1",
         "evidence_lines": ["a.py:10"],
-        "proof_plan": {"rung": "E4", "idea": "test"},
+        "proof_plan": {"rung": Rung.E4, "idea": "test"},
         "agent": "A1a",
         "pass": 0,
         "unit": "u01",
@@ -253,122 +299,126 @@ def cand(**kw):
 RANGES = {"u01": {"a.py": [(8, 12)]}}
 
 
-def test_missing_trigger_rejected():
+def test_missing_trigger_rejected() -> None:
     c = cand()
     del c["trigger"]
     merged, rejected = F.merge([c], RANGES, set())
     assert not merged and "trigger" in rejected[0]["reject_reason"]
 
 
-def test_line_outside_hunk_rejected():
+def test_line_outside_hunk_rejected() -> None:
     merged, rejected = F.merge([cand(line=40)], RANGES, set())
     assert not merged and "outside" in rejected[0]["reject_reason"]
 
 
-def test_overlapping_candidates_merged():
+def test_overlapping_candidates_merged() -> None:
     merged, _ = F.merge([cand(), cand(line=11, agent="A2", evidence_lines=["a.py:11"])], RANGES, set())
     assert len(merged) == 1 and merged[0]["agents"] == ["A1a", "A2"]
     assert merged[0]["evidence_lines"] == ["a.py:10", "a.py:11"]
 
 
-def test_merge_keeps_highest_priority_axis():
-    sec = cand(axis="security", cwe=89, agent="A3", claim="injection")
+def test_merge_keeps_highest_priority_axis() -> None:
+    sec = cand(axis=Axis.SECURITY, cwe=89, agent="A3", claim="injection")
     merged, _ = F.merge([cand(), sec], RANGES, set())
     assert len(merged) == 1 and merged[0]["axis"] == "security" and merged[0]["claim"] == "injection"
     assert merged[0]["axes"] == ["logic", "security"] and merged[0]["agents"] == ["A1a", "A3"]
 
 
-def test_deep_k3_needs_two_passes():
-    one, _ = F.merge([cand(**{"pass": 0})], RANGES, {"A1a"})
-    two, _ = F.merge([cand(**{"pass": 0}), cand(**{"pass": 2})], RANGES, {"A1a"})
+def test_deep_k3_needs_two_passes() -> None:
+    pass0: Finding = {"pass": 0}
+    pass2: Finding = {"pass": 2}
+    one, _ = F.merge([cand(**pass0)], RANGES, {"A1a"})
+    two, _ = F.merge([cand(**pass0), cand(**pass2)], RANGES, {"A1a"})
     assert one == [] and len(two) == 1
 
 
-def vote(v, sev="block"):
-    return {"verdict": v, "severity": sev, "reason": "r", "cited": ["a.py:10"]}
+def vote(v: str, sev: str = "block") -> VoteRecord:
+    return {"verdict": Verdict(v), "severity": Severity(sev), "reason": "r", "cited": ["a.py:10"]}
 
 
-def _f(**kw):
+def _f(**kw: Unpack[Finding]) -> Finding:
     merged, _ = F.merge([cand(**kw)], RANGES, set())
     return merged[0]
 
 
-def test_tally_two_true_lowers_severity():
+def test_tally_two_true_lowers_severity() -> None:
     f = F.tally(_f(), [vote("TRUE_POSITIVE", "should-fix"), vote("TRUE_POSITIVE"), vote("FALSE_POSITIVE")], "standard")
     assert f["status"] == "verified" and f["severity"] == "should-fix"
 
 
-def test_tally_predates():
+def test_tally_predates() -> None:
     f = F.tally(_f(), [vote("PREDATES_CHANGE"), vote("PREDATES_CHANGE"), vote("TRUE_POSITIVE")], "standard")
     assert f["status"] == "pre-existing"
 
 
-def test_tally_one_true_dropped():
+def test_tally_one_true_dropped() -> None:
     f = F.tally(_f(), [vote("TRUE_POSITIVE"), vote("FALSE_POSITIVE"), vote("FALSE_POSITIVE")], "standard")
     assert f["status"] == "dropped"
 
 
-def test_tally_cwe89_disputed_not_dropped():
+def test_tally_cwe89_disputed_not_dropped() -> None:
     f = F.tally(
-        _f(axis="security", cwe=89), [vote("TRUE_POSITIVE"), vote("FALSE_POSITIVE"), vote("FALSE_POSITIVE")], "standard"
+        _f(axis=Axis.SECURITY, cwe=89),
+        [vote("TRUE_POSITIVE"), vote("FALSE_POSITIVE"), vote("FALSE_POSITIVE")],
+        "standard",
     )
     assert f["status"] == "suspected" and f["status_reason"] == "disputed"
 
 
-def test_tally_missing_vote_suspected():
+def test_tally_missing_vote_suspected() -> None:
     f = F.tally(_f(), [vote("TRUE_POSITIVE"), None, vote("TRUE_POSITIVE")], "standard")
     assert f["status"] == "suspected" and f["status_reason"] == "panel incomplete"
 
 
-def _verified(**kw):
+def _verified(**kw: Unpack[Finding]) -> Finding:
     f = _f(**kw)
-    f["status"] = "verified"
+    f["status"] = Status.VERIFIED
     return f
 
 
-def test_gate_logic_e4_main():
+def test_gate_logic_e4_main() -> None:
     f = _verified()
-    f["proof"] = {"rung": "E4", "result": "confirmed"}
+    f["proof"] = {"rung": Rung.E4, "result": ProofResult.CONFIRMED}
     assert F.gate(f, "standard", None)["placement"] == "main"
 
 
-def test_gate_logic_e1_suspected():
+def test_gate_logic_e1_suspected() -> None:
     f = _verified()
-    f["proof"] = {"rung": "E1", "result": "confirmed"}
+    f["proof"] = {"rung": Rung.E1, "result": ProofResult.CONFIRMED}
     f = F.gate(f, "standard", None)
     assert f["placement"] == "suspected" and f["severity"] == "should-fix"
 
 
-def test_gate_performance_without_e8_dropped():
-    assert F.gate(_verified(axis="performance"), "standard", None)["placement"] == "dropped"
+def test_gate_performance_without_e8_dropped() -> None:
+    assert F.gate(_verified(axis=Axis.PERFORMANCE), "standard", None)["placement"] == "dropped"
 
 
-def test_gate_idiom_without_precedent_dropped():
-    f = _verified(axis="idiom", rule="P8", severity="should-fix")
+def test_gate_idiom_without_precedent_dropped() -> None:
+    f = _verified(axis=Axis.IDIOM, rule="P8", severity=Severity.SHOULD_FIX)
     assert F.gate(f, "standard", None)["placement"] == "dropped"
 
 
-def test_gate_idiom_lint_id_capped():
-    f = F.gate(_verified(axis="idiom", rule="B006", severity="block"), "standard", None)
+def test_gate_idiom_lint_id_capped() -> None:
+    f = F.gate(_verified(axis=Axis.IDIOM, rule="B006", severity=Severity.BLOCK), "standard", None)
     assert f["placement"] == "main" and f["severity"] == "should-fix"
 
 
-def test_gate_idiom_precedent_checked_against_worktree(tmp_path):
+def test_gate_idiom_precedent_checked_against_worktree(tmp_path: Path) -> None:
     (tmp_path / "b.py").write_text("x\ny\n")
-    ok = F.gate(_verified(axis="idiom", rule="P8", precedent="b.py:2", severity="nit"), "standard", tmp_path)
-    bad = F.gate(_verified(axis="idiom", rule="P8", precedent="b.py:9", severity="nit"), "standard", tmp_path)
+    ok = F.gate(_verified(axis=Axis.IDIOM, rule="P8", precedent="b.py:2", severity=Severity.NIT), "standard", tmp_path)
+    bad = F.gate(_verified(axis=Axis.IDIOM, rule="P8", precedent="b.py:9", severity=Severity.NIT), "standard", tmp_path)
     assert ok["placement"] == "main" and bad["placement"] == "dropped"
 
 
-def test_gate_deep_code_judo_e1_blocks():
-    f = _verified(axis="design", rule="pstack:duplicate helper", precedent="a.py:1", code_judo=True)
-    f["proof"] = {"rung": "E1", "result": "confirmed"}
+def test_gate_deep_code_judo_e1_blocks() -> None:
+    f = _verified(axis=Axis.DESIGN, rule="pstack:duplicate helper", precedent="a.py:1", code_judo=True)
+    f["proof"] = {"rung": Rung.E1, "result": ProofResult.CONFIRMED}
     f = F.gate(f, "deep", None)
     assert f["placement"] == "main" and f["severity"] == "block"
     assert F.verdict([f]) == "block"
 
 
-def test_gate_env_gap_places_verified_unproven_in_main_as_should_fix():
+def test_gate_env_gap_places_verified_unproven_in_main_as_should_fix() -> None:
     f = F.gate(_verified(), "standard", None, env_gap="dependency fetch failed in .")
     assert f["placement"] == "main" and f["severity"] == "should-fix"
     assert f["placement_reason"].startswith("verified; no proof possible here")
@@ -376,7 +426,7 @@ def test_gate_env_gap_places_verified_unproven_in_main_as_should_fix():
     assert F.gate(_verified(), "standard", None)["placement"] == "suspected"
 
 
-def test_env_gap_only_for_failed_fetch_of_the_findings_ecosystem_and_root(tmp_path):
+def test_env_gap_only_for_failed_fetch_of_the_findings_ecosystem_and_root(tmp_path: Path) -> None:
     from arbiter.pipeline import _env_gap
     from arbiter.rundir import RunDir
 
@@ -384,19 +434,19 @@ def test_env_gap_only_for_failed_fetch_of_the_findings_ecosystem_and_root(tmp_pa
     run.save("sandbox.json", {"fetch": [{"wt": "wt", "root": "", "cmd": "uv sync --frozen", "exit_code": 1}]})
     assert _env_gap(run, {"file": "api/x.py"}) == "dependency fetch failed in . (uv)"
     assert _env_gap(run, {"file": "web/x.ts"}) is None  # a failed uv sync does not block TypeScript proofs
-    policy = {"file": "api/x.py", "proof_note": "no accepted rung for concurrency at quick effort"}
+    policy: Finding = {"file": "api/x.py", "proof_note": "no accepted rung for concurrency at quick effort"}
     assert _env_gap(run, policy) is None  # a policy limit is not an environment gap
     run.save("sandbox.json", {"fetch": [{"wt": "wt", "root": "web", "cmd": "npm ci", "exit_code": 1}]})
     assert _env_gap(run, {"file": "api/x.ts"}) is None
     assert _env_gap(run, {"file": "web/x.ts"}) == "dependency fetch failed in web (npm)"
 
 
-def test_merge_repairs_empty_evidence_lines():
+def test_merge_repairs_empty_evidence_lines() -> None:
     merged, rejected = F.merge([cand(evidence_lines=[])], RANGES, set())
     assert not rejected and merged[0]["evidence_lines"] == ["a.py:10"] and merged[0]["repaired"]
 
 
-def test_merge_relocates_by_quote():
+def test_merge_relocates_by_quote() -> None:
     added = {"a.py": [(11, "x = 1"), (12, "    return total + 1"), (40, "    return total + 1")]}
     c = cand(line=90, end_line=93, quote="return  total + 1")
     merged, _ = F.merge([c], RANGES, set(), added=added)
@@ -408,7 +458,7 @@ def test_merge_relocates_by_quote():
     assert rejected[0]["line"] == 90 and "relocated_from" not in rejected[0]  # a miss leaves the record as sent
 
 
-def test_rules_collect_block_marked_headings():
+def test_rules_collect_block_marked_headings() -> None:
     from arbiter.plan import _rules
 
     files = {"AGENTS.md": "# Style\n\n## No god functions [block]\nKeep them short.\n## Naming\n"}
@@ -416,14 +466,14 @@ def test_rules_collect_block_marked_headings():
     assert blocking == ["AGENTS.md#no god functions"] and "Keep them short." in text
 
 
-def _fact(block: bool) -> dict:
+def _fact(block: bool) -> MaintFact:
     return {
         "id": "m01",
         "path": "a.py",
         "qualname": "f",
         "line": 8,
         "end_line": 40,
-        "metric": "complexity",
+        "metric": Metric.COMPLEXITY,
         "base": 1,
         "head": 24,
         "warn": 10,
@@ -431,54 +481,79 @@ def _fact(block: bool) -> dict:
     }
 
 
-def test_gate_maintainability_blocks_only_with_measured_fact_or_block_rule():
-    def evo(**kw):
-        return _verified(axis="maintainability", rule="arbiter:complexity", measure="m01", severity="block", **kw)
+def test_gate_maintainability_blocks_only_with_measured_fact_or_block_rule() -> None:
+    def evo() -> Finding:
+        return _verified(axis=Axis.MAINTAINABILITY, rule="arbiter:complexity", measure="m01", severity=Severity.BLOCK)
 
     f = F.gate(evo(), "standard", None, facts={"m01": _fact(True)})
     assert f["placement"] == "main" and f["severity"] == "block" and f["support"][0]["tool"] == "arbiter-maintain"
     f = F.gate(evo(), "standard", None, facts={"m01": _fact(False)})
     assert f["placement"] == "main" and f["severity"] == "should-fix"
-    far = _fact(True) | {"line": 200, "end_line": 260}
+    far: MaintFact = _fact(True) | {"line": 200, "end_line": 260}
     assert F.gate(evo(), "standard", None, facts={"m01": far})["placement"] == "dropped"
-    r = _verified(axis="maintainability", rule="AGENTS.md#No god functions", precedent="a.py:1", severity="block")
+    r = _verified(
+        axis=Axis.MAINTAINABILITY, rule="AGENTS.md#No god functions", precedent="a.py:1", severity=Severity.BLOCK
+    )
     f = F.gate(r, "standard", None, blocking_rules=frozenset({"AGENTS.md#no god functions"}))
     assert f["severity"] == "block"
 
 
-def test_check_proof_uses_exec_records():
-    recs = {
-        "a": {"exit_code": 1, "timed_out": False, "cmd": "pytest", "base": False},
-        "b": {"exit_code": 0, "timed_out": False, "cmd": "pytest", "base": False},
+def _exec(exec_id: str, exit_code: int) -> ExecRecord:
+    return {
+        "exec_id": exec_id,
+        "cmd": "pytest",
+        "argv": ["pytest"],
+        "cwd": ".",
+        "base": False,
+        "exit_code": exit_code,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "duration_s": 0.0,
+        "timed_out": False,
     }
-    good = {"rung": "E4", "before": {"exec_id": "a"}, "after": {"exec_id": "b"}}
+
+
+def test_check_proof_uses_exec_records() -> None:
+    recs = {"a": _exec("a", 1), "b": _exec("b", 0)}
+    good: Proof = {
+        "rung": Rung.E4,
+        "result": ProofResult.CONFIRMED,
+        "before": {"exec_id": "a"},
+        "after": {"exec_id": "b"},
+    }
     assert F.check_proof(good, recs.get) is None
-    swapped = {"rung": "E4", "before": {"exec_id": "b"}, "after": {"exec_id": "a"}}
+    swapped: Proof = {
+        "rung": Rung.E4,
+        "result": ProofResult.CONFIRMED,
+        "before": {"exec_id": "b"},
+        "after": {"exec_id": "a"},
+    }
     assert F.check_proof(swapped, recs.get) == "E4 before run did not fail"
-    assert "unknown" in F.check_proof({"rung": "E3", "before": {"exec_id": "zzz"}}, recs.get)
+    err = F.check_proof({"rung": Rung.E3, "result": ProofResult.CONFIRMED, "before": {"exec_id": "zzz"}}, recs.get)
+    assert err is not None and "unknown" in err
 
 
 # ---------------------------------------------------------------- agents
 
 
 @pytest.fixture
-def fake(tmp_path, monkeypatch):
+def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("ARBITER_HARNESS", "fake")
     monkeypatch.setenv("ARBITER_FAKE_DIR", str(tmp_path))
     return tmp_path
 
 
-def test_invalid_then_valid_accepted(fake):
+def test_invalid_then_valid_accepted(fake: Path) -> None:
     (fake / "A1a.1.json").write_text("not json at all")
     (fake / "A1a.2.json").write_text('```json\n{"findings": []}\n```')
     val, err = agents.run("A1a", "A1a", "p", F.validate_findings, tools="finder", cwd=fake)
     assert val == {"findings": []} and err is None
 
 
-def test_invalid_twice_recorded(fake):
+def test_invalid_twice_recorded(fake: Path) -> None:
     (fake / "A1a.json").write_text('{"wrong": 1}')
     val, err = agents.run("A1a", "A1a", "p", F.validate_findings, tools="finder", cwd=fake)
-    assert val is None and "invalid output twice" in err
+    assert val is None and err is not None and "invalid output twice" in err
 
 
 LABELS = [
@@ -501,13 +576,13 @@ LABELS = [
 
 @pytest.mark.parametrize("lang", ["python", "go", "rust", "ts"])
 @pytest.mark.parametrize("label", LABELS)
-def test_area_label_selects_rows(lang, label):
+def test_area_label_selects_rows(lang: str, label: str) -> None:
     text = (SKILLS / f"{lang}-review" / "references" / "idioms.md").read_text()
     rows = [ln for ln in agents.select_rows(text, [label]).splitlines() if ln.startswith("|")]
     assert len(rows) >= 3  # header + separator + at least one row
 
 
-def test_every_brief_parses_and_refs_resolve():
+def test_every_brief_parses_and_refs_resolve() -> None:
     for p in (SKILLS / "arbiter-review" / "references" / "agents").glob("*.md"):
         b = agents.brief(p.stem)
         assert b.id == p.stem and b.mission
@@ -519,7 +594,7 @@ def test_every_brief_parses_and_refs_resolve():
 
 
 @pytest.fixture
-def omp_roles(monkeypatch):
+def omp_roles(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, str]]:
     """Model settings with a stubbed `omp config get modelRoles` and a clean environment."""
     roles: dict[str, str] = {}
     monkeypatch.setattr(harness, "omp_roles", lambda: roles)
@@ -553,7 +628,13 @@ HAIKU, SONNET = "anthropic/claude-haiku-5-5", "anthropic/claude-sonnet-5-5"
         ({"ARBITER_MODEL": "@smol"}, {"smol": HAIKU}, (HAIKU, SONNET)),
     ],
 )
-def test_model_resolution(omp_roles, monkeypatch, env, roles, expected):
+def test_model_resolution(
+    omp_roles: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    env: dict[str, str],
+    roles: dict[str, str],
+    expected: tuple[str, str],
+) -> None:
     omp_roles.update(roles)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
@@ -567,13 +648,17 @@ def test_model_resolution(omp_roles, monkeypatch, env, roles, expected):
     ("env", "roles"),
     [
         ({"ARBITER_MODEL": "anthropic/claude-opus-5-5"}, {}),
+        ({"ARBITER_MODEL": SONNET}, {}),
+        ({}, {"smol": SONNET + ":low"}),
         ({"ARBITER_VERIFY_MODEL": "anthropic/claude-fable-5"}, {}),
         ({}, {"smol": "anthropic/claude-opus-5-5"}),
         ({"ARBITER_MODEL": "@missing"}, {}),
         ({"ARBITER_MODEL": "deepseek/x", "ARBITER_BLOCKED_MODELS": "deepseek"}, {}),
     ],
 )
-def test_expensive_or_unknown_models_refused(omp_roles, monkeypatch, env, roles):
+def test_expensive_or_unknown_models_refused(
+    omp_roles: dict[str, str], monkeypatch: pytest.MonkeyPatch, env: dict[str, str], roles: dict[str, str]
+) -> None:
     omp_roles.update(roles)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
@@ -590,13 +675,15 @@ def test_expensive_or_unknown_models_refused(omp_roles, monkeypatch, env, roles)
         ("not json", {}),
     ],
 )
-def test_parse_omp_roles(stdout, roles):
+def test_parse_omp_roles(stdout: str, roles: dict[str, str]) -> None:
     assert harness.parse_roles(stdout) == roles
 
 
 @pytest.mark.parametrize(("reads_file", "ok"), [(True, True), (False, False)])
-def test_preflight_requires_tool_use(omp_roles, monkeypatch, tmp_path, reads_file, ok):
-    def call(role, prompt, *, tools, cwd, timeout):
+def test_preflight_requires_tool_use(
+    omp_roles: dict[str, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path, reads_file: bool, ok: bool
+) -> None:
+    def call(role: str, prompt: str, *, tools: Tools | str, cwd: Path, timeout: int) -> str:
         token = (cwd / "token.txt").read_text() if reads_file else "guess"
         return f'Sure: {{"token": "{token}"}}'
 
@@ -610,7 +697,7 @@ def test_preflight_requires_tool_use(omp_roles, monkeypatch, tmp_path, reads_fil
         assert e.value.code == 2
 
 
-def test_extract_json_last_value():
+def test_extract_json_last_value() -> None:
     assert agents.extract_json('thinking {"a": 1} more {"findings": []}') == {"findings": []}
 
 
@@ -637,14 +724,14 @@ def _report_run(tmp_path: Path, severity: str) -> Path:
     return run
 
 
-def test_report_block_exit_1(tmp_path, capsys):
+def test_report_block_exit_1(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run = _report_run(tmp_path, "block")
     assert cli.main(["report", str(run)]) == 1
     md = (run / "report.md").read_text()
     assert "🔴 BLOCK: 1 must fix" in md and "**#1 · functional · logic · proven E4** `a.py:3`: c" in md
 
 
-def test_report_pass_exit_0(tmp_path):
+def test_report_pass_exit_0(tmp_path: Path) -> None:
     assert cli.main(["report", str(_report_run(tmp_path, "should-fix"))]) == 0
 
 
@@ -652,7 +739,7 @@ def test_report_pass_exit_0(tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which("bwrap"), reason="bwrap not installed")
-def test_sandbox_selftest(tmp_path):
+def test_sandbox_selftest(tmp_path: Path) -> None:
     from arbiter import sandbox
 
     ok, rows = sandbox.selftest(tmp_path / "run")
@@ -672,7 +759,7 @@ def test_sandbox_selftest(tmp_path):
         ("not = [valid toml", "", False),
     ],
 )
-def test_ruff_gate_detection(pyproject, lock, ruff):
+def test_ruff_gate_detection(pyproject: str, lock: str, ruff: bool) -> None:
     from arbiter import tools
 
     files = {"pyproject.toml": pyproject, "uv.lock": lock}
@@ -680,7 +767,7 @@ def test_ruff_gate_detection(pyproject, lock, ruff):
     assert any(s["name"] == "ruff" and s["cmd"][:2] == ["uv", "run"] for s in specs) is ruff
 
 
-def test_host_run_missing_binary_is_not_a_timeout(tmp_path):
+def test_host_run_missing_binary_is_not_a_timeout(tmp_path: Path) -> None:
     from arbiter import gates
     from arbiter.model import ToolKind, ToolSpec
 
@@ -689,16 +776,16 @@ def test_host_run_missing_binary_is_not_a_timeout(tmp_path):
     assert r["exit_code"] == -1 and r["timed_out"] is False and "arbiter-no-such-binary" in r["stderr_tail"]
 
 
-def test_martian_judge_failure_is_not_a_false_positive(monkeypatch):
+def test_martian_judge_failure_is_not_a_false_positive(monkeypatch: pytest.MonkeyPatch) -> None:
     from arbiter.eval import martian
 
     monkeypatch.setattr(martian, "_judge", lambda f, c: None)
-    f = {"file": "a.py", "line": 1, "claim": "c", "axis": "logic"}
+    f: dict[str, Any] = {"file": "a.py", "line": 1, "claim": "c", "axis": "logic"}
     row = martian._score_pr([f], [{"comment": "x", "category": "bug"}])
     assert (row["fp"], row["unjudged"], row["tp"]) == (0, 1, 0)
 
 
-def test_bad_jobs_is_a_usage_error(capsys):
+def test_bad_jobs_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as e:
         cli.main(["run", "--jobs", "zero"])
     assert e.value.code == 2

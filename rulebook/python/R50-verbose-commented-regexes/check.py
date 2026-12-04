@@ -106,9 +106,9 @@ def _literal_space(code: str) -> bool:
     return False
 
 
-def _parts(m: Module, call: ast.Call, arg: ast.Constant) -> list[Hit]:
+def _parts(m: Module, call: ast.Call, arg: ast.expr, pattern: str) -> list[Hit]:
     out: list[Hit] = []
-    lines: list[str] = arg.value.split("\n")
+    lines: list[str] = pattern.split("\n")
     exact: bool = arg.end_lineno is not None and arg.end_lineno - arg.lineno == len(lines) - 1
     uncommented: int = 0
     for i, line in enumerate(lines):
@@ -148,5 +148,5 @@ def check(modules: list[Module]) -> list[Hit]:
             if verbose is False:
                 out.append(Hit(m.path, call.lineno, "R50 regex compiled without `re.VERBOSE`"))
             elif literal is not None and verbose:
-                out += _parts(m, call, arg)
+                out += _parts(m, call, arg, literal)
     return out

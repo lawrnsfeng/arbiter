@@ -14,7 +14,7 @@ from typing import Any, NotRequired, TypedDict
 from . import SKILLS, harness
 from . import lang as langmod
 from .harness import Tools
-from .model import Axis
+from .model import Axis, Lang
 
 REFS = SKILLS / "arbiter-review" / "references"
 # label -> stem groups tried in order; the first group matching any row wins (languages name areas differently)
@@ -165,7 +165,7 @@ def lang_refs(refs: list[Ref], langs: Iterable[str]) -> str:
     for lg in langs:
         if lg not in langmod.SKILL_DIR:
             continue
-        d = SKILLS / f"{langmod.SKILL_DIR[langmod.Lang(lg)]}-review" / "references"
+        d = SKILLS / f"{langmod.SKILL_DIR[Lang(lg)]}-review" / "references"
         for ref in refs:
             if not (p := d / ref["file"]).exists():
                 continue
@@ -198,7 +198,7 @@ def build_prompt(agent_id: str, langs: Iterable[str], inputs: dict[str, str]) ->
     return "\n\n---\n\n".join(sections), b
 
 
-def extract_json(text: str) -> Any:
+def extract_json(text: str) -> object:
     """The last fenced ```json block, else the last top-level JSON object or array in the text."""
     for cand in reversed(FENCE.findall(text)):
         try:
@@ -235,7 +235,7 @@ def run(
     agent_id: str,
     role: str,
     prompt: str,
-    validate: Callable[[Any], object],
+    validate: Callable[[object], object],
     *,
     tools: Tools | str,
     cwd: Path,

@@ -37,8 +37,11 @@ def main(argv: list[str]) -> int:
     s.add_argument("--decide", action="store_const", const="1", help=DECIDE)
     s.add_argument("--state", choices=STATE_MODES, help=STATE)
     m = sub.add_parser("martian")
-    m.add_argument("action", choices=("fetch", "run"))
-    m.add_argument("--repo", choices=("sentry", "grafana", "cal_dot_com"))
+    m.add_argument("action", choices=("fetch", "run", "golden"))
+    m.add_argument(
+        "--repo",
+        help="golden set: sentry, grafana, cal_dot_com, or one built with `golden` (eval/martian/golden/REPO.json)",
+    )
     m.add_argument("--limit", type=int)
     m.add_argument("--offset", type=_non_negative, default=0, help="skip the first N PRs (continue an earlier sample)")
     m.add_argument("--effort", default="standard", choices=("quick", "standard", "deep"))
