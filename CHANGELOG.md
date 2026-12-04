@@ -216,6 +216,14 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
   `state.json` `unparsed` and makes the step incomplete, instead of being skipped silently.
 - everystate 0.4.6 (same output, less memory per state); `arbiter eval swr` records `state` per row and
   `state_totals`.
+- Agent preamble rule 12: the author's intent is not the spec. Finders use requirements both ways and report a
+  requirement the code meets that is itself the defect (a changed default, a removed check, a silent fallback) on
+  its functional axis, not as a docs note.
+  - **Approach:** since #7 put the PR's own claims in every finder prompt, finders took them as the spec: on
+    SWR requests-5779 the new `timeout=1000` default was reported only as a docs nit. Withholding the claims from
+    unit finders recovered it but lost requests-2976 and matplotlib-4824, where a claim had pointed at the bug
+    (TP 8). The rule alone, with the claims kept: TP 10 on the 20-PR sample (23 Nov 10; runs before it 9, 9),
+    FP 13 (11, 12), Haiku finders and Sonnet verify.
 
 ## [0.2.0] - 2026-11-23
 
