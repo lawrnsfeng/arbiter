@@ -190,7 +190,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | A-12 | bubblewrap sandbox: network off, `$HOME` hidden, env cleared | adopted: open concern |
 | A-16 | omp advisor forced off on every arbiter call; one strictly capped Opus decision call per review (`--decide`) | adopted: opt-in, wave 2a |
 | A-20 | An incomplete state step withholds a passing verdict (exit 5); a violation blocks only after the proof agent replays it | adopted |
-| M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24 |
+| M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24; enforced 2026-12-03: a Sonnet-class finder model is refused (owner rule, after a Sonnet-finder SWR run used most of the usage window) |
 | M-03 | Resolve models from omp roles (`arbiter-finder` or `smol`; `arbiter-verify`) | adopted |
 | M-04 | Cost ceiling `ARBITER_BLOCKED_MODELS` (default `opus,fable`) applied to the resolved model | adopted |
 | M-05 | Preflight each model: read a file, answer JSON | adopted |
@@ -208,13 +208,14 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-19 | Let finders read the base side (OCR #1915: `side: old` on read and search tools); today they see the base only as `-` lines in the diff | switch: `ARBITER_BASE_READS=1`, wave 2a |
 | T-38 | State step in review: find implicit state machines in the changed code, write states, events, transitions and invariants down, enumerate the reachable states, and replay each violating event sequence as a proof | adopted: every effort, Python; `--state enforce\|report\|off` |
 | T-39 | The model fills a JSON machine contract; arbiter renders the TLA+ and enumerates the states; the Rust checker everystate must agree, else the step is incomplete | adopted |
-| T-40 | A judge agent (SJ) checks each model against the code before its results count; one repair round; rubric from SysMoBench's four metrics and the "see it fail" rule | adopted |
+| T-40 | A judge agent (SJ) checks each model against the code before its results count; one repair round; rubric from SysMoBench's four metrics and the "see it fail" rule | adopted: 2026-12-03 SWR-Bench 20 PRs (Sonnet ST/SJ): SJ rejected 6 of 17 targets, mostly branch conditions marked as unenforced guards and state SJ wanted although no later call tests it; ST rule 3 and SJ items 1 and 11 were clarified, and on one re-run 4 of the 6 passed (2 still had real model errors) |
 | T-41 | Fully covered = every changed branch mapped to an action or marked stateless, and every changed branch and action executed by a test (stdlib tracer plugin) | adopted |
 | T-42 | Split each machine into independent components and check each alone (exact: the reachable set is the product) | adopted |
 | T-43 | Above the Python cap: everystate (workers, SQLite store) plus z3 BMC to its depth, else z3 k-induction, else one ST repair, else depth-limited (incomplete) | adopted |
 | T-44 | Liveness from stated contracts, checked by arbiter (fair-SCC search) and everystate | adopted |
 | T-45 | Collaborating changed classes share one model; concurrent targets split actions at await and lock boundaries | adopted: 2026-12-02: calls by builtin container method names and HTTP verbs no longer merge classes, after the first martian sentry run merged an endpoint's get() with an unrelated span buffer through dict.get |
 | T-46 | Variables carry observe maps checked against the code's own comparisons; test runs are recorded and checked with `everystate conform` | adopted |
+| A-21 | The author's intent is not the spec (preamble rule 12) | adopted |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |

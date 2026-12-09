@@ -11,7 +11,7 @@ None directly. Your verdict decides whether the model's violations count: a mode
 ## Read these language references
 None.
 ## Checklist
-1. Every piece of state the target code reads or writes that outlives a call is a variable, or is covered by one (`missing_variable`).
+1. Every piece of state the target code reads or writes that outlives a call and changes what a later call does (a branch, guard, raise or return that tests it) is a variable, or is covered by one (`missing_variable`). State that is only stored and passed along (settings objects, caches handed to another library, data never tested) is not a missing variable; the model holds at most 8 variables, so do not ask for state that decides nothing.
 2. Every method or branch that changes state is an action (`missing_action`).
 3. Each guard and `guard_enforced` matches the cited lines (`wrong_guard`); each effect matches (`wrong_effect`).
 4. Each invariant's `source` exists at the cited place and says what the invariant says (`wrong_invariant`); an invariant listed under "Vacuous invariants" needs a second look.
@@ -21,7 +21,7 @@ None.
 8. For each violation, check the trace against the code: if the code cannot take one of its steps, name the wrong guard or effect.
 9. `faithful` is true exactly when `defects` is empty.
 10. A concurrent target where two calls can interleave between a read and a write that the model treats as one step (`missing_interleaving`).
-11. Every distinction listed under "Distinctions the code makes" is kept by some variable's domain (`over_abstraction`).
+11. A distinction listed under "Distinctions the code makes" on state the model has (or must have, by item 1) is kept by that variable's domain (`over_abstraction`). The list covers the whole class; a distinction on state item 1 lets the model leave out is not a defect.
 12. Each liveness property's `fair` list is justified by the code (a retry loop, a scheduler) or the contract (`wrong_invariant`).
 ## Do not report
 - Bugs in the code: the violations already do.

@@ -9,7 +9,12 @@ dependencies = []
 arbiter = "arbiter.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.17", "mypy>=2.4"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.17",
+    "mypy>=2.4",
+    "ty>=0.0.1a32",
+]
 
 [build-system]
 requires = ["uv_build>=0.8,<0.13"]
@@ -28,7 +33,8 @@ line-length = 120
 extend-exclude = ["rulebook/python/*/bad.py", "rulebook/python/*/good.py", "rulebook/python/*/bad", "rulebook/python/*/good"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "PIE", "RET", "PTH", "PERF", "FURB", "RUF", "PL"]
+# ANN: every function annotated (typing settings from ../mint)
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "PIE", "RET", "PTH", "PERF", "FURB", "RUF", "PL", "ANN"]
 ignore = [
   "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR2004",  # complexity counts: judged in review, not by count
   "PLW1510",  # subprocess.run without check: return codes are inspected explicitly everywhere
@@ -37,11 +43,28 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["PLR0917"]
+# runs inside the reviewed project's Python, which may predate the `type` statement
+"arbiter/covplugin.py" = ["UP040"]
 
 [tool.mypy]
+# strictness copied from ../mint; the rule detectors (rulebook/python/*/check.py) share one module name,
+# so `make typecheck` runs mypy on each of them separately
 python_version = "3.13"
-files = ["arbiter"]
+files = ["arbiter", "tests", "rulebook/rulekit.py", "rulebook/replay.py", "rulebook/scan.py"]
+mypy_path = "rulebook"
 check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_untyped_calls = true
 disallow_incomplete_defs = true
-warn_unused_ignores = true
+disallow_any_generics = true
+ignore_missing_imports = true
+no_implicit_reexport = true
 warn_redundant_casts = true
+warn_unused_ignores = true
+
+[tool.ty.src]
+include = ["arbiter", "tests", "rulebook"]
+exclude = ["rulebook/python/*/bad.py", "rulebook/python/*/good.py", "rulebook/python/*/bad/**", "rulebook/python/*/good/**"]
+
+[tool.ty.environment]
+extra-paths = ["rulebook"]

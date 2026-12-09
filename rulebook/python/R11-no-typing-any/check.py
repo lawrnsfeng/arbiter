@@ -23,13 +23,15 @@ def check(modules: list[Module]) -> list[Hit]:
         for n in ast.walk(m.tree):
             if isinstance(n, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) and n.name in names:
                 names.discard(n.name)  # the module rebinds the name to its own class or function
-        for n in ast.walk(m.tree):
-            hit = (isinstance(n, ast.Name) and n.id in names) or (
+        out.extend(
+            Hit(m.path, n.lineno, f"{RULE} `typing.Any` used: state a concrete type or a dataclass")
+            for n in ast.walk(m.tree)
+            if (isinstance(n, ast.Name) and n.id in names)
+            or (
                 isinstance(n, ast.Attribute)
                 and n.attr == "Any"
                 and isinstance(n.value, ast.Name)
                 and n.value.id in mods
             )
-            if hit:
-                out.append(Hit(m.path, n.lineno, f"{RULE} `typing.Any` used: state a concrete type or a dataclass"))
+        )
     return out

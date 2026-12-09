@@ -5,6 +5,7 @@ import ast
 import re
 import sys
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 
 from rulekit import Hit, Module, classes
@@ -24,7 +25,7 @@ def _assigned(stmt: ast.stmt) -> str | None:
     return target.id if isinstance(target, ast.Name) and CONSTANT.match(target.id) else None
 
 
-def _reads(nodes: list[ast.AST]) -> set[str]:
+def _reads(nodes: Sequence[ast.AST]) -> set[str]:
     return {n.id for node in nodes for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
 
 

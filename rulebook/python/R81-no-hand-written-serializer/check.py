@@ -101,10 +101,13 @@ def check(modules: list[Module]) -> list[Hit]:
             fields = own_fields(cls)
             if len(fields) < 2:
                 continue
-            for fn in cls.body:
-                is_method = isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef) and not fn.name.startswith("__")
-                if is_method and (why := shape(fn, fields)):
-                    hits.append(Hit(mod.path, fn.lineno, f"R81 `{cls.name}.{fn.name}` {why}: use model_dump"))
+            hits.extend(
+                Hit(mod.path, fn.lineno, f"R81 `{cls.name}.{fn.name}` {why}: use model_dump")
+                for fn in cls.body
+                if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)
+                and not fn.name.startswith("__")
+                and (why := shape(fn, fields))
+            )
     hits += dumped_pydantic_dataclasses(modules)
     return hits
 

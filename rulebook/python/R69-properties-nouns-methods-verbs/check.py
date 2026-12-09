@@ -28,7 +28,8 @@ def verb_property(name: str) -> bool:
 
 def participle_method(name: str) -> bool:
     """`normalized`, `sorted_by_due`: an `-ed` first word with a 4+ letter stem; `-eed` verbs (`proceed`) excluded."""
-    first = re.match(r"[a-z]*", name.lstrip("_").split("_")[0])[0]
+    match = re.match(r"[a-z]*", name.lstrip("_").split("_")[0])
+    first = match[0] if match else ""
     return len(first) >= 6 and first.endswith("ed") and not first.endswith("eed")
 
 

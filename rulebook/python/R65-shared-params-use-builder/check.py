@@ -95,7 +95,7 @@ def check(modules: list[Module]) -> list[Hit]:
     sites = Sites(frozen)
     for m in modules:
         sites.scan(m)
-    hits = []
+    hits: list[Hit] = []
     for name, calls in sites.calls.items():
         if len(calls) < MIN_SITES:
             continue

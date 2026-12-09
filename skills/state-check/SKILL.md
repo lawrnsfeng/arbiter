@@ -24,7 +24,8 @@ Note the RUN path printed first. `--state report` keeps the verdict when the ste
 
 - `RUN/state.json`: mode, checker version, one row per target (status, states, `components` with each one's method,
   actions, invariants, liveness properties, violations, dead values and actions, vacuous invariants, untested lines,
-  `conformance`, seconds), the test-trace status and `incomplete` reasons.
+  `conformance`, seconds), `unparsed` (changed Python files this Python cannot parse, so not modelled), the
+  test-trace status and `incomplete` reasons.
 - Per target `RUN/state/<id>/`: `machine.json` (the model), `<comp>.tla` and `<comp>.cfg` per component (rendered by
   arbiter), `enumeration.json` (reachable states, violations with shortest traces), `<comp>.checker.out`, `*.smt2`
   (z3 queries), `*.trace*.jsonl` (observed test runs given to `everystate conform`), `verdict.json` (SJ).

@@ -18,6 +18,7 @@ import subprocess
 import sys
 import traceback
 from pathlib import Path
+from typing import Any
 
 from replay import DEFAULT, detector, meta, rule_dirs
 from rulekit import Hit, Module, load
@@ -99,11 +100,11 @@ def main(argv: list[str]) -> int:
     files = targets(args.paths)
     modules, unparsable = load(files)
     spans = changed(args.diff) if args.diff else None
-    report: list[dict] = []
+    report: list[dict[str, Any]] = []
     for rule in rule_dirs([args.rules]):
         m = meta(rule)
         tier = m.get("tier", "")
-        entry: dict = {"id": m.get("id", rule.name), "title": m.get("title", ""), "tier": tier}
+        entry: dict[str, Any] = {"id": m.get("id", rule.name), "title": m.get("title", ""), "tier": tier}
         if "ast" in tier:
             try:
                 hits = sorted(detector(rule)(modules))
@@ -120,7 +121,7 @@ def main(argv: list[str]) -> int:
         report.append(entry)
         print(f"{entry['id']} {tier} {entry['status']} {len(entry['hits'])}", file=sys.stderr)
 
-    summary: dict = {"targets": len(files), "parsed": len(modules), "unparsable": unparsable}
+    summary: dict[str, object] = {"targets": len(files), "parsed": len(modules), "unparsable": unparsable}
     if spans is not None:
         # the changed code the model must read for semantic rules: spans of every scanned file that changed
         here = {Path(f).resolve(): f for f in files}

@@ -65,7 +65,7 @@ def detector(rule: Path) -> Check:
 def semgrep(rule: Path, paths: list[str]) -> set[tuple[str, int]]:
     """Hits as (path, line). Raises when semgrep skipped a target: a silent skip is a missed occurrence."""
     # explicit targets, no size or time limit: semgrep's default ignores skip e.g. build/ directories
-    cmd = [SEMGREP, "--quiet", "--json", "--metrics=off", "--disable-nosem", "--timeout", "0"]
+    cmd: list[str | Path] = [SEMGREP, "--quiet", "--json", "--metrics=off", "--disable-nosem", "--timeout", "0"]
     cmd += ["--max-target-bytes", "0", "--config", rule / "check.yml", *paths]
     out = subprocess.run(cmd, capture_output=True, text=True, check=False)
     data = json.loads(out.stdout)

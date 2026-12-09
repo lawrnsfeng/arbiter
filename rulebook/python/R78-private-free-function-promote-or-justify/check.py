@@ -82,7 +82,9 @@ def check(modules: list[Module]) -> list[Hit]:
         for fn in fns:
             if stays_free(fn):
                 continue
-            family = sorted(t for t in {annotation_name(a) for a in params_of(fn)} if shared.get(t, 0) >= 2)
+            family = sorted(
+                t for t in {annotation_name(a) for a in params_of(fn)} if t is not None and shared.get(t, 0) >= 2
+            )
             if family:
                 tell = f"(b) `{family[0]}` recurs across private functions: make the family one class"
             elif cls := callers_in_one_class(mod.tree, fn.name):

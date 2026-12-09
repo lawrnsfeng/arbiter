@@ -3,7 +3,7 @@
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from .model import (
     AXIS_PRIORITY,
@@ -81,7 +81,16 @@ def _need(cond: object, msg: str) -> None:
         raise Invalid(msg)
 
 
-def _enum[E: (Axis, Severity, Verdict, Rung, ProofResult)](kind: type[E], value: Any, msg: str) -> E:
+def _obj(v: object, msg: str) -> dict[str, Any]:
+    """Untrusted JSON narrowed to an object, or Invalid."""
+    if not isinstance(v, dict):
+        raise Invalid(msg)
+    return v
+
+
+def _enum[E: (Axis, Severity, Verdict, Rung, ProofResult)](kind: type[E], value: object, msg: str) -> E:
+    if not isinstance(value, str):  # every enum here is a StrEnum: anything else is no member
+        raise Invalid(msg)
     try:
         return kind(value)
     except ValueError:
@@ -92,8 +101,8 @@ def _locs(v: object) -> bool:
     return isinstance(v, list) and bool(v) and all(isinstance(e, str) and LOC.match(e) for e in v)
 
 
-def validate_candidate(c: Any) -> Finding:
-    _need(isinstance(c, dict), "candidate is not an object")
+def validate_candidate(v: object) -> Finding:
+    c = _obj(v, "candidate is not an object")
     c["axis"] = _enum(Axis, c.get("axis"), f"axis must be one of {' '.join(Axis)}")
     c["severity"] = _enum(Severity, c.get("severity"), "severity must be block|should-fix|nit")
     _need(isinstance(c.get("file"), str) and c["file"], "file required")
@@ -123,7 +132,7 @@ def validate_candidate(c: Any) -> Finding:
         del c["addresses"]
     if "patches" in c and not _patches_ok(c["patches"]):
         del c["patches"]
-    return c
+    return cast("Finding", c)
 
 
 def _patches_ok(v: object) -> bool:
@@ -144,14 +153,15 @@ def _patches_ok(v: object) -> bool:
     )
 
 
-def validate_findings(v: Any) -> list[Any]:
+def validate_findings(raw: object) -> list[Any]:
     """Wrapper-level check (triggers the retry); per-candidate problems are rejected later, not retried."""
-    _need(isinstance(v, dict) and isinstance(v.get("findings"), list), 'expected {"findings": [...]}')
+    v = _obj(raw, 'expected {"findings": [...]}')
+    _need(isinstance(v.get("findings"), list), 'expected {"findings": [...]}')
     return v["findings"]
 
 
-def validate_vote(v: Any) -> VoteRecord:
-    _need(isinstance(v, dict), "vote must be an object")
+def validate_vote(raw: object) -> VoteRecord:
+    v = _obj(raw, "vote must be an object")
     v["verdict"] = _enum(Verdict, v.get("verdict"), "verdict must be TRUE_POSITIVE|FALSE_POSITIVE|PREDATES_CHANGE")
     v["severity"] = _enum(Severity, v.get("severity"), "severity must be block|should-fix|nit")
     _need(isinstance(v.get("reason"), str), "reason required")
@@ -159,11 +169,11 @@ def validate_vote(v: Any) -> VoteRecord:
         isinstance(v.get("cited"), list) and v["cited"] and all(isinstance(x, str) for x in v["cited"]),
         "cited must be a non-empty list of path:line",
     )
-    return v
+    return cast("VoteRecord", v)
 
 
-def validate_proof(v: Any) -> Proof:
-    _need(isinstance(v, dict), "proof must be an object")
+def validate_proof(raw: object) -> Proof:
+    v = _obj(raw, "proof must be an object")
     v["rung"] = _enum(Rung, v.get("rung"), "rung must be E0-E9")
     v["result"] = _enum(ProofResult, v.get("result"), "result must be confirmed|not_reproduced|error")
     if v["result"] == ProofResult.CONFIRMED:
@@ -172,18 +182,19 @@ def validate_proof(v: Any) -> Proof:
             _need(v.get("oracle_source"), "oracle_source required for E4/E6")
         if v["rung"] == Rung.E4:
             _need(isinstance(v.get("after"), dict) and v["after"].get("exec_id"), "after.exec_id required for E4")
-    return v
+    return cast("Proof", v)
 
 
-def validate_intent(v: Any) -> dict[str, Any]:
-    _need(isinstance(v, dict) and isinstance(v.get("claims"), list), "intent needs claims[]")
+def validate_intent(raw: object) -> dict[str, Any]:
+    v = _obj(raw, "intent needs claims[]")
+    _need(isinstance(v.get("claims"), list), "intent needs claims[]")
     v.setdefault("unit_notes", {})
     return v
 
 
-def validate_decision(v: Any) -> dict[str, Any]:
+def validate_decision(raw: object) -> dict[str, Any]:
     """The decide call's reply. Effects are applied in pipeline.decide; the proof gate stays authoritative."""
-    _need(isinstance(v, dict), "decision must be an object")
+    v = _obj(raw, "decision must be an object")
     _need(isinstance(v.get("summary"), str), "summary must be a string")
     _need(isinstance(v.get("next_action"), str), "next_action must be a string")
     v["summary"], v["next_action"] = v["summary"][:300], v["next_action"][:200]
@@ -203,8 +214,8 @@ def validate_decision(v: Any) -> dict[str, Any]:
         )
     missed = v.setdefault("missed", [])
     _need(isinstance(missed, list) and len(missed) <= MAX_MISSED, f"missed must be a list of at most {MAX_MISSED}")
-    for m in missed:
-        _need(isinstance(m, dict), "missed item must be an object")
+    for item in missed:
+        m = _obj(item, "missed item must be an object")
         m["axis"] = _enum(Axis, m.get("axis"), f"missed axis must be one of {' '.join(Axis)}")
         _need(isinstance(m.get("file"), str) and m["file"], "missed file required")
         _need(isinstance(m.get("line"), int) and m["line"] > 0, "missed line must be a positive int")
@@ -298,7 +309,7 @@ def _relocate(c: Finding, added: Mapping[str, Sequence[tuple[int, str]]], ranges
     return True
 
 
-def _repair(c: Any) -> None:
+def _repair(c: object) -> None:
     """Fill empty or malformed evidence_lines from the finding's own file:line instead of rejecting it."""
     if (
         isinstance(c, dict)
@@ -350,7 +361,9 @@ def merge(
                 if AXIS_PRIORITY.index(c["axis"]) < AXIS_PRIORITY.index(m["axis"]):
                     # one issue per location: the highest-priority axis describes it (an injection beats the
                     # malformed-query logic bug and the missing test on the same line)
-                    m.update({k: v for k, v in c.items() if k not in ("agent", "pass", "evidence_lines")})  # type: ignore[typeddict-item]
+                    m.update(
+                        cast("Finding", {k: v for k, v in c.items() if k not in ("agent", "pass", "evidence_lines")})
+                    )
                 m["axes"] = sorted({*m["axes"], c["axis"]})
                 m["evidence_lines"] = sorted({*m["evidence_lines"], *c["evidence_lines"]})
                 m["agents"] = sorted({*m["agents"], c["agent"]})

@@ -32,9 +32,9 @@ def _is_constant(name: str) -> bool:
     return name.upper() == name and any(c.isalpha() for c in name)
 
 
-def _single_name(node: ast.AST) -> str | None:
+def _single_name(node: ast.Assign) -> str | None:
     """The target name of `name = value`; None for tuple, attribute, subscript and chained targets."""
-    if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+    if len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
         return node.targets[0].id
     return None
 
@@ -50,7 +50,7 @@ def _locals(m: Module, fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[Hit]:
     for node in nodes:  # pre-order, so a binding is seen before anything after it
         if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             stated.add(node.target.id)
-        elif (name := _single_name(node)) and name not in stated:
+        elif isinstance(node, ast.Assign) and (name := _single_name(node)) and name not in stated:
             stated.add(name)
             out.append(
                 Hit(m.path, node.lineno, f"R46 `{name}` is first assigned unannotated: the annotation is the contract")
@@ -81,9 +81,15 @@ def _attributes(m: Module, cls: ast.ClassDef) -> list[Hit]:
                     )
                 )
             stated.add(name)
-        elif (name := _single_name(node)) and not enum and name not in stated and not name.startswith("__"):
-            stated.add(name)
-            out.append(Hit(m.path, node.lineno, f"R46 class attribute `{name}` is first declared unannotated"))
+        elif (
+            isinstance(node, ast.Assign)
+            and (attr := _single_name(node))
+            and not enum
+            and attr not in stated
+            and not attr.startswith("__")
+        ):
+            stated.add(attr)
+            out.append(Hit(m.path, node.lineno, f"R46 class attribute `{attr}` is first declared unannotated"))
     return out
 
 

@@ -2,6 +2,7 @@
 
 import ast
 import re
+from typing import TypeGuard
 
 from rulekit import Hit, Module
 
@@ -10,7 +11,7 @@ REGEX_MODULES = {"re", "regex"}
 EXAMPLE = re.compile(r"`([^`]+)`")
 
 
-def compile_call(node: ast.AST, direct: set[str]) -> bool:
+def compile_call(node: ast.AST, direct: set[str]) -> TypeGuard[ast.Call]:
     """`re.compile("literal", ...)` or `compile("literal")` imported from `re`; a computed pattern cannot move."""
     if not isinstance(node, ast.Call) or not node.args or not isinstance(node.args[0], ast.Constant | ast.JoinedStr):
         return False

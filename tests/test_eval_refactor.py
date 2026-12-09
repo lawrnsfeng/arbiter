@@ -60,7 +60,7 @@ def test_tasks_reads_the_mapping(tmp_path: Path) -> None:
 
 
 def test_labels_precision_ignores_pending() -> None:
-    rows = [
+    rows: list[dict[str, str | None]] = [
         {"id": "a", "rule": "R01", "label": "accept"},
         {"id": "b", "rule": "R01", "label": "reject"},
         {"id": "c", "rule": "R01", "label": None},

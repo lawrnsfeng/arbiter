@@ -1,0 +1,382 @@
+[
+ {
+  "pr_title": "Adds the ability to serve flows",
+  "url": "https://github.com/PrefectHQ/prefect/pull/10534",
+  "comments": [
+   {
+    "comment": "Runner.add calls misspelled method self.add_deplyoment instead of self.add_deployment, raising AttributeError at runtime. (src/prefect/runner.py:197)",
+    "severity": "High",
+    "category": "bug",
+    "path": "src/prefect/runner.py",
+    "line": 197,
+    "addressed": true,
+    "thread": 1307906609
+   },
+   {
+    "comment": "Temporary changes to Deployment.apply (ignore_infra parameter and reformatted signature) in deployments.py should be reverted. (src/prefect/deployments/deployments.py:674)",
+    "severity": "Low",
+    "category": "style",
+    "path": "src/prefect/deployments/deployments.py",
+    "line": 674,
+    "addressed": true,
+    "thread": 1307953864
+   },
+   {
+    "comment": "Leftover debug print(deployment) in load_flow_from_flow_run. (src/prefect/deployments/deployments.py:198)",
+    "severity": "Low",
+    "category": "style",
+    "path": "src/prefect/deployments/deployments.py",
+    "line": 198,
+    "addressed": true,
+    "thread": 1309141607
+   },
+   {
+    "comment": "The serve CLI entrypoint argument defaults to None, so a missing entrypoint crashes with AttributeError in load_flow_from_entrypoint instead of a Typer usage error; it should use `...` to make the argument required. (src/prefect/cli/flow.py:54)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "src/prefect/cli/flow.py",
+    "line": 54,
+    "addressed": true,
+    "thread": 1309331175
+   },
+   {
+    "comment": "The module-level test_flow in tests/test_flows.py is shadowed by per-class test_flow fixtures, so one of the two duplicate definitions should be removed. (tests/test_flows.py:69)",
+    "severity": "Low",
+    "category": "style",
+    "path": "tests/test_flows.py",
+    "line": 69,
+    "addressed": true,
+    "thread": 1309351581
+   },
+   {
+    "comment": "Adding anchor_date and timezone kwargs to Flow.to_deployment crowds the interface; a single schedule parameter accepting Schedule objects should replace them for forward compatibility. (src/prefect/flows.py:489)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "src/prefect/flows.py",
+    "line": 489,
+    "addressed": true,
+    "thread": 1310325115
+   }
+  ],
+  "threads": {
+   "issue": 6,
+   "nit": 3,
+   "question": 2,
+   "not_an_issue": 0,
+   "unlabelled": 0
+  }
+ },
+ {
+  "pr_title": "Attribute log, asset-event and asset-state writes to the task attempt",
+  "url": "https://github.com/apache/airflow/pull/74347",
+  "comments": [
+   {
+    "comment": "event_log_public_map_index() builds its subquery as an ORM select on TaskInstance, so the attempt hook adds working_set IS TRUE; once prepare_db_for_next_try archives an attempt, the CASE returns NULL map_index and map_index=-1 filtering drops earlier tries' audit rows from results and total_entries. (airflow-core/src/airflow/api_fastapi/core_api/services/public/event_logs.py:31)",
+    "severity": "High",
+    "category": "bug",
+    "path": "airflow-core/src/airflow/api_fastapi/core_api/services/public/event_logs.py",
+    "line": 31,
+    "addressed": true,
+    "thread": 4198202221
+   },
+   {
+    "comment": "Log.task_instance relationship now joins only on task_instance_id, so pre-0142 audit rows (no backfill) lose task_display_name in GET /eventLogs; a coordinate fallback for task_instance_id IS NULL rows is needed. (airflow-core/src/airflow/models/log.py:103)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "airflow-core/src/airflow/models/log.py",
+    "line": 103,
+    "addressed": true,
+    "thread": 4198202231
+   },
+   {
+    "comment": "_get_asset_event_source_regions runs an ORM select on TaskInstance that the attempt hook filters to working_set rows, so it never changes the result versus the joinedloaded source_task_instance path and only adds a session and query per asset-triggered run event. (providers/openlineage/src/airflow/providers/openlineage/utils/utils.py:1732)",
+    "severity": "Low",
+    "category": "perf",
+    "path": "providers/openlineage/src/airflow/providers/openlineage/utils/utils.py",
+    "line": 1732,
+    "addressed": true,
+    "thread": 4198202241
+   },
+   {
+    "comment": "get_regional_task_instance_run_id returns str(ti.id) for any non-sentinel region_id, so plain .expand() tasks change OpenLineage run ids from the deterministic build_task_instance_run_id value without a changelog note. (providers/openlineage/src/airflow/providers/openlineage/utils/utils.py:1501)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "providers/openlineage/src/airflow/providers/openlineage/utils/utils.py",
+    "line": 1501,
+    "addressed": true,
+    "thread": 4198202256
+   },
+   {
+    "comment": "The event log list endpoint filters on task_instance_id (and asset events on source_task_instance_id) but EventLogResponse and AssetEventResponse do not return those fields, so clients cannot tell loop passes with identical task_id/map_index/try_number apart. (airflow-core/src/airflow/api_fastapi/core_api/routes/public/event_logs.py:138)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "airflow-core/src/airflow/api_fastapi/core_api/routes/public/event_logs.py",
+    "line": 138,
+    "addressed": false,
+    "thread": 4198202267
+   },
+   {
+    "comment": "Adding event_log_public_map_index() to the paginated select makes the count query's derived table carry the correlated subquery, which MySQL materializes and evaluates per log row; adding the column after paginated_select would keep the count cheap. (airflow-core/src/airflow/api_fastapi/core_api/routes/public/event_logs.py:219)",
+    "severity": "Medium",
+    "category": "perf",
+    "path": "airflow-core/src/airflow/api_fastapi/core_api/routes/public/event_logs.py",
+    "line": 219,
+    "addressed": true,
+    "thread": 4198202278
+   },
+   {
+    "comment": "task_display_name resolves only via Log.task_instance_id, so pre-0142 rows and executor events from providers without supports_task_instance_uuid (BaseExecutor.log_task_event only sets the id for TaskInstanceUuid keys) lose the display name; a dag_id/task_id fallback is needed. (airflow-core/src/airflow/models/log.py:103)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "airflow-core/src/airflow/models/log.py",
+    "line": 103,
+    "addressed": true,
+    "thread": 4222267176
+   },
+   {
+    "comment": "get_regional_task_instance_run_id still returns the TI UUID for every non-sentinel region, including plain .expand() regions created by DagRun, breaking the deterministic build_task_instance_ol_run_id run ids for lineage consumers without a changelog entry. (providers/openlineage/src/airflow/providers/openlineage/utils/utils.py:1501)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "providers/openlineage/src/airflow/providers/openlineage/utils/utils.py",
+    "line": 1501,
+    "addressed": true,
+    "thread": 4222267185
+   },
+   {
+    "comment": "EventLogResponse and AssetEventResponse do not expose task_instance_id/source_task_instance_id although the list endpoints filter on them, leaving loop passes indistinguishable when listing events. (airflow-core/src/airflow/api_fastapi/core_api/routes/public/event_logs.py:138)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "airflow-core/src/airflow/api_fastapi/core_api/routes/public/event_logs.py",
+    "line": 138,
+    "addressed": false,
+    "thread": 4222267202
+   },
+   {
+    "comment": "event_log_public_map_index resolves the public map index at read time from task_instance, so after db clean purges the TI row the log returns map_index null even for unmapped tasks, and the CASE in the map_index filter cannot use idx_log_task_instance; storing the public index on Log at write time like asset events would avoid this. (airflow-core/src/airflow/api_fastapi/core_api/services/public/event_logs.py:38)",
+    "severity": "Medium",
+    "category": "data",
+    "path": "airflow-core/src/airflow/api_fastapi/core_api/services/public/event_logs.py",
+    "line": 38,
+    "addressed": true,
+    "thread": 4222267215
+   },
+   {
+    "comment": "get_task_instance_map_index in the OpenLineage provider reimplements core's public_map_index_expression against the non-public DynamicRegion model and queries per regional ORM TI, risking drift; core should expose the public map index. (providers/openlineage/src/airflow/providers/openlineage/utils/utils.py:677)",
+    "severity": "Medium",
+    "category": "style",
+    "path": "providers/openlineage/src/airflow/providers/openlineage/utils/utils.py",
+    "line": 677,
+    "addressed": true,
+    "thread": 4222267237
+   },
+   {
+    "comment": "The asset-event dependency test only asserts job names, never reading DynamicRegion rows, so a wrong run_id (e.g. the deterministic one) would pass; it should assert (job_name, run_id) pairs against each TI's id. (providers/openlineage/tests/unit/openlineage/utils/test_utils.py:3959)",
+    "severity": "Low",
+    "category": "test_gap",
+    "path": "providers/openlineage/tests/unit/openlineage/utils/test_utils.py",
+    "line": 3959,
+    "addressed": false,
+    "thread": 4222267247
+   }
+  ],
+  "threads": {
+   "issue": 12,
+   "nit": 0,
+   "question": 0,
+   "not_an_issue": 0,
+   "unlabelled": 0
+  }
+ },
+ {
+  "pr_title": "Add OpenTelemetry v2 integration with enhanced features and comprehensive testing",
+  "url": "https://github.com/temporalio/sdk-python/pull/1314",
+  "comments": [
+   {
+    "comment": "The new interceptor creates workflow/activity spans even when no parent span came from the client, dropping the old 'only create spans when a parent exists' behavior and producing undocumented orphan spans (e.g. schedule- or CLI-started workflows). (temporalio/contrib/opentelemetry/_otel_interceptor.py:173)",
+    "severity": "Medium",
+    "category": "doc_defect",
+    "path": "temporalio/contrib/opentelemetry/_otel_interceptor.py",
+    "line": 173,
+    "addressed": false,
+    "thread": 2774106909
+   },
+   {
+    "comment": "Public TracingInterceptorV2 lacks the 'experimental' warning given to OpenTelemetryPlugin (or should not be public yet). (temporalio/contrib/opentelemetry/_interceptor_v2.py:169)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "temporalio/contrib/opentelemetry/_interceptor_v2.py",
+    "line": 169,
+    "addressed": true,
+    "thread": 2774139380
+   },
+   {
+    "comment": "OpenTelemetryPlugin builds its own TracerProvider from a list of exporters wrapped in TemporalSpanProcessor, preventing users from choosing their own span processors or configuring the provider's resource. (temporalio/contrib/opentelemetry/_plugin.py:50)",
+    "severity": "High",
+    "category": "api",
+    "path": "temporalio/contrib/opentelemetry/_plugin.py",
+    "line": 50,
+    "addressed": true,
+    "thread": 2774162567
+   },
+   {
+    "comment": "The plugin depends on and controls the OpenTelemetry SDK (TracerProvider, SpanExporter) rather than using only the API, taking over the user's OTel setup instead of working alongside it. (temporalio/contrib/opentelemetry/_plugin.py:5)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "temporalio/contrib/opentelemetry/_plugin.py",
+    "line": 5,
+    "addressed": true,
+    "thread": 2774167946
+   },
+   {
+    "comment": "OpenTelemetryPlugin's run_context calls set_tracer_provider, mutating the global tracer provider so multiple workers clobber each other and users' own configured providers are overridden. (temporalio/contrib/opentelemetry/_plugin.py:56)",
+    "severity": "High",
+    "category": "api",
+    "path": "temporalio/contrib/opentelemetry/_plugin.py",
+    "line": 56,
+    "addressed": true,
+    "thread": 2774194351
+   },
+   {
+    "comment": "TemporalSpanProcessor subclasses BatchSpanProcessor, forcing batch processing on users just to skip replay spans; replay safety should not require a custom span processor. (temporalio/contrib/opentelemetry/_processor.py:1)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "temporalio/contrib/opentelemetry/_processor.py",
+    "line": 1,
+    "addressed": true,
+    "thread": 2774216774
+   },
+   {
+    "comment": "OpenTelemetryPlugin docstring references OpenTelemetryPlugin.provider(), which no longer exists. (temporalio/contrib/opentelemetry/_plugin.py:22)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "temporalio/contrib/opentelemetry/_plugin.py",
+    "line": 22,
+    "addressed": true,
+    "thread": 2784694894
+   },
+   {
+    "comment": "OpenTelemetryPlugin.__init__ raises unless the global provider is a ReplaySafeTracerProvider even for client-only use; the check belongs in workflow_interceptor_class. (temporalio/contrib/opentelemetry/_plugin.py:35)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "temporalio/contrib/opentelemetry/_plugin.py",
+    "line": 35,
+    "addressed": true,
+    "thread": 2784701255
+   },
+   {
+    "comment": "Making the whole provider replay-safe via ReplaySafeTracerProvider is questionable; only the tracer returned by temporalio.contrib.opentelemetry.workflow.tracer() should be wrapped in _ReplaySafeTracer, otherwise workflow.tracer() has no purpose. (temporalio/contrib/opentelemetry/_tracer_provider.py:271)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "temporalio/contrib/opentelemetry/_tracer_provider.py",
+    "line": 271,
+    "addressed": false,
+    "thread": 2784740735
+   },
+   {
+    "comment": "workflow_interceptor_class checks isinstance(self._provider, ReplaySafeTracerProvider) on the interceptor's provider while workflow code uses the global provider; it should check get_tracer_provider() or drop the provider parameter. (temporalio/contrib/opentelemetry/_otel_interceptor.py:205)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "temporalio/contrib/opentelemetry/_otel_interceptor.py",
+    "line": 205,
+    "addressed": true,
+    "thread": 2794744849
+   },
+   {
+    "comment": "The ReplaySafeTracerProvider check in workflow_interceptor_class uses self._provider instead of get_tracer_provider(), inconsistent with users being told to use the global provider; consider removing the provider argument. (temporalio/contrib/opentelemetry/_otel_interceptor.py:205)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "temporalio/contrib/opentelemetry/_otel_interceptor.py",
+    "line": 205,
+    "addressed": true,
+    "thread": 2794812903
+   },
+   {
+    "comment": "The sandbox passthrough only covers 'opentelemetry.trace', leaving the SDK, context and propagate modules sandboxed and risking split global state between passed-through and re-imported OTel modules. (temporalio/contrib/opentelemetry/_plugin.py:48)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "temporalio/contrib/opentelemetry/_plugin.py",
+    "line": 48,
+    "addressed": true,
+    "thread": 2794818537
+   },
+   {
+    "comment": "SimplePlugin.configure_worker skips worker_interceptors already registered on the client, so plugins are encouraged to pass the same interceptor instances to both, which breaks the expected worker_interceptors semantics and interceptor propagation. (temporalio/plugin.py:159)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "temporalio/plugin.py",
+    "line": 159,
+    "addressed": true,
+    "thread": 2794844334
+   },
+   {
+    "comment": "SimplePlugin.configure_worker now propagates the plugin's client interceptors to workers, duplicating the SDK's own client-to-worker propagation; plugins should only supply values for each object, or a combined interceptors option should prevent double registration. (temporalio/plugin.py:160)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "temporalio/plugin.py",
+    "line": 160,
+    "addressed": false,
+    "thread": 2804713000
+   }
+  ],
+  "threads": {
+   "issue": 14,
+   "nit": 7,
+   "question": 4,
+   "not_an_issue": 0,
+   "unlabelled": 0
+  }
+ },
+ {
+  "pr_title": "[AI-383] Add replay-safe OpenTelemetry meter and logger providers",
+  "url": "https://github.com/temporalio/sdk-python/pull/1710",
+  "comments": [
+   {
+    "comment": "The comment in _logger_provider.py says the opentelemetry._logs bridge API is pre-GA, but the OpenTelemetry logs API spec is stable; only the Python module is still underscore-prefixed. (temporalio/contrib/opentelemetry/_logger_provider.py:6)",
+    "severity": "Low",
+    "category": "doc_defect",
+    "path": "temporalio/contrib/opentelemetry/_logger_provider.py",
+    "line": 6,
+    "addressed": true,
+    "thread": 3761373221
+   },
+   {
+    "comment": "_skip_emitting uses workflow.unsafe.is_replaying() rather than is_replaying_history_events(), so log records emitted from queries and update validators that run during replay are wrongly dropped. (temporalio/contrib/opentelemetry/_logger_provider.py:22)",
+    "severity": "Medium",
+    "category": "bug",
+    "path": "temporalio/contrib/opentelemetry/_logger_provider.py",
+    "line": 22,
+    "addressed": true,
+    "thread": 3761376604
+   }
+  ],
+  "threads": {
+   "issue": 2,
+   "nit": 1,
+   "question": 0,
+   "not_an_issue": 0,
+   "unlabelled": 0
+  }
+ },
+ {
+  "pr_title": "[AI-303] google_adk_agents: graph workflows, dynamic workflows, and durable HITL (ADK v2)",
+  "url": "https://github.com/temporalio/sdk-python/pull/1675",
+  "comments": [
+   {
+    "comment": "_KIND_BY_FUNCTION_CALL_NAME exposes adk_request_credential as a pending HitlRequest of kind \"credential\", but no response helper exists to answer it (hitl_input_response emits adk_request_input, hitl_confirmation_response emits adk_request_confirmation), so auth pauses can never be resumed through the API. (temporalio/contrib/google_adk_agents/_hitl.py:36)",
+    "severity": "Medium",
+    "category": "api",
+    "path": "temporalio/contrib/google_adk_agents/_hitl.py",
+    "line": 36,
+    "addressed": true,
+    "thread": 3937235988
+   }
+  ],
+  "threads": {
+   "issue": 1,
+   "nit": 0,
+   "question": 0,
+   "not_an_issue": 0,
+   "unlabelled": 0
+  }
+ }
+]

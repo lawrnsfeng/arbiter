@@ -20,7 +20,7 @@ def uses_pydantic(modules: list[Module]) -> bool:
     )
 
 
-def name_of(expr: ast.expr) -> str | None:
+def name_of(expr: ast.expr | None) -> str | None:
     if isinstance(expr, ast.Call):
         expr = expr.func
     if isinstance(expr, ast.Attribute):
@@ -50,10 +50,13 @@ def stringly_raise(fn: Function) -> ast.Raise | None:
         if isinstance(t, ast.Name)
     }
     for node in local_nodes(fn):
-        guarded = isinstance(node, ast.ExceptHandler) or (
-            isinstance(node, ast.If) and any(isinstance(n, ast.Name) and n.id in params for n in ast.walk(node.test))
-        )
-        if not guarded:
+        if not (
+            isinstance(node, ast.ExceptHandler)
+            or (
+                isinstance(node, ast.If)
+                and any(isinstance(n, ast.Name) and n.id in params for n in ast.walk(node.test))
+            )
+        ):
             continue
         for stmt in [*node.body, *(node.orelse if isinstance(node, ast.If) else [])]:
             if (
