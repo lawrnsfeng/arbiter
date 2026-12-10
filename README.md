@@ -57,7 +57,7 @@ Skills and agent prompts:
 | [agents/](skills/arbiter-review/references/agents/) | the 18 agent briefs |
 
 Evaluation data:
-- [eval/seeded/](eval/seeded/): 28 seeded cases. Each has `base/`, `change.patch` and the ground truth in `expected.json`.
+- [eval/seeded/](eval/seeded/): 32 seeded cases. Each has `base/`, `change.patch` and the ground truth in `expected.json`.
 - [eval/martian/golden/](eval/martian/golden/): the Martian golden comments for sentry, grafana and cal.com. [SOURCE.json](eval/martian/golden/SOURCE.json) pins the upstream commit and records the MIT licence.
 - [eval/scores/](eval/scores/): the score file of every reported run.
 
@@ -216,6 +216,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-45 | Collaborating changed classes share one model; concurrent targets split actions at await and lock boundaries | adopted: 2026-12-02: calls by builtin container method names and HTTP verbs no longer merge classes, after the first martian sentry run merged an endpoint's get() with an unrelated span buffer through dict.get |
 | T-46 | Variables carry observe maps checked against the code's own comparisons; test runs are recorded and checked with `everystate conform` | adopted |
 | A-21 | The author's intent is not the spec (preamble rule 12) | adopted |
+| T-48 | State gate reads TypeScript and JavaScript through tree-sitter in a cache venv | adopted: every effort, Python and TypeScript/JavaScript |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |

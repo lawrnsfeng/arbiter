@@ -1,0 +1,28 @@
+diff --git a/src/order.ts b/src/order.ts
+index 574dbab..92b492f 100644
+--- a/src/order.ts
++++ b/src/order.ts
+@@ -12,4 +12,8 @@ export class Order {
+     if (!this.paid) throw new Error("unpaid");
+     this.shipped = true;
+   }
++
++  refund(): void {
++    this.paid = false;
++  }
+ }
+diff --git a/test/order.test.ts b/test/order.test.ts
+index 14dfff7..7c80667 100644
+--- a/test/order.test.ts
++++ b/test/order.test.ts
+@@ -12,3 +12,10 @@ test("pay then ship", () => {
+ test("ship unpaid throws", () => {
+   assert.throws(() => new Order().ship());
+ });
++
++test("refund after pay", () => {
++  const o = new Order();
++  o.pay();
++  o.refund();
++  assert.equal(o.paid, false);
++});
