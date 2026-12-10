@@ -28,6 +28,7 @@ None.
 12. Each action names in `call` the qualified name of the function whose call performs it: a method of the target, or another function or method in the target's files (a worker thread, a collaborator).
 13. Liveness properties only from a stated contract, quoted in `source`; list in `fair` the actions the contract says must eventually happen when enabled.
 14. If the inputs carry "State space", shrink that component as it says; if they carry "Conformance failure", fix the model so the observed run is one of its behaviours, and keep every existing `observe` unchanged.
+15. TypeScript and JavaScript targets: state is `this.` fields (class field initializers give `init`), module-level `let`/`var`, and `undefined`/`null`-until-set values; guards come from `if`, `switch`/`case`, ternaries and early `throw`/`return`; each `await` is a boundary; `call` is `Class.method`, or a module function's name (an arrow function's `const` name). Omit `observe`: TypeScript runs are not traced, only their line coverage is.
 ## Do not report
 - Findings or opinions: violations are computed by arbiter, not by you.
 - TLA+ text: arbiter renders it from your JSON.
