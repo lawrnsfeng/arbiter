@@ -575,7 +575,9 @@ def test_unparsed_reports_python2_sources(tmp_path: Path) -> None:
     files = _files(tmp_path, {"old.py": "def f(x):\n    print x\n", "new.py": "def f(x):\n    print(x)\n"})
     files.append(_diff("gone.py", range(1, 3)))  # deleted in the diff: not in the worktree, not unparsed
     assert statecheck.targets(tmp_path, files)[0]["paths"] == ["new.py"]
-    assert statecheck.unparsed(tmp_path, files) == ["old.py"]
+    assert statecheck.unparsed(tmp_path, files, None) == {
+        "old.py": f"Python {sys.version_info.major}.{sys.version_info.minor} cannot parse it"
+    }
 
 
 def test_targets_merge_collaborating_classes(tmp_path: Path) -> None:
