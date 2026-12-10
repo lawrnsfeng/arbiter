@@ -7,6 +7,7 @@ Every stage reads and writes JSON in the RUN directory, so any stage can be reru
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,7 @@ from .model import (
     Axis,
     Decompose,
     Effort,
+    ExecRecord,
     Finding,
     Group,
     Lang,
@@ -35,6 +37,8 @@ from .model import (
     Severity,
     Status,
     Tier,
+    ToolKind,
+    ToolSpec,
     Unit,
 )
 from .plan import K3, Plan, Task, plan, pr_ranges, ranges_by_unit, run_diff, unit_diff
@@ -624,6 +628,87 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]], observe: list
     return TestRun("ran", rec["exec_id"], hit, (s, rec), statecheck.clean_traces(got.get("traces")))
 
 
+def _trace_ts(run: RunDir, p: Plan, lines: dict[str, set[int]]) -> TestRun:
+    """Run each TypeScript project's whole test suite in the sandbox with its runner's lcov coverage (vitest, jest or
+    node --test): executed lines only. TypeScript runs are not traced, so there are no observed runs."""
+    if not any(lines.values()):
+        return TestRun("not needed", "", {}, None, {})
+    if not sandbox.available(run.path):
+        return TestRun("not run: sandbox unavailable", "", {}, None, {})
+    specs = [s for s in p["tools"] if s.get("lang") == Lang.TYPESCRIPT and s.get("kind") == ToolKind.TEST]
+    roots: dict[str, ToolSpec] = {}
+    for path in lines:
+        own = [s for s in specs if not s.get("root") or path.startswith(f"{s.get('root')}/")]
+        if not own:
+            return TestRun("not run: no test script in package.json", "", {}, None, {})
+        s = max(own, key=lambda s: len(s.get("root", "")))
+        roots[s.get("root", "")] = s
+    wt = (run / "wt").resolve()
+    hit: dict[str, set[int]] = {}
+    first: tuple[ToolSpec, ExecRecord] | None = None
+    for i, (root, s) in enumerate(sorted(roots.items())):
+        proj = wt / root
+        try:
+            script = json.loads((proj / "package.json").read_text())["scripts"]["test"]
+        except (OSError, json.JSONDecodeError, KeyError, TypeError):
+            script = None
+        runner = tools.ts_runner(script) if isinstance(script, str) else None
+        out = tools.CACHE / "cov" / f"{run.path.name}-ts-{i}"  # RUN is read-only in the sandbox; CACHE is writable
+        lcov = out / "lcov.info"
+        match runner:
+            case "vitest":
+                provider = next(
+                    (
+                        name
+                        for name, pkg in (("v8", "@vitest/coverage-v8"), ("istanbul", "@vitest/coverage-istanbul"))
+                        if any((d / "node_modules" / pkg).is_dir() for d in (proj, wt))
+                    ),
+                    None,
+                )
+                if provider is None:
+                    status = "not run: no @vitest/coverage-v8 or @vitest/coverage-istanbul installed"
+                    return TestRun(status, "", {}, None, {})
+                cmd = [
+                    "npx",
+                    "--no-install",
+                    "vitest",
+                    "run",
+                    "--coverage.enabled=true",
+                    f"--coverage.provider={provider}",
+                    "--coverage.reporter=lcov",
+                    f"--coverage.reportsDirectory={out}",
+                ]
+            case "jest":
+                cmd = [
+                    "npx",
+                    "--no-install",
+                    "jest",
+                    "--coverage",
+                    "--coverageReporters=lcov",
+                    f"--coverageDirectory={out}",
+                ]
+            case "node":
+                # ts_runner matched `node ... --test`: keep the script's own arguments after the coverage flags
+                flags = "--experimental-test-coverage --test-reporter=lcov --test-reporter-destination="
+                rest = re.sub(r"^\s*node\s", "", str(script), count=1)
+                cmd = ["sh", "-c", f"node {flags}{shlex.quote(str(lcov))} {rest}"]
+            case _:
+                return TestRun("not run: test script runs neither vitest, jest nor node --test", "", {}, None, {})
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        rec = sandbox.exec_(run.path, cmd, timeout=900, sub=root)
+        first = first or (s, rec)
+        ok = not rec["timed_out"] and rec["exit_code"] in (0, 1) and lcov.is_file()
+        if ok:
+            for path, ns in statecheck.lcov_lines(lcov.read_text(errors="replace"), wt, root).items():
+                hit.setdefault(path, set()).update(ns)
+        shutil.rmtree(out, ignore_errors=True)
+        if not ok:
+            return TestRun(f"not run: {runner} exit {rec['exit_code']}", rec["exec_id"], {}, (s, rec), {})
+    assert first is not None  # lines is non-empty, so roots is
+    return TestRun("ran", first[1]["exec_id"], hit, first, {})
+
+
 def _conform(
     run: RunDir, p: Plan, t: statecheck.Target, r: dict[str, Any], *, tr: list[Any], reqs: str
 ) -> dict[str, Any]:
@@ -651,8 +736,9 @@ def _conform(
 
 
 def state(run: RunDir, p: Plan, jobs: int) -> None:
-    """The state-machine gate: model every changed Python target, check every reachable state, trace the tests,
-    and check the models against the traced runs."""
+    """The state-machine gate: model every changed Python and TypeScript/JavaScript target, check every reachable
+    state, trace the tests (Python) or read their line coverage (TypeScript), and check the Python models against the
+    traced runs."""
     mode = os.environ.get("ARBITER_STATE", "enforce")
     if mode not in STATE_MODES:
         raise ArbiterExit(2, "arbiter: ARBITER_STATE must be enforce, report or off")
@@ -661,13 +747,13 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
         return
     d = run / "state"
     d.mkdir(exist_ok=True)
-    ts = statecheck.targets(run / "wt", p["files"]) if run.worktree else []
+    tsp = statecheck.ts_parse(run / "wt", p["files"]) if run.worktree else {}
+    ts = statecheck.targets(run / "wt", p["files"], tsp) if run.worktree else []
     results: dict[str, dict[str, Any]] = {}
     incomplete: list[str] = []
     reqs = _requirements(run.load("intent.json", {}))
-    unparsed = statecheck.unparsed(run / "wt", p["files"]) if run.worktree else []
-    py = f"{sys.version_info.major}.{sys.version_info.minor}"
-    incomplete += [f"{path}: not modelled, Python {py} cannot parse it" for path in unparsed]
+    unparsed = statecheck.unparsed(run / "wt", p["files"], tsp) if run.worktree else {}
+    incomplete += [f"{path}: not modelled, {why}" for path, why in unparsed.items()]
     if run.worktree is None:
         incomplete.append("no worktree")
     else:
@@ -679,16 +765,28 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
     machines = {t["id"]: m for t in ok if (m := (results[t["id"]]["ext"] or {}).get("machine"))}
     lines = statecheck.needed_lines(ok, {t["id"]: results[t["id"]]["ext"] for t in ok})
     observe = [x for t in ok if t["id"] in machines for x in statecheck.observe_spec(run / "wt", t, machines[t["id"]])]
-    tr = _trace_tests(run, p, lines, observe) if ts else TestRun("not needed", "", {}, None, {})
+    # a target is one language (statecheck._build merges within a language): Python runs pytest with the tracer,
+    # TypeScript its own runner with lcov coverage
+    py_ts = [t for t in ts if langmod.of(t["path"]) != Lang.TYPESCRIPT]
+    ts_ts = [t for t in ts if langmod.of(t["path"]) == Lang.TYPESCRIPT]
+    py_lines = {k: v for k, v in lines.items() if langmod.of(k) != Lang.TYPESCRIPT}
+    ts_lines = {k: v for k, v in lines.items() if langmod.of(k) == Lang.TYPESCRIPT}
+    tr = _trace_tests(run, p, py_lines, observe) if py_ts else TestRun("not needed", "", {}, None, {})
+    tsr = _trace_ts(run, p, ts_lines) if ts_ts else TestRun("not needed", "", {}, None, {})
     untested: dict[str, list[int]] = {}
-    if tr.status == "ran" and tr.ran:
-        s, rec = tr.ran
-        g = run.load("gates.json", {"findings": [], "preexisting": [], "results": [], "analyzer_hits": []})
-        for t in ok:
+    g: dict[str, Any] | None = None
+    for tests, group in ((tr, py_ts), (tsr, ts_ts)):
+        if not (tests.status == "ran" and tests.ran):
+            continue
+        s, rec = tests.ran
+        g = g or run.load("gates.json", {"findings": [], "preexisting": [], "results": [], "analyzer_hits": []})
+        for t in group:
+            if t not in ok:
+                continue
             missing_t: list[int] = []
             for fn in t["functions"]:
                 need = sorted(n for n in lines.get(fn["path"], set()) if fn["lo"] <= n <= fn["hi"])
-                if not (missing := [n for n in need if n not in tr.hit.get(fn["path"], set())]):
+                if not (missing := [n for n in need if n not in tests.hit.get(fn["path"], set())]):
                     continue
                 missing_t += missing
                 g["findings"].append(
@@ -707,18 +805,25 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
                     )
                 )
             untested[t["id"]] = missing_t
+    if g is not None:
         run.save("gates.json", g)
+    if tr.status == "ran" and tr.ran:
         for t in ok:
-            if t["id"] in machines:
+            if t["id"] in machines and t in py_ts:
                 results[t["id"]] = _conform(run, p, t, results[t["id"]], tr=tr.traces.get(t["id"], []), reqs=reqs)
+    for t in ts_ts:
+        if t["id"] in machines:  # TypeScript runs are not traced
+            results[t["id"]]["conformance"] = "not observable"
     run.save("state_raw.json", [c for r in results.values() for c in r.get("raw", [])])
     incomplete += [
         f"{t['id']} {t['path']}: {results[t['id']]['status']}"
         for t in ts
         if results[t["id"]]["status"] not in STATE_DONE
     ]
-    if ts and tr.status not in TESTS_OK:
+    if py_ts and tr.status not in TESTS_OK:
         incomplete.append(f"tests {tr.status}")
+    if ts_ts and tsr.status not in TESTS_OK:
+        incomplete.append(f"tests {tsr.status}")
     rows = []
     for t in ts:
         r = results[t["id"]]
@@ -753,8 +858,8 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
             "mode": mode,
             "checker": run.load("coverage.json", {}).get("tool_versions", {}).get("everystate", "missing"),
             "targets": rows,
-            "unparsed": unparsed,
-            "tests": {"status": tr.status, "exec_id": tr.exec_id},
+            "unparsed": sorted(unparsed),
+            "tests": {"status": tr.status, "exec_id": tr.exec_id, "ts": {"status": tsr.status, "exec_id": tsr.exec_id}},
             "incomplete": incomplete,
         },
     )

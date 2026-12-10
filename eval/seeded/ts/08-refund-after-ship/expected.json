@@ -1,0 +1,9 @@
+[
+  {
+    "file": "src/order.ts",
+    "line": 17,
+    "axes": ["logic", "edge"],
+    "must": true,
+    "note": "refund after ship leaves a shipped order unpaid, breaking the module contract"
+  }
+]

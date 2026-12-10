@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -10,7 +11,7 @@ import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, TypedDict, Unpack
+from typing import Any, Literal, TypedDict, Unpack
 
 from .model import Lang, ToolKind, ToolSpec
 from .units import project_root
@@ -26,6 +27,8 @@ EPHEMERAL = {
     "staticcheck": ("go", "honnef.co/go/tools/cmd/staticcheck@latest"),
     "gosec": ("go", "github.com/securego/gosec/v2/cmd/gosec@latest"),
     "everystate": ("cargo", "everystate@0.4.6 --features sqlite"),  # TLA+ checker for the state gate (ledger T-39)
+    # TS/JS parser for the state gate, run as a subprocess (ledger T-48); venv: the pinned packages
+    "tsparse": ("venv", "tree-sitter==0.27.0 tree-sitter-typescript==0.23.2"),
     # SMT solver for the state gate's symbolic rungs (ledger T-43); the release keeps libz3 beside the binary.
     # zip: "<url> <sha256>", the digest GitHub lists for the asset
     "z3": (
@@ -38,6 +41,7 @@ INSTALLED = ("golangci-lint", "govulncheck", "cargo-deny")
 SEMGREP_PACKS = {Lang.PYTHON: "p/python", Lang.RUST: "p/rust", Lang.TYPESCRIPT: "p/typescript"}
 MARKER = {Lang.PYTHON: "pyproject.toml", Lang.GO: "go.mod", Lang.RUST: "Cargo.toml", Lang.TYPESCRIPT: "package.json"}
 PY_TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
+TS_TEST_FILE = re.compile(r"(^|/)(__tests__/.*|[^/]*\.(test|spec)\.[cm]?[jt]sx?)$")
 GOLANGCI_CONFIG = re.compile(r"\.golangci\.(ya?ml|toml|json)")
 ESLINT_CONFIG = re.compile(r"(eslint\.config\.[cm]?[jt]s|\.eslintrc(\.\w+)?)")
 
@@ -203,6 +207,17 @@ def _package_manager(p: Project) -> str:
     return next((pm for lock, pm in LOCK_TO_PM if p.has(lock)), "npm")
 
 
+def ts_runner(script: str) -> Literal["vitest", "jest", "node"] | None:
+    """The test runner a package.json `test` script invokes, as far as the gate can drive it."""
+    if "vitest" in script:
+        return "vitest"
+    if "jest" in script:
+        return "jest"
+    if re.match(r"\s*node\s+(.*\s)?--test\b", script):
+        return "node"
+    return None
+
+
 def _typescript(p: Project) -> list[ToolSpec]:
     pm = _package_manager(p)
     out: list[ToolSpec] = []
@@ -219,13 +234,13 @@ def _typescript(p: Project) -> list[ToolSpec]:
     scripts = manifest.get("scripts") if isinstance(manifest, dict) else None
     test = scripts.get("test") if isinstance(scripts, dict) else None
     if test:
-        match test:
-            case str() if "vitest" in test and p.affected:
-                cmd = ["npx", "--no-install", "vitest", "run", *p.affected]
-            case str() if "jest" in test and p.affected:
-                cmd = ["npx", "--no-install", "jest", *p.affected]
-            case _:
-                cmd = [pm, "test"]
+        runner = ts_runner(test) if isinstance(test, str) else None
+        if runner == "vitest" and p.affected:
+            cmd = ["npx", "--no-install", "vitest", "run", *p.affected]
+        elif runner == "jest" and p.affected:
+            cmd = ["npx", "--no-install", "jest", *p.affected]
+        else:
+            cmd = [pm, "test"]
         out.append(_spec(f"{pm} test", ToolKind.TEST, cmd))
     out.append(_semgrep(Lang.TYPESCRIPT, p.changed))
     for s in out:
@@ -304,6 +319,28 @@ def _install_zip(name: str, url: str, sha256: str) -> str | None:
     return None
 
 
+def _install_venv(name: str, pkgs: str, env: dict[str, str]) -> str | None:
+    """Build a venv at CACHE/name with the pinned packages and put a launcher for its python at BIN/name; None or the
+    error tail."""
+    venv = CACHE / name
+    for cmd in (
+        ["uv", "venv", "--quiet", "--clear", "--python", "3.13", str(venv)],
+        ["uv", "pip", "install", "--quiet", "--python", str(venv / "bin" / "python"), *pkgs.split()],
+    ):
+        try:
+            p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
+        except OSError as e:  # uv not on PATH
+            return str(e)
+        if p.returncode:
+            return p.stderr.strip()[-300:]
+    # a launcher, not a symlink: Python finds pyvenv.cfg beside the path it was started by, so a link in BIN would
+    # start the base interpreter without the venv's packages
+    (BIN / name).unlink(missing_ok=True)
+    (BIN / name).write_text(f'#!/bin/sh\nexec {shlex.quote(str(venv / "bin" / "python"))} "$@"\n')
+    (BIN / name).chmod(0o755)
+    return None
+
+
 def prefetch(log: Callable[[str], None]) -> dict[str, str]:
     """Install ephemeral analyzers into CACHE (network on, outside the reviewed repo). Returns name -> version."""
     BIN.mkdir(parents=True, exist_ok=True)
@@ -312,8 +349,8 @@ def prefetch(log: Callable[[str], None]) -> dict[str, str]:
     versions = {}
     for name, (installer, pkg) in EPHEMERAL.items():
         marker = CACHE / "installed" / name
-        # cargo and zip installs record their spec, so a changed spec (version, features) reinstalls once
-        stale = installer in ("cargo", "zip") and (not marker.exists() or marker.read_text() != pkg)
+        # cargo, zip and venv installs record their spec, so a changed spec (version, features) reinstalls once
+        stale = installer in ("cargo", "zip", "venv") and (not marker.exists() or marker.read_text() != pkg)
         if stale or not (BIN / name).exists():
             match installer:
                 case "uv":
@@ -325,17 +362,23 @@ def prefetch(log: Callable[[str], None]) -> dict[str, str]:
                 case _:
                     cmd = []
             if cmd:
-                p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
-                err = p.stderr.strip()[-300:] if p.returncode else None
+                try:
+                    p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
+                    err = p.stderr.strip()[-300:] if p.returncode else None
+                except OSError as e:  # the installer (uv, go, cargo) is not on PATH
+                    err = str(e)
+            elif installer == "venv":
+                err = _install_venv(name, pkg, env)
             else:
                 err = _install_zip(name, *pkg.split())
             if err is not None:
                 log(f"prefetch {name} failed: {err}")
                 continue
-            if installer in ("cargo", "zip"):
+            if installer in ("cargo", "zip", "venv"):
                 marker.parent.mkdir(parents=True, exist_ok=True)
                 marker.write_text(pkg)
-        versions[name] = _version([str(BIN / name)])
+        # the venv's --version would be the interpreter's; its pinned spec names what is installed
+        versions[name] = pkg if installer == "venv" else _version([str(BIN / name)])
     for pack in SEMGREP_PACKS.values():
         dst = SEMGREP_RULES / f"{pack.replace('/', '-')}.yml"
         if dst.exists():

@@ -57,7 +57,7 @@ Skills and agent prompts:
 | [agents/](skills/arbiter-review/references/agents/) | the 18 agent briefs |
 
 Evaluation data:
-- [eval/seeded/](eval/seeded/): 28 seeded cases. Each has `base/`, `change.patch` and the ground truth in `expected.json`.
+- [eval/seeded/](eval/seeded/): 32 seeded cases. Each has `base/`, `change.patch` and the ground truth in `expected.json`.
 - [eval/martian/golden/](eval/martian/golden/): the Martian golden comments for sentry, grafana and cal.com. [SOURCE.json](eval/martian/golden/SOURCE.json) pins the upstream commit and records the MIT licence.
 - [eval/scores/](eval/scores/): the score file of every reported run.
 
@@ -206,7 +206,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-13 | Repair a finding with empty `evidence_lines` from its `file:line` instead of rejecting it | adopted: wave 1, 2026-11-24 |
 | T-18 | Anchor a finding by its quoted code snippet (OCR `existing_code`: match the diff hunks, then the whole file, then one LLM relocation) instead of rejecting findings with a bad line or empty evidence | adopted: wave 1, 2026-11-24, merged with T-13; hunk match only |
 | T-19 | Let finders read the base side (OCR #1915: `side: old` on read and search tools); today they see the base only as `-` lines in the diff | switch: `ARBITER_BASE_READS=1`, wave 2a |
-| T-38 | State step in review: find implicit state machines in the changed code, write states, events, transitions and invariants down, enumerate the reachable states, and replay each violating event sequence as a proof | adopted: every effort, Python; `--state enforce\|report\|off` |
+| T-38 | State step in review: find implicit state machines in the changed code, write states, events, transitions and invariants down, enumerate the reachable states, and replay each violating event sequence as a proof | adopted: every effort, Python; TypeScript/JavaScript since T-48; `--state enforce\|report\|off` |
 | T-39 | The model fills a JSON machine contract; arbiter renders the TLA+ and enumerates the states; the Rust checker everystate must agree, else the step is incomplete | adopted |
 | T-40 | A judge agent (SJ) checks each model against the code before its results count; one repair round; rubric from SysMoBench's four metrics and the "see it fail" rule | adopted: 2026-12-03 SWR-Bench 20 PRs (Sonnet ST/SJ): SJ rejected 6 of 17 targets, mostly branch conditions marked as unenforced guards and state SJ wanted although no later call tests it; ST rule 3 and SJ items 1 and 11 were clarified, and on one re-run 4 of the 6 passed (2 still had real model errors) |
 | T-41 | Fully covered = every changed branch mapped to an action or marked stateless, and every changed branch and action executed by a test (stdlib tracer plugin) | adopted |
@@ -216,6 +216,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-45 | Collaborating changed classes share one model; concurrent targets split actions at await and lock boundaries | adopted: 2026-12-02: calls by builtin container method names and HTTP verbs no longer merge classes, after the first martian sentry run merged an endpoint's get() with an unrelated span buffer through dict.get |
 | T-46 | Variables carry observe maps checked against the code's own comparisons; test runs are recorded and checked with `everystate conform` | adopted |
 | A-21 | The author's intent is not the spec (preamble rule 12) | adopted |
+| T-48 | State gate reads TypeScript and JavaScript through tree-sitter in a cache venv | adopted: every effort, Python and TypeScript/JavaScript |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |

@@ -14,15 +14,17 @@ import json
 import math
 import re
 import subprocess
+import sys
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, NotRequired, TypedDict, cast
 
+from . import lang as langmod
 from .findings import LOC, Invalid
 from .maintain import BRANCHES
-from .model import DiffFile, Effort
-from .tools import BIN, PY_TEST_FILE
+from .model import DiffFile, Effort, Lang
+from .tools import BIN, PY_TEST_FILE, TS_TEST_FILE
 
 MAX_TARGETS = 20
 MAX_GROUP = 3  # collaborating classes merged into one target
@@ -309,13 +311,129 @@ def _distinctions(fns: list[FnNode], path: str, globals_: set[str]) -> list[Dist
 class _Group(TypedDict):
     fns: list[Fn]
     nodes: list[FnNode]
-    brs: list[tuple[str, int, int, BranchNode]]
+    brs: list[tuple[str, int, int, int, str]]
 
 
-def unparsed(wt: Path, files: list[DiffFile]) -> list[str]:
-    """Changed Python files the state gate cannot read (syntax this Python rejects, such as Python 2): `targets`
-    skips them, so the step must say it did not check them."""
-    out = []
+class _Scope(TypedDict):
+    """One (file, class or module scope) holding a changed function, in a language-neutral form for `_build`."""
+
+    path: str
+    scope: str
+    fns: list[Fn]  # changed functions only
+    defined: set[str]  # last qualname part of every function of the scope, minus dunder (Python) names
+    called: set[str]  # receiver-not-self method names the changed functions call, minus COMMON_METHODS
+    brs: list[tuple[str, int, int, int, str]]  # path, line, col, body_line, kind of the changed branches
+    distinctions: list[Distinction]  # over every function of the scope
+    concurrent: bool  # a changed function is async
+    awaits: list[str]  # path:line boundaries in the changed functions
+
+
+# scopes, file -> every function's qualname, file -> the file imports a concurrency module
+type _Scopes = tuple[list[_Scope], dict[str, list[str]], dict[str, bool]]
+
+TS_PYTHON = BIN / "tsparse"  # the cache venv's launcher (tools.prefetch)
+TS_PARSE_TIMEOUT_S = 120
+TS_DECLARATION = (".d.ts", ".d.mts", ".d.cts")
+TS_UNAVAILABLE = "TypeScript parser unavailable (prefetch tsparse)"
+
+
+def _added(f: DiffFile) -> set[int]:
+    return {n for h in f["hunks"] for n, _ in h["added"]}
+
+
+def _ts_files(wt: Path, files: list[DiffFile]) -> list[str]:
+    """Changed TypeScript/JavaScript sources the state gate reads: not tests, not declarations, present in wt."""
+    return [
+        f["path"]
+        for f in files
+        if not f["excluded"]
+        and langmod.of(f["path"]) == Lang.TYPESCRIPT
+        and not TS_TEST_FILE.search(f["path"])
+        and not f["path"].endswith(TS_DECLARATION)
+        and (wt / f["path"]).is_file()
+    ]
+
+
+def ts_parse(wt: Path, files: list[DiffFile], python: Path = TS_PYTHON) -> dict[str, dict[str, Any]] | None:
+    """The changed TS/JS files read by tsparse.py in the cache venv: path -> TsFile, or None when the parser is missing
+    or fails (unparsed() then reports every such file)."""
+    paths = _ts_files(wt, files)
+    if not paths:
+        return {}
+    if not python.exists():
+        return None
+    stdin = json.dumps([{"path": p, "file": str((wt / p).resolve())} for p in paths])
+    try:
+        r = subprocess.run(
+            [str(python), str(Path(__file__).with_name("tsparse.py"))],
+            input=stdin,
+            capture_output=True,
+            text=True,
+            timeout=TS_PARSE_TIMEOUT_S,
+        )
+        parsed = json.loads(r.stdout) if r.returncode == 0 else None
+    except (subprocess.TimeoutExpired, OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(parsed, list):
+        return None
+    return {f["path"]: f for f in parsed if isinstance(f, dict) and isinstance(f.get("path"), str)}
+
+
+def _ts_file(path: str, added: set[int], entry: dict[str, Any]) -> tuple[list[_Scope], list[str], bool]:
+    """One parsed TS file's changed scopes, every qualname and whether it imports worker_threads; KeyError, TypeError
+    or ValueError on output of the wrong shape (subprocess output over untrusted source)."""
+    scopes: list[_Scope] = []
+    methods: list[str] = []
+    for sc in entry["scopes"]:
+        fns = sc["functions"]
+        methods += [str(f["qualname"]) for f in fns]
+        changed = [f for f in fns if any(int(f["lo"]) <= n <= int(f["hi"]) for n in added)]
+        if not changed:
+            continue
+        names = {f["qualname"] for f in changed}
+        scopes.append(
+            _Scope(
+                path=path,
+                scope=str(sc["name"]),
+                fns=[Fn(qualname=str(f["qualname"]), path=path, lo=int(f["lo"]), hi=int(f["hi"])) for f in changed],
+                defined={str(f["qualname"]).rpartition(".")[2] for f in fns},
+                called={str(c) for f in changed for c in f["calls"]} - COMMON_METHODS,
+                brs=[
+                    (path, int(b["line"]), int(b["col"]), int(b["body_line"]), str(b["kind"]))
+                    for b in sc["branches"]
+                    if b["fn"] in names and any(int(b["lo"]) <= n <= int(b["hi"]) for n in added)
+                ],
+                distinctions=[
+                    Distinction(expr=str(d["expr"]), key=str(d["key"]), line=int(d["line"]), path=path)
+                    for d in sc["distinctions"]
+                ],
+                concurrent=any(f["async"] is True for f in changed),
+                awaits=[f"{path}:{int(n)}" for f in changed for n in f["awaits"]],
+            )
+        )
+    return scopes, methods, any(m in ("worker_threads", "node:worker_threads") for m in entry["imports"])
+
+
+def _ts_scopes(files: list[DiffFile], parsed: dict[str, dict[str, Any]]) -> _Scopes:
+    scopes: list[_Scope] = []
+    methods: dict[str, list[str]] = {}
+    concurrent: dict[str, bool] = {}
+    for f in files:
+        entry = parsed.get(f["path"])
+        if entry is None or entry.get("error") is not None:
+            continue
+        try:
+            s, methods[f["path"]], concurrent[f["path"]] = _ts_file(f["path"], _added(f), entry)
+        except (KeyError, TypeError, ValueError):  # unparsed() reports it
+            continue
+        scopes += s
+    return scopes, methods, concurrent
+
+
+def unparsed(wt: Path, files: list[DiffFile], ts: dict[str, dict[str, Any]] | None) -> dict[str, str]:
+    """Changed source files the state gate cannot read, path -> why: `targets` skips them, so the step must say it did
+    not check them. ts: ts_parse's result, None when the TypeScript parser is unavailable."""
+    out: dict[str, str] = {}
     for f in files:
         path = f["path"]
         if f["excluded"] or not path.endswith(".py") or PY_TEST_FILE.search(path) or not (wt / path).is_file():
@@ -323,20 +441,36 @@ def unparsed(wt: Path, files: list[DiffFile]) -> list[str]:
         try:
             ast.parse((wt / path).read_text())
         except (SyntaxError, ValueError):  # ValueError: source with null bytes
-            out.append(path)
+            out[path] = f"Python {sys.version_info.major}.{sys.version_info.minor} cannot parse it"
+    by_path = {f["path"]: f for f in files}
+    for path in _ts_files(wt, files):
+        entry = None if ts is None else ts.get(path)
+        if ts is None:
+            out[path] = TS_UNAVAILABLE
+        elif entry is None:
+            out[path] = "the TypeScript parser returned nothing for it"
+        elif entry.get("error") == "syntax":
+            out[path] = "tree-sitter cannot parse it"
+        elif entry.get("error") == "unreadable":
+            out[path] = "cannot read it"
+        elif entry.get("error") is not None:
+            out[path] = "the TypeScript parser returned nothing for it"
+        else:
+            try:
+                _ts_file(path, _added(by_path[path]), entry)
+            except (KeyError, TypeError, ValueError):
+                out[path] = "the TypeScript parser's output for it is malformed"
     return out
 
 
-def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
-    """One target per (changed Python file, top-level class or module scope) holding a function the diff touched;
-    targets that call each other's methods are merged, up to MAX_GROUP scopes per target."""
+def _py_scopes(wt: Path, files: list[DiffFile]) -> _Scopes:
     found: dict[tuple[str, str], _Group] = {}
     trees: dict[str, ast.Module] = {}
     for f in files:
         path = f["path"]
         if f["excluded"] or not path.endswith(".py") or PY_TEST_FILE.search(path):
             continue
-        added = {n for h in f["hunks"] for n, _ in h["added"]}
+        added = _added(f)
         try:
             tree = ast.parse((wt / path).read_text())
         except (SyntaxError, ValueError, OSError):  # unparsed() reports these
@@ -357,31 +491,56 @@ def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
                     if isinstance(b, BRANCHES) and any(a <= n <= z for a, z in [_span(b)] for n in added):
                         line = b.pattern.lineno if isinstance(b, ast.match_case) else b.lineno
                         col = b.pattern.col_offset if isinstance(b, ast.match_case) else b.col_offset
-                        g["brs"].append((path, line, col, b))
-    keys = sorted(found)
-    every: dict[tuple[str, str], list[tuple[str, FnNode]]] = {}
-    for path, scope in keys:
-        tree = trees[path]
+                        body_line = b.body.lineno if isinstance(b, ast.IfExp) else b.body[0].lineno
+                        g["brs"].append((path, line, col, body_line, type(b).__name__))
+    scopes: list[_Scope] = []
+    for path, scope in sorted(found):
+        g, tree = found[path, scope], trees[path]
         if scope == "<module>":
-            every[path, scope] = _defs([n for n in tree.body if not isinstance(n, ast.ClassDef)], "")
+            every = _defs([n for n in tree.body if not isinstance(n, ast.ClassDef)], "")
         else:
             cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == scope)
-            every[path, scope] = _defs(cls.body, f"{scope}.")
-    defined = {
-        k: {q.rpartition(".")[2] for q, _ in every[k] if not q.rpartition(".")[2].startswith("__")} for k in keys
-    }
-    called = {
-        k: {
-            c.func.attr
-            for fn in found[k]["nodes"]
-            for c in ast.walk(fn)
-            if isinstance(c, ast.Call)
-            and isinstance(c.func, ast.Attribute)
-            and not (isinstance(c.func.value, ast.Name) and c.func.value.id == "self")
-            and c.func.attr not in COMMON_METHODS
+            every = _defs(cls.body, f"{scope}.")
+        globals_ = {
+            t.id
+            for s in tree.body
+            if isinstance(s, ast.Assign | ast.AnnAssign | ast.AugAssign)
+            for t in (s.targets if isinstance(s, ast.Assign) else [s.target])
+            if isinstance(t, ast.Name)
         }
-        for k in keys
-    }
+        scopes.append(
+            _Scope(
+                path=path,
+                scope=scope,
+                fns=g["fns"],
+                defined={q.rpartition(".")[2] for q, _ in every if not q.rpartition(".")[2].startswith("__")},
+                called={
+                    c.func.attr
+                    for fn in g["nodes"]
+                    for c in ast.walk(fn)
+                    if isinstance(c, ast.Call)
+                    and isinstance(c.func, ast.Attribute)
+                    and not (isinstance(c.func.value, ast.Name) and c.func.value.id == "self")
+                    and c.func.attr not in COMMON_METHODS
+                },
+                brs=g["brs"],
+                distinctions=_distinctions([fn for _, fn in every], path, globals_),
+                concurrent=any(isinstance(fn, ast.AsyncFunctionDef) for fn in g["nodes"]),
+                awaits=[x for fn in g["nodes"] for x in _boundaries(fn, path)],
+            )
+        )
+    paths = {p for p, _ in found}
+    return (
+        scopes,
+        {p: [q for q, _ in _defs(trees[p].body, "")] for p in paths},
+        {p: _imports_concurrency(trees[p]) for p in paths},
+    )
+
+
+def _build(scopes: list[_Scope], file_methods: dict[str, list[str]], file_concurrent: dict[str, bool]) -> list[Target]:
+    """Merge scopes that call each other's methods (up to MAX_GROUP per target) and number the targets."""
+    found = {(s["path"], s["scope"]): s for s in scopes}
+    keys = sorted(found)
     parent = {k: k for k in keys}
 
     def root(k: tuple[str, str]) -> tuple[str, str]:
@@ -390,8 +549,11 @@ def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
         return k
 
     for k in keys:
-        for name in sorted(called[k]):
-            owners = [o for o in keys if o != k and name in defined[o]]
+        for name in sorted(found[k]["called"]):
+            # a Python class never calls a TypeScript one: merging across languages would mix test runners
+            owners = [
+                o for o in keys if o != k and name in found[o]["defined"] and langmod.of(o[0]) == langmod.of(k[0])
+            ]
             if (
                 len(owners) == 1
                 and (ra := root(k)) != (rb := root(owners[0]))
@@ -405,22 +567,6 @@ def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
     for n, members in enumerate(sorted(groups.values()), 1):
         paths = sorted({p for p, _ in members})
         brs = sorted((b for k in members for b in found[k]["brs"]), key=lambda x: (x[0], x[1], x[2]))
-        branches = []
-        for i, (path, line, _, b) in enumerate(brs, 1):
-            body_line = b.body.lineno if isinstance(b, ast.IfExp) else b.body[0].lineno
-            branches.append(Branch(id=f"b{i}", path=path, line=line, body_line=body_line, kind=type(b).__name__))
-        nodes = [(k[0], fn) for k in members for fn in found[k]["nodes"]]
-        distinctions: list[Distinction] = []
-        for path, scope in members:
-            tree = trees[path]
-            globals_ = {
-                t.id
-                for s in tree.body
-                if isinstance(s, ast.Assign | ast.AnnAssign | ast.AugAssign)
-                for t in (s.targets if isinstance(s, ast.Assign) else [s.target])
-                if isinstance(t, ast.Name)
-            }
-            distinctions += _distinctions([fn for _, fn in every[path, scope]], path, globals_)
         out.append(
             Target(
                 id=f"s{n:02d}",
@@ -428,17 +574,28 @@ def targets(wt: Path, files: list[DiffFile]) -> list[Target]:
                 paths=paths,
                 scope="+".join(s for _, s in members),
                 functions=[fn for k in members for fn in found[k]["fns"]],
-                branches=branches,
+                branches=[
+                    Branch(id=f"b{i}", path=path, line=line, body_line=body_line, kind=kind)
+                    for i, (path, line, _, body_line, kind) in enumerate(brs, 1)
+                ],
                 # every function of the target's files: a worker thread or collaborator in the same file performs
                 # actions too (martian sentry: queue workers in FixedQueuePool's module)
-                methods=list(dict.fromkeys(q for p in paths for q, _ in _defs(trees[p].body, ""))),
-                concurrent=any(isinstance(fn, ast.AsyncFunctionDef) for _, fn in nodes)
-                or any(_imports_concurrency(trees[p]) for p in paths),
-                awaits=sorted({x for path, fn in nodes for x in _boundaries(fn, path)}),
-                distinctions=distinctions,
+                methods=list(dict.fromkeys(q for p in paths for q in file_methods[p])),
+                concurrent=any(found[k]["concurrent"] for k in members) or any(file_concurrent[p] for p in paths),
+                awaits=sorted({x for k in members for x in found[k]["awaits"]}),
+                distinctions=[d for k in members for d in found[k]["distinctions"]],
             )
         )
     return out
+
+
+def targets(wt: Path, files: list[DiffFile], ts: dict[str, dict[str, Any]] | None = None) -> list[Target]:
+    """One target per (changed Python or TS/JS file, top-level class or module scope) holding a function the diff
+    touched; targets that call each other's methods are merged, up to MAX_GROUP scopes per target. ts: ts_parse's
+    result for the TS/JS files."""
+    py, py_methods, py_concurrent = _py_scopes(wt, files)
+    tsx, ts_methods, ts_concurrent = _ts_scopes(files, ts or {})
+    return _build(py + tsx, py_methods | ts_methods, py_concurrent | ts_concurrent)
 
 
 # ---------------------------------------------------------------- validation
@@ -454,12 +611,13 @@ def _str(v: object) -> bool:
 
 
 def _code(v: object, target: Target, where: str, wt: Path | None = None) -> None:
-    """A path:line citation inside the target; with wt, a variable may also cite another .py file of the worktree."""
+    """A path:line citation inside the target; with wt, a variable may also cite another file of the same language in
+    the worktree."""
     _need(isinstance(v, str) and LOC.match(v), f"{where}: code must be path:line")
     path = str(v).rpartition(":")[0]
     outside = (
         wt is not None
-        and path.endswith(".py")
+        and langmod.of(path) == langmod.of(target["path"])
         and not PurePosixPath(path).is_absolute()
         and ".." not in PurePosixPath(path).parts
         and (wt / path).resolve().is_relative_to(wt.resolve())
@@ -555,6 +713,11 @@ def _machine(raw: object, target: Target, wt: Path) -> None:
         i = v.get("init")
         _need(isinstance(i, list) and i and set(i) <= set(d), f"{where}: init must be a subset of domain")
         _code(v.get("code"), target, where, wt)
+        # observe expressions are Python (observe_ok, _norm) and only pytest runs are traced
+        _need(
+            "observe" not in v or langmod.of(target["path"]) != Lang.TYPESCRIPT,
+            f"{where}: observe is Python-only; omit it for TypeScript targets",
+        )
         if "observe" in v:
             o = v["observe"]
             _need(isinstance(o, dict) and _str(o.get("expr")), f"{where}: observe needs expr and map")
@@ -1531,6 +1694,8 @@ def needed_lines(ts: list[Target], exts: dict[str, Extraction]) -> dict[str, set
 
 def observe_spec(wt: Path, t: Target, m: Machine) -> list[dict[str, Any]]:
     """The tracer's ARBITER_OBSERVE entries for one target: per target file, the calls to watch and what to read."""
+    if langmod.of(t["path"]) == Lang.TYPESCRIPT:  # TypeScript runs are not traced
+        return []
     owner = "" if t["scope"] == "<module>" else t["scope"]
     calls: dict[str, str | None] = {}
     for a in m["actions"]:
@@ -1553,6 +1718,31 @@ def observe_spec(wt: Path, t: Target, m: Machine) -> list[dict[str, Any]]:
         }
         for p in t["paths"]
     ]
+
+
+def lcov_lines(text: str, wt: Path, root: str) -> dict[str, set[int]]:
+    """Executed lines per repo-relative path of an lcov report (vitest, jest, node --test). SF paths are absolute or
+    relative to the project root. The report is written inside the sandbox: malformed lines are skipped and files
+    outside wt dropped."""
+    wt = wt.resolve()
+    out: dict[str, set[int]] = {}
+    path: str | None = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("SF:"):
+            sf = Path(line[3:])
+            full = (sf if sf.is_absolute() else wt / root / sf).resolve()
+            path = full.relative_to(wt).as_posix() if full.is_relative_to(wt) else None
+        elif line == "end_of_record":
+            path = None
+        elif line.startswith("DA:") and path is not None:
+            try:
+                n, count = (int(x) for x in line[3:].split(",")[:2])
+            except ValueError:
+                continue
+            if count > 0:
+                out.setdefault(path, set()).add(n)
+    return out
 
 
 def clean_traces(raw: object) -> dict[str, list[list[dict[str, Any]]]]:

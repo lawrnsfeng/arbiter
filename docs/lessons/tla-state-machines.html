@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finding the state machines your code forgot to write down: TLA+ for code review</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<!-- ======================= Lesson 1 ======================= -->
+<section class="title" data-lesson="Lesson 1 · Seeing the hidden state machine">
+  <h1>Finding the state machines your code forgot to write down</h1>
+  <p class="sub">TLA+ for code review, with Python and TypeScript examples</p>
+  <p>Three lessons, twenty slides. Use ← → or Space to move, Home and End to jump.</p>
+  <ol>
+    <li>Seeing the hidden state machine</li>
+    <li>TLA+ in ten minutes</li>
+    <li>Finding missing state machines in review, with arbiter</li>
+  </ol>
+</section>
+
+<section data-lesson="Lesson 1 · Seeing the hidden state machine">
+  <h2>Why: the bug lives between calls</h2>
+  <div class="cols">
+    <div>
+      <p>Every method below is correct on its own. Each one has a passing unit test.</p>
+      <p>The bug appears only when you call them <b>in a certain order</b>: pay, then ship, then refund.</p>
+      <p>A test of one function cannot see it. A reviewer reading one hunk cannot see it either.</p>
+      <p class="note">State that outlives a call turns your class into a state machine. If nobody writes that machine down, nobody checks which call orders are legal.</p>
+    </div>
+    <div>
+<pre><code><span class="kw">test</span>(<span class="str">"pay then ship"</span>, () =&gt; { ... });     <span class="cm">// passes</span>
+<span class="kw">test</span>(<span class="str">"ship unpaid throws"</span>, () =&gt; { ... }); <span class="cm">// passes</span>
+<span class="kw">test</span>(<span class="str">"refund after pay"</span>, () =&gt; { ... });   <span class="cm">// passes</span>
+
+<span class="cm">// nobody wrote this one:</span>
+<span class="hl"><span class="kw">const</span> o = <span class="kw">new</span> Order();</span>
+<span class="hl">o.pay(); o.ship(); o.refund();</span>
+<span class="hl"><span class="cm">// o.shipped === true, o.paid === false</span></span>
+<span class="cm">// "a shipped order is always paid" is now false</span></code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Seeing the hidden state machine">
+  <h2>The code</h2>
+  <div class="cols">
+    <div>
+      <h3>src/order.ts</h3>
+<pre><code><span class="cm">// Order lifecycle. Contract: a shipped order is always paid.</span>
+<span class="kw">export class</span> Order {
+<span class="hl">  paid = <span class="kw">false</span>;</span>
+<span class="hl">  shipped = <span class="kw">false</span>;</span>
+
+  pay(): <span class="kw">void</span> {
+    <span class="kw">if</span> (<span class="kw">this</span>.shipped) <span class="kw">throw new</span> Error(<span class="str">"already shipped"</span>);
+    <span class="kw">this</span>.paid = <span class="kw">true</span>;
+  }
+
+  ship(): <span class="kw">void</span> {
+    <span class="kw">if</span> (!<span class="kw">this</span>.paid) <span class="kw">throw new</span> Error(<span class="str">"unpaid"</span>);
+    <span class="kw">this</span>.shipped = <span class="kw">true</span>;
+  }
+
+  refund(): <span class="kw">void</span> {
+    <span class="kw">this</span>.paid = <span class="kw">false</span>;
+  }
+}</code></pre>
+    </div>
+    <div>
+      <h3>shop/order.py</h3>
+<pre><code><span class="str">"""Order lifecycle. Contract: a shipped order is always paid."""</span>
+
+
+<span class="kw">class</span> Order:
+    <span class="kw">def</span> __init__(self) -&gt; <span class="kw">None</span>:
+<span class="hl">        self.paid = <span class="kw">False</span></span>
+<span class="hl">        self.shipped = <span class="kw">False</span></span>
+
+    <span class="kw">def</span> pay(self) -&gt; <span class="kw">None</span>:
+        <span class="kw">if</span> self.shipped:
+            <span class="kw">raise</span> ValueError(<span class="str">"already shipped"</span>)
+        self.paid = <span class="kw">True</span>
+
+    <span class="kw">def</span> ship(self) -&gt; <span class="kw">None</span>:
+        <span class="kw">if not</span> self.paid:
+            <span class="kw">raise</span> ValueError(<span class="str">"unpaid"</span>)
+        self.shipped = <span class="kw">True</span>
+
+    <span class="kw">def</span> refund(self) -&gt; <span class="kw">None</span>:
+        self.paid = <span class="kw">False</span></code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Seeing the hidden state machine">
+  <h2>Smells of an implicit state machine</h2>
+  <div class="cols3">
+    <div class="card"><h3>Status compared in several methods</h3>
+<pre><code><span class="kw">if</span> (<span class="kw">this</span>.status === <span class="str">"paid"</span>) ...
+<span class="kw">switch</span> (<span class="kw">this</span>.status) { <span class="kw">case</span> <span class="str">"new"</span>: ... }</code></pre></div>
+    <div class="card"><h3>Boolean pairs</h3>
+<pre><code>paid = <span class="kw">false</span>;
+shipped = <span class="kw">false</span>;  <span class="cm">// 4 combinations</span></code></pre></div>
+    <div class="card"><h3><code>null</code>/<code>None</code> until set</h3>
+<pre><code>token: string | <span class="kw">null</span> = <span class="kw">null</span>;
+<span class="kw">if</span> (!<span class="kw">this</span>.token) <span class="kw">await this</span>.login();</code></pre></div>
+    <div class="card"><h3><code>if (x) throw</code> preconditions</h3>
+<pre><code><span class="kw">if</span> (<span class="kw">this</span>.closed) <span class="kw">throw new</span> Error(<span class="str">"closed"</span>);
+<span class="kw">this</span>.buffer.push(chunk);</code></pre></div>
+    <div class="card"><h3>Counters</h3>
+<pre><code><span class="kw">if</span> (<span class="kw">this</span>.retries &gt;= 3) <span class="kw">return</span>;
+<span class="kw">this</span>.retries += 1;</code></pre></div>
+    <div class="card"><h3>Check-then-act across <code>await</code></h3>
+<pre><code><span class="kw">if</span> (<span class="kw">this</span>.left === 0) <span class="kw">throw</span> ...;
+<span class="kw">await</span> charge(); <span class="kw">this</span>.left -= 1;</code></pre></div>
+  </div>
+  <p class="note">Each smell is a value that a later call reads. That value is a state variable, whether or not anyone named it one.</p>
+</section>
+
+<section data-lesson="Lesson 1 · Seeing the hidden state machine">
+  <h2>Write it down: variables, init, actions</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Variables</b> with small finite domains: <code>paid ∈ {false, true}</code>.</li>
+        <li><b>init</b>: the values right after construction (field initializers, <code>__init__</code>).</li>
+        <li><b>Actions</b>: one per method that changes state. Each has a <b>guard</b> (when it may run) and an <b>effect</b> (what it sets).</li>
+        <li><b>Invariants</b>: only from a stated contract, quoted in <code>source</code>.</li>
+        <li><code>code</code> cites the line, so a judge can check each part against the source.</li>
+      </ul>
+      <p class="note">This is the Machine JSON that arbiter's ST agent writes for <code>src/order.ts</code>. The model never writes TLA+; arbiter renders it.</p>
+    </div>
+    <div>
+<pre><code>{<span class="str">"name"</span>: <span class="str">"Order"</span>,
+ <span class="str">"variables"</span>: [
+  {<span class="str">"name"</span>: <span class="str">"paid"</span>, <span class="str">"domain"</span>: [<span class="str">"false"</span>, <span class="str">"true"</span>],
+   <span class="str">"init"</span>: [<span class="str">"false"</span>], <span class="str">"code"</span>: <span class="str">"src/order.ts:3"</span>},
+  {<span class="str">"name"</span>: <span class="str">"shipped"</span>, <span class="str">"domain"</span>: [<span class="str">"false"</span>, <span class="str">"true"</span>],
+   <span class="str">"init"</span>: [<span class="str">"false"</span>], <span class="str">"code"</span>: <span class="str">"src/order.ts:4"</span>}],
+ <span class="str">"actions"</span>: [
+  {<span class="str">"name"</span>: <span class="str">"pay"</span>, <span class="str">"call"</span>: <span class="str">"Order.pay"</span>, <span class="str">"code"</span>: <span class="str">"src/order.ts:8"</span>,
+   <span class="str">"guard"</span>: [{<span class="str">"var"</span>: <span class="str">"shipped"</span>, <span class="str">"in"</span>: [<span class="str">"false"</span>]}], <span class="str">"guard_enforced"</span>: <span class="kw">true</span>,
+   <span class="str">"effect"</span>: [{<span class="str">"var"</span>: <span class="str">"paid"</span>, <span class="str">"to"</span>: <span class="str">"true"</span>}]},
+  {<span class="str">"name"</span>: <span class="str">"ship"</span>, <span class="str">"call"</span>: <span class="str">"Order.ship"</span>, <span class="str">"code"</span>: <span class="str">"src/order.ts:13"</span>,
+   <span class="str">"guard"</span>: [{<span class="str">"var"</span>: <span class="str">"paid"</span>, <span class="str">"in"</span>: [<span class="str">"true"</span>]}], <span class="str">"guard_enforced"</span>: <span class="kw">true</span>,
+   <span class="str">"effect"</span>: [{<span class="str">"var"</span>: <span class="str">"shipped"</span>, <span class="str">"to"</span>: <span class="str">"true"</span>}]},
+<span class="hl">  {<span class="str">"name"</span>: <span class="str">"refund"</span>, <span class="str">"call"</span>: <span class="str">"Order.refund"</span>, <span class="str">"code"</span>: <span class="str">"src/order.ts:17"</span>,</span>
+<span class="hl">   <span class="str">"guard"</span>: [], <span class="str">"guard_enforced"</span>: <span class="kw">true</span>,</span>
+<span class="hl">   <span class="str">"effect"</span>: [{<span class="str">"var"</span>: <span class="str">"paid"</span>, <span class="str">"to"</span>: <span class="str">"false"</span>}]}],</span>
+ <span class="str">"invariants"</span>: [
+  {<span class="str">"name"</span>: <span class="str">"ShippedPaid"</span>,
+   <span class="str">"forbid"</span>: [{<span class="str">"var"</span>: <span class="str">"shipped"</span>, <span class="str">"in"</span>: [<span class="str">"true"</span>]}, {<span class="str">"var"</span>: <span class="str">"paid"</span>, <span class="str">"in"</span>: [<span class="str">"false"</span>]}],
+   <span class="str">"source"</span>: <span class="str">"a shipped order is always paid"</span>}]}</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Seeing the hidden state machine">
+  <h2>Four states, one of them illegal</h2>
+  <svg viewBox="0 0 900 380" role="img" aria-label="State diagram of Order: four states of paid and shipped, with pay, ship and refund transitions; the state paid=false, shipped=true is illegal">
+    <defs>
+      <marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+    </defs>
+    <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+      <rect x="40" y="150" width="190" height="64" rx="10" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="135" y="178" text-anchor="middle">paid=false</text><text x="135" y="200" text-anchor="middle">shipped=false</text>
+      <text x="135" y="138" text-anchor="middle" fill="var(--muted)" font-size="13">init</text>
+      <rect x="350" y="40" width="190" height="64" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="445" y="68" text-anchor="middle">paid=true</text><text x="445" y="90" text-anchor="middle">shipped=false</text>
+      <rect x="660" y="150" width="190" height="64" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="755" y="178" text-anchor="middle">paid=true</text><text x="755" y="200" text-anchor="middle">shipped=true</text>
+      <rect x="350" y="270" width="190" height="64" rx="10" fill="none" stroke="var(--error)" stroke-width="3" stroke-dasharray="7 4"/>
+      <text x="445" y="298" text-anchor="middle" fill="var(--error)">paid=false</text><text x="445" y="320" text-anchor="middle" fill="var(--error)">shipped=true</text>
+      <text x="445" y="360" text-anchor="middle" fill="var(--error)" font-size="13">breaks ShippedPaid</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#ar1)">
+      <path d="M200 150 Q260 70 348 70"/>
+      <path d="M380 104 Q300 140 232 172"/>
+      <path d="M542 70 Q640 80 700 148"/>
+      <path d="M720 216 Q640 290 542 302" stroke="var(--error)" stroke-width="2.6"/>
+    </g>
+    <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+      <text x="240" y="88">pay</text>
+      <text x="282" y="170">refund</text>
+      <text x="630" y="96">ship</text>
+      <text x="640" y="290" fill="var(--error)" font-weight="700">refund</text>
+    </g>
+  </svg>
+  <p class="note">2 booleans encode 4 states. The code makes <code>(false, true)</code> reachable through <code>refund</code>, though the contract forbids it.</p>
+</section>
+
+<section data-lesson="Lesson 1 · Seeing the hidden state machine">
+  <h2>The missing state machine</h2>
+  <div class="cols">
+    <div>
+      <h3>Before: two flags, four states, one illegal</h3>
+<pre><code><span class="kw">export class</span> Order {
+<span class="hl">  paid = <span class="kw">false</span>;</span>
+<span class="hl">  shipped = <span class="kw">false</span>;</span>
+  refund(): <span class="kw">void</span> { <span class="kw">this</span>.paid = <span class="kw">false</span>; }
+  <span class="cm">// ...</span>
+}</code></pre>
+      <p>Nothing in the types stops <code>shipped &amp;&amp; !paid</code>. Every new method must remember the rule.</p>
+    </div>
+    <div>
+      <h3>After: one status, a transition table</h3>
+<pre><code><span class="kw">type</span> Status = <span class="str">"new"</span> | <span class="str">"paid"</span> | <span class="str">"shipped"</span> | <span class="str">"refunded"</span>;
+
+<span class="hl"><span class="kw">const</span> NEXT: Record&lt;Status, Status[]&gt; = {</span>
+<span class="hl">  new: [<span class="str">"paid"</span>],</span>
+<span class="hl">  paid: [<span class="str">"shipped"</span>, <span class="str">"refunded"</span>],</span>
+<span class="hl">  shipped: [],</span>
+<span class="hl">  refunded: [],</span>
+<span class="hl">};</span>
+
+<span class="kw">export class</span> Order {
+  status: Status = <span class="str">"new"</span>;
+  <span class="kw">private</span> go(to: Status): <span class="kw">void</span> {
+    <span class="kw">if</span> (!NEXT[<span class="kw">this</span>.status].includes(to))
+      <span class="kw">throw new</span> Error(<span class="str">`${</span><span class="kw">this</span>.status<span class="str">} -&gt; ${</span>to<span class="str">}`</span>);
+    <span class="kw">this</span>.status = to;
+  }
+  pay() { <span class="kw">this</span>.go(<span class="str">"paid"</span>); }
+  ship() { <span class="kw">this</span>.go(<span class="str">"shipped"</span>); }
+  refund() { <span class="kw">this</span>.go(<span class="str">"refunded"</span>); }
+}</code></pre>
+    </div>
+  </div>
+  <p class="note">"Shipped but unpaid" now has no value to be. The illegal state became unrepresentable.</p>
+</section>
+
+<!-- ======================= Lesson 2 ======================= -->
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>TLA+ vocabulary, mapped to code</h2>
+  <table>
+    <tr><th>TLA+</th><th>In your code</th><th>Order example</th></tr>
+    <tr><td><code>VARIABLES</code></td><td>fields, module variables</td><td><code>paid, shipped</code></td></tr>
+    <tr><td><code>Init</code></td><td>the constructor's result</td><td><code>paid \in {"false"} /\ shipped \in {"false"}</code></td></tr>
+    <tr><td>an action</td><td>a method; <code>x'</code> means "x after the call"</td><td><code>pay == shipped \in {"false"} /\ paid' = "true" ...</code></td></tr>
+    <tr><td><code>UNCHANGED</code></td><td>fields the method leaves alone</td><td><code>UNCHANGED &lt;&lt;shipped&gt;&gt;</code></td></tr>
+    <tr><td><code>Next</code></td><td>any method may be called next</td><td><code>pay \/ ship \/ refund</code></td></tr>
+    <tr><td><code>Spec</code></td><td>every run: start in Init, then take Next steps</td><td><code>Init /\ [][Next]_vars</code></td></tr>
+    <tr><td>invariant</td><td>a contract that holds in <b>every reachable state</b></td><td><code>~(shipped \in {"true"} /\ paid \in {"false"})</code></td></tr>
+  </table>
+  <p class="note"><code>/\</code> is "and", <code>\/</code> is "or", <code>~</code> is "not", <code>\in</code> is "is one of".</p>
+</section>
+
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>The rendered module</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="kw">---- MODULE</span> Order <span class="kw">----</span>
+<span class="kw">VARIABLES</span> paid, shipped
+vars == &lt;&lt;paid, shipped&gt;&gt;
+<span class="hl">Init == paid \in {<span class="str">"false"</span>} /\ shipped \in {<span class="str">"false"</span>}</span>
+pay == shipped \in {<span class="str">"false"</span>} /\ paid' = <span class="str">"true"</span> /\ <span class="kw">UNCHANGED</span> &lt;&lt;shipped&gt;&gt;
+ship == paid \in {<span class="str">"true"</span>} /\ shipped' = <span class="str">"true"</span> /\ <span class="kw">UNCHANGED</span> &lt;&lt;paid&gt;&gt;
+<span class="hl">refund == <span class="kw">TRUE</span> /\ paid' = <span class="str">"false"</span> /\ <span class="kw">UNCHANGED</span> &lt;&lt;shipped&gt;&gt;</span>
+Next == pay \/ ship \/ refund
+Spec == Init /\ [][Next]_vars
+TypeOK == paid \in {<span class="str">"false"</span>, <span class="str">"true"</span>} /\ shipped \in {<span class="str">"false"</span>, <span class="str">"true"</span>}
+<span class="hl">Inv_ShippedPaid == ~(shipped \in {<span class="str">"true"</span>} /\ paid \in {<span class="str">"false"</span>})</span>
+<span class="kw">====</span></code></pre>
+      <p class="cm">Output of <code>statecheck.render_tla(order())</code>, verbatim.</p>
+    </div>
+    <div>
+      <ol>
+        <li><b>Init</b>: both fields start <code>"false"</code>, as the field initializers say.</li>
+        <li><b>pay</b>: enabled only while <code>shipped</code> is false (the <code>if … throw</code>); sets <code>paid'</code>.</li>
+        <li><b>ship</b>: enabled only once paid; sets <code>shipped'</code>.</li>
+        <li><b>refund</b>: guard <code>TRUE</code>. Nothing in the code stops it. It sets <code>paid'</code> back to false.</li>
+        <li><b>Next</b>: callers may call any method, in any order.</li>
+        <li><b>TypeOK</b>: every variable stays in its domain.</li>
+        <li><b>Inv_ShippedPaid</b>: the quoted contract, as a state predicate.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>Guards: one line decides the bug</h2>
+  <div class="cols">
+    <div>
+      <h3>refund without a guard (case 08)</h3>
+<pre><code>refund(): <span class="kw">void</span> {
+  <span class="kw">this</span>.paid = <span class="kw">false</span>;
+}</code></pre>
+<pre><code>refund == <span class="hl"><span class="kw">TRUE</span></span> /\ paid' = <span class="str">"false"</span> /\ <span class="kw">UNCHANGED</span> &lt;&lt;shipped&gt;&gt;</code></pre>
+      <p class="bad">1 violation: ShippedPaid</p>
+    </div>
+    <div>
+      <h3>refund with a guard (case 09)</h3>
+<pre><code>refund(): <span class="kw">void</span> {
+<span class="hl">  <span class="kw">if</span> (<span class="kw">this</span>.shipped) <span class="kw">throw new</span> Error(<span class="str">"already shipped"</span>);</span>
+  <span class="kw">this</span>.paid = <span class="kw">false</span>;
+}</code></pre>
+<pre><code>refund == <span class="hl">shipped \in {<span class="str">"false"</span>}</span> /\ paid' = <span class="str">"false"</span> /\ <span class="kw">UNCHANGED</span> &lt;&lt;shipped&gt;&gt;</code></pre>
+      <p>0 violations. All other lines of the module are identical.</p>
+    </div>
+  </div>
+  <p class="note">The guard is the precondition the code tests before the effect. An early <code>throw</code> or <code>return</code> is a guard.</p>
+</section>
+
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>Model checking is breadth-first search</h2>
+  <svg viewBox="0 0 900 330" role="img" aria-label="Breadth-first search over Order states: level 0 init, level 1 after pay, level 2 after ship, level 3 after refund reaches the violating state">
+    <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor">
+      <text x="95" y="30" text-anchor="middle" fill="var(--muted)">level 0</text>
+      <text x="320" y="30" text-anchor="middle" fill="var(--muted)">level 1</text>
+      <text x="545" y="30" text-anchor="middle" fill="var(--muted)">level 2</text>
+      <text x="780" y="30" text-anchor="middle" fill="var(--muted)">level 3</text>
+      <rect x="20" y="130" width="150" height="56" rx="8" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="95" y="154" text-anchor="middle">paid=F</text><text x="95" y="174" text-anchor="middle">shipped=F</text>
+      <rect x="245" y="130" width="150" height="56" rx="8" fill="none" stroke="currentColor"/>
+      <text x="320" y="154" text-anchor="middle">paid=T</text><text x="320" y="174" text-anchor="middle">shipped=F</text>
+      <rect x="470" y="130" width="150" height="56" rx="8" fill="none" stroke="currentColor"/>
+      <text x="545" y="154" text-anchor="middle">paid=T</text><text x="545" y="174" text-anchor="middle">shipped=T</text>
+      <rect x="705" y="130" width="150" height="56" rx="8" fill="none" stroke="var(--error)" stroke-width="3"/>
+      <text x="780" y="154" text-anchor="middle" fill="var(--error)">paid=F</text><text x="780" y="174" text-anchor="middle" fill="var(--error)">shipped=T</text>
+      <text x="780" y="212" text-anchor="middle" fill="var(--error)">Inv_ShippedPaid fails</text>
+      <text x="207" y="150" text-anchor="middle">pay</text>
+      <text x="432" y="150" text-anchor="middle">ship</text>
+      <text x="662" y="150" text-anchor="middle" fill="var(--error)">refund</text>
+      <text x="207" y="268" text-anchor="middle" fill="var(--muted)">refund</text>
+      <text x="545" y="268" text-anchor="middle" fill="var(--muted)">pay, refund: already seen</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#ar2)">
+      <path d="M172 158 L243 158"/><path d="M397 158 L468 158"/>
+      <path d="M622 158 L703 158" stroke="var(--error)" stroke-width="2.6"/>
+      <path d="M320 188 Q210 260 100 190" stroke-dasharray="5 4"/>
+    </g>
+  </svg>
+  <ul>
+    <li>Start from every Init state. Apply every enabled action. Keep states not seen before. Check every invariant on every new state.</li>
+    <li>Breadth-first means the first violation found has the <b>shortest</b> trace. Here: 4 reachable states, depth 4.</li>
+    <li>arbiter enumerates the states itself, and the Rust checker <code>everystate</code> must agree on the rendered module.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>Reading a counterexample</h2>
+  <div class="cols">
+    <div>
+      <h3><code>statecheck.enumerate_(order())["violations"]</code></h3>
+<pre><code>[{<span class="str">"kind"</span>: <span class="str">"invariant"</span>, <span class="str">"name"</span>: <span class="str">"ShippedPaid"</span>,
+  <span class="str">"trace"</span>: [
+   {<span class="str">"action"</span>: <span class="kw">null</span>,     <span class="str">"state"</span>: {<span class="str">"paid"</span>: <span class="str">"false"</span>, <span class="str">"shipped"</span>: <span class="str">"false"</span>}},
+   {<span class="str">"action"</span>: <span class="str">"pay"</span>,    <span class="str">"state"</span>: {<span class="str">"paid"</span>: <span class="str">"true"</span>,  <span class="str">"shipped"</span>: <span class="str">"false"</span>}},
+   {<span class="str">"action"</span>: <span class="str">"ship"</span>,   <span class="str">"state"</span>: {<span class="str">"paid"</span>: <span class="str">"true"</span>,  <span class="str">"shipped"</span>: <span class="str">"true"</span>}},
+<span class="hl">   {<span class="str">"action"</span>: <span class="str">"refund"</span>, <span class="str">"state"</span>: {<span class="str">"paid"</span>: <span class="str">"false"</span>, <span class="str">"shipped"</span>: <span class="str">"true"</span>}}]}]</span></code></pre>
+      <p>Each step names the method called and the state after it. The last state breaks the invariant.</p>
+    </div>
+    <div>
+      <h3>The same trace as a failing test</h3>
+<pre><code><span class="kw">import</span> { test } <span class="kw">from</span> <span class="str">"node:test"</span>;
+<span class="kw">import</span> assert <span class="kw">from</span> <span class="str">"node:assert/strict"</span>;
+<span class="kw">import</span> { Order } <span class="kw">from</span> <span class="str">"../src/order.ts"</span>;
+
+test(<span class="str">"a shipped order is always paid"</span>, () =&gt; {
+  <span class="kw">const</span> o = <span class="kw">new</span> Order();
+<span class="hl">  o.pay();</span>
+<span class="hl">  o.ship();</span>
+<span class="hl">  o.refund();</span>
+  assert.ok(!o.shipped || o.paid); <span class="cm">// fails</span>
+});</code></pre>
+      <p class="note">One action per line, then assert the contract. That is the proof that the bug is real.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>Enforced vs. assumed guards</h2>
+  <div class="cols">
+    <div>
+      <p><code>guard_enforced: true</code>: the code tests the guard before the effect. The guard limits which states are reachable.</p>
+      <p><code>guard_enforced: false</code>: the guard is a precondition the code <b>never tests</b>. The caller is trusted to respect it.</p>
+      <p>arbiter reports an <b>unguarded</b> violation for each assumed guard that some reachable state does not satisfy: the call would run with its precondition false.</p>
+<pre><code><span class="cm">// ship() without its check:</span>
+ship(): <span class="kw">void</span> {
+<span class="hl">  <span class="cm">// if (!this.paid) throw new Error("unpaid");</span></span>
+  <span class="kw">this</span>.shipped = <span class="kw">true</span>;
+}</code></pre>
+    </div>
+    <div>
+      <h3><code>enumerate_(order(GUARDED, ship_enforced=False))</code></h3>
+<pre><code>[{<span class="str">"kind"</span>: <span class="str">"unguarded"</span>, <span class="str">"name"</span>: <span class="str">"ship"</span>,
+  <span class="str">"trace"</span>: [
+<span class="hl">   {<span class="str">"action"</span>: <span class="kw">null</span>, <span class="str">"state"</span>: {<span class="str">"paid"</span>: <span class="str">"false"</span>, <span class="str">"shipped"</span>: <span class="str">"false"</span>}}]}]</span></code></pre>
+      <p>One step: the initial state already lets a caller run <code>ship</code> on an unpaid order.</p>
+      <p class="note">Ask in review: "is this precondition checked, or only hoped for?"</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>Concurrency: check-then-act across <code>await</code></h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="kw">class</span> Seats { left = 1;
+  <span class="kw">async</span> book(): Promise&lt;<span class="kw">void</span>&gt; {
+<span class="hl">    <span class="kw">if</span> (<span class="kw">this</span>.left === 0) <span class="kw">throw new</span> Error(<span class="str">"sold out"</span>);</span>
+<span class="hl">    <span class="kw">await this</span>.pay.charge();</span>
+<span class="hl">    <span class="kw">this</span>.left -= 1;</span>
+  }
+}</code></pre>
+      <p>Split <code>book</code> at the <code>await</code>: a <b>check</b> action and a <b>commit</b> action per caller <code>a</code>, <code>b</code>. Variables <code>left ∈ {"1","0","-1"}</code>, <code>a, b ∈ {"idle","checked","done"}</code>. Invariant <code>NeverOversold</code> forbids <code>left ∈ {"-1"}</code>.</p>
+<pre><code><span class="cm">// enumerate_ (9 reachable states):</span>
+NeverOversold: <span class="hl">a_check → b_check → a_commit1 → b_commit0</span>
+final {left: <span class="str">"-1"</span>, a: <span class="str">"done"</span>, b: <span class="str">"done"</span>}</code></pre>
+    </div>
+    <div>
+      <svg viewBox="0 0 440 330" role="img" aria-label="Two swimlanes: caller a checks, caller b checks, a commits leaving 0 seats, b commits leaving minus one">
+        <g font-family="ui-monospace, monospace" font-size="13" fill="currentColor">
+          <text x="110" y="22" text-anchor="middle" font-weight="700">caller a</text>
+          <text x="330" y="22" text-anchor="middle" font-weight="700">caller b</text>
+          <line x1="110" y1="32" x2="110" y2="320" stroke="var(--border)" stroke-width="2"/>
+          <line x1="330" y1="32" x2="330" y2="320" stroke="var(--border)" stroke-width="2"/>
+          <rect x="40" y="50" width="140" height="40" rx="6" fill="var(--bg)" stroke="var(--accent)"/>
+          <text x="110" y="75" text-anchor="middle">check left=1 ✓</text>
+          <rect x="260" y="110" width="140" height="40" rx="6" fill="var(--bg)" stroke="var(--accent)"/>
+          <text x="330" y="135" text-anchor="middle">check left=1 ✓</text>
+          <rect x="40" y="170" width="140" height="40" rx="6" fill="var(--bg)" stroke="currentColor"/>
+          <text x="110" y="195" text-anchor="middle">commit → left=0</text>
+          <rect x="260" y="230" width="140" height="40" rx="6" fill="var(--bg)" stroke="var(--error)" stroke-width="2.5"/>
+          <text x="330" y="255" text-anchor="middle" fill="var(--error)">commit → left=-1</text>
+          <text x="220" y="100" text-anchor="middle" fill="var(--muted)">await</text>
+          <text x="220" y="300" text-anchor="middle" fill="var(--error)">sold twice</text>
+        </g>
+        <g stroke="var(--muted)" stroke-dasharray="4 4" fill="none">
+          <path d="M180 70 L260 130"/><path d="M260 130 L180 190"/><path d="M180 190 L260 250"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Lesson 3 ======================= -->
+<section data-lesson="Lesson 3 · Finding missing state machines in review">
+  <h2>The review checklist</h2>
+  <ol>
+    <li><b>Find state that outlives a call.</b> Fields, module <code>let</code>/<code>var</code>, persisted columns, flags, counters, <code>null</code>-until-set values.</li>
+    <li><b>Name its values.</b> Give each variable a small domain. Collapse values the code does not tell apart (a counter becomes <code>zero / some / full</code>).</li>
+    <li><b>List every method that reads or writes it.</b> Those are the actions. Note each one's guard and effect, and whether the guard is tested.</li>
+    <li><b>Ask: "which call orders are legal?"</b> Every method may be called after every other one unless a guard stops it. Split methods at each <code>await</code>.</li>
+    <li><b>Write invariants only from stated contracts.</b> A docstring, a comment, a spec, a test name. Quote it. Never invent a contract.</li>
+  </ol>
+  <p class="note">A diff that adds a method to a stateful class adds an action to its machine. Every existing invariant must survive it.</p>
+</section>
+
+<section data-lesson="Lesson 3 · Finding missing state machines in review">
+  <h2>arbiter's state gate</h2>
+  <svg viewBox="0 0 1000 360" role="img" aria-label="Pipeline: changed code, targets, ST writes Machine JSON, arbiter validates, enumerate and everystate cross-check, SJ judges, tests must execute changed branches and actions, a violation becomes a logic candidate, the proof agent replays it">
+    <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="system-ui, sans-serif" font-size="14" fill="currentColor">
+      <rect x="10" y="30" width="170" height="64" rx="8" fill="none" stroke="currentColor"/>
+      <text x="95" y="57" text-anchor="middle">changed code</text><text x="95" y="78" text-anchor="middle" fill="var(--muted)">the diff</text>
+      <rect x="215" y="30" width="200" height="64" rx="8" fill="none" stroke="currentColor"/>
+      <text x="315" y="57" text-anchor="middle">targets</text><text x="315" y="78" text-anchor="middle" fill="var(--muted)">Python ast · tree-sitter</text>
+      <rect x="450" y="30" width="190" height="64" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <text x="545" y="57" text-anchor="middle">ST agent</text><text x="545" y="78" text-anchor="middle" fill="var(--muted)">writes Machine JSON</text>
+      <rect x="675" y="30" width="310" height="64" rx="8" fill="none" stroke="currentColor"/>
+      <text x="830" y="57" text-anchor="middle">arbiter validates</text><text x="830" y="78" text-anchor="middle" fill="var(--muted)">citations, calls, guards, domains</text>
+      <rect x="675" y="148" width="310" height="64" rx="8" fill="none" stroke="currentColor"/>
+      <text x="830" y="175" text-anchor="middle">enumerate_ + everystate</text><text x="830" y="196" text-anchor="middle" fill="var(--muted)">TLA+ cross-check must agree</text>
+      <rect x="400" y="148" width="240" height="64" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <text x="520" y="175" text-anchor="middle">SJ agent</text><text x="520" y="196" text-anchor="middle" fill="var(--muted)">judges faithfulness</text>
+      <rect x="10" y="148" width="355" height="64" rx="8" fill="none" stroke="currentColor"/>
+      <text x="187" y="175" text-anchor="middle">tests execute every changed branch/action</text><text x="187" y="196" text-anchor="middle" fill="var(--muted)">pytest tracer · vitest / jest / node lcov</text>
+      <rect x="10" y="270" width="355" height="64" rx="8" fill="none" stroke="var(--error)" stroke-width="2"/>
+      <text x="187" y="297" text-anchor="middle">violation → logic candidate</text><text x="187" y="318" text-anchor="middle" fill="var(--muted)">claim, trigger, evidence lines</text>
+      <rect x="400" y="270" width="240" height="64" rx="8" fill="none" stroke="var(--success)" stroke-width="2"/>
+      <text x="520" y="297" text-anchor="middle">proof agent</text><text x="520" y="318" text-anchor="middle" fill="var(--muted)">replays the trace as a test</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#ar3)">
+      <path d="M182 62 L213 62"/><path d="M417 62 L448 62"/><path d="M642 62 L673 62"/>
+      <path d="M830 96 L830 146"/><path d="M673 180 L642 180"/><path d="M398 180 L367 180"/>
+      <path d="M187 214 L187 268"/><path d="M367 302 L398 302"/>
+    </g>
+  </svg>
+  <p class="note">The model never writes TLA+ and never reports findings. arbiter computes every violation; a gap anywhere (no parser, no coverage, checker disagrees) makes the step <b>incomplete</b>, and an enforced gate withholds a pass.</p>
+</section>
+
+<section data-lesson="Lesson 3 · Finding missing state machines in review">
+  <h2>What arbiter reports</h2>
+  <div class="cols">
+    <div>
+      <h3><code>state.json</code> row, TypeScript case 08</h3>
+<pre><code>{<span class="str">"id"</span>: <span class="str">"s01"</span>, <span class="str">"path"</span>: <span class="str">"src/order.ts"</span>, <span class="str">"scope"</span>: <span class="str">"Order"</span>,
+ <span class="str">"status"</span>: <span class="str">"modelled"</span>, <span class="str">"states"</span>: 4,
+ <span class="str">"components"</span>: [{<span class="str">"name"</span>: <span class="str">"Order"</span>, <span class="str">"variables"</span>: [<span class="str">"paid"</span>, <span class="str">"shipped"</span>],
+   <span class="str">"states"</span>: 4, <span class="str">"depth"</span>: 4, <span class="str">"method"</span>: <span class="str">"enumerated"</span>}],
+ <span class="str">"actions"</span>: 3, <span class="str">"invariants"</span>: 1, <span class="str">"concurrent"</span>: <span class="kw">false</span>,
+<span class="hl"> <span class="str">"violations"</span>: [<span class="str">"ShippedPaid"</span>],</span>
+ <span class="str">"untested_lines"</span>: [],
+ <span class="str">"conformance"</span>: <span class="str">"not observable"</span>}</code></pre>
+      <p class="cm">From <code>arbiter run --harness fake</code> on <code>eval/seeded/ts/08-refund-after-ship</code>; node --test lcov ran, so <code>untested_lines</code> is empty.</p>
+    </div>
+    <div>
+      <h3>The candidate finding</h3>
+<pre><code>axis:     logic
+severity: block
+file:     src/order.ts:17
+<span class="hl">claim:    state machine Order: ShippedPaid (a shipped order</span>
+<span class="hl">          is always paid) is violated after pay → ship →</span>
+<span class="hl">          refund: paid=false, shipped=true</span>
+trigger:  call sequence from the initial state:
+          pay → ship → refund</code></pre>
+      <p>Strings from <code>statecheck.candidates</code>. The proof agent then drives the same calls through the public methods and asserts the contract.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Finding missing state machines in review">
+  <h2>Limits</h2>
+  <ul>
+    <li><b>A model is only as good as its invariants.</b> arbiter writes invariants only from stated contracts. No contract, no violation: the gate then proves coverage and reachability, not correctness.</li>
+    <li><b>Abstraction is a choice.</b> A counter becomes <code>zero / some / full</code>; a string becomes the values the code compares it to. Merge too much and a bug hides; the judge (SJ) checks for over-abstraction.</li>
+    <li><b>TypeScript runs are not traced.</b> arbiter reads their line coverage (vitest, jest, node --test lcov) to prove each changed branch and action ran, but cannot check the model against observed runs: conformance is <code>not observable</code>.</li>
+    <li><b>Hooks and reducers are not targets yet.</b> React <code>useState</code>/<code>useReducer</code> state lives outside classes and module variables.</li>
+    <li><b>Small domains only.</b> Up to 8 variables of 2–12 values per machine; larger components fall back to z3 bounded checks or k-induction.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 3 · Finding missing state machines in review">
+  <h2>Exercise</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">// Contract: a cancelled subscription never becomes active again.</span>
+<span class="kw">export class</span> Subscription {
+  status: <span class="str">"trial"</span> | <span class="str">"active"</span> | <span class="str">"cancelled"</span> = <span class="str">"trial"</span>;
+
+  activate(): <span class="kw">void</span> {
+    <span class="kw">if</span> (<span class="kw">this</span>.status !== <span class="str">"trial"</span>) <span class="kw">throw new</span> Error(<span class="str">"not in trial"</span>);
+    <span class="kw">this</span>.status = <span class="str">"active"</span>;
+  }
+
+  cancel(): <span class="kw">void</span> {
+    <span class="kw">this</span>.status = <span class="str">"cancelled"</span>;
+  }
+
+  resume(): <span class="kw">void</span> {
+    <span class="kw">this</span>.status = <span class="str">"active"</span>;
+  }
+}</code></pre>
+    </div>
+    <div>
+      <ol>
+        <li>Which state outlives a call? What is its domain and its init?</li>
+        <li>Write each method as an action: guard, <code>guard_enforced</code>, effect.</li>
+        <li>The contract talks about the <b>past</b> ("never … again"). A state invariant sees only the present. What variable must you add so the invariant can see it?</li>
+        <li>Write the invariant, with its <code>source</code>.</li>
+        <li>Find the shortest violating trace by hand, then fix <code>resume()</code>.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Finding missing state machines in review">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+<pre><code>{<span class="str">"name"</span>: <span class="str">"Subscription"</span>,
+ <span class="str">"variables"</span>: [
+  {<span class="str">"name"</span>: <span class="str">"status"</span>, <span class="str">"domain"</span>: [<span class="str">"trial"</span>, <span class="str">"active"</span>, <span class="str">"cancelled"</span>],
+   <span class="str">"init"</span>: [<span class="str">"trial"</span>], <span class="str">"code"</span>: <span class="str">"subscription.ts:3"</span>},
+<span class="hl">  {<span class="str">"name"</span>: <span class="str">"everCancelled"</span>, <span class="str">"domain"</span>: [<span class="str">"no"</span>, <span class="str">"yes"</span>],</span>
+<span class="hl">   <span class="str">"init"</span>: [<span class="str">"no"</span>], <span class="str">"code"</span>: <span class="str">"subscription.ts:11"</span>}],</span>
+ <span class="str">"actions"</span>: [
+  {<span class="str">"name"</span>: <span class="str">"activate"</span>, <span class="str">"guard"</span>: [{<span class="str">"var"</span>: <span class="str">"status"</span>, <span class="str">"in"</span>: [<span class="str">"trial"</span>]}],
+   <span class="str">"effect"</span>: [{<span class="str">"var"</span>: <span class="str">"status"</span>, <span class="str">"to"</span>: <span class="str">"active"</span>}], ...},
+  {<span class="str">"name"</span>: <span class="str">"cancel"</span>, <span class="str">"guard"</span>: [],
+   <span class="str">"effect"</span>: [{<span class="str">"var"</span>: <span class="str">"status"</span>, <span class="str">"to"</span>: <span class="str">"cancelled"</span>},
+              {<span class="str">"var"</span>: <span class="str">"everCancelled"</span>, <span class="str">"to"</span>: <span class="str">"yes"</span>}], ...},
+  {<span class="str">"name"</span>: <span class="str">"resume"</span>, <span class="str">"guard"</span>: [],
+   <span class="str">"effect"</span>: [{<span class="str">"var"</span>: <span class="str">"status"</span>, <span class="str">"to"</span>: <span class="str">"active"</span>}], ...}],
+ <span class="str">"invariants"</span>: [{<span class="str">"name"</span>: <span class="str">"NoReactivation"</span>,
+   <span class="str">"forbid"</span>: [{<span class="str">"var"</span>: <span class="str">"everCancelled"</span>, <span class="str">"in"</span>: [<span class="str">"yes"</span>]},
+              {<span class="str">"var"</span>: <span class="str">"status"</span>, <span class="str">"in"</span>: [<span class="str">"active"</span>]}],
+   <span class="str">"source"</span>: <span class="str">"a cancelled subscription never becomes active again"</span>}]}</code></pre>
+    </div>
+    <div>
+<pre><code><span class="kw">---- MODULE</span> Subscription <span class="kw">----</span>
+<span class="kw">VARIABLES</span> status, everCancelled
+vars == &lt;&lt;status, everCancelled&gt;&gt;
+Init == status \in {<span class="str">"trial"</span>} /\ everCancelled \in {<span class="str">"no"</span>}
+activate == status \in {<span class="str">"trial"</span>} /\ status' = <span class="str">"active"</span> /\ <span class="kw">UNCHANGED</span> &lt;&lt;everCancelled&gt;&gt;
+cancel == <span class="kw">TRUE</span> /\ status' = <span class="str">"cancelled"</span> /\ everCancelled' = <span class="str">"yes"</span>
+<span class="hl">resume == <span class="kw">TRUE</span> /\ status' = <span class="str">"active"</span> /\ <span class="kw">UNCHANGED</span> &lt;&lt;everCancelled&gt;&gt;</span>
+Next == activate \/ cancel \/ resume
+Spec == Init /\ [][Next]_vars
+TypeOK == status \in {<span class="str">"trial"</span>, <span class="str">"active"</span>, <span class="str">"cancelled"</span>} /\ everCancelled \in {<span class="str">"no"</span>, <span class="str">"yes"</span>}
+Inv_NoReactivation == ~(everCancelled \in {<span class="str">"yes"</span>} /\ status \in {<span class="str">"active"</span>})
+<span class="kw">====</span></code></pre>
+<pre><code><span class="cm">// enumerate_: NoReactivation</span>
+<span class="hl">init → cancel → resume</span>   final {status: <span class="str">"active"</span>, everCancelled: <span class="str">"yes"</span>}
+
+<span class="cm">// fix: guard resume (enumerate_: 3 states, 0 violations)</span>
+resume(): <span class="kw">void</span> {
+<span class="hl">  <span class="kw">if</span> (<span class="kw">this</span>.status === <span class="str">"cancelled"</span>) <span class="kw">throw new</span> Error(<span class="str">"cancelled"</span>);</span>
+  <span class="kw">this</span>.status = <span class="str">"active"</span>;
+}</code></pre>
+      <p class="note"><code>everCancelled</code> is a history variable: the model needs it, the code does not.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

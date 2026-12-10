@@ -15,6 +15,7 @@ import pytest
 
 from arbiter import agents, pipeline, statecheck, tools
 from arbiter import findings as F
+from arbiter import lang as langmod
 from arbiter.model import DiffFile, Effort, Hunk, Lang
 from arbiter.plan import Plan
 from arbiter.rundir import RunDir
@@ -113,7 +114,9 @@ def _machine_of(x: statecheck.Extraction) -> statecheck.Machine:
     return m
 
 
-def _diff(path: str, added: Iterable[int], new_start: int = 0, new_count: int = 0) -> DiffFile:
+def _diff(
+    path: str, added: Iterable[int], new_start: int = 0, new_count: int = 0, lang: Lang = Lang.PYTHON
+) -> DiffFile:
     """A changed file with one hunk adding `added` (empty text)."""
     hunk: Hunk = {
         "old_start": 0,
@@ -126,7 +129,7 @@ def _diff(path: str, added: Iterable[int], new_start: int = 0, new_count: int = 
     return {
         "path": path,
         "old_path": None,
-        "lang": Lang.PYTHON,
+        "lang": lang,
         "added": 0,
         "deleted": 0,
         "churn": 0,
@@ -567,15 +570,197 @@ def test_liveness_without_fairness_stutters_at_the_last_state() -> None:
 
 def _files(tmp_path: Path, srcs: dict[str, str]) -> list[DiffFile]:
     for name, text in srcs.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text)
-    return [_diff(n, range(1, t.count("\n") + 2)) for n, t in srcs.items()]
+    return [_diff(n, range(1, t.count("\n") + 2), lang=langmod.of(n)) for n, t in srcs.items()]
 
 
 def test_unparsed_reports_python2_sources(tmp_path: Path) -> None:
     files = _files(tmp_path, {"old.py": "def f(x):\n    print x\n", "new.py": "def f(x):\n    print(x)\n"})
     files.append(_diff("gone.py", range(1, 3)))  # deleted in the diff: not in the worktree, not unparsed
     assert statecheck.targets(tmp_path, files)[0]["paths"] == ["new.py"]
-    assert statecheck.unparsed(tmp_path, files) == ["old.py"]
+    assert statecheck.unparsed(tmp_path, files, None) == {
+        "old.py": f"Python {sys.version_info.major}.{sys.version_info.minor} cannot parse it"
+    }
+
+
+TS_ORDER = """export class Order {
+  paid = false;
+  shipped = false;
+
+  pay(): void {
+    if (this.shipped) throw new Error("already shipped");
+    this.paid = true;
+  }
+
+  ship(): void {
+    if (!this.paid) throw new Error("unpaid");
+    this.shipped = true;
+  }
+
+  refund(): void {
+    this.paid = false;
+  }
+}
+"""
+TS_LABEL = """
+  label(): string {
+    switch (this.status) {
+      case "new":
+        return "N";
+      default:
+        return "?";
+    }
+  }
+}
+"""
+
+
+def _ts(tmp_path: Path, srcs: dict[str, str]) -> tuple[list[DiffFile], dict[str, dict[str, Any]]]:
+    """The changed files and tsparse.py's reading of them, run with the test interpreter (tree-sitter is a dev
+    dependency)."""
+    files = _files(tmp_path, srcs)
+    parsed = statecheck.ts_parse(tmp_path, files, python=Path(sys.executable))
+    assert parsed is not None
+    return files, parsed
+
+
+def test_ts_targets_class_branches_and_distinctions(tmp_path: Path) -> None:
+    src = TS_ORDER.removesuffix("}\n") + TS_LABEL
+    files, parsed = _ts(tmp_path, {"order.ts": src})
+    [t] = statecheck.targets(tmp_path, files, parsed)
+    assert (t["id"], t["path"], t["scope"]) == ("s01", "order.ts", "Order")
+    assert [f["qualname"] for f in t["functions"]] == ["Order.pay", "Order.ship", "Order.refund", "Order.label"]
+    assert t["methods"] == ["Order.pay", "Order.ship", "Order.refund", "Order.label"]
+    assert [(b["kind"], b["line"], b["body_line"]) for b in t["branches"]] == [
+        ("if_statement", 6, 6),
+        ("if_statement", 11, 11),
+        ("switch_case", 21, 22),
+        ("switch_default", 23, 24),
+    ]
+    assert {"expr": "this.status", "key": '"new"', "line": 21, "path": "order.ts"} in t["distinctions"]
+    assert not t["concurrent"]
+
+
+def test_ts_targets_skip_tests_and_declarations(tmp_path: Path) -> None:
+    files, parsed = _ts(
+        tmp_path, {"order.test.ts": TS_ORDER, "__tests__/x.ts": TS_ORDER, "types.d.ts": "export type A = 1;\n"}
+    )
+    assert parsed == {}
+    assert statecheck.targets(tmp_path, files, parsed) == []
+
+
+def test_ts_module_arrow_functions_and_await_boundaries(tmp_path: Path) -> None:
+    src = (
+        "let left = 1;\nexport const book = async () => {\n"
+        '  if (left === 0) throw new Error("sold out");\n  await charge();\n  left -= 1;\n};\n'
+    )
+    files, parsed = _ts(tmp_path, {"m.ts": src})
+    [t] = statecheck.targets(tmp_path, files, parsed)
+    assert (t["scope"], t["methods"], t["concurrent"], t["awaits"]) == ("<module>", ["book"], True, ["m.ts:4"])
+    assert t["distinctions"] == [{"expr": "left", "key": "0", "line": 3, "path": "m.ts"}]
+
+
+def test_tsx_and_js_parse(tmp_path: Path) -> None:
+    tsx = "export const View = ({ on }: { on: boolean }) => <div>{on ? <b>yes</b> : <i>no</i>}</div>;\n"
+    js = 'const fs = require("node:fs");\nclass Box {\n  #open = false;\n  toggle() { this.#open = !this.#open; }\n}\n'
+    files, parsed = _ts(tmp_path, {"v.tsx": tsx, "b.js": js})
+    assert parsed["v.tsx"]["error"] is None and parsed["b.js"]["error"] is None
+    assert parsed["b.js"]["imports"] == ["node:fs"]
+    [tb, tv] = statecheck.targets(tmp_path, files, parsed)
+    assert (tb["path"], tb["scope"], tb["methods"]) == ("b.js", "Box", ["Box.toggle"])
+    assert (tv["scope"], [b["kind"] for b in tv["branches"]]) == ("<module>", ["ternary_expression"])
+
+
+def test_unparsed_typescript_reasons(tmp_path: Path) -> None:
+    files, parsed = _ts(tmp_path, {"bad.ts": "export class {{{\n", "ok.ts": TS_ORDER, "ok.test.ts": TS_ORDER})
+    assert statecheck.unparsed(tmp_path, files, parsed) == {"bad.ts": "tree-sitter cannot parse it"}
+    assert statecheck.unparsed(tmp_path, files, None) == {
+        "bad.ts": "TypeScript parser unavailable (prefetch tsparse)",
+        "ok.ts": "TypeScript parser unavailable (prefetch tsparse)",
+    }
+    assert statecheck.unparsed(tmp_path, files, {**parsed, "ok.ts": {"path": "ok.ts", "error": None}}) == {
+        "bad.ts": "tree-sitter cannot parse it",
+        "ok.ts": "the TypeScript parser's output for it is malformed",
+    }
+
+
+def _ts_order() -> statecheck.Machine:
+    """order() for TS_ORDER in order.ts: same model, TS citations, no observe."""
+    m = order()
+    for v, line in zip(m["variables"], (2, 3), strict=True):
+        v["code"] = f"order.ts:{line}"
+        del v["observe"]
+    for a, line in zip(m["actions"], (7, 12, 16), strict=True):
+        a["code"] = f"order.ts:{line}"
+    return m
+
+
+def test_ts_machine_finds_refund_after_ship(tmp_path: Path) -> None:
+    files, parsed = _ts(tmp_path, {"order.ts": TS_ORDER})
+    [t] = statecheck.targets(tmp_path, files, parsed)
+    m = _machine_of(statecheck.validate_extraction(extraction(_ts_order()), t, wt=tmp_path))
+    [v] = statecheck.enumerate_(m)["violations"]
+    assert (v["name"], [s["action"] for s in v["trace"]]) == ("ShippedPaid", [None, "pay", "ship", "refund"])
+    assert v["trace"][-1]["state"] == {"paid": "false", "shipped": "true"}
+
+
+@pytest.mark.skipif(not HAS_ES, reason="everystate not installed (arbiter prefetch)")
+def test_ts_machine_crosscheck_agrees(tmp_path: Path) -> None:
+    m = _ts_order()
+    assert statecheck.crosscheck(tmp_path, m, statecheck.enumerate_(m)) is None
+
+
+def test_ts_target_rejects_observe(tmp_path: Path) -> None:
+    files, parsed = _ts(tmp_path, {"order.ts": TS_ORDER})
+    [t] = statecheck.targets(tmp_path, files, parsed)
+    m = _ts_order()
+    m["variables"][0]["observe"] = {"expr": "self.paid", "map": BOOL}
+    with pytest.raises(F.Invalid, match="observe is Python-only"):
+        statecheck.validate_extraction(extraction(m), t, wt=tmp_path)
+
+
+def test_code_cites_same_language_files(tmp_path: Path) -> None:
+    files, parsed = _ts(tmp_path, {"order.ts": TS_ORDER})
+    (tmp_path / "store.ts").write_text("export let db = 1;\n")
+    (tmp_path / "store.py").write_text("db = 1\n")
+    [t] = statecheck.targets(tmp_path, files, parsed)
+    statecheck._code("store.ts:1", t, "variable paid", tmp_path)
+    with pytest.raises(F.Invalid, match=r"code must cite order\.ts"):
+        statecheck._code("store.py:1", t, "variable paid", tmp_path)
+
+
+def test_lcov_lines(tmp_path: Path) -> None:
+    wt = tmp_path / "wt"
+    text = (
+        f"TN:\nSF:{wt}/web/src/a.ts\nDA:1,0\nDA:2,2\nDA:x,1\nDA:3\nend_of_record\n"
+        "SF:src/b.ts\nDA:5,1,abc\nend_of_record\n"
+        "SF:/elsewhere/c.ts\nDA:1,1\nend_of_record\n"
+        "SF:../../out.ts\nDA:1,1\nend_of_record\n"
+        "DA:9,1\n"
+    )
+    assert statecheck.lcov_lines(text, wt, "web") == {"web/src/a.ts": {2}, "web/src/b.ts": {5}}
+
+
+@pytest.mark.parametrize(
+    ("script", "want"),
+    [("vitest run", "vitest"), ("jest --ci", "jest"), ('node --test "test/*.test.ts"', "node"), ("mocha", None)],
+)
+def test_ts_runner(script: str, want: str | None) -> None:
+    assert tools.ts_runner(script) == want
+
+
+def test_state_withholds_when_the_ts_parser_is_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run, p = _plan_run(tmp_path)
+    (run.path / "wt" / "src").mkdir()
+    (run.path / "wt" / "src" / "a.ts").write_text(TS_ORDER)
+    p["files"] = [_diff("src/a.ts", range(1, 19), lang=Lang.TYPESCRIPT)]
+    monkeypatch.setattr(statecheck, "ts_parse", lambda wt, files: None)
+    monkeypatch.delenv("ARBITER_STATE", raising=False)
+    pipeline.state(run, p, 1)
+    want = ["src/a.ts: not modelled, TypeScript parser unavailable (prefetch tsparse)"]
+    assert run.load("state.json")["incomplete"] == want
+    assert pipeline._withhold(run) == f"state step incomplete: {want[0]}"
 
 
 def test_targets_merge_collaborating_classes(tmp_path: Path) -> None:
