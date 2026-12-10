@@ -327,7 +327,10 @@ def _install_venv(name: str, pkgs: str, env: dict[str, str]) -> str | None:
         ["uv", "venv", "--quiet", "--clear", "--python", "3.13", str(venv)],
         ["uv", "pip", "install", "--quiet", "--python", str(venv / "bin" / "python"), *pkgs.split()],
     ):
-        p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
+        try:
+            p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
+        except OSError as e:  # uv not on PATH
+            return str(e)
         if p.returncode:
             return p.stderr.strip()[-300:]
     # a launcher, not a symlink: Python finds pyvenv.cfg beside the path it was started by, so a link in BIN would
@@ -359,8 +362,11 @@ def prefetch(log: Callable[[str], None]) -> dict[str, str]:
                 case _:
                     cmd = []
             if cmd:
-                p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
-                err = p.stderr.strip()[-300:] if p.returncode else None
+                try:
+                    p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
+                    err = p.stderr.strip()[-300:] if p.returncode else None
+                except OSError as e:  # the installer (uv, go, cargo) is not on PATH
+                    err = str(e)
             elif installer == "venv":
                 err = _install_venv(name, pkg, env)
             else:
