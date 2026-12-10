@@ -550,7 +550,10 @@ def _build(scopes: list[_Scope], file_methods: dict[str, list[str]], file_concur
 
     for k in keys:
         for name in sorted(found[k]["called"]):
-            owners = [o for o in keys if o != k and name in found[o]["defined"]]
+            # a Python class never calls a TypeScript one: merging across languages would mix test runners
+            owners = [
+                o for o in keys if o != k and name in found[o]["defined"] and langmod.of(o[0]) == langmod.of(k[0])
+            ]
             if (
                 len(owners) == 1
                 and (ra := root(k)) != (rb := root(owners[0]))
