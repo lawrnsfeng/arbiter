@@ -1,0 +1,11 @@
+$ IMPL=./report_fixed.ts node --test report.test.ts
+✔ a booking is kept exactly when from <= day <= to (both days included) (37.090751ms)
+✔ metamorphic: widening the period never drops a booking (16.554145ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 386.347592

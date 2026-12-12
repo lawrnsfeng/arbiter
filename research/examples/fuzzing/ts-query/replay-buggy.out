@@ -1,0 +1,19 @@
+INFO: Using generated seed: 2136952578
+INFO: using inputs from: ../../q/build/crash-1fd29d42a4916a95dd75b20d75615451b74a4230
+(node:3106369) Warning: Accessing non-existent property 'default' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+Dictionary: 4 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 2136952578
+INFO: Loaded 1 modules   (512 inline 8-bit counters): 512 [0x7af6e523b010, 0x7af6e523b210), 
+INFO: Loaded 1 PC tables (512 PCs): 512 [0x79885f0,0x798a5f0), 
+unused_arg0_report_a_bug_if_you_see_this: Running 1 inputs 1 time(s) each.
+Running: ../../q/build/crash-1fd29d42a4916a95dd75b20d75615451b74a4230
+==3106369== Prototype Pollution
+    Prototype of Object changed. Additional properties in object1: { '�': [object Object] }
+Executed ../../q/build/crash-1fd29d42a4916a95dd75b20d75615451b74a4230 in 1 ms
+***
+*** NOTE: fuzzing was not performed, you have only
+***       executed the target code on a fixed set of inputs.
+***
+exit 77

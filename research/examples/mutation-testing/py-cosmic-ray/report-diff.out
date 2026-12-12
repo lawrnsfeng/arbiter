@@ -1,0 +1,30 @@
+[job-id] 7c489910263b4991ba1075a9fec97a7e
+shop/order.py core/ReplaceUnaryOperator_Delete_Not 0
+worker outcome: WorkerOutcome.SKIPPED, test outcome: None
+[job-id] 07331d523fbb4d4e91b557e7a1541484
+shop/order.py core/AddNot 0
+worker outcome: WorkerOutcome.SKIPPED, test outcome: None
+[job-id] 0cc6b93d980c4a54a3a46f54e0841a83
+shop/order.py core/AddNot 1
+worker outcome: WorkerOutcome.SKIPPED, test outcome: None
+[job-id] 909be14fd29d4072806b8a818bcac841
+shop/order.py core/AddNot 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.KILLED
+[job-id] 82832f9960d242afbd84221cc732ca6d
+shop/order.py core/ReplaceTrueWithFalse 0
+worker outcome: WorkerOutcome.SKIPPED, test outcome: None
+[job-id] 6e8ecba0e560400bb4f275db4ecd80a6
+shop/order.py core/ReplaceTrueWithFalse 1
+worker outcome: WorkerOutcome.SKIPPED, test outcome: None
+[job-id] e4a9a4e101874c388cb3bbc2a3a67d5b
+shop/order.py core/ReplaceFalseWithTrue 0
+worker outcome: WorkerOutcome.SKIPPED, test outcome: None
+[job-id] 65158ef0f76946179b82cf3ae2722a9c
+shop/order.py core/ReplaceFalseWithTrue 1
+worker outcome: WorkerOutcome.SKIPPED, test outcome: None
+[job-id] aff3af7db2dc49658cd200258985a282
+shop/order.py core/ReplaceFalseWithTrue 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.KILLED
+total jobs: 9
+complete: 9 (100.00%)
+surviving mutants: 0 (0.00%)

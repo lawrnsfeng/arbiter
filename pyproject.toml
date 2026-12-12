@@ -31,8 +31,12 @@ testpaths = ["tests"]
 [tool.ruff]
 target-version = "py313"
 line-length = 120
-# rule examples violate on purpose and use undefined names; they are parsed, never run
-extend-exclude = ["rulebook/python/*/bad.py", "rulebook/python/*/good.py", "rulebook/python/*/bad", "rulebook/python/*/good"]
+# rule examples violate on purpose and use undefined names; they are parsed, never run. Research examples hold
+# deliberately buggy code and run in scratch environments, not arbiter's
+extend-exclude = [
+    "rulebook/python/*/bad.py", "rulebook/python/*/good.py", "rulebook/python/*/bad", "rulebook/python/*/good",
+    "research/examples",
+]
 
 [tool.ruff.lint]
 # ANN: every function annotated (typing settings from ../mint)

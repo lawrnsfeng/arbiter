@@ -1,0 +1,86 @@
+Kani Rust Verifier 0.68.0 (cargo plugin)
+CBMC 6.11.0
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.00s
+Checking harness check_page_bounds...
+
+VERIFICATION RESULT:
+ ** 3 of 121 failed (3 unreachable)
+Failed Checks: attempt to multiply with overflow
+ File: "src/lib.rs", line 6, in page_bounds::{closure#2}::{closure#1}
+Failed Checks: attempt to add with overflow
+ File: "src/lib.rs", line 7, in page_bounds::{closure#2}::{closure#1}
+Failed Checks: |r: &(u32, u32)| r.0 <= r.1 && r.1 <= total && r.1 - r.0 <= size
+ File: "src/lib.rs", line 4, in page_bounds::{closure#2}
+
+VERIFICATION:- FAILED
+Verification Time: 47.53784s
+
+Concrete playback unit test for `check_page_bounds`:
+```
+/// Test generated for harness `check_page_bounds` that checks contract for `page_bounds`
+///
+/// Check for `assertion`: "attempt to multiply with overflow"
+
+#[test]
+fn kani_concrete_playback_check_page_bounds_9840639944017470592() {
+    let concrete_vals: Vec<Vec<u8>> = vec![
+        // 4294967295
+        vec![255, 255, 255, 255],
+        // 2147483647
+        vec![255, 255, 255, 127],
+        // 2147483647
+        vec![255, 255, 255, 127],
+    ];
+    kani::concrete_playback_run(concrete_vals, check_page_bounds);
+}
+```
+Concrete playback unit test for `check_page_bounds`:
+```
+/// Test generated for harness `check_page_bounds` that checks contract for `page_bounds`
+///
+/// Check for `assertion`: "attempt to add with overflow"
+
+#[test]
+fn kani_concrete_playback_check_page_bounds_4463579245588766014() {
+    let concrete_vals: Vec<Vec<u8>> = vec![
+        // 2
+        vec![2, 0, 0, 0],
+        // 4294967295
+        vec![255, 255, 255, 255],
+        // 4294967295
+        vec![255, 255, 255, 255],
+    ];
+    kani::concrete_playback_run(concrete_vals, check_page_bounds);
+}
+```
+Concrete playback unit test for `check_page_bounds`:
+```
+/// Test generated for harness `check_page_bounds` that checks contract for `page_bounds`
+///
+/// Check for `assertion`: "|r: &(u32, u32)| r.0 <= r.1 && r.1 <= total && r.1 - r.0 <= size"
+
+#[test]
+fn kani_concrete_playback_check_page_bounds_3202280415550821186() {
+    let concrete_vals: Vec<Vec<u8>> = vec![
+        // 4294967295
+        vec![255, 255, 255, 255],
+        // 1
+        vec![1, 0, 0, 0],
+        // 4294967292
+        vec![252, 255, 255, 255],
+    ];
+    kani::concrete_playback_run(concrete_vals, check_page_bounds);
+}
+```
+INFO: To automatically add the concrete playback unit test(s) to the src code, run Kani with `--concrete-playback=inplace`.
+Manual Harness Summary:
+Verification failed for - check_page_bounds
+Complete - 0 successfully verified harnesses, 1 failures, 1 total.

@@ -1,0 +1,7 @@
+$ go test -count=1 -v ./buggy
+=== RUN   TestTransfers
+    ledger_test.go:17: balances map[alice:75 bob:85], total 150
+--- PASS: TestTransfers (<time>)
+PASS
+ok  	example.com/ledger/buggy	<time>
+exit=0

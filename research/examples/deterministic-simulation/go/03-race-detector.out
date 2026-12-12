@@ -1,0 +1,14 @@
+$ go test -count=1 -v -race -run TestSeatsSimulation -seed 3   # go1.26.5
+=== RUN   TestSeatsSimulation
+    seats_test.go:98: seed 3 breaks the seat contract: left=-1 sold=2; replay: go test -run TestSeatsSimulation -seed 3
+    seats_test.go:100:   14ms buyer 0 passed the check, charging
+    seats_test.go:100:   35ms buyer 1 passed the check, charging
+    seats_test.go:100:   43ms buyer 2 passed the check, charging
+    seats_test.go:100:   60ms buyer 0 done: declined (left=1)
+    seats_test.go:100:   65ms buyer 1 done: <nil> (left=0)
+    seats_test.go:100:   77ms buyer 2 done: <nil> (left=-1)
+    seats_test.go:104: 1 of 1 seeds break the seat contract
+--- FAIL: TestSeatsSimulation (Ns)
+FAIL
+exit status 1
+FAIL	seats	Ns

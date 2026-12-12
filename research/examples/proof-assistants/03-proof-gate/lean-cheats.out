@@ -1,0 +1,7 @@
+== lean Cheat1Sorry.lean
+Cheat1Sorry.lean:26:8: warning: declaration uses `sorry`
+exit 0
+== lean Cheat2Axiom.lean
+exit 0
+== lean Cheat3Vacuous.lean
+exit 0

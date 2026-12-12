@@ -1,0 +1,29 @@
+rule_files:
+  - rules-fixed.yml
+evaluation_interval: 1m
+tests:
+  # 2% of requests fail for 2 hours: burn rate 20, above 14.4, so the page must fire.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="checkout", code="200"}'
+        values: '0+980x120'
+      - series: 'http_requests_total{job="checkout", code="500"}'
+        values: '0+20x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: CheckoutErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              job: checkout
+              severity: page
+  # 0.1% of requests fail: burn rate 1, the budget lasts exactly 30 days, so no page.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="checkout", code="200"}'
+        values: '0+999x120'
+      - series: 'http_requests_total{job="checkout", code="500"}'
+        values: '0+1x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: CheckoutErrorBudgetBurn
+        exp_alerts: []

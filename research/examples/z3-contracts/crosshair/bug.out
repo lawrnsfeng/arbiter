@@ -1,0 +1,1 @@
+/home/lawrence/relic/arbiter-ts/research/examples/z3-contracts/crosshair/page_bug.py:7: error: false when calling page_bounds(2, 1, 0) (which returns (1, 0))

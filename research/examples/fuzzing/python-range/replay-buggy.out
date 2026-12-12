@@ -1,0 +1,21 @@
+INFO: Instrumenting rangeparse
+INFO: Using built-in libfuzzer
+WARNING: Failed to find function "__sanitizer_acquire_crash_state".
+WARNING: Failed to find function "__sanitizer_print_stack_trace".
+WARNING: Failed to find function "__sanitizer_set_death_callback".
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 476878503
+fuzz_range.py: Running 1 inputs 1 time(s) each.
+Running: crash-input.bin
+
+ === Uncaught Python exception: ===
+AssertionError: 'bytes=-5555555555555555555555555' size=332 -> (-5555555555555555555555223, 331)
+Traceback (most recent call last):
+  File "/home/lawrence/relic/arbiter-ts/research/examples/fuzzing/python-range/fuzz_range.py", line 21, in test_one_input
+    assert 0 <= start <= end < size, f"{header!r} size={size} -> ({start}, {end})"
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'bytes=-5555555555555555555555555' size=332 -> (-5555555555555555555555223, 331)
+
+==3058447== ERROR: libFuzzer: fuzz target exited
+SUMMARY: libFuzzer: fuzz target exited
+exit 77

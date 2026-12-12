@@ -1,0 +1,11 @@
+$ /tmp/assertions-invariants-venv/bin/python replay.py order_buggy
+pay     ok        paid=True shipped=False
+ship    ok        paid=True shipped=True
+refund  VIOLATION File /home/lawrence/relic/arbiter-ts/research/examples/assertions-invariants/py-order/order_invariants.py, line 6 in install:
+ShippedPaid: a shipped order is always paid: not ((repr(self.shipped) == 'True') and (repr(self.paid) == 'False')):
+repr(self.paid) was 'False'
+repr(self.shipped) was 'True'
+self was <order_invariants.Order object at 0x79f0d760bcb0>
+self.paid was False
+self.shipped was True
+exit=1

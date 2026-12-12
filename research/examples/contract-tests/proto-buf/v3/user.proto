@@ -1,0 +1,8 @@
+syntax = "proto3";
+package users.v1;
+
+message User {
+  int32 id = 1;
+  string name = 2 [deprecated = true];
+  string full_name = 3; // new tag; the old field stays until no consumer reads it
+}

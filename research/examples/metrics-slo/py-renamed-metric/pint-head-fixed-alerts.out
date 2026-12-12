@@ -1,0 +1,15 @@
+level=INFO msg="Loading configuration file" path=.pint.hcl
+level=INFO msg="Finding all rules to check" paths=["alerts_fixed.yml"]
+level=INFO msg="Configured new Prometheus server" name=local uris=1 uptime=up tags=[] include=[] exclude=[]
+level=INFO msg="Checking Prometheus rules" entries=1 workers=10 online=true
+Warning: fragile query (promql/fragile)
+  ---> alerts_fixed.yml:6-8 -> `CheckoutFailuresHigh`
+6 |           sum(rate(checkout_failures_total[5m]))
+7 |             /
+8 |           sum(rate(checkout_orders_total[5m])) > 0.05
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+                       This query can cause false positives when Prometheus restarts, add `for` option
+                       to avoid that.
+
+level=INFO msg="Problems found" Warning=1
+exit=0

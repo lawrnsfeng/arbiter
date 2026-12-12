@@ -1,0 +1,3 @@
+$ uv run python research/examples/property-tests/py-order-stateful/gate_enumerate.py research/examples/property-tests/py-order-stateful/machine-08.json research/examples/property-tests/py-order-stateful/machine-09.json
+research/examples/property-tests/py-order-stateful/machine-08.json [{"kind": "invariant", "name": "ShippedPaid", "trace": [{"action": null, "state": {"paid": "false", "shipped": "false"}}, {"action": "pay", "state": {"paid": "true", "shipped": "false"}}, {"action": "ship", "state": {"paid": "true", "shipped": "true"}}, {"action": "refund", "state": {"paid": "false", "shipped": "true"}}]}]
+research/examples/property-tests/py-order-stateful/machine-09.json []

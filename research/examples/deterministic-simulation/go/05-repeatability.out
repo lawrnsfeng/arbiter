@@ -1,0 +1,11 @@
+$ for i in 1..8: go test -count=1 -v -run TestSeatsSimulation | grep "seeds break"   # go1.26.5
+    seats_test.go:104: 580 of 1000 seeds break the seat contract
+    seats_test.go:104: 584 of 1000 seeds break the seat contract
+    seats_test.go:104: 581 of 1000 seeds break the seat contract
+    seats_test.go:104: 580 of 1000 seeds break the seat contract
+    seats_test.go:104: 579 of 1000 seeds break the seat contract
+    seats_test.go:104: 580 of 1000 seeds break the seat contract
+    seats_test.go:104: 582 of 1000 seeds break the seat contract
+    seats_test.go:104: 581 of 1000 seeds break the seat contract
+$ for i in 1..10: go test -count=1 -v -run TestSeatsSimulation -seed 3 | grep seats_test | md5sum
+     10 208e86b453a290fab4758c6e835937a9  -

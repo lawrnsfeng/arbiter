@@ -1,0 +1,4 @@
+[flagged] canary: 0/1000 errors -> PASS (promote to 100%)
+[flagged] new function limits_check: 0/1 body lines executed during canary
+[flagged] after 100%: policy push with blank `limits` -> request served
+exit=0

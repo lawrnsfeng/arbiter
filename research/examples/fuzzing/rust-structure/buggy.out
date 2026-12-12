@@ -1,0 +1,123 @@
+   Compiling ring-fuzz v0.0.0 (/tmp/fz-rust/fuzz)
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.48s
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.01s
+     Running `fuzz/target/x86_64-unknown-linux-gnu/release/ops -artifact_prefix=/tmp/fz-rust/fuzz/artifacts/ops/ -seed=1 -max_total_time=60 /tmp/fz-rust/fuzz/corpus/ops`
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1
+INFO: Loaded 1 modules   (641 inline 8-bit counters): 641 [0x5fa07dcff000, 0x5fa07dcff281), 
+INFO: Loaded 1 PC tables (641 PCs): 641 [0x5fa07dcff288,0x5fa07dd01a98), 
+INFO:        0 files found in /tmp/fz-rust/fuzz/corpus/ops
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: A corpus is not provided, starting from an empty corpus
+#2	INITED cov: 30 ft: 31 corp: 1/1b exec/s: 0 rss: 33Mb
+	NEW_FUNC[1/3]: 0x5fa07db68e90  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x151e90) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+	NEW_FUNC[2/3]: 0x5fa07dcadfc0  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x296fc0) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+#7	NEW    cov: 61 ft: 66 corp: 2/2b lim: 4 exec/s: 0 rss: 35Mb L: 1/1 MS: 5 ShuffleBytes-ChangeBit-CrossOver-CrossOver-ChangeByte-
+#10	NEW    cov: 62 ft: 67 corp: 3/4b lim: 4 exec/s: 0 rss: 35Mb L: 2/2 MS: 3 CrossOver-ChangeBinInt-InsertByte-
+#218	NEW    cov: 65 ft: 70 corp: 4/9b lim: 6 exec/s: 0 rss: 38Mb L: 5/5 MS: 3 ShuffleBytes-ShuffleBytes-InsertRepeatedBytes-
+#243	NEW    cov: 71 ft: 86 corp: 5/15b lim: 6 exec/s: 0 rss: 38Mb L: 6/6 MS: 5 InsertByte-ChangeByte-InsertByte-InsertByte-CrossOver-
+#245	NEW    cov: 72 ft: 87 corp: 6/21b lim: 6 exec/s: 0 rss: 38Mb L: 6/6 MS: 2 CrossOver-InsertByte-
+#454	NEW    cov: 73 ft: 94 corp: 7/29b lim: 8 exec/s: 0 rss: 39Mb L: 8/8 MS: 4 ChangeBinInt-ShuffleBytes-ShuffleBytes-CrossOver-
+#770	NEW    cov: 76 ft: 98 corp: 8/40b lim: 11 exec/s: 0 rss: 40Mb L: 11/11 MS: 1 InsertRepeatedBytes-
+#995	NEW    cov: 76 ft: 100 corp: 9/50b lim: 11 exec/s: 0 rss: 40Mb L: 10/11 MS: 5 CrossOver-EraseBytes-ChangeBinInt-ChangeBinInt-InsertRepeatedBytes-
+#1120	NEW    cov: 76 ft: 101 corp: 10/61b lim: 11 exec/s: 0 rss: 40Mb L: 11/11 MS: 5 ChangeByte-ChangeBinInt-InsertRepeatedBytes-ChangeByte-InsertByte-
+#1241	NEW    cov: 77 ft: 116 corp: 11/72b lim: 11 exec/s: 0 rss: 40Mb L: 11/11 MS: 1 InsertByte-
+#1550	NEW    cov: 77 ft: 117 corp: 12/84b lim: 14 exec/s: 0 rss: 40Mb L: 12/12 MS: 4 ChangeBinInt-ChangeByte-ChangeByte-InsertByte-
+#1599	NEW    cov: 77 ft: 124 corp: 13/98b lim: 14 exec/s: 0 rss: 40Mb L: 14/14 MS: 4 EraseBytes-ChangeASCIIInt-CrossOver-CrossOver-
+#1905	NEW    cov: 77 ft: 127 corp: 14/113b lim: 17 exec/s: 0 rss: 41Mb L: 15/15 MS: 1 InsertRepeatedBytes-
+#1915	NEW    cov: 77 ft: 140 corp: 15/129b lim: 17 exec/s: 0 rss: 41Mb L: 16/16 MS: 5 ChangeBinInt-InsertByte-EraseBytes-InsertRepeatedBytes-CopyPart-
+#2457	NEW    cov: 77 ft: 143 corp: 16/149b lim: 21 exec/s: 0 rss: 41Mb L: 20/20 MS: 2 ChangeBinInt-InsertRepeatedBytes-
+#2567	NEW    cov: 77 ft: 144 corp: 17/167b lim: 21 exec/s: 0 rss: 42Mb L: 18/20 MS: 5 InsertRepeatedBytes-ChangeByte-ChangeBinInt-ChangeBit-InsertByte-
+#2656	NEW    cov: 77 ft: 150 corp: 18/186b lim: 21 exec/s: 0 rss: 42Mb L: 19/20 MS: 4 CopyPart-InsertRepeatedBytes-ChangeByte-CrossOver-
+#2677	NEW    cov: 77 ft: 151 corp: 19/206b lim: 21 exec/s: 0 rss: 42Mb L: 20/20 MS: 1 InsertRepeatedBytes-
+	NEW_FUNC[1/2]: 0x5fa07db68cc0  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x151cc0) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+	NEW_FUNC[2/2]: 0x5fa07db69140  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x152140) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+#3100	NEW    cov: 89 ft: 168 corp: 20/227b lim: 25 exec/s: 0 rss: 42Mb L: 21/21 MS: 3 ChangeBinInt-CopyPart-InsertByte-
+#3123	NEW    cov: 89 ft: 169 corp: 21/252b lim: 25 exec/s: 0 rss: 42Mb L: 25/25 MS: 3 InsertRepeatedBytes-ChangeBit-CrossOver-
+#3245	NEW    cov: 89 ft: 170 corp: 22/276b lim: 25 exec/s: 0 rss: 42Mb L: 24/25 MS: 2 InsertRepeatedBytes-InsertByte-
+
+thread '<unnamed>' (3132213) panicked at fuzz_targets/ops.rs:23:17:
+assertion `left == right` failed: push(0) after [Push(3), Push(71), Push(103), Push(3), Push(0)]
+  left: true
+ right: false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+==3132213== ERROR: libFuzzer: deadly signal
+    #0 0x5fa07db41341  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x12a341) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #1 0x5fa07dca0d5b  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x289d5b) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #2 0x5fa07dc60295  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x249295) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #3 0x72baf8c45caf  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x45caf) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #4 0x72baf8ca628b  (/usr/lib/x86_64-linux-gnu/libc.so.6+0xa628b) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #5 0x72baf8c45b7d  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x45b7d) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #6 0x72baf8c288eb  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x288eb) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #7 0x5fa07dcd2149  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2bb149) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #8 0x5fa07dcd0dc8  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2b9dc8) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #9 0x5fa07db6e644  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x157644) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #10 0x5fa07dcd1051  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2ba051) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #11 0x5fa07dcbefb1  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2a7fb1) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #12 0x5fa07dcb91c8  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2a21c8) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #13 0x5fa07dcbf68c  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2a868c) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #14 0x5fa07dce3abb  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2ccabb) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #15 0x5fa07dce3a32  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2cca32) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #16 0x5fa07db68ca9  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x151ca9) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #17 0x5fa07db6a117  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x153117) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #18 0x5fa07db6d0da  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x1560da) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #19 0x5fa07db6e1d4  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x1571d4) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #20 0x5fa07db6ee18  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x157e18) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #21 0x5fa07db6d8cd  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x1568cd) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #22 0x5fa07dc61192  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x24a192) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #23 0x5fa07dc70a19  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x259a19) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #24 0x5fa07dc79cc4  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x262cc4) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #25 0x5fa07dc80a67  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x269a67) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #26 0x5fa07dbaa50f  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x19350f) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #27 0x5fa07db6eec2  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x157ec2) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #28 0x72baf8c2a600  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a600) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #29 0x72baf8c2a717  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a717) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #30 0x5fa07daa2024  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x8b024) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+
+NOTE: libFuzzer has rudimentary signal handlers.
+      Combine libFuzzer with AddressSanitizer or similar for better crash reports.
+SUMMARY: libFuzzer: deadly signal
+MS: 3 ChangeByte-ShuffleBytes-CrossOver-; base unit: b09560e25c18af1ad1203cbbbb3a65b18abaf42a
+0x93,0x6e,0x6e,0xc3,0x6,0x3,0xfd,0x67,0x67,0x7a,0x47,0x47,0x47,0x67,0x67,0x67,0x67,0x67,0x67,0x67,0x67,0xff,0x67,0x3,0xc3,
+\223nn\303\006\003\375ggzGGGgggggggg\377g\003\303
+artifact_prefix='/tmp/fz-rust/fuzz/artifacts/ops/'; Test unit written to /tmp/fz-rust/fuzz/artifacts/ops/crash-835f04ae7f26defc1cf09fdaa58dcf85d0ce44bd
+Base64: k25uwwYD/WdnekdHR2dnZ2dnZ2dn/2cDww==
+
+────────────────────────────────────────────────────────────────────────────────
+
+Failing input:
+
+	fuzz/artifacts/ops/crash-835f04ae7f26defc1cf09fdaa58dcf85d0ce44bd
+
+Output of `std::fmt::Debug`:
+
+	[
+	    Push(
+	        3,
+	    ),
+	    Push(
+	        71,
+	    ),
+	    Push(
+	        103,
+	    ),
+	    Push(
+	        3,
+	    ),
+	    Push(
+	        0,
+	    ),
+	]
+
+Reproduce with:
+
+	cargo fuzz run ops fuzz/artifacts/ops/crash-835f04ae7f26defc1cf09fdaa58dcf85d0ce44bd
+
+Minimize test case with:
+
+	cargo fuzz tmin ops fuzz/artifacts/ops/crash-835f04ae7f26defc1cf09fdaa58dcf85d0ce44bd
+
+────────────────────────────────────────────────────────────────────────────────
+
+Error: Fuzz target exited with exit status: 77
+exit 1

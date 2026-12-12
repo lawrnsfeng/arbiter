@@ -1,0 +1,123 @@
+{
+  "name": "Order",
+  "variables": [
+    {
+      "name": "paid",
+      "domain": [
+        "false",
+        "true"
+      ],
+      "init": [
+        "false"
+      ],
+      "code": "shop/order.py:6",
+      "observe": {
+        "expr": "self.paid",
+        "map": {
+          "False": "false",
+          "True": "true"
+        }
+      }
+    },
+    {
+      "name": "shipped",
+      "domain": [
+        "false",
+        "true"
+      ],
+      "init": [
+        "false"
+      ],
+      "code": "shop/order.py:7",
+      "observe": {
+        "expr": "self.shipped",
+        "map": {
+          "False": "false",
+          "True": "true"
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "pay",
+      "code": "shop/order.py:12",
+      "call": "Order.pay",
+      "guard": [
+        {
+          "var": "shipped",
+          "in": [
+            "false"
+          ]
+        }
+      ],
+      "guard_enforced": true,
+      "effect": [
+        {
+          "var": "paid",
+          "to": "true"
+        }
+      ],
+      "branches": [
+        "b1"
+      ]
+    },
+    {
+      "name": "ship",
+      "code": "shop/order.py:17",
+      "call": "Order.ship",
+      "guard": [
+        {
+          "var": "paid",
+          "in": [
+            "true"
+          ]
+        }
+      ],
+      "guard_enforced": true,
+      "effect": [
+        {
+          "var": "shipped",
+          "to": "true"
+        }
+      ],
+      "branches": [
+        "b2"
+      ]
+    },
+    {
+      "name": "refund",
+      "code": "shop/order.py:20",
+      "call": "Order.refund",
+      "guard": [],
+      "guard_enforced": true,
+      "effect": [
+        {
+          "var": "paid",
+          "to": "false"
+        }
+      ],
+      "branches": []
+    }
+  ],
+  "invariants": [
+    {
+      "name": "ShippedPaid",
+      "forbid": [
+        {
+          "var": "shipped",
+          "in": [
+            "true"
+          ]
+        },
+        {
+          "var": "paid",
+          "in": [
+            "false"
+          ]
+        }
+      ],
+      "source": "a shipped order is always paid"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+$ /tmp/tscchk/node_modules/.bin/tsc -p tsconfig.json --typeRoots /tmp/tscchk/node_modules/.bin/../@types
+exit=0

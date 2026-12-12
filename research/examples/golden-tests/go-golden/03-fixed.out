@@ -1,0 +1,4 @@
+=== RUN   TestLineGolden
+--- PASS: TestLineGolden
+PASS
+ok  	example.com/csvline

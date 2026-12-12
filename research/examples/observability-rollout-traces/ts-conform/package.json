@@ -1,0 +1,12 @@
+{
+  "name": "otel-order-conform",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/order.test.ts"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/sdk-trace-base": "2.12.1"
+  }
+}

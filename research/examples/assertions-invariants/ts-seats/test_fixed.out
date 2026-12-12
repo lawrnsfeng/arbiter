@@ -1,0 +1,12 @@
+$ env SEATS=./seats_fixed.ts node --test seats.test.ts
+✔ two concurrent bookings for the last seat: one wins, one is sold out (5.955257ms)
+✔ a single booking succeeds (6.167217ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 94.929166
+exit=0

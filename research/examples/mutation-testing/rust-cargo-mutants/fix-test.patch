@@ -1,0 +1,14 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index 4649c62..9fbbf75 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -62,7 +62,7 @@ mod tests {
+         let mut o = Order::default();
+         o.pay().unwrap();
+         o.ship().unwrap();
+-        let _ = o.refund();
+-        assert!(o.shipped);
++        assert!(o.refund().is_err());
++        assert!(o.shipped && o.paid);
+     }
+ }

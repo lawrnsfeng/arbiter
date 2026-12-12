@@ -1,0 +1,9 @@
+$ graphql-inspector diff schema-v1.graphql schema-v3.graphql
+[log] 
+Detected the following changes (3) between schemas:
+
+[log] ✔  Argument Query.user(region:) of type String was added
+[log] ✔  Object field User.fullName was added
+[log] ✔  Field User.name is deprecated
+[success] No breaking changes detected
+exit 0

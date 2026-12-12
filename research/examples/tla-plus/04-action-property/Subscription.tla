@@ -1,0 +1,22 @@
+---- MODULE Subscription ----
+\* Contract: "a cancelled subscription never becomes active again".
+\* That is a rule about steps over time, not about one state, so it is written as
+\* an action property and as a temporal property instead of a state invariant.
+VARIABLE status
+
+Init == status = "trial"
+
+Activate == status = "trial" /\ status' = "active"   \* if (status !== "trial") throw
+Cancel   == status' = "cancelled"
+Resume   == status' = "active"                       \* BUG: no guard
+
+Next == Activate \/ Cancel \/ Resume
+Spec == Init /\ [][Next]_status
+
+TypeOK == status \in {"trial", "active", "cancelled"}
+
+\* one step: from cancelled the next value is never active
+NoDirectReactivation == [][status = "cancelled" => status' # "active"]_status
+\* any number of steps: once cancelled, always not active
+NeverActiveAgain == [](status = "cancelled" => [](status # "active"))
+====

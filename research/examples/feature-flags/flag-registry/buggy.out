@@ -1,0 +1,6 @@
+$ python flagcheck.py flags.json app 2026-12-12
+app/checkout.py:7: unknown flag 'new-chekout': not in the registry, so it always evaluates to the default
+app/checkout.py:13: release flag 'old-search' expired 2026-10-01 and is still read
+flags.json: flag 'promo-banner' has no owner
+flags.json: experiment flag 'promo-banner' has no expiry date
+exit 1

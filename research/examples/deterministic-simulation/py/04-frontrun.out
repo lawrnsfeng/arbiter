@@ -1,0 +1,11 @@
+$ /tmp/deterministic-simulation-venv/bin/python frontrun_seats.py   # frontrun 0.8.0, CPython 3.13.15
+== Seats: property_holds=False explored=2
+Invariant violation found after exploring interleaving schedule.
+Tasks: 2, Schedule steps: 4
+
+Task interleaving (task ID at each scheduling point):
+  [1] Task 0: 1 step
+  [2] Task 1: 2 steps
+  [3] Task 0: 1 step
+== SeatsFixed: property_holds=True explored=2
+exit 0

@@ -1,0 +1,15 @@
+
+page_obj.ts
+
+  pageBounds
+    ✗  0 <= output().start && output().start <= output().end && output().end <= total
+       counterexample: page = 2, size = 1, total = 0, result = 0, result.start = 1, result.end = 0, __has_start_result = true, __has_end_result = true
+                  also: page = 2, size = 2, total = 1, result = 0, result.start = 2, result.end = 1, __has_start_result = true, __has_end_result = true
+                  also: page = 2, size = 2, total = 1, result = 10, result.start = 2, result.end = 1, __has_start_result = true, __has_end_result = true
+
+  pageBoundsFixed
+    ✓  0 <= output().start && output().start <= output().end && output().end <= total
+       using: requires: integer(page) && page >= 1, requires: integer(size) && size >= 1, requires: integer(total) && total >= 0
+
+  1 proved  ·  1 failed  0.2s
+

@@ -1,0 +1,33 @@
+$ node --test trace.test.ts
+✖ Seats: a seat is never sold twice under a_check, b_check, a_commit1, b_commit0 (3.103214ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+✖ failing tests:
+
+test at trace.test.ts:12:1
+✖ Seats: a seat is never sold twice under a_check, b_check, a_commit1, b_commit0 (3.103214ms)
+  AssertionError [ERR_ASSERTION]: left=-1, outcomes=a booked, b booked
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+exit 1
+$ IMPL=SeatsFixed node --test trace.test.ts
+✔ SeatsFixed: a seat is never sold twice under a_check, b_check, a_commit1, b_commit0 (4.465901ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+exit 0

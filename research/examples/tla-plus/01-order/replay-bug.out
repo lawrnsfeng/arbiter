@@ -1,0 +1,28 @@
+✖ a shipped order is always paid (trace Pay -> Ship -> Refund) (3.185672ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 253.941312
+
+✖ failing tests:
+
+test at order.test.ts:6:1
+✖ a shipped order is always paid (trace Pay -> Ship -> Refund) (3.185672ms)
+  AssertionError [ERR_ASSERTION]: shipped=true paid=false
+      at TestContext.<anonymous> (file:///home/lawrence/relic/arbiter-ts/research/examples/tla-plus/01-order/order.test.ts:11:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+exit 1

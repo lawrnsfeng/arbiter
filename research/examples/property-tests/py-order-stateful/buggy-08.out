@@ -1,0 +1,68 @@
+$ MACHINE=machine-08.json CODE=shop_08 pytest -q -p no:cacheprovider machine_test.py
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________________________ TestMachine.runTest ______________________________
+
+self = <hypothesis.stateful.MachineTest.TestCase testMethod=runTest>
+
+    def runTest(self):
+>       run_state_machine_as_test(cls, settings=self.settings)
+
+/tmp/property-tests-venv/lib/python3.13/site-packages/hypothesis/stateful.py:565: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/property-tests-venv/lib/python3.13/site-packages/hypothesis/stateful.py:308: in run_state_machine_as_test
+    state_machine_test()
+/tmp/property-tests-venv/lib/python3.13/site-packages/hypothesis/stateful.py:154: in run_state_machine
+    @given(st.data())
+               ^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = MachineTest({})
+
+    @invariant()
+    def machine_invariants(self) -> None:
+        state = observe(self.real)
+        for inv in M["invariants"]:
+>           assert not holds(inv["forbid"], state), f"{inv['name']} ({inv['source']}) broken in {state}"
+E           AssertionError: ShippedPaid (a shipped order is always paid) broken in {'paid': 'false', 'shipped': 'true'}
+E           assert not True
+E            +  where True = holds([{'var': 'shipped', 'in': ['true']}, {'var': 'paid', 'in': ['false']}], {'paid': 'false', 'shipped': 'true'})
+E           Failing test case: <state machine>
+E           state = MachineTest()
+E           state.code_matches_model()
+E           state.machine_invariants()
+E           state.pay()
+E           state.code_matches_model()
+E           state.machine_invariants()
+E           state.ship()
+E           state.code_matches_model()
+E           state.machine_invariants()
+E           state.refund()
+E           state.code_matches_model()
+E           state.machine_invariants()
+E           state.teardown()
+E           
+E           You can reproduce this test case by temporarily adding @reproduce_failure('6.173.2', b'AABBAEEAAABBAgAAQQEA') as a decorator on your test function
+
+machine_test.py:69: AssertionError
+=========================== short test summary info ============================
+FAILED machine_test.py::TestMachine::runTest - AssertionError: ShippedPaid (a shipped order is always paid) broken in {'paid': 'false', 'shipped': 'true'}
+assert not True
+ +  where True = holds([{'var': 'shipped', 'in': ['true']}, {'var': 'paid', 'in': ['false']}], {'paid': 'false', 'shipped': 'true'})
+Failing test case: <state machine>
+state = MachineTest()
+state.code_matches_model()
+state.machine_invariants()
+state.pay()
+state.code_matches_model()
+state.machine_invariants()
+state.ship()
+state.code_matches_model()
+state.machine_invariants()
+state.refund()
+state.code_matches_model()
+state.machine_invariants()
+state.teardown()
+
+You can reproduce this test case by temporarily adding @reproduce_failure('6.173.2', b'AABBAEEAAABBAgAAQQEA') as a decorator on your test function
+1 failed in 1.21s

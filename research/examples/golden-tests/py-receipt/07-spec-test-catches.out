@@ -1,0 +1,36 @@
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+________________________ test_line_total_rounds_half_up ________________________
+
+    def test_line_total_rounds_half_up() -> None:
+        # from the module contract, not from a recorded run: 3 x 0.335 = 1.005, half up -> 1.01
+        r = build([("tea", 3, "0.335")])
+>       assert r["lines"] == ["tea 3 x 0.335 = 1.01"]
+E       AssertionError: assert ['tea 3 x 0.335 = 1.00'] == ['tea 3 x 0.335 = 1.01']
+E         
+E         At index 0 diff: 'tea 3 x 0.335 = 1.00' != 'tea 3 x 0.335 = 1.01'
+E         
+E         Full diff: (-: missing in left side, +: extra in left side)
+E           [
+E         -     'tea 3 x 0.335 = 1.01',
+E         ?                         ^
+E         +     'tea 3 x 0.335 = 1.00',
+E         ?                         ^
+E           ]
+
+test_spec.py:7: AssertionError
+--------------------------- snapshot report summary ----------------------------
+1 snapshot passed.
+=========================== short test summary info ============================
+FAILED test_spec.py::test_line_total_rounds_half_up - AssertionError: assert ['tea 3 x 0.335 = 1.00'] == ['tea 3 x 0.335 = 1.01']
+  
+  At index 0 diff: 'tea 3 x 0.335 = 1.00' != 'tea 3 x 0.335 = 1.01'
+  
+  Full diff: (-: missing in left side, +: extra in left side)
+    [
+  -     'tea 3 x 0.335 = 1.01',
+  ?                         ^
+  +     'tea 3 x 0.335 = 1.00',
+  ?                         ^
+    ]
+1 failed, 1 passed in 0.01s

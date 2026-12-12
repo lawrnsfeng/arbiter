@@ -25,6 +25,10 @@ Source keys (`[DV-S4]`, `[DH-D10]`, `[AT-…]`, `[LR-…]`, `[CQ-…]`, `[LD1]`)
 | RC, RP, RS, RM, RA | `research/research-report-{cognition,prior-art,render-stack,components,situations}.md`, synthesised in `research/research-report-ux.md` |
 | CE | `research/research-clean-code-evidence.md` |
 | SV | `research/research-state-verification.md` |
+| GT, PB, FZ, CT, MU | `research/research-{golden-tests,property-tests,fuzzing,contract-tests,mutation-testing}.md` |
+| TL, ZC, PA | `research/research-{tla-plus,z3-contracts,proof-assistants}.md` |
+| AS, DS | `research/research-{assertions-invariants,deterministic-simulation}.md` |
+| OB, MT, FF, CN | `research/research-{observability-rollout-traces,metrics-slo,feature-flags,canary-releases}.md` |
 
 ## 1. Architecture and pipeline
 

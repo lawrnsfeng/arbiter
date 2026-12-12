@@ -1,0 +1,50 @@
+$ uv run python research/examples/deterministic-simulation/model/seats_model.py
+[
+ {
+  "kind": "invariant",
+  "name": "NeverOversold",
+  "trace": [
+   {
+    "action": null,
+    "state": {
+     "left": "1",
+     "a": "idle",
+     "b": "idle"
+    }
+   },
+   {
+    "action": "a_check",
+    "state": {
+     "left": "1",
+     "a": "checked",
+     "b": "idle"
+    }
+   },
+   {
+    "action": "b_check",
+    "state": {
+     "left": "1",
+     "a": "checked",
+     "b": "checked"
+    }
+   },
+   {
+    "action": "a_commit1",
+    "state": {
+     "left": "0",
+     "a": "done",
+     "b": "checked"
+    }
+   },
+   {
+    "action": "b_commit0",
+    "state": {
+     "left": "-1",
+     "a": "done",
+     "b": "done"
+    }
+   }
+  ]
+ }
+]
+exit 0

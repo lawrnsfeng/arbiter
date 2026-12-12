@@ -1,0 +1,12 @@
+✔ pay then ship (2.166041ms)
+✔ ship unpaid throws (1.237109ms)
+✔ refund after pay (0.713726ms)
+✔ refund after ship (0.745975ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 152.578828

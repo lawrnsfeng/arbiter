@@ -1,0 +1,32 @@
+--- a/src/lib.rs	2026-12-12 11:32:39.814136157 +0700
++++ b/src/lib.rs	2026-12-12 11:32:39.848492616 +0700
+@@ -9,11 +9,12 @@
+     buf: [u8; CAP],
+     head: usize, // next read
+     tail: usize, // next write
++    len: usize,  // head == tail means both empty and full, so the count is kept
+ }
+ 
+ impl Ring {
+     pub fn len(&self) -> usize {
+-        (self.tail + CAP - self.head) % CAP
++        self.len
+     }
+ 
+     /// Adds `v` at the back; returns false when the queue is full.
+@@ -23,6 +24,7 @@
+         }
+         self.buf[self.tail] = v;
+         self.tail = (self.tail + 1) % CAP;
++        self.len += 1;
+         true
+     }
+ 
+@@ -33,6 +35,7 @@
+         }
+         let v = self.buf[self.head];
+         self.head = (self.head + 1) % CAP;
++        self.len -= 1;
+         Some(v)
+     }
+ }

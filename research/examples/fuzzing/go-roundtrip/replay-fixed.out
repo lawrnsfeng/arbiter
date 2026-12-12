@@ -1,0 +1,11 @@
+=== RUN   FuzzRoundTrip
+=== RUN   FuzzRoundTrip/seed#0
+=== RUN   FuzzRoundTrip/seed#1
+=== RUN   FuzzRoundTrip/69f11b65b065570c
+--- PASS: FuzzRoundTrip (0.00s)
+    --- PASS: FuzzRoundTrip/seed#0 (0.00s)
+    --- PASS: FuzzRoundTrip/seed#1 (0.00s)
+    --- PASS: FuzzRoundTrip/69f11b65b065570c (0.00s)
+PASS
+ok  	example.com/fields	0.003s
+exit 0

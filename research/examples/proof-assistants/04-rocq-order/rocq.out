@@ -1,0 +1,24 @@
+The Rocq Prover, version 9.1.1
+compiled with OCaml 4.14.2
+== rocq compile OrderFixed.v
+No more goals.
+Closed under the global context
+exit 0
+== rocq compile OrderBug.v
+1 goal
+  
+  hs :
+    Some {| paid := false; shipped := true |} =
+    Some {| paid := false; shipped := true |}
+  ih : true = true -> true = true
+  ============================
+  true = true -> false = true
+File "./OrderBug.v", line 28, characters 0-4:
+Error:  (in proof inv_reachable): Attempt to save an incomplete proof
+(there are remaining open goals).
+
+exit 1
+== rocq compile OrderAdmitted.v
+Axioms:
+inv_reachable : forall o : order, reachable o -> shipped_paid o
+exit 0

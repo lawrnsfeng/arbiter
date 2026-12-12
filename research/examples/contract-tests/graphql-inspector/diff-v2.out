@@ -1,0 +1,10 @@
+$ graphql-inspector diff schema-v1.graphql schema-v2.graphql
+[log] 
+Detected the following changes (4) between schemas:
+
+[log] ✖  Argument Query.user(region:) of type String! was added
+[log] ✖  Object field User.name was removed
+[log] ⚠  Enum value Status.BANNED was added
+[log] ✔  Object field User.fullName was added
+[error] Detected 2 breaking changes
+exit 1

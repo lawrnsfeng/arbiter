@@ -1,0 +1,22 @@
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+_________________ test_gateway_failure_is_visible_on_the_span __________________
+
+    def test_gateway_failure_is_visible_on_the_span() -> None:
+        assert payments.charge(Refusing(), "o-2", 500) is None
+        (span,) = EXPORTER.get_finished_spans()
+        assert span.attributes["order.id"] == "o-2"
+>       assert span.status.status_code == StatusCode.ERROR
+E       assert <StatusCode.UNSET: 0> == <StatusCode.ERROR: 2>
+E        +  where <StatusCode.UNSET: 0> = <opentelemetry.trace.status.Status object at 0x7ae38814b620>.status_code
+E        +    where <opentelemetry.trace.status.Status object at 0x7ae38814b620> = <opentelemetry.sdk.trace.ReadableSpan object at 0x7ae38838b390>.status
+E        +  and   <StatusCode.ERROR: 2> = StatusCode.ERROR
+
+test_payments_trace.py:46: AssertionError
+=========================== short test summary info ============================
+FAILED test_payments_trace.py::test_gateway_failure_is_visible_on_the_span - assert <StatusCode.UNSET: 0> == <StatusCode.ERROR: 2>
+ +  where <StatusCode.UNSET: 0> = <opentelemetry.trace.status.Status object at 0x7ae38814b620>.status_code
+ +    where <opentelemetry.trace.status.Status object at 0x7ae38814b620> = <opentelemetry.sdk.trace.ReadableSpan object at 0x7ae38838b390>.status
+ +  and   <StatusCode.ERROR: 2> = StatusCode.ERROR
+1 failed, 1 passed in 0.40s
+exit 1

@@ -1,0 +1,12 @@
+Error: Trace does not conform to Order: line 4 (observation 4 of 4) cannot be matched.
+
+  line 4: {"action":"Refund","state":{"paid":false,"shipped":true}}
+  last matched: line 3 (1 spec state consistent with the trace up to there)
+  before this step: paid = true, shipped = true
+
+Refund cannot happen here: the spec does not allow it in the state the trace has reached.
+Closest step the spec allows:
+  Ship: paid is true in the spec, false in the trace
+Steps the spec allows here, and the observed variables after each:
+  Ship  paid = true, shipped = true
+exit 20

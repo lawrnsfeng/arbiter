@@ -1,0 +1,26 @@
+✖ one-step: v1 -> v2 is safe to roll forward and back (2.408259ms)
+✔ two-phase: activate cannot roll back past prepare (AWS: you cannot roll back both changes) (0.807353ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 98.519004
+
+✖ failing tests:
+
+test at rollback.test.ts:45:3
+✖ one-step: v1 -> v2 is safe to roll forward and back (2.408259ms)
+  Error: cannot parse {"total":1.25}
+      at readV2 (file:///home/lawrence/relic/arbiter-ts/research/examples/canary-releases/02-rollback-safety/versions.ts:20:59)
+      at Object.read (file:///home/lawrence/relic/arbiter-ts/research/examples/canary-releases/02-rollback-safety/versions.ts:35:20)
+      at traffic (file:///home/lawrence/relic/arbiter-ts/research/examples/canary-releases/02-rollback-safety/rollback.test.ts:23:29)
+      at upgradeDowngrade (file:///home/lawrence/relic/arbiter-ts/research/examples/canary-releases/02-rollback-safety/rollback.test.ts:29:3)
+      at TestContext.<anonymous> (file:///home/lawrence/relic/arbiter-ts/research/examples/canary-releases/02-rollback-safety/rollback.test.ts:45:86)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+exit=1

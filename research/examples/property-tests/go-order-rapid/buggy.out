@@ -1,0 +1,12 @@
+$ go test  -count=1 . -rapid.seed=1 -rapid.nofailfile
+--- FAIL: TestOrderMachine (0.02s)
+    order_test.go:13: [rapid] failed after 0 tests: ShippedPaid broken (a shipped order is always paid): {Paid:false Shipped:true}
+        To reproduce, specify -run="TestOrderMachine" -rapid.seed=1
+        Failed test output:
+    order_test.go:16: [rapid] draw action: "pay"
+    order_test.go:16: [rapid] draw action: "ship"
+    order_test.go:16: [rapid] draw action: "refund"
+    order_test.go:52: ShippedPaid broken (a shipped order is always paid): {Paid:false Shipped:true}
+FAIL
+FAIL	example.com/order	0.022s
+FAIL

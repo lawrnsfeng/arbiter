@@ -1,0 +1,36 @@
+$ node --test seats.test.ts
+✖ two concurrent bookings for the last seat: one wins, one is sold out (7.772705ms)
+✔ a single booking succeeds (5.569803ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 108.72748
+
+✖ failing tests:
+
+test at seats.test.ts:8:1
+✖ two concurrent bookings for the last seat: one wins, one is sold out (7.772705ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'NeverOversold: left >= 0',
+      'ok',
+  -   'sold out'
+    ]
+  
+      at TestContext.<anonymous> (file:///home/lawrence/relic/arbiter-ts/research/examples/assertions-invariants/ts-seats/seats.test.ts:12:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'NeverOversold: left >= 0', 'ok' ],
+    expected: [ 'ok', 'sold out' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+exit=1

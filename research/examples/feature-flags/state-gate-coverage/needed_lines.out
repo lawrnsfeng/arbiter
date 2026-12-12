@@ -1,0 +1,6 @@
+$ python research/examples/feature-flags/state-gate-coverage/needed_lines.py   # arbiter-ts @ 22a7ed1
+s01 pricing.py <module> ['total_cents']
+  branch {'id': 'b1', 'path': 'pricing.py', 'line': 10, 'body_line': 12, 'kind': 'If'}
+  branch {'id': 'b2', 'path': 'pricing.py', 'line': 13, 'body_line': 13, 'kind': 'IfExp'}
+needed lines: {'pricing.py': {12, 13}}
+exit 0

@@ -1,0 +1,13 @@
+--- FAIL: TestLineGolden
+    csvline_test.go:33: output differs from testdata/lines.golden (run go test -update to accept)
+        --- want
+        id,name,note
+        1,Ada,plain
+        2,"Lovelace, Ada","said ""hi"""
+        --- got
+        id,name,note
+        1,Ada,plain
+        2,"Lovelace, Ada","said "hi""
+FAIL
+exit status 1
+FAIL	example.com/csvline

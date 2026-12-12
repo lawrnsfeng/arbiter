@@ -1,0 +1,9 @@
+core/ReplaceUnaryOperator_Delete_Not 0 line 15 killed
+core/AddNot 0 line 10 killed
+core/AddNot 1 line 15 killed
+core/AddNot 2 line 20 killed
+core/ReplaceTrueWithFalse 0 line 12 killed
+core/ReplaceTrueWithFalse 1 line 17 killed
+core/ReplaceFalseWithTrue 0 line 6 killed
+core/ReplaceFalseWithTrue 1 line 7 killed
+core/ReplaceFalseWithTrue 2 line 22 killed

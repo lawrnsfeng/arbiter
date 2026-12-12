@@ -1,0 +1,41 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________________________ test_receipt_naive ______________________________
+
+snapshot = dict({
+  'id': UUID('6debe462-a664-4d16-a5e0-22f7a7d19882'),
+  'issued_at': datetime.datetime(2026, 12, 12, 4, 33, 56,...me.timezone.utc),
+  'lines': list([
+    'tea 3 x 0.335 = 1.01',
+    'cake 1 x 2.50 = 2.50',
+  ]),
+  'total': '3.51',
+})
+
+    def test_receipt_naive(snapshot: SnapshotAssertion) -> None:
+        # no normalisation: the recorded id and timestamp can never match again
+>       assert build(ITEMS) == snapshot
+E       AssertionError: assert [+ received] == [- snapshot]
+E           dict({
+E         -   'id': UUID('6debe462-a664-4d16-a5e0-22f7a7d19882'),
+E         +   'id': UUID('5c35937b-40b0-4b47-a934-d3e888b4227a'),
+E         -   'issued_at': datetime.datetime(2026, 12, 12, 4, 33, 56, 153771, tzinfo=datetime.timezone.utc),
+E         +   'issued_at': datetime.datetime(2026, 12, 12, 4, 33, 56, 333115, tzinfo=datetime.timezone.utc),
+E             'lines': list([
+E            ...
+E           })
+
+test_naive.py:9: AssertionError
+--------------------------- snapshot report summary ----------------------------
+1 snapshot failed.
+=========================== short test summary info ============================
+FAILED test_naive.py::test_receipt_naive - AssertionError: assert [+ received] == [- snapshot]
+    dict({
+  -   'id': UUID('6debe462-a664-4d16-a5e0-22f7a7d19882'),
+  +   'id': UUID('5c35937b-40b0-4b47-a934-d3e888b4227a'),
+  -   'issued_at': datetime.datetime(2026, 12, 12, 4, 33, 56, 153771, tzinfo=datetime.timezone.utc),
+  +   'issued_at': datetime.datetime(2026, 12, 12, 4, 33, 56, 333115, tzinfo=datetime.timezone.utc),
+      'lines': list([
+     ...
+    })
+1 failed in 0.01s

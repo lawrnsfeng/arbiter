@@ -1,0 +1,55 @@
+## change A (refactor)
+changed: 1 files; production code: ['receipt.py']; golden: none
+verdict: no golden changed; the existing goldens are the oracle for this diff
+exit 0
+tests on A:
+1 snapshot passed.
+1 passed in 0.00s
+
+## change B (bug + re-recorded golden)
+changed: 2 files; production code: ['receipt.py']; golden: ['__snapshots__/test_receipt.ambr']
+verdict: CO-CHANGE - the diff rewrites the oracle that would judge it; each hunk below is a behaviour claim
+--- __snapshots__/test_receipt.ambr
+-      'tea 3 x 0.335 = 1.01',
++      'tea 3 x 0.335 = 1.00',
+-    'total': '3.51',
++    'total': '3.50',
+exit 1
+tests on B as submitted:
+1 snapshot passed.
+1 passed in 0.01s
+
+## replay: B's code against main's golden (git checkout main -- __snapshots__)
+E       AssertionError: assert [+ received] == [- snapshot]
+E           dict({
+E            ...
+E             'lines': list([
+E         -     'tea 3 x 0.335 = 1.01',
+E         +     'tea 3 x 0.335 = 1.00',
+E               'cake 1 x 2.50 = 2.50',
+E             ]),
+E         -   'total': '3.51',
+E         +   'total': '3.50',
+E           })
+1 snapshot failed.
+  -     'tea 3 x 0.335 = 1.01',
+  +     'tea 3 x 0.335 = 1.00',
+  -   'total': '3.51',
+  +   'total': '3.50',
+1 failed in 0.01s
+
+## contract test on B (test_spec.py, written from the module docstring)
+E       AssertionError: assert ['tea 3 x 0.335 = 1.00'] == ['tea 3 x 0.335 = 1.01']
+E         
+E         At index 0 diff: 'tea 3 x 0.335 = 1.00' != 'tea 3 x 0.335 = 1.01'
+E         
+E         Full diff: (-: missing in left side, +: extra in left side)
+E           [
+E         -     'tea 3 x 0.335 = 1.01',
+E         ?                         ^
+E         +     'tea 3 x 0.335 = 1.00',
+E         ?                         ^
+E           ]
+  -     'tea 3 x 0.335 = 1.01',
+  +     'tea 3 x 0.335 = 1.00',
+1 failed in 0.01s

@@ -1,0 +1,5 @@
+[
+  {"key": "new-checkout", "kind": "release", "owner": "payments", "expires": "2027-01-31"},
+  {"key": "recs-kill-switch", "kind": "kill-switch", "owner": "home", "expires": null},
+  {"key": "promo-banner", "kind": "experiment", "owner": "growth", "expires": "2027-02-15"}
+]

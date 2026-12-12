@@ -1,0 +1,7 @@
+{
+  "name": "metrics-slo-cardinality",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "dependencies": { "prom-client": "15.1.3" }
+}

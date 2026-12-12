@@ -1,0 +1,34 @@
+$ pytest -q -p no:cacheprovider test_pricing.py   # both flag states
+.F.F..                                                                   [100%]
+=================================== FAILURES ===================================
+_________________ test_coupon_larger_than_subtotal_is_free[on] _________________
+
+flag = 'on'
+
+    def test_coupon_larger_than_subtotal_is_free(flag):
+>       assert pricing.total_cents(500, 800, member=False) == 0
+E       assert -300 == 0
+E        +  where -300 = <function total_cents at 0x798de6405580>(500, 800, member=False)
+E        +    where <function total_cents at 0x798de6405580> = pricing.total_cents
+
+test_pricing.py:20: AssertionError
+_____________ test_member_coupon_larger_than_subtotal_is_free[on] ______________
+
+flag = 'on'
+
+    def test_member_coupon_larger_than_subtotal_is_free(flag):
+>       assert pricing.total_cents(500, 800, member=True) == 0
+E       assert -270 == 0
+E        +  where -270 = <function total_cents at 0x798de6405580>(500, 800, member=True)
+E        +    where <function total_cents at 0x798de6405580> = pricing.total_cents
+
+test_pricing.py:24: AssertionError
+=========================== short test summary info ============================
+FAILED test_pricing.py::test_coupon_larger_than_subtotal_is_free[on] - assert -300 == 0
+ +  where -300 = <function total_cents at 0x798de6405580>(500, 800, member=False)
+ +    where <function total_cents at 0x798de6405580> = pricing.total_cents
+FAILED test_pricing.py::test_member_coupon_larger_than_subtotal_is_free[on] - assert -270 == 0
+ +  where -270 = <function total_cents at 0x798de6405580>(500, 800, member=True)
+ +    where <function total_cents at 0x798de6405580> = pricing.total_cents
+2 failed, 4 passed in 0.27s
+exit 1

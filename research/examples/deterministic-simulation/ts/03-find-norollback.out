@@ -1,0 +1,10 @@
+$ node sim.ts find SeatsNoRollback 42
+SeatsNoRollback find seed=42
+failed=true runs=2 shrinks=1
+counterexamplePath=1:1
+error=seat contract broken: left=0 sold=0
+counterexample=[schedulerFor()`
+-> [task${2}] promise resolved with value "buyer 1 arrives"
+-> [task${1}] promise resolved with value "buyer 0 arrives"
+-> [task${3}] function::() rejected with value new Error("card declined")`,2,[true,false,false]]
+exit 1

@@ -1,0 +1,41 @@
+TLC2 Version 2.19 of 08 August 2024 (everystate 0.4.6)
+Running breadth-first search Model-Checking with fp 0 and seed 0 with 1 worker on 1 cores with 0MB heap and 0MB offheap memory (everystate 0.4.6, Rust, HashFPSet, MemStateQueue).
+Parsing file /home/lawrence/relic/arbiter-ts/research/examples/tla-plus/02-seats/Seats.tla
+Semantic processing of module Seats
+Starting... (2026-12-12 04:29:08)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-12 04:29:08.
+Error: Invariant NeverOversold is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ left = 1
+/\ pc = [a |-> "Check", b |-> "Check"]
+
+State 2: <Check("a") line 39, col 16 to line 43, col 30 of module Seats>
+/\ left = 1
+/\ pc = [a |-> "Charge", b |-> "Check"]
+
+State 3: <Charge("a") line 45, col 17 to line 48, col 31 of module Seats>
+/\ left = 1
+/\ pc = [a |-> "Commit", b |-> "Check"]
+
+State 4: <Check("b") line 39, col 16 to line 43, col 30 of module Seats>
+/\ left = 1
+/\ pc = [a |-> "Commit", b |-> "Charge"]
+
+State 5: <Commit("a") line 50, col 17 to line 52, col 53 of module Seats>
+/\ left = 0
+/\ pc = [a |-> "Done", b |-> "Charge"]
+
+State 6: <Charge("b") line 45, col 17 to line 48, col 31 of module Seats>
+/\ left = 0
+/\ pc = [a |-> "Done", b |-> "Commit"]
+
+State 7: <Commit("b") line 50, col 17 to line 52, col 53 of module Seats>
+/\ left = -1
+/\ pc = [a |-> "Done", b |-> "Done"]
+
+25 states generated, 17 distinct states found, 1 states left on queue.
+The depth of the complete state graph search is 7.
+Finished in 00s at (2026-12-12 04:29:08)
+exit 12

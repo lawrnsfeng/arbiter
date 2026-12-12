@@ -1,0 +1,6 @@
+$ /tmp/assertions-invariants-venv/bin/python -O replay.py order_buggy
+pay     ok        paid=True shipped=False
+ship    ok        paid=True shipped=True
+refund  ok        paid=False shipped=True
+final state paid=False shipped=True (assertions enabled: False)
+exit=0

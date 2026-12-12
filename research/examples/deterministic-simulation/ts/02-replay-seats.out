@@ -1,0 +1,11 @@
+$ node sim.ts replay Seats 42 9:0
+Seats replay seed=42 path=9:0
+failed=true runs=1 shrinks=0
+counterexamplePath=9:0
+error=seat contract broken: left=-1 sold=2
+counterexample=[schedulerFor()`
+-> [task${2}] promise resolved with value "buyer 1 arrives"
+-> [task${1}] promise resolved with value "buyer 0 arrives"
+-> [task${3}] function::() resolved
+-> [task${4}] function::() resolved`,2,[false,false,false]]
+exit 1

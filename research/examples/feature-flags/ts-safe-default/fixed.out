@@ -1,0 +1,15 @@
+$ PAYMENTS_MODULE=./payments_fixed.ts node --test payments.test.ts
+details: errorCode=FLAG_NOT_FOUND reason=ERROR
+✔ flag off: legacy path (5.353417ms)
+✔ flag on: new path (3.987542ms)
+✔ flag missing (archived, renamed or not yet created): legacy path (7.801004ms)
+✔ flag disabled in the flag service: legacy path (1.304115ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 186.291174
+exit 0

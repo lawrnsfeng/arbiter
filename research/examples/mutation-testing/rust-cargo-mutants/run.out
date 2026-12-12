@@ -1,0 +1,19 @@
+cargo-mutants 27.1.0
+## weak test: let _ = o.refund(); assert!(o.shipped)
+$ cargo mutants --list --in-diff
+src/lib.rs:27:9: replace Order::refund -> Result<(), &'static str> with Ok(())
+$ cargo mutants --in-diff
+Found 1 mutant to test
+ok       Unmutated baseline in 0s build + 0s test
+ INFO Auto-set test timeout to 20s
+1 mutant tested in 1s: 1 caught
+hand-written M1-drop-guard: SURVIVED
+## fixed test: assert!(o.refund().is_err()); assert!(o.shipped && o.paid)
+$ cargo mutants --list --in-diff
+src/lib.rs:27:9: replace Order::refund -> Result<(), &'static str> with Ok(())
+$ cargo mutants --in-diff
+Found 1 mutant to test
+ok       Unmutated baseline in 0s build + 0s test
+ INFO Auto-set test timeout to 20s
+1 mutant tested in 1s: 1 caught
+hand-written M1-drop-guard: caught

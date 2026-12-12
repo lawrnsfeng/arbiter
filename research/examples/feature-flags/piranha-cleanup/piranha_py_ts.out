@@ -1,0 +1,17 @@
+$ python piranha_py_ts.py
+== python: rules applied ['stale_flag_treated']
+def flow(flags, cart):
+    if True and cart:
+        return "new"
+    return "legacy"
+
+== typescript: rules applied ['stale_flag_treated']
+function flow(flags, cart) {
+  if (true && cart.length > 0) {
+    return "new";
+  } else {
+    return "legacy";
+  }
+}
+
+exit 0

@@ -1,0 +1,43 @@
+$ IMPL=./report_buggy.ts node --test report.test.ts
+✖ a booking is kept exactly when from <= day <= to (both days included) (30.151244ms)
+✔ metamorphic: widening the period never drops a booking (29.607132ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 448.936453
+
+✖ failing tests:
+
+test at report.test.ts:14:1
+✖ a booking is kept exactly when from <= day <= to (both days included) (30.151244ms)
+  Error: Property failed after 7 tests
+  { seed: 42, path: "6:1:1:1:1:1:3:3:3:3", endOnFailure: true }
+  Counterexample: [[{"id":"00000000-0000-1000-8000-000000000000","day":"2026-01-03","guests":1}],"2026-01-01","2026-01-03"]
+  Shrunk 9 time(s)
+  
+  Hint: Enable verbose mode in order to have the list of all failing values encountered during the run
+      at buildError (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2497:16)
+      at throwIfFailed (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2504:8)
+      at reportRunDetails (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2520:14)
+      at Module.assert (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2711:53)
+      at TestContext.<anonymous> (file:///tmp/property-tests-npm/report.test.ts:15:6)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    [cause]: Error: kept  expected 2026-01-03
+        at file:///tmp/property-tests-npm/report.test.ts:21:15
+        at Property.predicate (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:1379:99)
+        at Property.run (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:1348:24)
+        at propertyExecution (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2589:23)
+        at run (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2685:91)
+        at runIt (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2582:15)
+        at check (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2701:14)
+        at Module.assert (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2706:14)
+        at TestContext.<anonymous> (file:///tmp/property-tests-npm/report.test.ts:15:6)
+        at Test.runInAsyncScope (node:async_hooks:227:14)
+  }

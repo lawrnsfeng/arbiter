@@ -1,0 +1,69 @@
+{
+  "consumer": {
+    "name": "billing"
+  },
+  "interactions": [
+    {
+      "description": "a request for user 7",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "user 7 exists"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/users/7"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "id": 7,
+            "name": "Ada"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.name": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pactRust": {
+      "ffi": "0.5.13",
+      "models": "1.3.18"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "users"
+  }
+}

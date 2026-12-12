@@ -1,0 +1,39 @@
+[32m11:31:09 (3120938) INFO ProjectReader[39m Found 1 of 7 file(s) to be mutated.
+[32m11:31:09 (3120938) INFO Instrumenter[39m Instrumented 1 source file(s) with 18 mutant(s)
+[32m11:31:09 (3120938) INFO ConcurrencyTokenProvider[39m Creating 19 test runner process(es).
+[32m11:31:10 (3120938) INFO DryRunExecutor[39m Starting initial test run (command test runner with "perTest" coverage analysis). This may take a while.
+[32m11:31:10 (3120938) INFO DryRunExecutor[39m Initial test run succeeded. Ran 1 tests in 0 seconds (net 199 ms, overhead 1 ms).
+
+All tests
+  ✓ All tests (killed 14)
+
+[Survived] ConditionalExpression
+src/order.ts:7:9
+-       if (this.shipped) throw new Error("already shipped");
++       if (false) throw new Error("already shipped");
+
+[Survived] StringLiteral
+src/order.ts:7:39
+-       if (this.shipped) throw new Error("already shipped");
++       if (this.shipped) throw new Error("");
+
+[Survived] StringLiteral
+src/order.ts:12:37
+-       if (!this.paid) throw new Error("unpaid");
++       if (!this.paid) throw new Error("");
+
+[Survived] StringLiteral
+src/order.ts:17:39
+-       if (this.shipped) throw new Error("already shipped");
++       if (this.shipped) throw new Error("");
+
+Ran 1.00 tests per mutant on average.
+----------|------------------|----------|-----------|------------|----------|----------|
+          | % Mutation score |          |           |            |          |          |
+File      |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+----------|--------|---------|----------|-----------|------------|----------|----------|
+All files |  77.78 |   77.78 |       14 |         0 |          4 |        0 |        0 |
+ order.ts |  77.78 |   77.78 |       14 |         0 |          4 |        0 |        0 |
+----------|--------|---------|----------|-----------|------------|----------|----------|
+[32m11:31:10 (3120938) INFO JsonReporter[39m Your report can be found at: file:///tmp/mu-ts09s/reports/mutation/mutation.json
+[32m11:31:10 (3120938) INFO MutationTestExecutor[39m Done in 1 second.

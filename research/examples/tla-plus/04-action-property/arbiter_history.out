@@ -1,0 +1,32 @@
+--- reopen=False
+---- MODULE Subscription ----
+VARIABLES status, everCancelled
+vars == <<status, everCancelled>>
+Init == status \in {"trial"} /\ everCancelled \in {"no"}
+activate == status \in {"trial"} /\ status' = "active" /\ UNCHANGED <<everCancelled>>
+cancel == TRUE /\ status' = "cancelled" /\ everCancelled' = "yes"
+resume == status \in {"trial", "active"} /\ status' = "active" /\ UNCHANGED <<everCancelled>>
+Next == activate \/ cancel \/ resume
+Spec == Init /\ [][Next]_vars
+TypeOK == status \in {"trial", "active", "cancelled"} /\ everCancelled \in {"no", "yes"}
+Inv_NoReactivation == ~(everCancelled \in {"yes"} /\ status \in {"active"})
+====
+states: 3
+violations: []
+--- reopen=True
+---- MODULE Subscription ----
+VARIABLES status, everCancelled
+vars == <<status, everCancelled>>
+Init == status \in {"trial"} /\ everCancelled \in {"no"}
+activate == status \in {"trial"} /\ status' = "active" /\ UNCHANGED <<everCancelled>>
+cancel == TRUE /\ status' = "cancelled" /\ everCancelled' = "yes"
+resume == status \in {"trial", "active"} /\ status' = "active" /\ UNCHANGED <<everCancelled>>
+reopen == status \in {"cancelled"} /\ status' = "trial" /\ UNCHANGED <<everCancelled>>
+Next == activate \/ cancel \/ resume \/ reopen
+Spec == Init /\ [][Next]_vars
+TypeOK == status \in {"trial", "active", "cancelled"} /\ everCancelled \in {"no", "yes"}
+Inv_NoReactivation == ~(everCancelled \in {"yes"} /\ status \in {"active"})
+====
+states: 5
+violations: [{"name": "NoReactivation", "trace": [null, "cancel", "reopen", "activate"]}]
+exit 0

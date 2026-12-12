@@ -1,0 +1,13 @@
+127.0.0.1 - - [12/Dec/2026 11:29:36] "POST /_pact/message HTTP/1.1" 200 -
+
+Verifying a pact between [1manalytics[0m and [1morders[0m
+
+  an order.paid event (0s loading, 24ms verification)
+    generates a message which
+      includes metadata
+        "[1mcontentType[0m" with value [1m"application/json"[0m ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+
+orders v1: event pact verified
+exit 0

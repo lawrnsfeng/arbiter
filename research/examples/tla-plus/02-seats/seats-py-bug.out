@@ -1,0 +1,20 @@
+results: ['ok', 'ok']
+left: -1
+Traceback (most recent call last):
+  File "/home/lawrence/relic/arbiter-ts/research/examples/tla-plus/02-seats/seats.py", line 36, in <module>
+    asyncio.run(main())
+    ~~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.14/asyncio/runners.py", line 204, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/asyncio/runners.py", line 127, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/asyncio/base_events.py", line 719, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/lawrence/relic/arbiter-ts/research/examples/tla-plus/02-seats/seats.py", line 33, in main
+    assert s.left >= 0, "NeverOversold violated"
+           ^^^^^^^^^^^
+AssertionError: NeverOversold violated
+exit 1

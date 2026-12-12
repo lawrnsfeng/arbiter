@@ -1,0 +1,10 @@
+$ buf breaking v2 --against v1
+v2/user.proto:5:3:Field "1" with name "id" on message "User" changed type from "int32" to "string".
+v2/user.proto:6:3:Field "2" with name "full_name" on message "User" changed option "json_name" from "name" to "fullName".
+v2/user.proto:6:10:Field "2" on message "User" changed name from "name" to "full_name".
+exit 100
+
+# same v2 schema, buf.yaml breaking.use: [WIRE] (only the binary wire format matters)
+$ buf breaking v2-wire --against v1
+v2-wire/user.proto:5:3:Field "1" with name "id" on message "User" changed type from "int32" to "string". See https://developers.google.com/protocol-buffers/docs/proto3#updating for wire compatibility rules.
+exit 100

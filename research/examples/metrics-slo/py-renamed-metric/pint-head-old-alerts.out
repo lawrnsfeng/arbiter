@@ -1,0 +1,27 @@
+level=INFO msg="Loading configuration file" path=.pint.hcl
+level=INFO msg="Finding all rules to check" paths=["alerts.yml"]
+level=INFO msg="Configured new Prometheus server" name=local uris=1 uptime=up tags=[] include=[] exclude=[]
+level=INFO msg="Checking Prometheus rules" entries=1 workers=10 online=true
+level=WARN msg="No results for Prometheus uptime metric, you might have set uptime config option to a missing metric, please check your config" name=local metric=up
+level=WARN msg="Using dummy Prometheus uptime metric results with no gaps" name=local metric=up
+Warning: fragile query (promql/fragile)
+  ---> alerts.yml:6-8 -> `CheckoutFailuresHigh`
+6 |           sum(rate(checkout_orders_failed_total[5m]))
+7 |             /
+8 |           sum(rate(checkout_orders_total[5m])) > 0.05
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+                       This query can cause false positives when Prometheus restarts, add `for` option
+                       to avoid that.
+
+Bug: query on nonexistent series (promql/series)
+  ---> alerts.yml:6-8 -> `CheckoutFailuresHigh`
+6 |           sum(rate(checkout_orders_failed_total[5m]))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       `local` Prometheus server at http://127.0.0.1:9090 didn't have any series for the
+                       `checkout_orders_failed_total` metric in the last 1w.
+7 |             /
+8 |           sum(rate(checkout_orders_total[5m])) > 0.05
+
+level=INFO msg="Problems found" Bug=1 Warning=1
+level=ERROR msg="Execution completed with error(s)" err="found 1 problem(s) with severity Bug or higher"
+exit=1

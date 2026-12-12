@@ -1,0 +1,21 @@
+INFO: Using generated seed: 1016265604
+INFO: using inputs from: crash-input.bin
+(node:3106799) Warning: Accessing non-existent property 'default' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+Dictionary: 4 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1016265604
+INFO: Loaded 1 modules   (512 inline 8-bit counters): 512 [0x730c3c43e010, 0x730c3c43e210), 
+INFO: Loaded 1 PC tables (512 PCs): 512 [0x44f70a50,0x44f72a50), 
+unused_arg0_report_a_bug_if_you_see_this: Running 1 inputs 1 time(s) each.
+Running: crash-input.bin
+Executed crash-input.bin in 1 ms
+***
+*** NOTE: fuzzing was not performed, you have only
+***       executed the target code on a fixed set of inputs.
+***
+
+== Jazzer.js:
+  Exclusively observed synchronous return values from fuzzed function. Fuzzing in synchronous mode seems beneficial!
+  To enable it, append a `--sync` to your Jazzer.js invocation.
+exit 0

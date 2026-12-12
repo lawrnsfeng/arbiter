@@ -1,0 +1,7 @@
+$ coverage run --include=pricing.py -m pytest -q -p no:cacheprovider -k "not off" test_pricing.py; coverage report -m   # flag-on tests only
+2 failed, 1 passed, 3 deselected in 0.06s
+Name         Stmts   Miss  Cover   Missing
+------------------------------------------
+pricing.py       8      1    88%   14
+------------------------------------------
+TOTAL            8      1    88%

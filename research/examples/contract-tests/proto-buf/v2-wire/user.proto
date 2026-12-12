@@ -1,0 +1,7 @@
+syntax = "proto3";
+package users.v1;
+
+message User {
+  string id = 1;        // was int32: new wire type on tag 1
+  string full_name = 2; // was name: same tag and type, new name
+}

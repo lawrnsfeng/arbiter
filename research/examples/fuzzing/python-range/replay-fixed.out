@@ -1,0 +1,15 @@
+INFO: Instrumenting rangeparse_fixed
+INFO: Using built-in libfuzzer
+WARNING: Failed to find function "__sanitizer_acquire_crash_state".
+WARNING: Failed to find function "__sanitizer_print_stack_trace".
+WARNING: Failed to find function "__sanitizer_set_death_callback".
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 554337944
+fuzz_range.py: Running 1 inputs 1 time(s) each.
+Running: crash-input.bin
+Executed crash-input.bin in 0 ms
+***
+*** NOTE: fuzzing was not performed, you have only
+***       executed the target code on a fixed set of inputs.
+***
+exit 0

@@ -1,0 +1,12 @@
+# serializer version: 1
+# name: test_receipt
+  dict({
+    'id': UUID,
+    'issued_at': datetime,
+    'lines': list([
+      'tea 3 x 0.335 = 1.01',
+      'cake 1 x 2.50 = 2.50',
+    ]),
+    'total': '3.51',
+  })
+# ---

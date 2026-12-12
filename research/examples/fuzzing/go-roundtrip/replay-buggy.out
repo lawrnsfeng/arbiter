@@ -1,0 +1,9 @@
+=== RUN   FuzzRoundTrip
+=== RUN   FuzzRoundTrip/69f11b65b065570c
+    fields_test.go:15: Split(Join(["\\" "0"])) = [",0"]
+--- FAIL: FuzzRoundTrip (0.00s)
+    --- FAIL: FuzzRoundTrip/69f11b65b065570c (0.00s)
+FAIL
+FAIL	example.com/fields	0.002s
+FAIL
+exit 1

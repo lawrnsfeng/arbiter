@@ -1,0 +1,20 @@
+--- a/query.ts	2026-12-12 11:30:41.969261781 +0700
++++ b/query.ts	2026-12-12 11:30:41.969922850 +0700
+@@ -3,7 +3,7 @@
+ type Tree = { [key: string]: string | Tree };
+ 
+ export function parseQuery(qs: string): Tree {
+-  const out: Tree = {};
++  const out: Tree = Object.create(null); // no prototype: "__proto__" becomes an own key
+   for (const pair of qs.split("&")) {
+     const [rawKey, value = ""] = pair.split("=");
+     const keys = rawKey.split(/[[\]]+/).filter(Boolean);
+@@ -11,7 +11,7 @@
+     let node: Tree = out;
+     for (const k of keys.slice(0, -1)) {
+       const next = node[k];
+-      node = typeof next === "object" ? next : (node[k] = {});
++      node = typeof next === "object" ? next : (node[k] = Object.create(null));
+     }
+     node[keys[keys.length - 1]] = value;
+   }

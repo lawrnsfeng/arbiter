@@ -1,0 +1,24 @@
+[32m11:31:13 (3122271) INFO ProjectReader[39m Found 1 of 7 file(s) to be mutated.
+[32m11:31:13 (3122271) INFO Instrumenter[39m Instrumented 1 source file(s) with 5 mutant(s)
+[32m11:31:13 (3122271) INFO ConcurrencyTokenProvider[39m Creating 19 test runner process(es).
+[32m11:31:13 (3122271) INFO DryRunExecutor[39m Starting initial test run (command test runner with "perTest" coverage analysis). This may take a while.
+[32m11:31:13 (3122271) INFO DryRunExecutor[39m Initial test run succeeded. Ran 1 tests in 0 seconds (net 163 ms, overhead 0 ms).
+
+All tests
+  ✓ All tests (killed 4)
+
+[Survived] StringLiteral
+src/order.ts:17:39
+-       if (this.shipped) throw new Error("already shipped");
++       if (this.shipped) throw new Error("");
+
+Ran 1.00 tests per mutant on average.
+----------|------------------|----------|-----------|------------|----------|----------|
+          | % Mutation score |          |           |            |          |          |
+File      |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+----------|--------|---------|----------|-----------|------------|----------|----------|
+All files |  80.00 |   80.00 |        4 |         0 |          1 |        0 |        0 |
+ order.ts |  80.00 |   80.00 |        4 |         0 |          1 |        0 |        0 |
+----------|--------|---------|----------|-----------|------------|----------|----------|
+[32m11:31:14 (3122271) INFO JsonReporter[39m Your report can be found at: file:///tmp/mu-ts09s/reports/mutation/mutation.json
+[32m11:31:14 (3122271) INFO MutationTestExecutor[39m Done in 1 second.
