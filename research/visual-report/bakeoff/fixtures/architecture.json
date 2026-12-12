@@ -1,0 +1,35 @@
+{
+  "id": "architecture",
+  "title": "arbiter review pipeline (module imports)",
+  "direction": "right",
+  "groups": [
+    { "id": "entry", "label": "entry" },
+    { "id": "review", "label": "review" },
+    { "id": "evidence", "label": "evidence" }
+  ],
+  "nodes": [
+    { "id": "cli", "label": "cli", "kind": "actor", "group": "entry" },
+    { "id": "rundir", "label": "rundir", "kind": "store", "group": "entry" },
+    { "id": "report", "label": "report", "kind": "module", "group": "review" },
+    { "id": "pipeline", "label": "pipeline", "kind": "module", "group": "review" },
+    { "id": "agents", "label": "agents", "kind": "service", "group": "review" },
+    { "id": "findings", "label": "findings", "kind": "module", "group": "review" },
+    { "id": "gates", "label": "gates", "kind": "module", "group": "evidence" },
+    { "id": "sandbox", "label": "sandbox", "kind": "service", "group": "evidence" },
+    { "id": "tools", "label": "tools", "kind": "module", "group": "evidence" }
+  ],
+  "edges": [
+    { "from": "cli", "to": "pipeline", "label": "diff range" },
+    { "from": "cli", "to": "rundir", "label": "run dir" },
+    { "from": "pipeline", "to": "agents", "label": "review tasks" },
+    { "from": "agents", "to": "findings", "label": "raw findings" },
+    { "from": "pipeline", "to": "gates", "label": "findings to prove" },
+    { "from": "gates", "to": "sandbox", "label": "proof commands" },
+    { "from": "gates", "to": "tools", "label": "tool specs" },
+    { "from": "sandbox", "to": "tools", "label": "tool cache" },
+    { "from": "pipeline", "to": "report", "label": "proven findings" },
+    { "from": "report", "to": "findings", "label": "grouping rules" },
+    { "from": "report", "to": "rundir", "label": "report files" },
+    { "from": "gates", "to": "rundir", "label": "exec records" }
+  ]
+}

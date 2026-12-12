@@ -1,0 +1,20 @@
+{
+  "name": "visual-report",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "vr": "bin/vr.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "gallery": "node gallery.mjs"
+  },
+  "dependencies": {
+    "elkjs": "0.12.2",
+    "marked": "18.4.1"
+  }
+}

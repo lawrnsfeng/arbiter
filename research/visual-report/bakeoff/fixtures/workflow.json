@@ -1,0 +1,28 @@
+{
+  "id": "workflow",
+  "title": "Review gate workflow",
+  "direction": "down",
+  "groups": [],
+  "nodes": [
+    { "id": "start", "label": "diff received", "kind": "state" },
+    { "id": "plan", "label": "plan review units", "kind": "module" },
+    { "id": "review", "label": "agents review units", "kind": "service" },
+    { "id": "found", "label": "any findings?", "kind": "decision" },
+    { "id": "prove", "label": "prove in sandbox", "kind": "service" },
+    { "id": "proven", "label": "proof holds?", "kind": "decision" },
+    { "id": "report", "label": "write report", "kind": "module" },
+    { "id": "done", "label": "verdict issued", "kind": "state" }
+  ],
+  "edges": [
+    { "from": "start", "to": "plan" },
+    { "from": "plan", "to": "review", "label": "units" },
+    { "from": "review", "to": "found" },
+    { "from": "found", "to": "prove", "label": "yes" },
+    { "from": "found", "to": "report", "label": "no" },
+    { "from": "prove", "to": "proven" },
+    { "from": "proven", "to": "report", "label": "yes: blocking" },
+    { "from": "proven", "to": "review", "label": "no: re-review", "style": "dashed" },
+    { "from": "report", "to": "done" },
+    { "from": "plan", "to": "report", "label": "nothing to review" }
+  ]
+}

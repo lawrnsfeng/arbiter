@@ -1,0 +1,180 @@
+{
+  "design": "skills/visual-report/DESIGN.md",
+  "results": {
+    "architecture": {
+      "elk": {
+        "crossings": 0,
+        "bends": 26,
+        "diagonals": 0,
+        "orthoBends": 26,
+        "score": 26,
+        "orthoScore": 26,
+        "labelOverlaps": 0,
+        "edgeThroughNode": 0,
+        "sharedTrackPx": 0,
+        "width": 2072,
+        "height": 284,
+        "area": 588448,
+        "aspect": 7.3,
+        "fits1000": false
+      },
+      "dagre": {
+        "crossings": 2,
+        "bends": 13,
+        "diagonals": 18,
+        "orthoBends": 31,
+        "score": 15,
+        "orthoScore": 33,
+        "labelOverlaps": 0,
+        "edgeThroughNode": 0,
+        "sharedTrackPx": 0,
+        "width": 1293,
+        "height": 435,
+        "area": 562455,
+        "aspect": 2.97,
+        "fits1000": false
+      },
+      "graphviz": {
+        "crossings": 1,
+        "bends": 25,
+        "diagonals": 7,
+        "orthoBends": 32,
+        "score": 26,
+        "orthoScore": 33,
+        "labelOverlaps": 0,
+        "edgeThroughNode": 0,
+        "sharedTrackPx": 0,
+        "width": 1246,
+        "height": 544,
+        "area": 677824,
+        "aspect": 2.29,
+        "fits1000": false
+      }
+    },
+    "pr-change": {
+      "elk": {
+        "crossings": 0,
+        "bends": 14,
+        "diagonals": 0,
+        "orthoBends": 14,
+        "score": 14,
+        "orthoScore": 14,
+        "labelOverlaps": 0,
+        "edgeThroughNode": 0,
+        "sharedTrackPx": 0,
+        "width": 1789,
+        "height": 287,
+        "area": 513443,
+        "aspect": 6.23,
+        "fits1000": false
+      },
+      "dagre": {
+        "crossings": 2,
+        "bends": 9,
+        "diagonals": 10,
+        "orthoBends": 19,
+        "score": 11,
+        "orthoScore": 21,
+        "labelOverlaps": 0,
+        "edgeThroughNode": 0,
+        "sharedTrackPx": 0,
+        "width": 1587,
+        "height": 248,
+        "area": 393576,
+        "aspect": 6.4,
+        "fits1000": false
+      },
+      "graphviz": {
+        "crossings": 0,
+        "bends": 22,
+        "diagonals": 7,
+        "orthoBends": 29,
+        "score": 22,
+        "orthoScore": 29,
+        "labelOverlaps": 0,
+        "edgeThroughNode": 0,
+        "sharedTrackPx": 0,
+        "width": 1720,
+        "height": 358,
+        "area": 615760,
+        "aspect": 4.8,
+        "fits1000": false
+      }
+    },
+    "workflow": {
+      "elk": {
+        "crossings": 1,
+        "bends": 16,
+        "diagonals": 0,
+        "orthoBends": 16,
+        "score": 17,
+        "orthoScore": 17,
+        "labelOverlaps": 0,
+        "edgeThroughNode": 0,
+        "sharedTrackPx": 0,
+        "width": 557,
+        "height": 802,
+        "area": 446714,
+        "aspect": 0.69,
+        "fits1000": true
+      },
+      "dagre": {
+        "crossings": 0,
+        "bends": 10,
+        "diagonals": 10,
+        "orthoBends": 20,
+        "score": 10,
+        "orthoScore": 20,
+        "labelOverlaps": 0,
+        "edgeThroughNode": 0,
+        "sharedTrackPx": 0,
+        "width": 434,
+        "height": 928,
+        "area": 402752,
+        "aspect": 0.47,
+        "fits1000": true
+      },
+      "graphviz": {
+        "crossings": 0,
+        "bends": 10,
+        "diagonals": 3,
+        "orthoBends": 13,
+        "score": 10,
+        "orthoScore": 13,
+        "labelOverlaps": 0,
+        "edgeThroughNode": 0,
+        "sharedTrackPx": 0,
+        "width": 423,
+        "height": 1098,
+        "area": 464454,
+        "aspect": 0.39,
+        "fits1000": true
+      }
+    }
+  },
+  "decision": {
+    "raw": {
+      "rule": "ship elk unless dagre or graphviz has >=25% fewer (crossings + bends) on >=2 of 3 fixtures",
+      "wins": {
+        "dagre": [
+          "architecture",
+          "workflow"
+        ],
+        "graphviz": [
+          "workflow"
+        ]
+      },
+      "ship": "dagre"
+    },
+    "corrected": {
+      "rule": "as raw, but bends += segments neither horizontal nor vertical, and a rival with more crossings than elk on a fixture cannot win it",
+      "wins": {
+        "dagre": [],
+        "graphviz": []
+      },
+      "ship": "elk"
+    },
+    "ship": "elk"
+  },
+  "errors": {}
+}

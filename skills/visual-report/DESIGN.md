@@ -1,0 +1,204 @@
+---
+# visual-report house design. The renderer reads this front matter; change a value, re-render, done.
+# Subset of YAML: 2-space nested maps, one scalar per line, "quoted" or bare values, # comment lines.
+colors:
+  # light theme; a key ending in -dark is the dark-theme value of the key without it
+  canvas: "#ffffff"
+  canvas-dark: "#0f1115"
+  surface: "#f6f7f9"
+  surface-dark: "#171a21"
+  ink: "#1b1b1f"
+  ink-dark: "#e8eaee"
+  ink-muted: "#555b66"
+  ink-muted-dark: "#a3a9b5"
+  hairline: "#d6d9e0"
+  hairline-dark: "#2c313b"
+  accent: "#0072b2"
+  accent-dark: "#56b4e9"
+  # status (Okabe-Ito); always paired with a glyph and a word
+  done: "#0072b2"
+  partial: "#e69f00"
+  blocked: "#d55e00"
+  check: "#cc79a7"
+  optional: "#56b4e9"
+  none: "#8a8f99"
+  running: "#009e73"
+  # change marks in diagrams and the change map
+  added: "#009e73"
+  modified: "#e69f00"
+  removed: "#d55e00"
+  # chart series
+  series-1: "#0072b2"
+  series-2: "#e69f00"
+typography:
+  sans: '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Arial, sans-serif'
+  mono: '"Cascadia Mono", Consolas, ui-monospace, Menlo, "DejaVu Sans Mono", monospace'
+  body-size: 16px
+  body-line: 1.55
+  h1-size: 28px
+  h2-size: 21px
+  h3-size: 17px
+  small-size: 13.5px
+  mono-size: 14px
+  stat-size: 28px
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 16px
+  lg: 24px
+  xl: 40px
+radius:
+  sm: 4px
+  md: 8px
+  lg: 12px
+diagram:
+  # engine: the layout engine (elk is the only one shipped)
+  engine: elk
+  # direction: right or down; a diagram's own direction= wins
+  direction: right
+  font-size: 13
+  node-padding: 12
+  node-min-width: 96
+  node-max-width: 200
+  layer-gap: 64
+  node-gap: 28
+  edge-radius: 6
+  stroke: 1.25
+  group-padding: 16
+budgets:
+  # soft = warning, hard = error
+  soft-nodes: 15
+  soft-edges: 20
+  hard-nodes: 30
+  hard-edges: 40
+  label-chars: 32
+  seq-actors: 6
+  seq-messages: 14
+  table-cols: 5
+  table-rows: 10
+  needs-words: 8
+  sentence-words: 28
+  stats: 4
+  options: 4
+  code-lines: 12
+  changes-rows: 15
+---
+
+# visual-report design
+
+## Overview
+
+A report is read once, fast, by someone deciding what to do next. The page is a single reading column. The answer comes first, and anything the reader must act on sits right under it. Everything else is a panel the reader can skip or open. The look is quiet: system fonts, hairlines, flat surfaces. Colour is reserved for status and change. Every value above is a starting point for the owner to tune. Only the front matter, `renderer/assets/page.css` and the shape table in `renderer/src/paint-graph.mjs` carry the look.
+
+## Colors
+
+- `canvas`: page background. `surface`: panel tint, code background, diagram group tint.
+- `ink`: body text. `ink-muted`: secondary text, captions, unchanged diagram elements once a change mark exists.
+- `hairline`: every border and rule. Nothing else draws a line.
+- `accent`: links, focus ring, emphasised diagram edges.
+- Status colours `done`, `partial`, `blocked`, `check`, `optional`, `none` and `running` come from the Okabe-Ito palette, which stays readable for colour-blind readers. Colour is never the only signal: every status also carries a glyph and a word.
+- `added`, `modified`, `removed`: change marks. Once any diagram element carries a change, colour in that diagram means change and nothing else.
+- `series-1`, `series-2`: bar chart series.
+- Dark theme: every key with a `-dark` twin swaps in when the reader's system is dark or the toggle says so. Status colours keep one value in both themes.
+
+## Typography
+
+System fonts only, because the HTML is opened offline and must not fetch anything. `sans` is for prose, `mono` for paths, numbers in stat tiles, code and churn counts. `stat-size` sets stat tile numerals. Headings use weight, not size jumps, past `h3-size`.
+
+## Layout
+
+- One reading column, at most 1100px wide, with `lg` gaps between panels.
+- At 1100px and wider, a panel that holds a diagram and a step list walking it becomes two columns: the diagram sticky on the left, the steps on the right. Below 1100px they stack.
+- Tables and diagrams scroll inside their own box. The page itself never scrolls sideways.
+
+## Elevation
+
+Flat. Depth comes from `surface` tint and `hairline` borders. No shadows, no gradients.
+
+## Shapes
+
+`radius.sm` for chips and code, `radius.md` for panels, callouts and diagram nodes, `radius.lg` for the header band.
+
+## Components
+
+### Header band
+Purpose: answer "what is this and how did it end". Anatomy: title, status chip (not for PR recaps), meta line `repo · base..head · date · kind`. Sample banner when the data is made up.
+
+### Conclusion and reasons
+The first paragraph, set larger. At most 3 sentences. Then at most 4 reasons as a plain list.
+
+### Needs-you callout
+The single list of things the reader must do: fixes first, then checks (with checkboxes), then decisions. Each instruction is at most `needs-words` words. When nothing is needed, a one-line "Nothing needs you." replaces it.
+
+### Status chip
+Glyph + word on a tinted left edge: `✔ done`, `▲ partial`, `✖ blocked`, `– incomplete`, `◐ running`. Trace states: `✔ met`, `▲ at risk`, `✖ not met`, `○ check`, `– not measured`.
+
+### Stat tiles
+At most `stats` tiles. Mono numerals, a label under, an optional note and status edge.
+
+### Facts list
+Label/value pairs in two columns; stacks on a phone.
+
+### Callout
+`note`, `warning`, `question`. A left rule and a glyph; never a filled block.
+
+### Change map
+Changed files grouped by directory. Kind glyph (`+ added`, `~ modified`, `− removed`, `→ renamed`), mono path, churn bar, note. Rows past `changes-rows` fold.
+
+### Steps beside a diagram
+Numbered steps. Hovering or focusing a step highlights its diagram node and dims the rest.
+
+### Trace table
+Requirement → status chip → code → test.
+
+### Claims with sources
+Each claim, its numbered source chips and a strength chip (`primary`, `secondary`, `vendor`, `inference`).
+
+### Options
+Recommended first, with a "Recommended" chip. At most `options` options. The no-reply outcome closes the list.
+
+### Comparison table
+Criteria as rows, options as columns. Badges `good`, `caution`, `bad` only on the cells that decide.
+
+### Stage list
+Each stage with a status chip, a detail and the elapsed time. No percent bar and no single ETA.
+
+### Bars
+Horizontal bars with the value in mono at the bar's end, at most 2 series. The caption states where the numbers came from.
+
+### Code excerpt and diff
+Line-numbered, pinned to a commit, at most `code-lines` lines, one marked line.
+
+### Folds
+`<details>` panels for depth. "Open all" opens every fold, for print and search.
+
+## Diagrams
+
+- Node kinds and shapes: `service`, `module`, `file` rounded rectangle; `store` cylinder; `queue` rectangle with inner rules; `ui` rectangle with a top bar; `external` dashed border; `actor` rectangle with a head glyph; `decision` diamond; `state` pill; `requirement` rectangle with a left accent bar; `test` rectangle with a check glyph.
+- Edges are orthogonal with rounded corners (`edge-radius`), arrowheads always. `dashed` for optional or async, `emphasis` for the path the text talks about.
+- Groups are tinted `surface` boxes with a small muted label.
+- Change marks: `added` (+), `modified` (~), `removed` (−, dotted, struck label). Unchanged neighbours fade to muted.
+- Every diagram has a title, a text version in a fold, and stays inside the budgets.
+
+## Do's and Don'ts
+
+- Do put the answer in the first sentence.
+- Do pair every status colour with a glyph and a word.
+- Do state where every number came from.
+- Don't add shadows, gradients or web fonts.
+- Don't let a diagram cross its edges when reordering rows can avoid it.
+- Don't write verdict words in a PR recap; the reviewer owns the verdict.
+
+## Responsive
+
+- 390px (phone): one column, tables and diagrams scroll inside their box, stat tiles wrap two per row.
+- 834px (tablet): one column, stat tiles in one row.
+- 1440px (desktop): diagram and steps side by side, column centred at 1100px.
+
+## Agent Prompt Guide
+
+1. Write the conclusion first, then at most four reasons.
+2. Put every action for the reader in one `@needs` block.
+3. Title each panel as the question it answers.
+4. Use a diagram only when the text would need more than three sentences to say the same.
+5. Run `vr check` and fix every diagnostic at its line.

@@ -5,11 +5,12 @@ OMP_AGENTS := $(HOME)/.omp/agent/agents
 CLAUDE_AGENTS := $(HOME)/.claude/agents
 AGENTS := $(notdir $(wildcard agents/*.md))
 
-.PHONY: install install-claude uninstall test check typecheck link-agents
+.PHONY: install install-claude uninstall test check typecheck check-visual link-agents
 
 # the `arbiter` command on PATH (editable: it runs this checkout) plus the skills for omp
 install:
 	uv tool install --force --editable "$(CURDIR)"
+	npm ci --prefix skills/visual-report/renderer --omit=dev --silent
 	@$(MAKE) --no-print-directory link DIR="$(OMP_SKILLS)"
 	@$(MAKE) --no-print-directory link-agents DIR="$(OMP_AGENTS)"
 
@@ -63,3 +64,8 @@ check:
 	$(MAKE) --no-print-directory typecheck
 	uv run pytest -q
 	uv run python rulebook/replay.py
+	@$(MAKE) --no-print-directory check-visual
+
+# the visual-report renderer (Node)
+check-visual:
+	cd skills/visual-report/renderer && npm ci --silent && node --test "test/*.test.mjs"

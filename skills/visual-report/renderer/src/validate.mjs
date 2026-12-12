@@ -1,0 +1,352 @@
+// The validate gate: located diagnostics, each with a fix. Errors block rendering; warnings do not.
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { Lexer } from 'marked';
+import { BY_NAME, KIND_RULES } from './registry.mjs';
+import * as G from './git.mjs';
+
+export const format = (d) => `${d.file}:${d.line}: ${d.severity}: ${d.component}: ${d.message}. Fix: ${d.fix}`;
+
+const VERDICT = /(?<![\w-])(safe to merge|safe|low risk|mergeable|no impact|verified pr)(?![\w-])/i;
+const ID = /^[a-z][a-z0-9-]*$/;
+// diagram rows are plain text (escaped when painted), not Markdown
+const PLAIN = new Set(['graph', 'sequence', 'bars']);
+const CITE = /\]\(source:([^)\s]*)\)/g;
+
+const words = (s) => s.split(/\s+/).filter(Boolean).length;
+const plain = (s) => String(s).replace(/`[^`]*`/g, 'code').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_~]/g, '');
+export const sentences = (s) => plain(s).replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z0-9"'(\[])/).filter(Boolean);
+
+/** Walk marked tokens depth-first. */
+function walk(tokens, fn) {
+  for (const t of tokens || []) {
+    fn(t);
+    walk(t.tokens, fn);
+    if (t.items) walk(t.items, fn);
+    if (t.header) for (const c of t.header) walk(c.tokens, fn);
+    if (t.rows) for (const r of t.rows) for (const c of r) walk(c.tokens, fn);
+  }
+}
+
+const hasHtml = (text) => {
+  let found = false;
+  walk(Lexer.lexInline(String(text), { gfm: true }), (t) => (found ||= t.type === 'html'));
+  return found;
+};
+
+export function validate(doc, design, ctx = {}) {
+  const B = design.budgets;
+  const out = [];
+  const file = ctx.file || doc.file;
+  const add = (severity) => (line, component, message, fix) => out.push({ file, line, severity, component, message, fix });
+  const err = add('error');
+  const warn = add('warning');
+  const kind = doc.meta?.args.kind;
+
+  // structure
+  if (!doc.meta) err(1, '@meta', 'missing', 'start the draft with "@meta kind=<implementation|pr|research|explainer|status>"');
+  else if (!doc.metaFirst) err(doc.meta.line, '@meta', 'not the first block', 'move @meta to the top of the draft');
+  const metas = doc.directives.filter((d) => d.name === 'meta');
+  for (const m of metas.slice(1)) err(m.line, '@meta', 'given more than once', 'keep one @meta at the top');
+  if (!doc.title) err(1, 'title', 'missing "# Title"', 'add one "# Title" line after @meta');
+  if (doc.title && !doc.conclusion) err(doc.title.line, 'conclusion', 'no conclusion paragraph after the title', 'write the answer in 1-3 sentences right under the title');
+  const needs = doc.directives.filter((d) => d.name === 'needs');
+  for (const n of needs.slice(1)) err(n.line, '@needs', 'more than one @needs', 'merge everything the reader must do into one @needs');
+
+  // ids: one namespace
+  const ids = new Map();
+  const claim = (id, line, what) => {
+    if (!id) return;
+    if (!ID.test(id)) return err(line, what, `id "${id}" is not valid`, 'use lowercase letters, digits and -, starting with a letter');
+    if (ids.has(id)) return err(line, what, `duplicate id "${id}" (first at line ${ids.get(id)})`, 'give each panel, diagram, step list and source its own id');
+    ids.set(id, line);
+  };
+  if (doc.title?.id) claim(doc.title.id, doc.title.line, 'title');
+  for (const p of doc.panels) claim(p.id, p.line, 'panel');
+  for (const d of doc.directives) if (d.args.id && BY_NAME[d.name]?.args.id) claim(d.args.id, d.line, `@${d.name}`);
+
+  const sources = new Map(doc.directives.filter((d) => d.name === 'source' && d.args.id).map((d) => [d.args.id, d]));
+  const diagrams = new Map(doc.directives.filter((d) => (d.name === 'graph' || d.name === 'sequence') && d.args.id).map((d) => [d.args.id, d]));
+  const citeCheck = (text, line, component) => {
+    for (const m of String(text).matchAll(CITE)) if (!sources.has(m[1])) err(line, component, `unknown source "${m[1]}"`, `add "@source id=${m[1] || '<id>'} title=…" or fix the id`);
+  };
+
+  // directives: args, rows, cells
+  for (const d of doc.directives) {
+    const spec = BY_NAME[d.name];
+    const comp = `@${d.name}`;
+    if (spec.notKinds?.includes(kind)) err(d.line, comp, `not allowed in a ${kind} report`, d.name === 'status' ? 'a PR recap carries no status; the reviewer owns the verdict' : 'remove it');
+    for (const [k, v] of Object.entries(d.args)) {
+      const a = spec.args[k];
+      if (!a) {
+        err(d.line, comp, `unknown argument "${k}"`, `allowed: ${Object.keys(spec.args).join(', ') || 'none'}`);
+        continue;
+      }
+      if (a.values && !a.values.includes(v)) err(d.line, comp, `${k}="${v}" is not allowed`, `use one of ${a.values.join(', ')}`);
+      if (a.pattern && !a.pattern.test(v)) err(d.line, comp, `${k}="${v}" is not valid`, `write ${a.hint}`);
+    }
+    for (const [k, a] of Object.entries(spec.args)) if (a.required && !(k in d.args)) err(d.line, comp, `argument "${k}" is required`, `add ${k}=${a.values ? a.values[0] : '…'}`);
+    if (!spec.rows) {
+      if (d.rows.length) err(d.rows[0].line, comp, 'takes no rows', `remove the | rows or end @${d.name} with a blank line`);
+      continue;
+    }
+    if (!d.rows.length) err(d.line, comp, 'has no rows', `add rows like: ${spec.example.split('\n')[1] ?? '| … |'}`);
+    const columns = d.name === 'compare' ? (d.args.columns || '').split(',').map((s) => s.trim()).filter(Boolean) : null;
+    for (const r of d.rows) {
+      const shape = spec.rows.find((s) => s.shape === r.shape);
+      if (!shape) {
+        err(r.line, comp, `cannot tell what row "${r.cells[0]}" is`, spec.rows.map((s) => `${s.shape}: ${s.match}`).join('; '));
+        continue;
+      }
+      const max = columns ? 1 + columns.length : shape.cells.length;
+      const min = columns ? max : shape.cells.filter((c) => !c.optional).length;
+      while (r.cells.length > min && r.cells.at(-1) === '' && r.cells.length > max) r.cells.pop();
+      if (r.cells.length < min || r.cells.length > max) {
+        err(r.line, comp, `${shape.shape} row has ${r.cells.length} cell${r.cells.length === 1 ? '' : 's'}, expected ${min === max ? min : `${min} to ${max}`}`, `write | ${(columns ? ['criterion', ...columns] : shape.cells.map((c) => c.name)).join(' | ')} |`);
+        continue;
+      }
+      shape.cells.forEach((c, i) => {
+        const v = r.cells[i];
+        if (v === undefined || v === '') {
+          if (!c.optional) err(r.line, comp, `cell "${c.name}" is empty`, `fill in ${c.name}`);
+          return;
+        }
+        if (c.values && !c.values.includes(v)) err(r.line, comp, `${c.name} "${v}" is not allowed`, `use one of ${c.values.join(', ')}`);
+        if (c.number && !/^-?\d+(\.\d+)?$/.test(v)) err(r.line, comp, `${c.name} "${v}" is not a number`, 'write a plain number; put the unit in unit=');
+      });
+      const markdown = !PLAIN.has(d.name);
+      for (const c of r.cells) {
+        if (markdown && hasHtml(c)) err(r.line, comp, 'raw HTML is not allowed', 'write Markdown; use `code` for literal tags');
+        citeCheck(c, r.line, comp);
+      }
+    }
+  }
+
+  // references
+  for (const d of doc.directives) {
+    const comp = `@${d.name}`;
+    if (d.graph) {
+      const g = d.graph;
+      const nodes = new Map();
+      for (const n of g.nodes) {
+        if (!ID.test(n.id)) err(n.line, comp, `node id "${n.id}" is not valid`, 'use lowercase letters, digits and -');
+        if (nodes.has(n.id)) err(n.line, comp, `duplicate node "${n.id}"`, 'give each node its own id');
+        nodes.set(n.id, n);
+      }
+      const groups = new Set(g.groups.map((x) => x.id));
+      for (const n of g.nodes) {
+        if (n.group && !groups.has(n.group)) err(n.line, comp, `unknown group "${n.group}"`, `add "| group ${n.group} | Label |" or fix the group id`);
+        if (n.source && !sources.has(n.source)) err(n.line, comp, `unknown source "${n.source}"`, `add "@source id=${n.source} …"`);
+        if ((n.label || '').length > B['label-chars']) warn(n.line, comp, `label over ${B['label-chars']} characters (it wraps)`, 'shorten the label; put detail in the steps');
+      }
+      for (const e of g.edges) {
+        for (const end of [e.from, e.to]) if (!nodes.has(end)) err(e.line, comp, `edge refers to unknown node "${end}"`, `add a node row "| ${end} | Label |" or fix the id`);
+        if ((e.label || '').length > B['label-chars']) warn(e.line, comp, `edge label over ${B['label-chars']} characters`, 'shorten the label');
+      }
+      if (g.nodes.length > B['hard-nodes'] || g.edges.length > B['hard-edges'])
+        err(d.line, comp, `${g.nodes.length} nodes / ${g.edges.length} edges is over the hard budget (${B['hard-nodes']} / ${B['hard-edges']})`, 'split the diagram or drop detail the text does not need');
+      else if (g.nodes.length > B['soft-nodes'] || g.edges.length > B['soft-edges'])
+        warn(d.line, comp, `${g.nodes.length} nodes / ${g.edges.length} edges is over the soft budget (${B['soft-nodes']} / ${B['soft-edges']})`, 'consider splitting the diagram');
+    }
+    if (d.sequence) {
+      const s = d.sequence;
+      const actors = new Set(s.actors.map((a) => a.id));
+      const msgs = s.items.filter((x) => x.type === 'msg');
+      for (const m of msgs) {
+        for (const end of [m.from, m.to]) if (!actors.has(end)) err(m.line, comp, `message refers to unknown actor "${end}"`, `add "| actor ${end} | Label |" or fix the id`);
+        if (m.label.length > B['label-chars']) warn(m.line, comp, `message over ${B['label-chars']} characters`, 'shorten the message');
+      }
+      if (s.actors.length > 2 * B['seq-actors'] || msgs.length > 2 * B['seq-messages'])
+        err(d.line, comp, `${s.actors.length} actors / ${msgs.length} messages is over twice the budget (${B['seq-actors']} / ${B['seq-messages']})`, 'split the sequence into phases');
+      else if (s.actors.length > B['seq-actors'] || msgs.length > B['seq-messages'])
+        warn(d.line, comp, `${s.actors.length} actors / ${msgs.length} messages is over the budget (${B['seq-actors']} / ${B['seq-messages']})`, 'consider splitting the sequence');
+    }
+    if (d.name === 'steps' && d.args.diagram) {
+      const target = diagrams.get(d.args.diagram);
+      if (!target) err(d.line, comp, `diagram "${d.args.diagram}" does not exist`, 'point diagram= at a @graph or @sequence id');
+      else {
+        const known = new Set(target.graph ? target.graph.nodes.map((n) => n.id) : target.sequence.actors.map((a) => a.id));
+        for (const r of d.rows) if (r.cells[2] && !known.has(r.cells[2])) err(r.line, comp, `step refers to unknown node "${r.cells[2]}" in ${d.args.diagram}`, 'use a node id from that diagram');
+      }
+    } else if (d.name === 'steps') for (const r of d.rows) if (r.cells[2]) err(r.line, comp, 'a step names a node but @steps has no diagram=', 'add diagram=<id> or drop the node cell');
+    if (d.name === 'claims') for (const r of d.rows) for (const id of (r.cells[1] || '').split(',').map((s) => s.trim()).filter(Boolean)) if (!sources.has(id)) err(r.line, comp, `unknown source "${id}"`, `add "@source id=${id} …" or fix the id`);
+    if (d.name === 'code' && d.args.source) {
+      const s = sources.get(d.args.source);
+      if (!s) err(d.line, comp, `unknown source "${d.args.source}"`, 'point source= at a @source with path= and lines=');
+      else if (!s.args.path || !s.args.lines) err(d.line, comp, `source "${d.args.source}" has no path= and lines=`, 'give the @source path= and lines=a:b');
+    }
+    if (d.name === 'source') {
+      if (!!d.args.url === !!d.args.path) err(d.line, comp, 'needs exactly one of url= or path=', 'give url= for the web or path= (+ lines=) for the repository');
+      if (d.args.lines && !d.args.path) err(d.line, comp, 'lines= needs path=', 'add path=');
+    }
+    if (d.name === 'bars') {
+      if (d.args.origin?.startsWith('source:') && !sources.has(d.args.origin.slice(7))) err(d.line, comp, `unknown source "${d.args.origin.slice(7)}"`, 'add the @source or use measured/estimated/illustrative');
+      const series = (d.args.series || '').split(',').filter(Boolean);
+      if (series.length > 2) err(d.line, comp, 'more than 2 series', 'keep at most 2 series');
+      if (d.rows.some((r) => r.cells[2]) && series.length < 2) err(d.line, comp, 'rows have a second value but series= names fewer than 2 series', 'add series="Before,After"');
+    }
+    if (d.name === 'needs') for (const r of d.rows) if (r.cells[1] && words(r.cells[1]) > B['needs-words']) warn(r.line, comp, `instruction over ${B['needs-words']} words`, 'start with the verb; move detail to the why cell');
+    if (d.name === 'stats' && d.rows.length > B.stats) warn(d.line, comp, `${d.rows.length} tiles; at most ${B.stats} read at a glance`, 'keep the numbers that decide');
+    if (d.name === 'options' && d.rows.length > B.options) warn(d.line, comp, `${d.rows.length} options; at most ${B.options}`, 'drop the options nobody would pick');
+    if (['trace', 'compare'].includes(d.name)) {
+      if (d.rows.length > B['table-rows']) warn(d.line, comp, `${d.rows.length} rows; rows past ${B['table-rows']} fold under "N more"`, 'put the rows that matter first');
+      const cols = d.name === 'compare' ? 1 + (d.args.columns || '').split(',').length : 5;
+      if (cols > B['table-cols']) warn(d.line, comp, `${cols} columns; over ${B['table-cols']} is hard to read`, 'split the table');
+    }
+  }
+
+  // prose: raw HTML, citations, tables, sentence length
+  for (const b of doc.proses) {
+    for (const t of b.tokens) {
+      walk([t], (x) => {
+        if (x.type === 'html') err(t.line, 'prose', 'raw HTML is not allowed', 'write Markdown; use `code` for literal tags');
+        if (x.type === 'link' && x.href?.startsWith('source:') && !sources.has(x.href.slice(7))) err(t.line, 'prose', `unknown source "${x.href.slice(7)}"`, `add "@source id=${x.href.slice(7)} …" or fix the id`);
+      });
+      if (t.type === 'table') {
+        if (t.header.length > B['table-cols']) warn(t.line, 'table', `${t.header.length} columns; over ${B['table-cols']} is hard to read`, 'split the table');
+        if (t.rows.length > B['table-rows']) warn(t.line, 'table', `${t.rows.length} rows; rows past ${B['table-rows']} fold under "N more"`, 'put the rows that matter first');
+      }
+      if (t.type === 'paragraph') for (const s of sentences(t.text)) if (words(s) > B['sentence-words']) warn(t.line, 'prose', `sentence of ${words(s)} words (limit ${B['sentence-words']})`, 'split it in two');
+    }
+  }
+  if (doc.conclusion) {
+    const ss = sentences(doc.conclusion.text);
+    if (ss.length > 3) warn(doc.conclusion.line, 'conclusion', `${ss.length} sentences; at most 3`, 'keep the answer; move the rest into reasons or a panel');
+    for (const s of ss) if (words(s) > B['sentence-words']) warn(doc.conclusion.line, 'conclusion', `sentence of ${words(s)} words (limit ${B['sentence-words']})`, 'split it in two');
+    walk(doc.conclusion.tokens, (x) => x.type === 'html' && err(doc.conclusion.line, 'conclusion', 'raw HTML is not allowed', 'write Markdown'));
+    citeCheck(doc.conclusion.text, doc.conclusion.line, 'conclusion');
+  }
+  if (doc.reasons.length > 4) warn(doc.reasonsLine, 'reasons', `${doc.reasons.length} reasons; at most 4`, 'keep the four that carry the conclusion');
+
+  // kind rules
+  const rules = KIND_RULES[kind];
+  if (rules) {
+    const at = doc.meta.line;
+    for (const [what, has] of rules.required) if (!has(doc)) err(at, `kind ${kind}`, `needs ${what}`, `add ${what}; see templates/${kind}.vr.md`);
+    for (const [what, has] of rules.recommended) if (!has(doc)) warn(at, `kind ${kind}`, `usually has ${what}`, `add ${what} if it helps the reader`);
+  }
+
+  // PR recaps carry no verdict
+  if (kind === 'pr') {
+    const hit = (text, line, comp) => {
+      const m = VERDICT.exec(plain(text || ''));
+      if (m) err(line, comp, `verdict words "${m[1]}" in a PR recap`, 'describe what changed and what to check; the reviewer owns the verdict');
+    };
+    if (doc.title) hit(doc.title.text, doc.title.line, 'title');
+    if (doc.conclusion) hit(doc.conclusion.text, doc.conclusion.line, 'conclusion');
+    for (const r of doc.reasons) hit(r.text, r.line, 'reasons');
+    for (const p of doc.panels) hit(p.title, p.line, 'panel');
+    for (const b of doc.proses) for (const t of b.tokens) hit(t.raw, t.line, 'prose');
+    for (const d of doc.directives) {
+      for (const [k, v] of Object.entries(d.args)) if (['title', 'label', 'next', 'noreply'].includes(k)) hit(v, d.line, `@${d.name}`);
+      for (const r of d.rows) hit(r.cells.join(' '), r.line, `@${d.name}`);
+    }
+  }
+
+  gitChecks(doc, design, ctx, err);
+  const seen = new Set();
+  return out.filter((d) => !seen.has(`${d.line}|${d.component}|${d.message}`) && seen.add(`${d.line}|${d.component}|${d.message}`)).sort((a, b) => a.line - b.line || (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
+}
+
+/** Resolve git evidence and attach it to the blocks (`block.evidence`) for the renderer. */
+function gitChecks(doc, design, ctx, err) {
+  const ev = doc.directives.filter((d) => ['changes', 'code', 'diff'].includes(d.name) || (d.name === 'source' && d.args.path));
+  if (!ev.length) return;
+  const root = ctx.repoRoot;
+  if (!root) {
+    for (const d of ev) err(d.line, `@${d.name}`, 'needs --repo-root', 'run vr with --repo-root <git checkout>');
+    return;
+  }
+  const meta = doc.meta?.args || {};
+  const at = doc.meta?.line ?? 1;
+  let head = null;
+  let base = null;
+  let mb = null;
+  try {
+    if (meta.head) head = G.resolve(root, meta.head);
+    if (meta.base) base = G.resolve(root, meta.base);
+    if (head && base) mb = G.mergeBase(root, base, head);
+  } catch (e) {
+    if (e.fatal) throw e;
+    err(at, '@meta', `git cannot resolve base/head: ${e.message}`, 'use a branch, tag or sha that exists in --repo-root');
+    return;
+  }
+  doc.git = { root, base, head, mergeBase: mb };
+  const needRange = (d) => {
+    if (mb) return true;
+    err(d.line, `@${d.name}`, 'needs @meta base= and head=', 'add base=<rev> head=<rev> to @meta');
+    return false;
+  };
+  let files = null;
+  const sources = new Map(doc.directives.filter((d) => d.name === 'source' && d.args.id).map((d) => [d.args.id, d]));
+  const readSource = (s) => {
+    const path = s.args.path;
+    if (head) {
+      if (!G.existsAt(root, head, path)) return { error: `${path} does not exist at head ${head.slice(0, 8)}` };
+      return { text: G.showFile(root, head, path), label: `${path} @ ${head.slice(0, 8)}` };
+    }
+    const p = join(root, path);
+    if (!existsSync(p)) return { error: `${path} does not exist in the working tree` };
+    return { text: readFileSync(p, 'utf8'), label: `${path} (working tree)` };
+  };
+  for (const d of ev) {
+    const comp = `@${d.name}`;
+    try {
+      if (d.name === 'changes') {
+        if (!needRange(d)) continue;
+        files ??= G.changedFiles(root, mb, head);
+        const by = new Map(files.map((f) => [f.path, f]));
+        const listed = new Set();
+        const rows = [];
+        for (const r of d.rows) {
+          const f = by.get(r.cells[0]) ?? files.find((x) => x.oldPath === r.cells[0]);
+          if (!f) err(r.line, comp, `${r.cells[0]} is not in the diff between base and head`, 'list only files git diff shows; check the path');
+          else {
+            listed.add(f.path);
+            rows.push({ ...f, note: r.cells[1] });
+          }
+        }
+        d.evidence = { rows, others: files.filter((f) => !listed.has(f.path)) };
+      } else if (d.name === 'source') {
+        const got = readSource(d);
+        if (got.error) {
+          err(d.line, comp, got.error, 'fix path= or the head revision');
+          continue;
+        }
+        const total = got.text.split('\n').length - (got.text.endsWith('\n') ? 1 : 0);
+        if (d.args.lines) {
+          const [a, b] = d.args.lines.split(':').map(Number);
+          if (a < 1 || b < a || b > total) {
+            err(d.line, comp, `lines=${d.args.lines} is outside ${d.args.path} (${total} lines)`, `use a range inside 1:${total}`);
+            continue;
+          }
+        }
+        d.evidence = { label: got.label, text: got.text, head };
+      } else if (d.name === 'code') {
+        const s = sources.get(d.args.source);
+        if (!s?.args.path || !s.args.lines) continue; // reported above
+        const got = readSource(s);
+        if (got.error) continue; // reported on the @source
+        const [a, b] = s.args.lines.split(':').map(Number);
+        const all = got.text.split('\n');
+        if (b > all.length) continue;
+        if (b - a + 1 > design.budgets['code-lines']) {
+          err(d.line, comp, `${b - a + 1} lines; at most ${design.budgets['code-lines']}`, `narrow @source ${s.args.id} lines= to the lines that matter`);
+          continue;
+        }
+        const mark = d.args.mark ? Number(d.args.mark) : null;
+        if (mark && (mark < a || mark > b)) err(d.line, comp, `mark=${mark} is outside lines ${a}:${b}`, 'mark a line inside the range');
+        d.evidence = { path: s.args.path, label: got.label, start: a, lines: all.slice(a - 1, b), mark };
+      } else if (d.name === 'diff') {
+        if (!needRange(d)) continue;
+        const [a, b] = d.args.lines.split(':').map(Number);
+        const hunks = G.diffHunks(root, mb, head, d.args.path).filter((h) => h.newStart <= b && Math.max(h.newEnd, h.newStart) >= a);
+        if (!hunks.length) err(d.line, comp, `no change in ${d.args.path}:${a}-${b} between base and head`, 'point lines= at changed lines (head numbering)');
+        else d.evidence = { path: d.args.path, hunks };
+      }
+    } catch (e) {
+      if (e.fatal) throw e;
+      err(d.line, comp, `git failed: ${e.message}`, 'check --repo-root and the revisions in @meta');
+    }
+  }
+}

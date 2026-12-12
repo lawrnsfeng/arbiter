@@ -1,0 +1,31 @@
+{
+  "id": "pr-change",
+  "title": "PR: rate-limited webhook delivery",
+  "direction": "right",
+  "groups": [],
+  "nodes": [
+    { "id": "api", "label": "webhooks API", "kind": "service" },
+    { "id": "queue", "label": "delivery queue", "kind": "queue", "change": "added" },
+    { "id": "limiter", "label": "rate limiter", "kind": "module", "change": "added" },
+    { "id": "worker", "label": "delivery worker", "kind": "service", "change": "modified" },
+    { "id": "store", "label": "subscriptions table", "kind": "store", "change": "modified" },
+    { "id": "retry", "label": "inline retry loop", "kind": "module", "change": "removed" },
+    { "id": "http", "label": "HTTP client", "kind": "module" },
+    { "id": "partner", "label": "partner endpoint", "kind": "external" },
+    { "id": "metrics", "label": "metrics", "kind": "module" },
+    { "id": "admin", "label": "admin UI", "kind": "ui" }
+  ],
+  "edges": [
+    { "from": "api", "to": "queue", "label": "enqueue event", "style": "emphasis" },
+    { "from": "queue", "to": "worker", "label": "dequeue" },
+    { "from": "worker", "to": "limiter", "label": "acquire token", "style": "emphasis" },
+    { "from": "worker", "to": "store", "label": "read limits" },
+    { "from": "worker", "to": "retry", "label": "old path", "style": "dashed" },
+    { "from": "retry", "to": "http" },
+    { "from": "worker", "to": "http", "label": "POST payload" },
+    { "from": "http", "to": "partner", "label": "HTTPS" },
+    { "from": "limiter", "to": "metrics", "label": "throttle count" },
+    { "from": "admin", "to": "store", "label": "edit limits" },
+    { "from": "api", "to": "store", "label": "lookup subscription" }
+  ]
+}
