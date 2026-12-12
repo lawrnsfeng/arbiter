@@ -7,8 +7,9 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, "tests")
-from arbiter import statecheck as sc  # noqa: E402
-from test_statecheck import GUARDED, order  # noqa: E402
+from test_statecheck import GUARDED, order
+
+from arbiter import statecheck as sc
 
 OUT = Path(__file__).parent
 
