@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>arbiter lessons: verification and runtime safety</title>
+<style>
+:root { --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3; --accent: #2958c7; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a; --accent: #7aa2ff; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45; }
+main { max-width: 980px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+h1 { font-size: 2rem; margin: 0 0 .3rem; }
+.sub { color: var(--muted); margin: 0 0 2rem; }
+h2 { color: var(--accent); font-size: 1.25rem; margin: 2rem 0 .3rem; }
+h2 + p { color: var(--muted); margin: 0 0 .8rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; }
+a.card { display: block; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; text-decoration: none; }
+a.card:hover, a.card:focus-visible { border-color: var(--accent); outline: none; }
+.card b { display: block; }
+.card span { color: var(--muted); font-size: .9rem; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--border); padding-top: .8rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Verification and runtime safety</h1>
+  <p class="sub">Lessons for arbiter's review and the SDLC. Each deck is self-contained: arrows, Space or swipe to move, Home and End to jump.</p>
+
+  <h2>Testing</h2>
+  <p>What a test can prove, and how review tells a strong test from a weak one.</p>
+  <div class="grid">
+    <a class="card" href="golden-tests.html"><b>Golden and snapshot tests</b><span>T-51 · when a recorded output is a valid oracle</span></a>
+    <a class="card" href="property-tests.html"><b>Property-based tests</b><span>T-52 · the input you did not think of</span></a>
+    <a class="card" href="fuzzing.html"><b>Fuzzing</b><span>T-53 · the computer writes the nasty inputs</span></a>
+    <a class="card" href="contract-tests.html"><b>Contract tests</b><span>T-54 · the change that breaks someone else</span></a>
+    <a class="card" href="mutation-testing.html"><b>Mutation testing</b><span>T-55 · does any test fail when the line is wrong?</span></a>
+  </div>
+
+  <h2>Formal methods</h2>
+  <p>Checking every state, every input, or a proof.</p>
+  <div class="grid">
+    <a class="card" href="tla-state-machines.html"><b>TLA+ and state machines</b><span>T-56 · the state gate's models</span></a>
+    <a class="card" href="z3-contracts.html"><b>Z3 and contracts</b><span>T-57 · asking a solver instead of searching</span></a>
+    <a class="card" href="proof-assistants.html"><b>Lean and Rocq</b><span>T-58 · machine-checked proofs</span></a>
+  </div>
+
+  <h2>Runtime correctness</h2>
+  <p>Keeping the invariants true while the code runs.</p>
+  <div class="grid">
+    <a class="card" href="assertions-invariants.html"><b>Assertions and invariants</b><span>T-59 · checks in the code itself</span></a>
+    <a class="card" href="deterministic-simulation.html"><b>Deterministic simulation</b><span>T-60 · seeded, replayable races</span></a>
+  </div>
+
+  <h2>Runtime safety</h2>
+  <p>Seeing a bad release, and limiting what it can break.</p>
+  <div class="grid">
+    <a class="card" href="observability-rollout-traces.html"><b>Observability and traces</b><span>T-61 · traces as evidence</span></a>
+    <a class="card" href="metrics-slo.html"><b>Metrics and SLOs</b><span>T-62 · the signals a change must keep</span></a>
+    <a class="card" href="feature-flags.html"><b>Feature flags</b><span>T-63 · switching code paths safely</span></a>
+    <a class="card" href="canary-releases.html"><b>Canary releases</b><span>T-64 · staged rollout and rollback</span></a>
+  </div>
+
+  <footer>Research files: <code>research/research-&lt;topic&gt;.md</code>; runnable examples: <code>research/examples/&lt;topic&gt;/</code>; ledger rows T-51 to T-64; issue #16.</footer>
+</main>
+</body>
+</html>

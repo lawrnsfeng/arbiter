@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuzzing: let the computer write the nasty inputs</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+  table { display: block; overflow-x: auto; max-width: 100%; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · What fuzzing is">
+  <h1>Fuzzing: let the computer write the nasty inputs</h1>
+  <p class="sub">Coverage-guided and structure-aware fuzzing in Python, TypeScript, Go and Rust, and how arbiter could use it as review evidence</p>
+  <p class="note">Every listing and output in this deck comes from <code>research/examples/fuzzing/</code> (run 2026-12-12). Source keys like [FZ-1] point to <code>research/research-fuzzing.md</code> §9.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What fuzzing is">
+  <h2>Why: your tests only try the inputs you thought of</h2>
+  <div class="cols">
+    <div>
+      <p>A unit test checks a handful of inputs a person picked. <b>Fuzzing</b> runs the code on millions of generated inputs and watches for failure: "automated testing which continuously manipulates inputs to a program to find bugs" [FZ-1].</p>
+      <p>The Fuzzing Book: the bugs fuzzers find "are mainly due to errors and deficiencies in input processing" [FZ-12].</p>
+      <p>So fuzzing pays most on <b>parsers, decoders and trust boundaries</b>: places where data you do not control enters your code.</p>
+    </div>
+    <div class="card">
+      <h3>Our running example: an HTTP Range header parser</h3>
+<pre><code><span class="cm">"""HTTP Range header parser (RFC 9110 section 14.1.2), single range only.
+
+Contract: parse_range(header, size) returns (start, end), inclusive byte offsets with
+0 &lt;= start &lt;= end &lt; size, or raises ValueError for a malformed or unsatisfiable range.
+"""</span>
+...
+    <span class="kw">if</span> first == <span class="str">""</span>:  <span class="cm"># suffix form: the last N bytes</span>
+<span class="hl">        n = int(last)</span>
+<span class="hl">        <span class="kw">return</span> size - n, size - 1</span></code></pre>
+      <p>Looks fine. What if N is bigger than the body?</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What fuzzing is">
+  <h2>Three parts you write: target, oracle, seeds</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Fuzz target</b>: a small function that takes generated input and calls your code.</li>
+        <li><b>Oracle</b>: what counts as "failed". By default a crash: panic, uncaught exception, timeout. Anything else (a wrong answer) needs an assertion <em>you</em> write.</li>
+        <li><b>Seeds</b>: example inputs to start from (optional).</li>
+        <li><b>Engine</b>: the tool that generates inputs and runs the target (Atheris, Go, Jazzer.js, cargo-fuzz).</li>
+      </ul>
+      <p class="note">Take the oracle from the <b>contract</b> (docstring, spec), never from the code under test, or it will assert the bug.</p>
+    </div>
+    <div>
+<pre><code><span class="cm"># research/examples/fuzzing/python-range/fuzz_range.py</span>
+<span class="kw">with</span> atheris.instrument_imports():
+    impl = __import__(os.environ.get(<span class="str">"RANGE_IMPL"</span>, <span class="str">"rangeparse"</span>))
+
+<span class="kw">def</span> test_one_input(data: bytes) -&gt; None:   <span class="cm"># the target</span>
+    fdp = atheris.FuzzedDataProvider(data)
+    size = fdp.ConsumeIntInRange(1, 1000)
+    header = fdp.ConsumeUnicodeNoSurrogates(32)
+    <span class="kw">try</span>:
+        start, end = impl.parse_range(header, size)
+    <span class="kw">except</span> ValueError:
+        <span class="kw">return</span>  <span class="cm"># the documented rejection</span>
+    <span class="cm"># oracle from the docstring contract, not from the code</span>
+<span class="hl">    <span class="kw">assert</span> 0 &lt;= start &lt;= end &lt; size, f<span class="str">"{header!r} size={size} -&gt; ({start}, {end})"</span></span>
+
+<span class="kw">if</span> __name__ == <span class="str">"__main__"</span>:
+    atheris.Setup(sys.argv, test_one_input)
+    atheris.Fuzz()</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What fuzzing is">
+  <h2>How a coverage-guided engine searches</h2>
+  <svg viewBox="0 0 900 360" role="img" aria-label="Fuzzing loop: pick an input from the corpus, mutate it, run the target; if new code was covered keep it in the corpus; if the oracle fails, shrink the input and save it">
+    <defs>
+      <marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+    </defs>
+    <g font-family="ui-monospace, monospace" font-size="16" fill="currentColor" text-anchor="middle">
+      <rect x="30" y="140" width="170" height="70" rx="10" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="115" y="170">corpus</text><text x="115" y="192" font-size="13" fill="var(--muted)">seeds + kept inputs</text>
+      <rect x="260" y="140" width="150" height="70" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="335" y="170">mutate</text><text x="335" y="192" font-size="13" fill="var(--muted)">edit bytes</text>
+      <rect x="470" y="140" width="170" height="70" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="555" y="170">run target</text><text x="555" y="192" font-size="13" fill="var(--muted)">+ oracle</text>
+      <rect x="470" y="10" width="170" height="64" rx="10" fill="none" stroke="var(--success)" stroke-width="2"/>
+      <text x="555" y="38" fill="var(--success)">new coverage?</text><text x="555" y="60" font-size="13" fill="var(--muted)">keep it</text>
+      <rect x="700" y="140" width="170" height="70" rx="10" fill="none" stroke="var(--error)" stroke-width="2.5" stroke-dasharray="7 4"/>
+      <text x="785" y="170" fill="var(--error)">oracle fails</text><text x="785" y="192" font-size="13" fill="var(--muted)">stop</text>
+      <rect x="700" y="270" width="170" height="70" rx="10" fill="none" stroke="var(--error)" stroke-width="2"/>
+      <text x="785" y="300">shrink + save</text><text x="785" y="322" font-size="13" fill="var(--muted)">crash file / seed</text>
+      <text x="300" y="305" font-size="14" fill="var(--muted)">no new coverage: discard</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#fa)">
+      <path d="M202 175 L258 175"/>
+      <path d="M412 175 L468 175"/>
+      <path d="M555 138 L555 76" stroke="var(--success)"/>
+      <path d="M468 42 Q115 20 115 138" stroke="var(--success)"/>
+      <path d="M642 175 L698 175" stroke="var(--error)"/>
+      <path d="M785 212 L785 268" stroke="var(--error)"/>
+      <path d="M520 212 Q500 300 440 300"/>
+    </g>
+  </svg>
+  <p>An input is kept when it reaches code no earlier input reached [FZ-1]. A failing input is shrunk and saved. Go then replays it on every <code>go test</code> "as a regression test once the bug has been fixed" [FZ-1].</p>
+</section>
+
+<section data-lesson="Lesson 1 · What fuzzing is">
+  <h2>Run it: Atheris finds the bug in about 5 seconds</h2>
+  <div class="cols">
+    <div>
+<pre><code>$ python fuzz_range.py -seed=1 -max_total_time=60
+...
+#1179935	NEW    cov: 14 ft: 14 corp: 7/65b lim: 4096 exec/s: 235987 rss: 742Mb L: 12/12 MS: 1 InsertByte-
+
+ === Uncaught Python exception: ===
+<span class="hl"><span class="bad">AssertionError: 'bytes=-5555555555555555555555555' size=332 -&gt; (-5555555555555555555555223, 331)</span></span>
+...
+-by\364es\275-555555555555...K\001
+artifact_prefix='/tmp/fz-py-art/'; Test unit written to /tmp/fz-py-art/crash-b44fc737e5cc18c724156ce680ecd37ee37c589c
+exit 77</code></pre>
+    </div>
+    <div>
+      <ul>
+        <li>About 1.18 M executions. "About 5 s" is derived from the last line's ≈236 k exec/s.</li>
+        <li><code>FuzzedDataProvider</code> turned the raw bytes <code>-by\364es…</code> into the size and the header <code>bytes=-555…</code>.</li>
+        <li>Nobody wrote <code>bytes</code> into a seed. libFuzzer's recommended dictionary later lists <code>"bytes"</code>, which fits learning it from string comparisons [INFERENCE].</li>
+        <li><b>Exit 77</b> is libFuzzer's default exit code for "found a bug" [FZ-7].</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What fuzzing is">
+  <h2>Fix, replay, fuzz again</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm"># rangeparse_fixed.py</span>
+    <span class="kw">if</span> first == <span class="str">""</span>:  <span class="cm"># suffix form: the last N bytes; RFC 9110: a longer suffix means the whole body</span>
+        n = int(last)
+<span class="hl">        <span class="kw">if</span> n &lt;= 0:</span>
+<span class="hl">            <span class="kw">raise</span> ValueError(<span class="str">"unsatisfiable"</span>)</span>
+<span class="hl">        <span class="kw">return</span> max(size - n, 0), size - 1</span></code></pre>
+      <p>Then replay the saved crash file on both versions:</p>
+<pre><code>$ python fuzz_range.py crash-input.bin            <span class="cm"># buggy</span>
+AssertionError: 'bytes=-5555555555555555555555555' size=332 -&gt; ...
+exit 77
+$ RANGE_IMPL=rangeparse_fixed python fuzz_range.py crash-input.bin
+...
+exit 0</code></pre>
+    </div>
+    <div>
+<pre><code>$ RANGE_IMPL=rangeparse_fixed python fuzz_range.py -seed=1 -max_total_time=60
+...
+"bytes" # Uses: 793191
+"\001\000" # Uses: 708118
+###### End of recommended dictionary. ######
+<span class="hl">Done 17088944 runs in 61 second(s)</span>
+exit 0</code></pre>
+      <p class="note">A clean run is <b>not</b> a proof of correctness: it means "no failure within the time box" only. The replay of a saved input is the part you can trust and keep as a regression test.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Oracles and structure">
+  <h2>The oracle decides what a fuzzer can find</h2>
+  <p>None of the four example bugs crashes by itself. Each was found only because the target checked something [FZ-12: "have as many consistency checkers as possible"].</p>
+  <table>
+    <tr><th>Oracle</th><th>Question it asks</th><th>Example</th><th>Found in</th></tr>
+    <tr><td>Contract assertion</td><td>Does the result keep the documented promise?</td><td>Python Range parser, Atheris 3.0.0</td><td>≈5 s (derived)</td></tr>
+    <tr><td>Round trip</td><td><code>decode(encode(x)) == x</code>?</td><td>Go field joiner, Go 1.26.5</td><td>0.12 s, 20 workers</td></tr>
+    <tr><td>Bug detector</td><td>Did a known-dangerous effect happen?</td><td>TS query parser, Jazzer.js 4.0.0</td><td>1 s, ≈11.5 k runs</td></tr>
+    <tr><td>Differential</td><td>Same answers as a trusted reference?</td><td>Rust ring queue vs <code>VecDeque</code>, cargo-fuzz 0.13.2</td><td>≈3.2 k runs</td></tr>
+  </table>
+  <p class="note">Four runs on one machine with <code>-seed=1</code>: anecdotes, not rates. Each fixed version then ran 60 s clean.</p>
+</section>
+
+<section data-lesson="Lesson 2 · Oracles and structure">
+  <h2>Go: native fuzzing and a round-trip oracle</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">// fields.go: Join escapes each field and joins the fields with commas.</span>
+<span class="kw">func</span> Join(fs []string) string {
+	out := make([]string, len(fs))
+	<span class="kw">for</span> i, f := <span class="kw">range</span> fs {
+<span class="hl">		out[i] = strings.ReplaceAll(f, <span class="str">","</span>, <span class="str">`\,`</span>)</span>
+	}
+	<span class="kw">return</span> strings.Join(out, <span class="str">","</span>)
+}
+
+<span class="cm">// fields_test.go</span>
+<span class="kw">func</span> FuzzRoundTrip(f *testing.F) {
+	f.Add(<span class="str">"a"</span>, <span class="str">"b"</span>)
+	f.Add(<span class="str">"x,y"</span>, <span class="str">"z"</span>)
+	f.Fuzz(<span class="kw">func</span>(t *testing.T, a, b string) {
+		in := []string{a, b}
+<span class="hl">		<span class="kw">if</span> got := Split(Join(in)); !slices.Equal(got, in) {</span>
+			t.Fatalf(<span class="str">"Split(Join(%q)) = %q"</span>, in, got)
+		}
+	})
+}</code></pre>
+    </div>
+    <div>
+<pre><code>$ go test -run=^$ -fuzz=FuzzRoundTrip -fuzztime=60s .
+...
+--- FAIL: FuzzRoundTrip (0.12s)
+    --- FAIL: FuzzRoundTrip (0.00s)
+<span class="hl"><span class="bad">        fields_test.go:15: Split(Join(["\\" "0"])) = [",0"]</span></span>
+
+    Failing input written to testdata/fuzz/FuzzRoundTrip/69f11b65b065570c</code></pre>
+      <p>A field ending in <code>\</code> swallows the comma. The fix escapes <code>\</code> first. After it, plain <code>go test</code> replays the saved seed:</p>
+<pre><code>=== RUN   FuzzRoundTrip/69f11b65b065570c
+--- PASS: FuzzRoundTrip (0.00s)
+...
+ok  	example.com/fields	0.003s</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Oracles and structure">
+  <h2>TypeScript: Jazzer.js and its bug detectors</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">// Parses a query string with nested keys into an object: "a[b]=1&amp;c=2" -&gt; { a: { b: "1" }, c: "2" }.</span>
+<span class="cm">// Contract: the input is attacker-controlled (a URL); parsing must never change any object but the result.</span>
+<span class="kw">export function</span> parseQuery(qs: string): Tree {
+<span class="hl">  <span class="kw">const</span> out: Tree = {};</span>
+  ...
+    <span class="kw">for</span> (<span class="kw">const</span> k <span class="kw">of</span> keys.slice(0, -1)) {
+      <span class="kw">const</span> next = node[k];
+<span class="hl">      node = <span class="kw">typeof</span> next === <span class="str">"object"</span> ? next : (node[k] = {});</span>
+    }
+    node[keys[keys.length - 1]] = value;
+
+<span class="cm">// fuzz.ts (comment trimmed): no assertion at all</span>
+<span class="kw">export function</span> fuzz(data: Buffer): void {
+  parseQuery(data.toString());
+}</code></pre>
+    </div>
+    <div>
+<pre><code>$ npx jazzer fuzz -- -seed=1 -max_total_time=60
+...
+<span class="hl"><span class="bad">==3102974== Prototype Pollution</span></span>
+    Prototype of Object changed. Additional properties in object1: { '�': [object Object] }
+MS: 2 CopyPart-ManualDict- DE: "__proto__"-; ...
+\217[\217[9[\365[9[9[\365[\217[\217[9[\365[9[9[__proto__[\217[...
+Done 11533 runs in 1 second(s)
+exit 77</code></pre>
+      <p>Jazzer.js detectors (on by default): command injection, path traversal, prototype pollution, <code>eval</code>/<code>Function</code>, SSRF [FZ-6]. The <code>__proto__</code> key came from a dictionary, not from the target; that the detector supplied it is an inference.</p>
+      <p>Fix: <code>Object.create(null)</code> for every node. Then 440,766 runs in 61 s, exit 0.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Oracles and structure">
+  <h2>Rust: structure-aware and differential</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">// fuzz/fuzz_targets/ops.rs</span>
+<span class="hl">#[derive(Arbitrary, Debug)]</span>
+<span class="kw">enum</span> Op {
+    Push(u8),
+    Pop,
+}
+
+fuzz_target!(|ops: Vec&lt;Op&gt;| {
+    <span class="kw">let</span> (<span class="kw">mut</span> ring, <span class="kw">mut</span> model) = (Ring::default(), VecDeque::new());
+    <span class="kw">for</span> op <span class="kw">in</span> &amp;ops {
+        <span class="kw">match</span> *op {
+            Op::Push(v) =&gt; {
+                <span class="kw">let</span> fits = model.len() &lt; CAP;
+                <span class="kw">if</span> fits {
+                    model.push_back(v);
+                }
+<span class="hl">                assert_eq!(ring.push(v), fits, <span class="str">"push({v}) after {ops:?}"</span>);</span>
+            }
+<span class="hl">            Op::Pop =&gt; assert_eq!(ring.pop(), model.pop_front(), <span class="str">"pop after {ops:?}"</span>),</span>
+        }
+    }
+});</code></pre>
+    </div>
+    <div>
+      <p><b>Structure-aware</b>: the engine builds a typed list of operations instead of raw bytes. <b>Differential</b>: compare with a trusted reference [FZ-2].</p>
+<pre><code>$ cargo +nightly fuzz run ops -- -seed=1 -max_total_time=60
+...
+thread '&lt;unnamed&gt;' (3132213) panicked at fuzz_targets/ops.rs:23:17:
+<span class="hl"><span class="bad">assertion `left == right` failed: push(0) after [Push(3), Push(71), Push(103), Push(3), Push(0)]</span></span>
+  left: true
+ right: false</code></pre>
+      <p>The queue computed <code>len</code> as <code>(tail + CAP - head) % CAP</code>: a full queue looks empty. A kept <code>len</code> field fixes it: 5,269,938 runs in 61 s, exit 0.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Oracles and structure">
+  <h2>Three families of fuzzers</h2>
+  <table>
+    <tr><th>Family</th><th>Input built from</th><th>Good at</th><th>Setup</th></tr>
+    <tr><td>Coverage-guided mutation (libFuzzer, Go, Atheris, Jazzer.js)</td><td>random byte edits, kept if new code is reached</td><td>input handling, parsers, decoders</td><td>low: one target [FZ-1] [FZ-4]</td></tr>
+    <tr><td>Structure-aware (custom mutator, <code>Arbitrary</code>, Hypothesis strategies)</td><td>typed values or a format-aware mutator</td><td>logic behind a validating front end; call sequences</td><td>medium [FZ-2] [FZ-4] [FZ-19]</td></tr>
+    <tr><td>Grammar-based</td><td>a grammar of legal inputs</td><td>complex formats</td><td>medium–high [FZ-12]</td></tr>
+  </table>
+  <ul>
+    <li>Atheris: byte mutation on compressed input gets "rejected early, resulting in low coverage"; a custom mutator fixes it [FZ-4].</li>
+    <li>One Wasmtime experiment (20 trials, author maintains the tools): structure-aware <i>mutation</i> gave 36–49% more coverage than generation after 5 min, 1–2% after 24 h [FZ-18].</li>
+    <li>Hypothesis property tests run under Atheris via <code>.hypothesis.fuzz_one_input</code> [FZ-19]: fuzzing and property tests (T-52) meet here.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 2 · Oracles and structure">
+  <h2>What fuzzing cannot do</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Prove absence.</b> A clean run means "no failure in this time box" only.</li>
+        <li><b>Know your business rules.</b> It finds what the oracle checks, nothing more.</li>
+        <li><b>Reach code the target does not call.</b></li>
+        <li><b>Find deep bugs in a short run.</b> On nine libraries in CI, 15-minute campaigns "can still uncover important bugs, but may also reduce its capability to detect sophisticated bugs" [FZ-14].</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><b>Be judged from one run.</b> A survey of 32 fuzzing papers "found problems in every evaluation" [FZ-13].</li>
+        <li><b>LLM-written targets fail quietly.</b> They "often fail to compile or, worse, compile but remain logically ineffective" [FZ-17]. All measured LLM numbers are for C/C++, not arbiter's languages.</li>
+        <li><b>Run for free.</b> CPU-heavy: Go used 20 workers; the Python run held 742 MB RSS.</li>
+      </ul>
+      <p class="note">Yet at scale it works: OSS-Fuzz reports over 13,000 vulnerabilities and 50,000 bugs fixed across 1,000 projects as of May 2025 [FZ-8].</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Fuzzing in review">
+  <h2>arbiter words you need for the next slides</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td><b>rung</b></td><td>A kind of proof arbiter accepts before a finding counts as confirmed (<code>references/evidence.md</code>).</td></tr>
+    <tr><td><b>E3</b></td><td>A throwaway snippet run that shows the behaviour.</td></tr>
+    <tr><td><b>E4</b></td><td>A test that fails before the fix and passes after it.</td></tr>
+    <tr><td><b>E6</b></td><td>A property-test or fuzz run with a minimized counterexample.</td></tr>
+    <tr><td><b>A1b</b></td><td>The edge-case finder agent; its proof hints go to P.</td></tr>
+    <tr><td><b>P</b></td><td>The proof agent: runs commands in arbiter's offline sandbox. Fuzz runs are capped at <code>-fuzztime=60s</code> / <code>-max_total_time=60</code>.</td></tr>
+    <tr><td><b>check_proof</b></td><td>The function in <code>arbiter/findings.py</code> that checks P's claimed run against arbiter's own record of it.</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Fuzzing in review">
+  <h2>Three gaps in arbiter's fuzz proofs today</h2>
+  <div class="cols">
+    <div>
+      <ol>
+        <li><b>Rungs.</b> E6 counts only for <code>logic</code> and <code>edge</code>. A fuzz-found prototype pollution is <code>security</code>, which accepts only E3/E4.</li>
+        <li><b>Mechanical check.</b> <code>check_proof</code> accepts any E6 run that exits non-zero, so a build failure passes like a real find (right).</li>
+        <li><b>Sandbox.</b> Network off; only each project's own dependencies are fetched. Go fuzzing needs nothing more; Atheris, Jazzer.js and cargo-fuzz's <code>fuzz/</code> crate are missing unless the project ships them. "Only Go fuzzing can run in a review today" is an <b>inference from the code, not tested in the sandbox</b>.</li>
+      </ol>
+    </div>
+    <div>
+<pre><code>$ uv run python research/examples/fuzzing/arbiter-e6-check/e6_check.py
+found        exit=1  check_proof -&gt; accepted
+<span class="hl"><span class="bad">build-error  exit=2  check_proof -&gt; accepted</span></span>
+clean        exit=0  check_proof -&gt; E6 run exited 0: no detector/counterexample/surviving-mutant signal
+exit 0</code></pre>
+      <p class="note">P's brief tells the agent to report tooling failures as <code>error</code>, so this bites only when the agent misreports; arbiter's own check would not catch it.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Fuzzing in review">
+  <h2>Proposed: a fuzz find ends as an E4 replay</h2>
+  <svg viewBox="0 0 900 250" role="img" aria-label="Proposed proof flow: finder flags a parser, proof agent writes a fuzz target with a contract oracle, fuzzes up to 60 seconds, saves the minimized input, replays it as a test that fails on HEAD and passes on a minimal fix, then the finding is confirmed at E4">
+    <defs>
+      <marker id="fb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+    </defs>
+    <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor" text-anchor="middle">
+      <rect x="10" y="80" width="150" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="85" y="112">finder</text><text x="85" y="134" font-size="12" fill="var(--muted)">A1b / A3 flags</text><text x="85" y="150" font-size="12" fill="var(--muted)">a parser</text>
+      <rect x="190" y="80" width="150" height="80" rx="10" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="265" y="112">P writes target</text><text x="265" y="134" font-size="12" fill="var(--muted)">oracle cites</text><text x="265" y="150" font-size="12" fill="var(--muted)">the contract</text>
+      <rect x="370" y="80" width="150" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="445" y="112">fuzz ≤ 60 s</text><text x="445" y="134" font-size="12" fill="var(--muted)">E6 run</text>
+      <rect x="550" y="80" width="150" height="80" rx="10" fill="none" stroke="var(--error)" stroke-width="2"/>
+      <text x="625" y="112">saved input</text><text x="625" y="134" font-size="12" fill="var(--muted)">minimized</text>
+      <rect x="730" y="80" width="160" height="80" rx="10" fill="none" stroke="var(--success)" stroke-width="2.5"/>
+      <text x="810" y="108">E4 replay</text><text x="810" y="130" font-size="12" fill="var(--muted)">fails on HEAD,</text><text x="810" y="146" font-size="12" fill="var(--muted)">passes on fix</text>
+      <text x="445" y="215" font-size="13" fill="var(--muted)">clean run: nothing confirmed ("absence within the time box only")</text>
+      <text x="810" y="200" font-size="13" fill="var(--success)">confirmed on any axis</text><text x="810" y="218" font-size="13" fill="var(--success)">that accepts E4</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#fb)">
+      <path d="M162 120 L188 120"/>
+      <path d="M342 120 L368 120"/>
+      <path d="M522 120 L548 120" stroke="var(--error)"/>
+      <path d="M702 120 L728 120" stroke="var(--success)"/>
+      <path d="M445 162 L445 195" stroke="var(--muted)"/>
+    </g>
+  </svg>
+  <p>All four examples here already do this by hand: the saved input fails on the buggy code and passes on the fix (<code>replay-buggy.out</code>, <code>replay-fixed.out</code>; Go via <code>go test -run</code>). The E4 check already exists in arbiter, and it would also close the build-failure gap.</p>
+</section>
+
+<section data-lesson="Lesson 3 · Fuzzing in review">
+  <h2>Where fuzzing fits in the SDLC</h2>
+  <table>
+    <tr><th>Stage</th><th>What fuzzing does</th><th>Who carries it</th><th>Today</th></tr>
+    <tr><td>Plan / spec</td><td>Name each untrusted input and its contract; these become oracles</td><td>planner, forge spec (proposed)</td><td>A0 threat model lists entry points</td></tr>
+    <tr><td>Design</td><td>Pick bytes, typed or grammar input; prefer a reference for differential checks</td><td>fresh design review (T-49, T-50)</td><td>n/a</td></tr>
+    <tr><td>Implement</td><td>Fuzz test beside the parser; commit seeds</td><td>devrem test-engineer</td><td>Go only: <code>FuzzXxx</code> for parsers</td></tr>
+    <tr><td>Code review</td><td>Ask for a target; ≤60 s fuzz as proof; optionally fuzz to find</td><td>A1b, A3, P, <code>check_proof</code></td><td>E6 rung, with the 3 gaps</td></tr>
+    <tr><td>Test</td><td>Seeds and saved crashes run as regression tests; API schema fuzzing</td><td>e2e-design, e2e-judge</td><td>arbiter's <code>go test</code> gate replays Go seeds</td></tr>
+    <tr><td>Release</td><td>PR fuzzing in CI (ClusterFuzzLite <code>code-change</code>; sample workflow 600 s) [FZ-9]</td><td>A8, forge release (proposed)</td><td>none</td></tr>
+    <tr><td>Operate</td><td>Batch or continuous fuzzing grows the corpus [FZ-8] [FZ-9]</td><td>traces, metrics (T-61, T-62)</td><td>none</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Fuzzing in review">
+  <h2>Five draft proposals for the ledger</h2>
+  <table>
+    <tr><th>Draft</th><th>Change</th><th>Evidence</th><th>Cheapest deciding experiment</th></tr>
+    <tr><td>TBD-1</td><td>E6 fuzz proofs end as an E4 replay of the saved input</td><td>4 of 4 examples replay; E4 check exists</td><td>Run P with and without the recipe on the four example bugs</td></tr>
+    <tr><td>TBD-2</td><td><code>check_proof</code> needs the engine's failure marker, not just a non-zero exit</td><td><code>e6_check.out</code>: build error accepted</td><td>Unit test with the three records</td></tr>
+    <tr><td>TBD-3</td><td>Prefetch Atheris, cargo-fuzz and Jazzer.js into <code>~/.cache/arbiter</code></td><td>installs worked outside the sandbox</td><td>Run each example offline in the sandbox</td></tr>
+    <tr><td>TBD-4</td><td>At <code>deep</code> effort, a fuzz agent tests changed parsers at trust boundaries</td><td>C/C++ results only [FZ-10] [FZ-17]</td><td>6 seeded parser bugs, recall and cost with and without</td></tr>
+    <tr><td>TBD-5</td><td>Ask for a fuzz test on parser changes in review, devrem and release</td><td>practice only [FZ-1] [FZ-9]</td><td>Count parser PRs without fuzz or property tests</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Fuzzing in review">
+  <h2>Exercise: one more input that breaks the contract</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">"""HTTP Range header parser (RFC 9110 section 14.1.2), single range only.
+
+Contract: parse_range(header, size) returns (start, end), inclusive byte offsets with
+0 &lt;= start &lt;= end &lt; size, or raises ValueError for a malformed or unsatisfiable range.
+"""</span>
+
+<span class="kw">def</span> parse_range(header: str, size: int) -&gt; tuple[int, int]:
+    unit, _, spec = header.partition(<span class="str">"="</span>)
+    <span class="kw">if</span> unit != <span class="str">"bytes"</span> <span class="kw">or</span> <span class="str">","</span> <span class="kw">in</span> spec:
+        <span class="kw">raise</span> ValueError(<span class="str">"unsupported range"</span>)
+    first, sep, last = spec.partition(<span class="str">"-"</span>)
+    <span class="kw">if not</span> sep:
+        <span class="kw">raise</span> ValueError(<span class="str">"missing '-'"</span>)
+    <span class="kw">if</span> first == <span class="str">""</span>:  <span class="cm"># suffix form: the last N bytes</span>
+        n = int(last)
+        <span class="kw">return</span> size - n, size - 1
+    start = int(first)
+    end = int(last) <span class="kw">if</span> last <span class="kw">else</span> size - 1
+    <span class="kw">if</span> start &gt; end <span class="kw">or</span> start &gt;= size:
+        <span class="kw">raise</span> ValueError(<span class="str">"unsatisfiable"</span>)
+    <span class="kw">return</span> start, min(end, size - 1)</code></pre>
+    </div>
+    <div>
+      <p>The fuzzer reported a suffix longer than the body. There is a <b>second</b> short input in the suffix branch that also breaks the contract, with a normal body size of 10.</p>
+      <ol>
+        <li>Find the header string.</li>
+        <li>Say which part of the contract it breaks.</li>
+        <li>Does <code>rangeparse_fixed.py</code> (slide 6) handle it?</li>
+      </ol>
+      <p class="note">Hint: what is the smallest number N can be?</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Fuzzing in review">
+  <h2>Answer: <code>bytes=-0</code></h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm"># research/examples/fuzzing/python-range/exercise.py</span>
+<span class="kw">for</span> mod <span class="kw">in</span> (rangeparse, rangeparse_fixed):
+    <span class="kw">try</span>:
+        print(mod.__name__, <span class="str">"bytes=-0, size 10 -&gt;"</span>, mod.parse_range(<span class="str">"bytes=-0"</span>, 10))
+    <span class="kw">except</span> ValueError <span class="kw">as</span> e:
+        print(mod.__name__, <span class="str">"bytes=-0, size 10 -&gt; ValueError:"</span>, e)</code></pre>
+<pre><code>$ python3 exercise.py
+<span class="hl"><span class="bad">rangeparse bytes=-0, size 10 -&gt; (10, 9)</span></span>
+rangeparse_fixed bytes=-0, size 10 -&gt; ValueError: unsatisfiable
+exit 0</code></pre>
+    </div>
+    <div>
+      <ul>
+        <li><code>n = 0</code> gives <code>(size, size - 1)</code>: start &gt; end, and start is not &lt; size. Both halves of the promise break.</li>
+        <li>The fixed version rejects <code>n &lt;= 0</code>, so it raises the documented <code>ValueError</code>.</li>
+        <li>Lesson: the fuzzer stopped at its <b>first</b> failure. After a fix, fuzz again; one replayed input is a regression test, not a proof that the function is now correct.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

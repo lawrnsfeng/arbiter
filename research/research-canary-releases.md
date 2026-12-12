@@ -37,7 +37,7 @@ The three runnable examples are in `research/examples/canary-releases/` (§2).
 
 ## 2. What it is
 
-A **canary** is a small part of production that gets a new release first. The release reaches a few servers, or a small share of the traffic. The rest of production keeps the old release and is called the **control**. Google defines canarying as "a partial and time-limited deployment of a change in a service and its evaluation", which decides "whether or not to proceed with the rollout" `[CN-1]`. The name comes from the birds miners carried, because canaries are poisoned by gas sooner than people `[CN-1]`.
+A **canary** is a small part of production that gets a new release first. The release reaches a few servers, or a small share of the traffic. The rest of production keeps the old release and is called the **control**. Kayenta compares the canary with a **baseline**: a fresh control the same size as the canary, started at the same time with the old release, so the two differ only in the code `[CN-5]`. Google defines canarying as "a partial and time-limited deployment of a change in a service and its evaluation", which decides "whether or not to proceed with the rollout" `[CN-1]`. The name comes from the birds miners carried, because canaries are poisoned by gas sooner than people `[CN-1]`.
 
 A canary process needs three things `[CN-1]`:
 1. a way to deploy the change to a subset of the service;
@@ -61,7 +61,7 @@ A **staged** (or progressive) rollout repeats this at growing sizes. Facebook pu
 
 **Example 01** (`research/examples/canary-releases/01-canary-judge/`). Release candidate v2 has two defects:
 - it crashes with a `KeyError` when the coupon field is an empty string;
-- it makes one DB call per line item (N+1).
+- it makes one DB call per line item instead of one per cart (an "N+1" query: N extra calls for N items).
 
 It runs as a 5% canary beside a 5% baseline of v1. The rest of the fleet runs v1. The output (`v2.out`):
 
@@ -72,6 +72,8 @@ It runs as a 5% canary beside a 5% baseline of v1. The rest of the fleet runs v1
   score=0 -> FAIL
   action: abort, set canary weight to 0 (rollback)
 ```
+
+`ratio=nan` is not a bug: the baseline had zero errors, so canary mean / baseline mean divides by zero. The statistical test still finds the canary higher, and because the metric is `critical` that alone fails the canary, as in Spinnaker's "Error spike with NaN baseline" example `[CN-4]`.
 
 A whole-service alert sees about 1% errors. The canary-scoped judge sees 22% and rolls back. The fixed v3 gets score 100 and is promoted (`v3.out`). This matches Google's worked example: "20% errors for 5% of traffic, resulting in a 1% overall error rate" `[CN-1]`.
 
@@ -93,18 +95,18 @@ The SRE book's figure, "roughly 70% of outages are due to changes in a live syst
 
 Monitoring must break metrics down by population. Example 01 shows why: the fleet-wide rate hides the canary `[CN-1]`. The metric's aggregation window must be "the same as or less than your canary duration" `[CN-1]`.
 
-**Few metrics, chosen for user impact.** Google suggests starting from the service's SLIs and keeping "perhaps no more than a dozen" metrics `[CN-1]`. Noisy metrics such as CPU make the process "flaky or noisy", which leads operators to disable or ignore it `[CN-1]`. Meta reports the same cost at scale: "the dominant operational cost of health checks is not the regressions they catch, but the false positives they raise" `[CN-19]`. Over one year, Meta's quality program cut the fleet-wide false positive rate of deployment health checks from 12.1% to 2.7%. An independent check of 500 random failures by two senior engineers found a 0.5% underreporting bias `[CN-19]`.
+**Few metrics, chosen for user impact.** Google suggests starting from the service's SLIs (service level indicators: measured numbers users feel, such as the share of successful requests or request latency) and keeping "perhaps no more than a dozen" metrics `[CN-1]`. Noisy metrics such as CPU make the process "flaky or noisy", which leads operators to disable or ignore it `[CN-1]`. Meta reports the same cost at scale: "the dominant operational cost of health checks is not the regressions they catch, but the false positives they raise" `[CN-19]`. Over one year, Meta's quality program cut the fleet-wide false positive rate of deployment health checks from 12.1% to 2.7%. An independent check of 500 random failures by two senior engineers found a 0.5% underreporting bias `[CN-19]`.
 
 **How the judges decide.** The three open-source tools decide in different ways.
 
 *Kayenta (Spinnaker)* `[CN-4]`:
-- It runs a Mann-Whitney U test per metric at a fixed 98% confidence.
+- It runs a Mann-Whitney U test per metric at a fixed 98% confidence. This test asks whether values from one group tend to be larger than values from the other, without assuming a bell curve; in the docs' words, "Are these two sets of numbers meaningfully different?" `[CN-4]`.
 - A metric is High or Low only if three conditions hold:
-  1. the confidence interval lies outside a ±25% tolerance band;
-  2. the effect size exceeds `allowedIncrease` or `allowedDecrease`;
+  1. "The 98% confidence interval falls entirely outside a tolerance band", where "The tolerance band is ±(0.25 × |Hodges-Lehmann estimate|)" (the estimated size of the shift between the two groups);
+  2. the effect size (how big the change is, by default canary mean / baseline mean) exceeds `allowedIncrease` or `allowedDecrease`;
   3. the metric's `direction` allows that classification.
 - A `critical` metric that fails sets the score to 0.
-- The canary also fails if half or more of its metrics have no data.
+- The canary also fails automatically under the "50% NODATA rule: If 50% or more of all metrics are classified as `Nodata`".
 - The final score is classified Pass, Marginal or Fail against thresholds. Marginal can start a human approval path `[CN-5]`.
 
 *Argo Rollouts* `[CN-7]`:
@@ -181,7 +183,7 @@ Both phases cannot be rolled back together. Readers go before writers when rolli
 - the two-phase split passes;
 - a third test confirms that activate cannot roll back straight to v1.
 
-AWS's pipeline adds a one-box stage. The one box serves "at most ten percent" of a Region's or Availability Zone's requests and rolls back on metrics scoped to that box `[CN-14]`. Bake times `[CN-14]`:
+AWS's pipeline adds a one-box stage: the new code goes to a single virtual machine, container or small share of Lambda invocations first. **Bake time** is the wait after a stage finishes, while alarms keep watching, before the change is promoted to the next stage. The one box serves "at most ten percent" of a Region's or Availability Zone's requests and rolls back on metrics scoped to that box `[CN-14]`. Bake times `[CN-14]`:
 
 | Stage | Minimum bake time |
 |---|---|
@@ -219,7 +221,7 @@ None of these tools works on source code. They act on the running service. For a
 |---|---|---|---|
 | Plan / spec | Decide whether the change needs a staged rollout. If it does, choose the canary metric and rollback signal, and whether to split it into prepare/activate `[CN-15]` `[CN-1]`. | devrem planner and forge spec. Proposed: a "Rollout" section in the issue template, filled only when the change touches a persisted or wire format, config, or a cross-service call (proposal P4). | none. `planner/references/issue-template.md` (devrem 1.11.0) has no rollout or rollback section. |
 | Design review | Check that each phase is rollback-safe on its own, and that readers deploy before writers `[CN-15]`. Check that the new path can be switched off without a build `[CN-17]` `[CN-13]`. | EGM-style fresh review (T-49 decisions check, T-50 spec drift) reading the Rollout section. | none |
-| Implement | Write code that a canary can protect. Serializers tolerate unknown fields `[CN-15]`. New risky paths go behind default-off flags `[CN-17]`. Metrics carry a version or population label `[CN-1]`. | rulebook entries for the go/rust engineers (proposed under P1 and P3). | none specific. `skills/arbiter-review/references/agents/A8.md` item 2 checks that flags are wired, not that they default off. |
+| Implement | Write code that a canary can protect. Serializers tolerate unknown fields `[CN-15]`. New risky paths go behind default-off flags `[CN-17]`. Metrics carry a version or population label `[CN-1]`. | rulebook entries for the go/rust engineers (proposed under P1 and P3: the same checks phrased as rules for the implementer). | none specific. `skills/arbiter-review/references/agents/A8.md` item 2 checks that flags are wired, not that they default off. |
 | Code review | **Rollback safety**: a format or protocol change readable only by the new release. **Dormant path**: new code reachable only through data or config that the canary will not carry, with no flag guard. **Canary-blind failure**: a new failure mode with no signal split by version. **Unstaged channel**: config or data published globally outside the staged pipeline `[CN-15]` `[CN-17]` `[CN-1]` `[CN-16]`. | A5 (wire, storage and migration format), A8 (deploy order, flags, observability), A2 (missing rollback). Verifier V and proof agent P replay the finding as a mixed-version test (example 02 is the shape). Proposals P1–P3. | `skills/arbiter-review/references/agents/A5.md` items 3–4 (wire/schema rename, migration order); `A8.md` item 4 (deploy order) and item 7 (failure mode with no log, metric or alert); `A2.md` (missing rollback). None names mixed-version coexistence or rollback of written data. |
 | Test | Write an upgrade-downgrade test: half fleet, full fleet, rollback, with traffic in every stage `[CN-15]`. Write a test with the input that triggers the new path, for example blank or null config fields `[CN-17]`. | e2e-design obligations; test-engineer. Proposed: a "mixed-version" obligation class in e2e-design (P1). | `skills/e2e-design/references/unhappy.md` §8 (partial failure, rollback, idempotency, concurrency) covers transaction rollback, not deploy rollback. |
 | Release | The canary runs: staged weights, a canary-scoped judge, bake time, automatic rollback `[CN-7]` `[CN-8]` `[CN-4]` `[CN-14]`. | Outside arbiter; the project's deploy system runs it. forge's releaser (`evidence.json`, PR `## Evidence` table) could carry the rollout plan into the PR body (P4). | forge `SKILL.md` "Ship it as stacked PRs" (release-engineer evidence) has no rollout field. |
@@ -242,9 +244,9 @@ None of these tools works on source code. They act on the running service. For a
 
 | id (TBD) | title | status proposed | evidence (keys, size) | where | next |
 |---|---|---|---|---|---|
-| P1 | Review flags format and protocol changes that are not rollback-safe (mixed-version coexistence and rollback of written data) | proposed | `[CN-15]` (AWS: protocol change is "the most common reason for not being able to roll back"); `[CN-11]` (schema/code skew incident); example 02 (one toy case each in TS, failing and passing). Size: industry practice reports plus one runnable demo; no measured review recall. | `A5.md` checklist (new item: a changed persisted, wire or cache format, or a changed shared constant such as a heartbeat or timeout, that the previous release cannot read or that cannot be read after rollback); proof hint E4: an upgrade-downgrade test in the repo's runner; e2e-design "mixed-version" obligation | Cheapest experiment: add 2 seeded cases (Python, TS) with a one-step format change and 1 clean two-phase case. Measure A5 recall and false positives before and after the checklist item (about 1 hour plus one seeded eval run). |
+| P1 | Review flags format and protocol changes that are not rollback-safe (mixed-version coexistence and rollback of written data) | proposed | `[CN-15]` (AWS: protocol change is "the most common reason for not being able to roll back"); `[CN-11]` (schema/code skew incident); example 02 (one toy case each in TS, failing and passing). Size: industry practice reports plus one runnable demo; no measured review recall. | `A5.md` checklist (new item: a changed persisted, wire or cache format, or a changed shared constant such as a heartbeat or timeout, that the previous release cannot read or that cannot be read after rollback); proof hint: extend A5's existing E4 ("compile or run an old caller fixture against the new code") so the old caller can be the previous release run against data the new release wrote, i.e. an upgrade-downgrade test in the repo's runner; rulebook rule for implementers: readers deploy before writers; e2e-design "mixed-version" obligation | Cheapest experiment: add 2 seeded cases (Python, TS) with a one-step format change and 1 clean two-phase case. Measure A5 recall and false positives before and after the checklist item (about 1 hour plus one seeded eval run). |
 | P2 | Review flags a dormant path: changed code reachable only through config or data the canary will not carry, with no default-off flag and no test of the triggering input | proposed | `[CN-17]` (Google Cloud 2025-06-12: path "never exercised during this rollout"); `[CN-11]` (22% of config incidents are "valid config changes exposing code bugs"); example 03. Size: two incident reports and one demo; no measured recall. | `A8.md` item 2 extended (a flag must exist and default off for a new path keyed on runtime config or data); A1b for the null/blank field; shared with T-63 | Seeded case reproducing the shape of example 03 in Python and Go; check whether A1b or A8 flags it today. If both already do, close as covered. |
-| P3 | A new failure mode must emit a signal that can be split by release version or population | proposed | `[CN-1]` (breakdown by canary versus control; fleet-wide monitoring "isn't sufficient"); `[CN-9]` (health checks on "moving targets"); example 01 (fleet 0.0112 versus canary 0.2246). Size: practice guidance plus one demo. | `A8.md` item 7: add "and the metric or log carries the version or deployment label the repo already uses"; depends on T-62's signal naming | Grep 5 Go and TS services in the eval corpus for an existing version label on metrics. If none has one, the check has no precedent to cite and should be dropped. |
+| P3 | A new failure mode must emit a signal that can be split by release version or population | proposed | `[CN-1]` (breakdown by canary versus control; fleet-wide monitoring "isn't sufficient"); `[CN-9]` (health checks on "moving targets"); example 01 (fleet 0.0112 versus canary 0.2246). Size: practice guidance plus one demo. | `A8.md` item 7: add "and the metric or log carries the version or deployment label the repo already uses"; rulebook rule for implementers: label new metrics with the release version; depends on T-62's signal naming | Grep 5 Go and TS services in the eval corpus for an existing version label on metrics. If none has one, the check has no precedent to cite and should be dropped. |
 | P4 | Plans and PRs for rollout-risky changes carry a short Rollout section: blast radius, stages, rollback signal and threshold, rollback safety, and the flag that guards the new path | proposed | `[CN-14]` (waves, one-box, bake time, aggregate alarms); `[CN-1]` (metrics, duration); `[CN-16]` (missing staged rollout listed as a root-cause finding); `[CN-9]`. Size: industry practice; no measurement of effect on defect escape. | devrem planner `issue-template.md` (optional section); forge releaser PR body; arbiter SPEC/DECIDE may check that it exists when A5 or A8 tagged the diff | Retro over the last 20 closed remembrance issues: count how many touched a format, config or cross-service call. Under 2 → drop P4 as overhead. |
 
 Not proposed: arbiter running or judging canaries. Canary analysis needs production traffic and metrics that a pre-merge reviewer does not have `[CN-1]` `[CN-4]`.

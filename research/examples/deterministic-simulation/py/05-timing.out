@@ -1,0 +1,6 @@
+$ time python3 -B sim.py find Seats 1000 | head -1   # CPython 3.14.4
+Seats: 483 of 1000 seeds break the seat contract
+
+real	0m0.227s
+user	0m0.193s
+sys	0m0.079s

@@ -41,7 +41,8 @@ testing which continuously manipulates inputs to a program to find bugs" `[FZ-1]
    test and checks the result. Go calls it `f.Fuzz(func(t *testing.T, …))`, Atheris and libFuzzer call it
    `TestOneInput`, and Jazzer.js uses `module.exports.fuzz` `[FZ-1]` `[FZ-4]` `[FZ-5]`.
 2. **An oracle.** The oracle decides that an input "failed". By default this is a crash: a panic, an uncaught
-   exception or a timeout. Go also fails on `t.Fatal` and on a call that takes more than 1 s `[FZ-1]`. Atheris reports
+   exception or a timeout. Go also fails on `t.Fatal`, and "Currently, the timeout for an execution of a fuzz target is
+   1 second" `[FZ-1]`. Atheris reports
    "an uncaught exception" `[FZ-4]`. Anything beyond a crash, such as a wrong answer, needs an assertion that you
    write.
 3. **Seeds (optional).** These are example inputs the engine starts from (`f.Add`, a corpus directory).
@@ -65,6 +66,14 @@ means "absence within the time box only" (`skills/arbiter-review/references/evid
 cannot know business rules; it finds only what its oracle checks (§3, "Oracles"). Code that the target does not call is
 never tested.
 
+**arbiter words used below.** arbiter confirms a finding only with a proof of an accepted kind, called a **rung**
+(`skills/arbiter-review/references/evidence.md` §3a). **E3** is a throwaway snippet run. **E4** is a test that fails
+before the fix and passes after it. **E6** is a property-test or fuzz run with a minimized counterexample. **A1b** is
+the edge-case finder agent, whose proof hints go to **P**, the proof agent that runs the commands in arbiter's
+sandbox. `check_proof` is the function in `arbiter/findings.py` that checks P's claimed run against arbiter's own
+record of it. **Exit 77** is libFuzzer's default exit code when it finds a bug (`-error_exitcode`, "default 77")
+`[FZ-7]`.
+
 **Small example.** `research/examples/fuzzing/python-range/` has a 20-line HTTP `Range` parser whose docstring promises
 `0 <= start <= end < size` or a `ValueError`. The fuzz target asserts that promise:
 
@@ -77,9 +86,11 @@ assert 0 <= start <= end < size, f"{header!r} size={size} -> ({start}, {end})"
 ```
 
 Atheris found `'bytes=-5555555555555555555555555' size=332 -> (-5555555555555555555555223, 331)` after about
-1.18 M executions (about 5 s) and exited 77. Nobody gave it the word `bytes`; libFuzzer learned it by watching string
-comparisons, and it lists `"bytes"` in its recommended dictionary (`fixed.out`). After the fix, the same run
-went `17088944 runs in 61 second(s)` with exit 0.
+1.18 M executions and exited 77. About 5 s is derived, not printed: the last log line before the crash is
+`#1179935` at ≈236 k exec/s. The raw crash bytes read `-by\364es\275-555…`; `FuzzedDataProvider` decodes them into
+the size and the header string `bytes=-555…`. Nobody wrote `bytes` into a seed. libFuzzer lists `"bytes"` in its
+recommended dictionary (`fixed.out`), which fits learning it from string comparisons `[INFERENCE]`. After the fix,
+the same run went `17088944 runs in 61 second(s)` with exit 0.
 
 ## 3. Findings
 
@@ -98,7 +109,7 @@ one machine, `-seed=1`; four runs, so these are anecdotes, not rates):
 
 | Example | Defect class | Oracle | Time to find | 60 s on the fix |
 |---|---|---|---|---|
-| Python, Atheris 3.0.0 | wrong value (negative offset) | contract assertion | ≈5 s, ≈1.18 M execs | 17.1 M runs, exit 0 |
+| Python, Atheris 3.0.0 | wrong value (negative offset) | contract assertion | ≈5 s (derived from exec/s), ≈1.18 M execs | 17.1 M runs, exit 0 |
 | Go 1.26.5 | round-trip loss | `Split(Join(x)) == x` | 0.12 s (20 workers) | 23.8 M execs, exit 0 |
 | TypeScript, Jazzer.js 4.0.0 | prototype pollution (CWE-1321) | built-in bug detector | 1 s, ≈11.5 k execs | 440,766 runs, exit 0 |
 | Rust, cargo-fuzz 0.13.2 | full queue looks empty | differential vs `VecDeque` | ≈3.2 k execs | 5.27 M runs, exit 0 |
@@ -113,8 +124,9 @@ one machine, `-seed=1`; four runs, so these are anecdotes, not rates):
   - a bug detector (TS).
 - Jazzer.js ships detectors for command injection, path traversal, prototype pollution, `eval`/`Function` code
   execution and SSRF. All are enabled by default `[FZ-6]`.
-- In example 3 the mutation log shows `ManualDict DE: "__proto__"`. The key came from Jazzer.js's own dictionary, not
-  from the target (observed in `ts-query/buggy.out`; the doc does not state this).
+- In example 3 the mutation log shows `ManualDict DE: "__proto__"`: the key came from a dictionary, not from the
+  target. That this dictionary belongs to the prototype-pollution detector is `[INFERENCE]`; neither the log nor
+  `[FZ-6]` says so.
 - An LLM study names "integrating semantic oracles to facilitate logical bug detection" as an open opportunity for
   generated fuzz drivers `[FZ-15]`.
 
@@ -138,7 +150,7 @@ one machine, `-seed=1`; four runs, so these are anecdotes, not rates):
   63% in three of the nine libraries `[FZ-14]`.
 - The same abstract cites Böhme and Zhu: "four in every five bugs have been introduced by recent code changes"
   `[FZ-14]` `[FZ-21]`. That points fuzzing at the diff.
-- ClusterFuzzLite's default pull-request job fuzzes in `mode: 'code-change'` for `fuzz-seconds: 600`. Batch fuzzing
+- ClusterFuzzLite's sample pull-request workflow fuzzes in `mode: 'code-change'` with `fuzz-seconds: 600`. Batch fuzzing
   runs on a schedule for 3,600 s, and its corpus "greatly improves the effectiveness of fuzzing" `[FZ-9]`.
 - Klees et al. checked the evaluations in 32 fuzzing papers and "found problems in every evaluation we considered"
   `[FZ-13]`.
@@ -177,7 +189,7 @@ one machine, `-seed=1`; four runs, so these are anecdotes, not rates):
    - Go needs nothing more.
    - Atheris or Jazzer.js are present only if the project already depends on them.
    - cargo-fuzz's separate `fuzz/` crate is not fetched.
-   - So in practice only Go fuzzing can run inside a review today `[INFERENCE from the code; not run in the sandbox]`.
+   - So in practice only Go fuzzing can run inside a review today `[INFERENCE from the code; not run in the sandbox]`. This is untested and must stay labelled as inference.
 
 The proof brief already fixes the time box: `-fuzztime=60s` / `-max_total_time=60` (`P.md` item 9).
 `research-accuracy-techniques.md` §4.6 notes that E6 "has no cookbook recipe that a cheap prover reliably follows".
@@ -205,10 +217,10 @@ The proof brief already fixes the time box: `-fuzztime=60s` / `-max_total_time=6
 |---|---|---|---|
 | Plan / spec | Name each untrusted input of the feature (request body, file, header, wire format) and write its contract as checkable statements: accepted set, rejection error, round trip. Those statements become fuzz oracles. | planner, forge spec: "untrusted inputs and their contract" in acceptance criteria (proposed, P5) | none for fuzzing; arbiter's A0 writes a threat model with `## Entry points` (`skills/arbiter-review/references/agents/A0.md` item 6) |
 | Design review | Decide the input representation: raw bytes, typed (`Arbitrary`, Hypothesis strategies) or grammar. Prefer formats with a reference implementation, so a differential oracle exists. | EGM-style fresh review (T-49, T-50) | n/a today; no design-review brief mentions input formats |
-| Implement | Write the fuzz test next to the parser or decoder and commit the seed corpus. Go seeds run on every `go test` `[FZ-1]`. | rulebook, go/rust engineers; devrem test-engineer | Go only: devrem `agents/test-engineer.md` line 45 ("`FuzzXxx` for parsers and decoders"); Rust there uses `proptest`, no cargo-fuzz |
+| Implement | Write the fuzz test next to the parser or decoder and commit the seed corpus. Go seeds run on every `go test` `[FZ-1]`. | rulebook, go/rust engineers; devrem test-engineer | Go only: `~/relic/devrem/agents/test-engineer.md` line 45 ("`FuzzXxx` for parsers and decoders"); Rust there uses `proptest`, no cargo-fuzz |
 | Code review | (a) Ask for a fuzz target when a change adds or changes code that parses untrusted input and none exists. (b) Use a ≤60 s fuzz as **proof** for an edge, logic or security finding. (c) Optionally fuzz changed parsers to **find** candidates (deep effort). | A1b proof hint E6; P agent E6 row; cookbooks; proposed E6→E4 replay (P1), proof-check signature (P2), sandbox engines (P3), fuzz finder (P4) | `skills/arbiter-review/references/agents/A1b.md` (E6 hint), `P.md` item 9 (time box), `evidence.md` §3a–3b, `arbiter/findings.py` `ACCEPTED`/`check_proof`, `skills/*-review/references/cookbook.md` Fuzzing rows |
 | Test | Fuzz tests run as ordinary tests over their seeds. Saved crashes are regression tests. API-level schema fuzzing covers "invalid input → 4xx" in bulk. | e2e-design (unhappy-path class "security-negative and input fuzzing"), e2e-judge, test-engineer | `skills/e2e-design/references/unhappy.md` §9, `skills/e2e-design/references/current-practice.md` §6; arbiter's test gate runs `go test -count=1` (`arbiter/tools.py`), which replays Go fuzz seeds |
-| Release | PR fuzzing in CI for repos that have targets (ClusterFuzzLite `code-change` mode, 600 s default) `[FZ-9]`. A new crash blocks the release. | A8, forge release step (proposed, P5) | none |
+| Release | PR fuzzing in CI for repos that have targets (ClusterFuzzLite `code-change` mode; the sample workflow uses 600 s) `[FZ-9]`. A new crash blocks the release. | A8, forge release step (proposed, P5) | none |
 | Operate | Continuous or batch fuzzing builds the corpus (OSS-Fuzz for open source, ClusterFuzzLite batch otherwise) `[FZ-8]` `[FZ-9]`. A production crash input goes back into the seed corpus `[INFERENCE]`. | runtime traces, metrics, alerts (T-61, T-62) feed seeds | none |
 
 ## 6. Relation to the other booked topics
@@ -234,11 +246,11 @@ The proof brief already fixes the time box: `-fuzztime=60s` / `-max_total_time=6
 
 | id (TBD) | title | status | evidence (keys, size) | where | next |
 |---|---|---|---|---|---|
-| TBD-1 | E6 fuzz proofs end as an E4 replay: the proof agent writes a ≤60 s fuzz target whose oracle cites the contract, runs it, then replays the saved minimized input as a test that fails on HEAD and passes on a minimal fix. The replay is what arbiter checks, so a fuzz find can confirm any axis that accepts E4, including `security`. | proposed | `[FZ-1]` (Go saves the input as a regression seed); 4 of 4 examples here replay fail-before / pass-after; `check_proof`'s E4 path already exists. Size: 4 runs, anecdote. | `skills/arbiter-review/references/agents/P.md` item 9, `cookbook.md` Fuzzing rows, `evidence.md` §3b | Run P with and without the recipe on the four `research/examples/fuzzing/` bugs, each placed as a seeded case. Count confirmed proofs and wall time. |
+| TBD-1 | E6 fuzz proofs end as an E4 replay: the proof agent writes a ≤60 s fuzz target whose oracle cites the contract, runs it, then replays the saved minimized input as a test that fails on HEAD and passes on a minimal fix. The replay is what arbiter checks, so a fuzz find can confirm any axis that accepts E4, including `security`. | proposed | `[FZ-1]` (Go saves the input as a regression seed); 4 of 4 examples here replay the saved input: it fails on the buggy code and passes on the fix (`replay-buggy.out`, `replay-fixed.out`; Go via `go test -run`); `check_proof`'s E4 path already exists. Size: 4 runs, anecdote. | `skills/arbiter-review/references/agents/P.md` item 9, `cookbook.md` Fuzzing rows, `evidence.md` §3b | Run P with and without the recipe on the four `research/examples/fuzzing/` bugs, each placed as a seeded case. Count confirmed proofs and wall time. |
 | TBD-2 | `check_proof` requires an engine signature for E6. Before an exit code counts, the record's output must contain the engine's failure marker: Go `Failing input written to`, libFuzzer/Atheris/cargo-fuzz `Test unit written to`, or a Jazzer.js detector line. | proposed | `research/examples/fuzzing/arbiter-e6-check/e6_check.out`: a build failure is accepted today. Size: one measured case. | `arbiter/findings.py` `check_proof` | A unit test with the three records in `e6_check.py`: the build error must be rejected. Cost: minutes. |
 | TBD-3 | Fuzz engines in the sandbox. `tools.prefetch` builds an Atheris venv and installs `cargo-fuzz` (with `fuzz/` crate fetch) and `@jazzer.js/core` into `~/.cache/arbiter`, the same pattern as `tsparse` (T-48). The P agent can then fuzz Python, Rust and TS offline. | proposed | `[FZ-4]` (Python 3.11–3.14 wheels), `[FZ-5]`, `arbiter/sandbox.py` (network off, root-only fetch). Size: none measured in the sandbox; installs worked outside it here. | `arbiter/tools.py` `EPHEMERAL`, `arbiter/sandbox.py` | Inside `arbiter sandbox` with the network off, run each example's buggy command. Record which engines start. Also check whether `npm --ignore-scripts` leaves Jazzer.js' native addon usable. |
 | TBD-4 | Fuzz to find, at `deep` effort. For a changed function that takes `str`/`bytes` (or a typed request) from an entry point in A0's threat model, a fuzz agent writes a target with a contract oracle and runs it ≤60 s. A crash becomes a candidate for the verifiers. | proposed | `[FZ-10]` 26 vulns from LLM targets (C/C++); `[FZ-17]` harnesses that "compile but remain logically ineffective"; `[FZ-14]` regressions dominate. Size: no data in arbiter's languages. | new agent brief beside A1b; `arbiter/pipeline.py` deep path | Seed 6 parser or decoder bugs (3 py, 3 ts) into `eval/seeded/`. Compare recall and cost with and without the agent. Also check that each generated target calls the changed function, to catch the `[FZ-17]` failure. |
-| TBD-5 | Ask for a fuzz test on parser changes, across the SDLC. Review (A1b): a change that adds a parser or decoder of untrusted input with no fuzz or property test gets a `tests` note with a ready target. devrem: test-engineer extends "`FuzzXxx` for parsers" to Rust (cargo-fuzz) and Python (Atheris or Hypothesis). Forge release: ClusterFuzzLite `code-change` for repos with targets. | proposed | `[FZ-1]`, `[FZ-9]`, `[FZ-12]`, devrem `agents/test-engineer.md` line 45. Size: practice only, no measured effect. | A1b brief, devrem `agents/test-engineer.md`, forge release step | Count over the last 50 merged PRs in remedy and remembrance how many touched a parser or decoder without a fuzz or property test. That count bounds the value before any build. |
+| TBD-5 | Ask for a fuzz test on parser changes, across the SDLC. Review (A1b): a change that adds a parser or decoder of untrusted input with no fuzz or property test gets a `tests` note with a ready target. devrem: test-engineer extends "`FuzzXxx` for parsers" to Rust (cargo-fuzz) and Python (Atheris or Hypothesis). Forge release: ClusterFuzzLite `code-change` for repos with targets. | proposed | `[FZ-1]`, `[FZ-9]`, `[FZ-12]`, `~/relic/devrem/agents/test-engineer.md` line 45. Size: practice only, no measured effect. | A1b brief, devrem `agents/test-engineer.md`, forge release step | Count over the last 50 merged PRs in remedy and remembrance how many touched a parser or decoder without a fuzz or property test. That count bounds the value before any build. |
 
 ## 8. Risks and open questions
 

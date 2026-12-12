@@ -30,13 +30,21 @@ Date: 2026-12-12. Keys: `[ZC-n]`. Ledger: T-57. Issue: #16.
   `research/research-state-verification.md` `[SV-*]`, `research/research-decompose-verify.md` `[DV-*]`, and the
   already-run z3 queries in `research/examples/z3-contracts/`.
 
+**Terms used below.** arbiter's evidence ladder (`docs/methodology.md` §3.4) ranks proof by *rungs*: **E3** a snippet
+run, **E4** a repro test that fails before the fix and passes after, **E6** a property-test or fuzz counterexample.
+Agents: **A0** lists the claims a change makes, **SPEC** checks those claims, **P** is the proof agent that builds
+E3/E4/E6 evidence in the sandbox, **ST** writes a state model of a class and **SJ** judges that model. **Playback**
+(Kani) turns a counterexample into a runnable unit test. A **solver model** is a satisfying assignment (below); a
+**state model** is the `Machine` the state gate checks.
+
 ## 2. What it is
 
 **An SMT solver answers one question: can these constraints all be true at once?** Z3 "can be used to check the
 satisfiability of logical formulas over one or more theories" such as arithmetic, bit-vectors and arrays `[ZC-1]`
 `[ZC-2]`. Its answer is one of three words:
 
-- `sat`: yes, and it can print a **model**, one concrete assignment that makes every constraint true;
+- `sat`: yes, and it can print a **model** (a satisfying assignment): one concrete value per variable that makes every
+  constraint true;
 - `unsat`: no assignment exists, ever;
 - `unknown`: it gave up (timeout, or a theory it cannot decide).
 
@@ -51,8 +59,8 @@ checks, kept inside the code so they cannot drift from a separate document `[ZC-
 **Checking a contract with a solver turns a bug hunt into one query.** Ask: "is there an input that satisfies the
 precondition, runs the body, and breaks the postcondition?"
 
-- `sat` means yes, and the model is the failing input: a counterexample.
-- `unsat` means no such input exists. Within the tool's model of the language, that is a proof.
+- `sat` means yes, and the solver model is the failing input: a counterexample.
+- `unsat` means no such input exists. Within the tool's translation of the language, that is a proof.
 
 Hoare logic gives the foundation: preconditions, postconditions and loop invariants are enough to verify a program's
 correctness, but not to show that it stops `[ZC-9]`.
@@ -111,10 +119,10 @@ arbiter already does both for the state gate (§3.1).
 
 ### 3.1 arbiter already runs z3, but only over finite state machines
 
-The state gate renders each extracted `Machine` as QF_LIA, linear integer arithmetic without quantifiers
+The state gate renders each extracted `Machine` (state model) as QF_LIA, linear integer arithmetic without quantifiers
 (`statecheck.render_smt`). Each variable at step t becomes an `Int` that indexes its finite domain. The gate runs a
 base query (BMC) and a step query (k-induction). z3 runs as a subprocess with `-T:60` (`statecheck._z3`). The gate
-replays every z3 model through arbiter's own interpreter before it counts (`_bmc`: "z3 trace did not replay"). z3 is
+replays every z3 solver model through arbiter's own interpreter before it counts (`_bmc`: "z3 trace did not replay"). z3 is
 used above the Python enumeration cap: after everystate, as its cross-check, then as k-induction (`_ladder`, ledger
 T-43).
 
@@ -129,8 +137,8 @@ bounded and k-induction use" (`docs/decisions.jsonl`).
 
 ### 3.2 Counterexamples are trustworthy; "proved" from a young tool is not
 
-This is the most important result of this run. Two of the four contract checkers tried here reported success on code
-that breaks its contract.
+This is the most important result of this run. Of the four contract checkers tried here (CrossHair, deal-solver,
+theoremts, Kani; the hand-written z3 query is not a checker), two reported success on code that breaks its contract.
 
 - **deal-solver 0.1.2 gives a false proof.** `deal prove` says `proved! post-condition` for the buggy `page_bounds`
   (`deal/page.out`). The probe in `deal/probe2.out` isolates the cause. The chained comparison
@@ -188,7 +196,7 @@ execution paths" `[ZC-6]`. It reads four contract styles: leading `assert`s, PEP
 
 - CrossHair "will actually run your code and may apply any arguments to it" `[ZC-7]`. icontract users are told to
   keep it away from "code that uses the disk or network" `[ZC-6]`. arbiter's sandbox already runs with the network
-  off (`docs/methodology.md` §3.4).
+  off (`docs/methodology.md` §3.6).
 - "The absence of an example difference does not guarantee that the functions are equivalent" `[ZC-7]`. Floats are
   sometimes modelled approximately as SMT reals `[ZC-6]`.
 - An empty `fixed.out` is "no counterexample within the budget", not a proof.
@@ -209,8 +217,8 @@ Given: (page=2, size=1, total=0),
 ```
 
 **Measured caveat.** `diffbehavior` searches every `int`. It does not apply PEP 316 `pre:` lines: with them in both
-docstrings, it still reports `page=0, total=-2` (`crosshair/diff_pre.out`). That is a difference no caller is allowed
-to trigger.
+docstrings, it still reports `page=0, total=-2` (`crosshair/diff_pre.out`; run by hand on 2026-12-12, outside
+`contracts.sh`'s timed run, so it has no `timings.out` line). That is a difference no caller is allowed to trigger.
 
 Wrapping both versions in the precondition (`base_in_domain`, `head_in_domain` in `crosshair/refactor.py`) gives an
 in-domain difference. [INFERENCE] An agent using `diffbehavior` must write that wrapper from the documented
@@ -226,15 +234,17 @@ correctness properties", either as assertions or as function contracts `[ZC-13]`
 `#[kani::requires]` / `#[kani::ensures]` checked by a `#[kani::proof_for_contract]` harness under
 `-Z function-contracts` `[ZC-14]`. They are documented under "experimental" `[ZC-14]`.
 
-On the example, Kani 0.68.0 (CBMC 6.11.0) found three failures in 0.46 s on a warm build (`kani/bug.out`):
+On the example, Kani 0.68.0 (CBMC 6.11.0) found three failures in 0.46 s wall time on a warm build (Kani's own
+"Verification Time" line says 0.17 s; `kani/bug.out`):
 
 - the `ensures` clause;
 - `attempt to multiply with overflow` at `(page - 1) * size`;
 - `attempt to add with overflow` at `start + size`.
 
 The overflows exist only because Rust uses `u32`. Python ints and the TypeScript integer encoding cannot overflow
-there. The fixed crate (saturating arithmetic, clamped `start`) gives `VERIFICATION:- SUCCESSFUL` in 1.11 s for every
-`u32` input (`kani/fixed.out`). That is a proof over the whole bounded input space.
+there. The fixed crate (saturating arithmetic, clamped `start`) gives `VERIFICATION:- SUCCESSFUL` in 1.11 s wall time
+(0.76 s "Verification Time") for every `u32` input (`kani/fixed.out`). That is a proof over the whole bounded input
+space.
 
 `--concrete-playback=print` turns each failure into a ready-to-paste Rust unit test (`kani/bug_playback.out`). That is
 exactly the E4 artefact arbiter's proof agent writes. The run took 48 s, against under 2 s for the plain check.
@@ -310,12 +320,12 @@ that Zelkova, its SMT-based policy verifier, is usable across AWS. The title's f
 
 ### 3.6 What a diff-time contract check costs
 
-Measured here (`timings.out`), each on one small function, 2026-12-12, WSL2 x86-64:
+Measured here (`timings.out`, wall time of the whole command), each on one small function, 2026-12-12, WSL2 x86-64:
 
 | Tool | Bug found | Fix passed | Install |
 |---|---|---|---|
 | CrossHair 0.0.118 | 0.20 s | 0.22 s | one `uv pip install` |
-| deal-solver 0.1.2 | 0.23 s (when the contract avoids chains) | — | same |
+| deal-solver 0.1.2 | 0.23 s for buggy and fixed together (contract without chains) | `proved!` in the same run | same |
 | theoremts 0.11.0 | 0.54 s, both functions together | — | 17 npm packages |
 | z3 5.3.3 on a hand translation | 0.03 s | 0.03 s | already in `~/.cache/arbiter` |
 | Kani 0.68.0 | 0.46 s warm | 1.11 s | 6 s install plus a 55 s first-run download; playback 48 s |
@@ -338,7 +348,7 @@ Maturity from the GitHub API on 2026-12-12 `[ZC-28]`.
 | Kani | Rust | model checker (CBMC 6.11.0 in the run here); UB, panics, overflow, contracts (experimental) | 3,874 stars; 0.68.0, 2026-09-16; AWS (model-checking org) | `[ZC-13]` `[ZC-14]` `[ZC-15]` |
 | Verus | Rust | deductive verifier with specs and proofs in Rust | 4,134 stars; release 2026-12-07 | `[ZC-17]` |
 | Prusti | Rust | deductive verifier (Viper) | 1,852 stars; last release 2023-08-22 | `[ZC-16]` |
-| Creusot | Rust | deductive verifier | 2,015 stars; v0.16.0, 2026-12-02 (README not read) | `[ZC-28]` |
+| Creusot | Rust | [INFERENCE] deductive verifier (README not read) | 2,015 stars; v0.16.0, 2026-12-02 | `[ZC-28]` |
 | Gobra | Go | deductive verifier (Viper), "prototype"; needs Java and SBT | 264 stars; v26.09, 2026-10-13; ETH Zurich | `[ZC-18]` |
 | esverify | JavaScript | z3 contracts on a JS subset, replays counterexamples | 127 stars; v0.26.6, 2021-06-14; "Alpha" | `[ZC-19]` |
 | theoremts | TypeScript | z3 (WASM) contracts: `requires`/`ensures`/`invariant`, `scan`, `infer` | 9 stars; 0.11.0 on npm, 2026-08-25 | `[ZC-20]` |
@@ -352,7 +362,7 @@ Maturity from the GitHub API on 2026-12-12 `[ZC-28]`.
 | Plan / spec | Acceptance criteria for a pure function are written as a precondition and a postcondition, so review and tests get an oracle that is not the code. SWE-Proof shows a faithful formal spec lifts resolution 85% to 95%, and a self-written one gains nothing `[ZC-27]` | planner and forge spec: an optional "contract" line per function-level criterion (proposed, row 4) | none: `skills/e2e-design/references/techniques.md` names "specified (specs, contracts, state models)" oracles but has no contract step |
 | Design review | Check that a contract is not too weak: it leaves no required behaviour free (`[ZC-27]` faithfulness failure; Clover's consistency check `[ZC-24]`) | EGM-style fresh review (T-49, T-50); a contract judge in the style of SJ (proposed with row 1) | `skills/arbiter-review/references/agents/SJ.md` does this for machines only |
 | Implement | Contracts as runtime assertions (deal, icontract, Eiffel `require`/`ensure`) `[ZC-5]` `[ZC-9]`; Kani harnesses beside Rust code `[ZC-13]` | rulebook, go/rust engineers; runtime side belongs to T-59 | none |
-| Code review | (a) Solver counterexample as evidence for `logic`/`edge` findings: CrossHair (Python), Kani (Rust, when the repo has harnesses), z3 on a hand translation plus replay (TS, Go), always replayed as a concrete call. (b) `crosshair diffbehavior` base vs HEAD for "no behaviour change" claims. (c) Never let a third-party "proved" clear a finding (§3.2) | proof agent P and its cookbooks (`skills/*-review/references/cookbook.md`), SPEC agent, gate rules in `skills/arbiter-review/references/evidence.md` (proposed rows 1-3) | z3 BMC/k-induction for machines: `arbiter/statecheck.py` `render_smt`, `_bmc`, `_induct`, `_ladder` (T-43); E6 "property test or fuzz counterexample": `docs/methodology.md` §3.4 |
+| Code review | (a) Solver counterexample as evidence for `logic`/`edge` findings: CrossHair (Python), Kani (Rust, when the repo has harnesses), z3 on a hand translation plus replay (TS, Go), always replayed as a concrete call. (b) `crosshair diffbehavior` base vs HEAD for "no behaviour change" claims. (c) Never let a third-party "proved" clear a finding (§3.2) | proof agent P and the "Property testing" rows of its cookbooks (`skills/*-review/references/cookbook.md`), SPEC agent, gate rules in `skills/arbiter-review/references/evidence.md` (proposed rows 1-3) | z3 BMC/k-induction for machines: `arbiter/statecheck.py` `render_smt`, `_bmc`, `_induct`, `_ladder` (T-43); E6 "property test or fuzz counterexample": `docs/methodology.md` §3.4 |
 | Test | A counterexample becomes a regression test: Kani concrete playback writes it `[ZC-13]`, and CrossHair `diffbehavior` "finds inputs to test" `[ZC-7]`; hypothesis-crosshair runs existing property tests with a solver `[ZC-8]` | e2e-design, e2e-judge, test-engineer; T-52 property tests | `skills/python-review/references/cookbook.md` lists Hypothesis `@given` as the property-test command; nothing solver-backed |
 | Release | n/a: contract checks run before merge; nothing release-specific was found in the sources | A8, forge release step | n/a |
 | Operate | Runtime contract checks (deal/icontract assertions) report violations in production; out of scope here and owned by T-59 | runtime traces, metrics, alerts (T-59, T-61) | n/a |
@@ -380,7 +390,7 @@ Maturity from the GitHub API on 2026-12-12 `[ZC-28]`.
 
 | id (TBD) | title | status | evidence (keys, size) | where | next |
 |---|---|---|---|---|---|
-| TBD-1 | Solver counterexample counts as E6 for `logic` and `edge` findings: P may run CrossHair (Python), Kani (Rust, only if `cargo kani` already works for the repo) or z3 on a hand translation (TS, Go); the counterexample must replay as a concrete call (E3 snippet or E4 test) in the sandbox to count | proposed | measured here: 5 tools, 5 counterexamples on one seeded bug, each under 1 s except Kani playback (48 s); the z3 one replayed on the real TS (`ts/replay.out`), the rest checked by hand; `[ZC-6]` and `[ZC-19]` replay their own models; `[ZC-27]`: nearly a third of test-passing patches admit counterexamples (500 issues) | `skills/*-review/references/cookbook.md` (E6 row), `agents/P.md`, `crosshair-tool` added to `tools.EPHEMERAL` as a `uv` tool | cheapest experiment: run P with CrossHair allowed on the Python `logic`/`edge` cases in `eval/seeded/py`; count proofs gained over E4 alone and the time added |
+| TBD-1 | Solver counterexample counts as E6 for `logic` and `edge` findings: P may run CrossHair (Python), Kani (Rust, only if `cargo kani` already works for the repo) or z3 on a hand translation (TS, Go); the counterexample must replay as a concrete call (E3 snippet or E4 test) in the sandbox to count | proposed | measured here: 4 contract checkers plus one hand-written z3 query gave 5 counterexamples on one seeded bug, each under 1 s except Kani playback (48 s); the z3 one replayed on the real TS (`ts/replay.out`), the rest checked by hand; `[ZC-6]` and `[ZC-19]` replay their own models; `[ZC-27]`: nearly a third of test-passing patches admit counterexamples (500 issues) | E6 definition in `docs/methodology.md` §3.4, the "Property testing" rows of `skills/*-review/references/cookbook.md`, `agents/P.md`, `crosshair-tool` added to `tools.EPHEMERAL` as a `uv` tool | cheapest experiment: run P with CrossHair allowed on the Python `logic`/`edge` cases in `eval/seeded/py`; count proofs gained over E4 alone and the time added |
 | TBD-2 | "No behaviour change" claims on Python diffs get a `crosshair diffbehavior` run, base worktree vs HEAD, for each changed pure function, with the documented precondition as a wrapper; a reported in-domain difference becomes a `spec` candidate for SPEC and the verifiers | proposed | measured here: one false refactor caught in 0.37 s; measured caveat: docstring `pre:` is not applied (`diff_pre.out`); `[ZC-7]` documents the worktree workflow and "no difference does not guarantee equivalence" | A0 claims, `agents/SPEC.md` checklist item 5, `arbiter/pipeline.py` (a step beside the state gate) | cheapest experiment: three seeded refactor cases (one equivalent, two not) in `eval/seeded/py`; check that the step flags exactly the two and adds under 10 s per case |
 | TBD-3 | Evidence rule: a contract tool's "proved", "verified" or "no violations" never clears, downgrades or blocks a finding; only replayed counterexamples are evidence | proposed | measured here: deal-solver 0.1.2 false proof on a chained comparison (`deal/page.out`, `probe2.out`); theoremts 0.11.0 exit 0 under `--strict` with "contracts are NOT being checked" (`theoremts/tuple.out`); `[ZC-9]` "experimental and always will be" | `skills/arbiter-review/references/evidence.md`, `docs/methodology.md` §3.4 | decided by the measured cases; integrator check: confirm no current gate path reads a "proved" result from outside `statecheck` |
 | TBD-4 | Planner and forge may write a function-level acceptance criterion as a precondition and postcondition in the repo's contract style (PEP 316 docstring, `kani::requires/ensures`, or a JSDoc `@pre/@post`), taken from the issue text, never from the code | proposed | `[ZC-27]`: a correct formal spec lifts resolution 85% to 95%; a self-written one gains nothing, and only 56% pass audit; `[ZC-23]`: LLM postconditions caught 64 Defects4J bugs; size: published benchmarks, no arbiter measurement | planner and forge skills (devrem), `skills/e2e-design` obligations | cheapest experiment: one forge issue with a pure-function change; write the contract in the issue, run CrossHair or Kani on the implementation, and record whether it caught anything the tests missed |
@@ -388,8 +398,9 @@ Maturity from the GitHub API on 2026-12-12 `[ZC-28]`.
 
 ## 8. Risks and open questions
 
-- **Translation trust.** Every `unsat` rests on the tool's model of the language. Two of four tools passed a known bug
-  here (§3.2). Arbiter's own z3 use is safe only because it renders a model it defined itself and replays every `sat`.
+- **Translation trust.** Every `unsat` rests on the tool's translation of the language. Two of four checkers passed a
+  known bug here (§3.2). Arbiter's own z3 use is safe only because it renders a state model it defined itself and
+  replays every `sat`.
 - **Side effects.** CrossHair calls the code with arbitrary arguments `[ZC-7]`, so it must run only in the sandbox.
   [INFERENCE] Functions that touch the network or disk must be skipped, which CrossHair's deal support already does
   for marked functions `[ZC-6]`.
@@ -416,7 +427,7 @@ Maturity from the GitHub API on 2026-12-12 `[ZC-28]`.
 | ZC-3 | Symbolic Model Checking without BDDs (TACAS 1999) | A. Biere, A. Cimatti, E. Clarke, Y. Zhu | 1999 | https://link.springer.com/chapter/10.1007/3-540-49059-0_14 | abstract |
 | ZC-4 | Checking Safety Properties Using Induction and a SAT-Solver (FMCAD 2000) | M. Sheeran, S. Singh, G. Stålmarck | 2000 | https://link.springer.com/chapter/10.1007/3-540-40922-X_8 | abstract |
 | ZC-5 | Design by Contract and Assertions | Eiffel Software (eiffel.org) | page dated 2026-05-05 | https://www.eiffel.org/doc/solutions/Design_by_Contract_and_Assertions | docs page (opening sections) |
-| ZC-6 | CrossHair docs: Introduction; Kinds of Contracts; How Does It Work? | P. Schanely (CrossHair) | 2026 (latest) | https://crosshair.readthedocs.io/en/latest/introduction.html | docs pages, full |
+| ZC-6 | CrossHair docs: Introduction; Kinds of Contracts; How Does It Work? | P. Schanely (CrossHair) | 2026 (latest) | https://crosshair.readthedocs.io/en/latest/introduction.html, https://crosshair.readthedocs.io/en/latest/kinds_of_contracts.html, https://crosshair.readthedocs.io/en/latest/how_does_it_work.html | docs pages, full |
 | ZC-7 | CrossHair docs: The Details: diffbehavior | P. Schanely (CrossHair) | 2026 (latest) | https://crosshair.readthedocs.io/en/latest/diff_behavior.html | docs page, full |
 | ZC-8 | hypothesis-crosshair README | P. Schanely | 2026 | https://github.com/pschanely/hypothesis-crosshair | README |
 | ZC-9 | deal docs: Formal verification | life4 (deal) | 2025 | https://deal.readthedocs.io/basic/verification.html | docs page, full |

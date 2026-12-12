@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metrics, SLOs and golden signals in code review</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · What metrics and SLOs are">
+  <h1>Metrics, SLOs and golden signals</h1>
+  <p class="sub">What a code change must emit, what it must not break, and how review can prove it</p>
+  <p class="sub">Three lessons, 18 slides. Every listing and output comes from <code>research/examples/metrics-slo/</code>.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What metrics and SLOs are">
+  <h2>Why a reviewer should care</h2>
+  <ul>
+    <li>Operators find out that production is broken through <b>alerts</b>, and alerts read <b>metrics</b>.</li>
+    <li>Google's example error-budget policy: changes are "roughly 70% of our outages" [MT-5].</li>
+    <li>A change can hurt monitoring in four ways:
+      <ul>
+        <li><b>Emit</b>: a new failure path that no counter records, so no alert can see it.</li>
+        <li><b>Keep</b>: renaming a metric that an alert queries. The alert then matches nothing and can never fire.</li>
+        <li><b>Bound</b>: a label filled from user input, so the number of stored series grows without limit.</li>
+        <li><b>Test</b>: an alert rule with a logic bug that the syntax check accepts.</li>
+      </ul>
+    </li>
+    <li>Each of these is a bug a reviewer can prove with a tool or a test (lesson 2).</li>
+  </ul>
+  <p class="note">None of these makes a unit test fail. The code still works; only what operators can see breaks.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What metrics and SLOs are">
+  <h2>Metrics, labels and time series</h2>
+  <svg viewBox="0 0 900 190" role="img" aria-label="Pipeline: code increments a counter, the program serves a metrics page, Prometheus scrapes it into time series, an alert rule queries the series, and a page goes to a human">
+    <defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+      <rect x="10" y="40" width="150" height="70" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <text x="85" y="70" text-anchor="middle">code</text><text x="85" y="92" text-anchor="middle" font-size="12">FAILED.inc()</text>
+      <rect x="190" y="40" width="150" height="70" rx="8" fill="none" stroke="currentColor"/>
+      <text x="265" y="70" text-anchor="middle">/metrics</text><text x="265" y="92" text-anchor="middle" font-size="12">text page</text>
+      <rect x="370" y="40" width="170" height="70" rx="8" fill="none" stroke="currentColor"/>
+      <text x="455" y="70" text-anchor="middle">Prometheus</text><text x="455" y="92" text-anchor="middle" font-size="12">stores time series</text>
+      <rect x="570" y="40" width="160" height="70" rx="8" fill="none" stroke="var(--warning)" stroke-width="2"/>
+      <text x="650" y="70" text-anchor="middle">alert rule</text><text x="650" y="92" text-anchor="middle" font-size="12">PromQL query</text>
+      <rect x="760" y="40" width="130" height="70" rx="8" fill="none" stroke="var(--error)" stroke-width="2"/>
+      <text x="825" y="80" text-anchor="middle">page</text>
+      <path d="M160,75 H186" stroke="currentColor" stroke-width="2" marker-end="url(#ar1)"/><path d="M340,75 H366" stroke="currentColor" stroke-width="2" marker-end="url(#ar1)"/><path d="M540,75 H566" stroke="currentColor" stroke-width="2" marker-end="url(#ar1)"/><path d="M730,75 H756" stroke="currentColor" stroke-width="2" marker-end="url(#ar1)"/>
+      <text x="360" y="140" text-anchor="middle" font-size="13" fill="var(--muted)">scraped every few seconds</text>
+      <text x="690" y="140" text-anchor="middle" font-size="13" fill="var(--muted)">fires while it returns a series</text>
+    </g>
+  </svg>
+  <ul>
+    <li>A <b>metric</b> is a number a running program keeps up to date. A <b>counter</b> only goes up (requests, failures); a <b>gauge</b> goes up and down (queue length); a <b>histogram</b> counts values in buckets (latency).</li>
+    <li>A <b>label</b> is a key-value tag such as <code>code="500"</code>. Each distinct name-plus-labels combination is stored as its own <b>time series</b> [MT-7].</li>
+    <li><b>PromQL</b> is Prometheus's query language. An <b>alerting rule</b> is a PromQL expression that fires while it returns at least one series.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 1 · What metrics and SLOs are">
+  <h2>Which metrics to keep: three checklists</h2>
+  <div class="cols3">
+    <div class="card"><h3>Four golden signals [MT-1]</h3>
+      <ul><li><b>Latency</b>: time to serve a request. Track failed requests separately.</li>
+        <li><b>Traffic</b>: demand, for example requests per second.</li>
+        <li><b>Errors</b>: failed requests, whether the failure is explicit, wrong content, or slower than a stated limit.</li>
+        <li><b>Saturation</b>: how "full" the service is.</li></ul></div>
+    <div class="card"><h3>RED, per service [MT-10]</h3>
+      <ul><li><b>R</b>ate of requests</li><li><b>E</b>rrors among them</li><li><b>D</b>uration of each</li></ul>
+      <p class="cm">The golden signals without saturation.</p></div>
+    <div class="card"><h3>USE, per resource [MT-11]</h3>
+      <ul><li><b>U</b>tilization: busy time</li><li><b>S</b>aturation: queued work</li><li><b>E</b>rrors: error counts</li></ul>
+      <p class="cm">For CPUs, disks and buses rather than services.</p></div>
+  </div>
+  <p>"If you can only measure four metrics of your user-facing system, focus on these four." [MT-1]</p>
+  <p class="note">Page a human on <b>symptoms</b> (what users feel). Keep <b>causes</b> (a slow database, say) for debugging [MT-1]. Use percentiles from histograms rather than averages [MT-1].</p>
+</section>
+
+<section data-lesson="Lesson 1 · What metrics and SLOs are">
+  <h2>SLI, SLO and error budget</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>SLI</b> (service level indicator): "a carefully defined quantitative measure of some aspect of the level of service" [MT-2]. Recommended form: <b>good events ÷ total events</b> [MT-3].</li>
+        <li><b>SLO</b> (objective): the target for that ratio over a window, for example 99.9% over four weeks [MT-3].</li>
+        <li><b>Error budget</b> = 1 − SLO: the failures you are allowed [MT-5].</li>
+        <li><b>Error-budget policy</b>: what happens when the budget runs out. Google's example halts "all changes and releases other than P0 issues or security fixes" [MT-5].</li>
+      </ul>
+    </div>
+    <div>
+      <pre><code><span class="cm">SLI   = good requests / all requests</span>
+<span class="cm">SLO   = 99.9% over 4 weeks</span>
+budget = 1 − 0.999 = 0.1%
+
+<span class="hl">1,000,000 requests in 4 weeks</span>
+<span class="hl">→ 1,000 failed requests allowed</span>   [MT-5]</code></pre>
+      <p class="note">So every failed request needs to be <b>counted</b>, or the SLI cannot see it.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What metrics and SLOs are">
+  <h2>Burn rate: how fast the budget goes</h2>
+  <div class="cols">
+    <div>
+      <p><b>Burn rate</b> = how fast the budget is being spent, relative to the SLO. At a burn rate of 1 the budget runs out exactly at the end of the window [MT-4].</p>
+      <table>
+        <tr><th>Burn rate</th><th>Error rate (99.9% SLO)</th><th>Budget gone in</th></tr>
+        <tr><td>1</td><td>0.1%</td><td>30 days</td></tr>
+        <tr><td>2</td><td>0.2%</td><td>15 days</td></tr>
+        <tr><td>10</td><td>1%</td><td>3 days</td></tr>
+        <tr><td>1,000</td><td>100%</td><td>43 minutes</td></tr>
+      </table>
+      <p class="cm">Table 5-4 of the SRE workbook, which uses a 30-day window [MT-4].</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 440 320" role="img" aria-label="Remaining error budget over 30 days: burn rate 1 reaches zero at day 30, burn rate 2 at day 15, burn rate 10 at day 3, burn rate 1000 almost immediately">
+        <g font-family="ui-monospace, monospace" font-size="13" fill="currentColor">
+          <path d="M50,30 V270 H420" fill="none" stroke="currentColor"/>
+          <text x="44" y="36" text-anchor="end">100%</text><text x="44" y="274" text-anchor="end">0</text>
+          <text x="50" y="292" text-anchor="middle">0</text><text x="235" y="292" text-anchor="middle">15</text><text x="420" y="292" text-anchor="middle">30 days</text>
+          <text x="20" y="160" text-anchor="middle" transform="rotate(-90 20 160)" fill="var(--muted)">budget left</text>
+          <path d="M50,30 L420,270" stroke="var(--success)" stroke-width="3"/>
+          <text x="330" y="196" fill="var(--success)">1×</text>
+          <path d="M50,30 L235,270" stroke="var(--accent)" stroke-width="3"/>
+          <text x="196" y="200" fill="var(--accent)">2×</text>
+          <path d="M50,30 L87,270" stroke="var(--warning)" stroke-width="3"/>
+          <text x="92" y="150" fill="var(--warning)">10×</text>
+          <path d="M50,30 L51,270" stroke="var(--error)" stroke-width="3"/>
+          <text x="56" y="20" fill="var(--error)">1000×: empty in 43 min</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · What a change can break, caught by real tools">
+  <h2>The recommended page: multiwindow, multi-burn-rate</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>SRE workbook "approach 6": page when the burn rate is above <b>14.4</b> over <b>1 h</b> (2% of a 30-day budget) <b>and</b> over <b>5 m</b> [MT-4].</li>
+        <li>The long window gives precision. The short window, 1/12 as long, makes the page stop soon after the errors stop [MT-4].</li>
+        <li>Alert logic is code. <code>promtool test rules</code> feeds it synthetic series and checks which alerts fire [MT-9].</li>
+      </ul>
+      <p class="cm">From <code>promtool-burn-rate/rules-fixed.yml</code></p>
+    </div>
+    <pre><code>      - <span class="kw">alert</span>: CheckoutErrorBudgetBurn
+        <span class="kw">expr</span>: |
+          (
+            sum by (job) (rate(http_requests_total{job=<span class="str">"checkout"</span>, code=~<span class="str">"5.."</span>}[1h]))
+              /
+<span class="hl">            sum by (job) (rate(http_requests_total{job=<span class="str">"checkout"</span>}[1h]))</span>
+          ) &gt; (14.4 * 0.001)
+          and
+          (
+            sum by (job) (rate(http_requests_total{job=<span class="str">"checkout"</span>, code=~<span class="str">"5.."</span>}[5m]))
+              /
+<span class="hl">            sum by (job) (rate(http_requests_total{job=<span class="str">"checkout"</span>}[5m]))</span>
+          ) &gt; (14.4 * 0.001)
+        <span class="kw">labels</span>:
+          severity: page</code></pre>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · What a change can break, caught by real tools">
+  <h2>The silent failure: a renamed metric</h2>
+  <svg viewBox="0 0 900 250" role="img" aria-label="Before: the code emits checkout_orders_failed_total and the alert matches it. After the rename: the code emits checkout_failures_total, the alert still asks for the old name, gets an empty result, and can never fire">
+    <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor">
+      <text x="10" y="24" fill="var(--muted)">before</text>
+      <rect x="10" y="34" width="300" height="56" rx="8" fill="none" stroke="currentColor"/>
+      <text x="160" y="67" text-anchor="middle">checkout_orders_failed_total</text>
+      <path d="M310,62 H396" stroke="var(--success)" stroke-width="2" marker-end="url(#ar2)"/>
+      <text x="353" y="54" text-anchor="middle" fill="var(--success)">matches</text>
+      <rect x="400" y="34" width="250" height="56" rx="8" fill="none" stroke="var(--warning)" stroke-width="2"/>
+      <text x="525" y="67" text-anchor="middle">CheckoutFailuresHigh</text>
+      <text x="670" y="67" fill="var(--success)">can fire</text>
+      <text x="10" y="144" fill="var(--muted)">after the rename</text>
+      <rect x="10" y="154" width="300" height="56" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <text x="160" y="187" text-anchor="middle">checkout_failures_total</text>
+      <path d="M310,182 H396" stroke="var(--error)" stroke-width="2" stroke-dasharray="6 5"/>
+      <text x="353" y="174" text-anchor="middle" fill="var(--error)">no match</text>
+      <rect x="400" y="154" width="250" height="56" rx="8" fill="none" stroke="var(--error)" stroke-width="2"/>
+      <text x="525" y="179" text-anchor="middle">CheckoutFailuresHigh</text>
+      <text x="525" y="199" text-anchor="middle" font-size="10">asks for checkout_orders_failed_total</text>
+      <text x="670" y="179" fill="var(--error)">empty result,</text>
+      <text x="670" y="199" fill="var(--error)">never fires</text>
+    </g>
+  </svg>
+  <ul>
+    <li>An empty result is not an error: "there's no distinction between 'all systems are operational' and 'you've made a typo in your query'" [MT-16].</li>
+    <li>Rule unit tests use mocked data, so they "won't tell us if … a metric we rely on suddenly disappeared" [MT-16].</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 2 · What a change can break, caught by real tools">
+  <h2>Catching the rename: a name diff, then pint</h2>
+  <div class="cols">
+    <div>
+      <h3>Names the code exposes, before vs after (<code>names.diff.out</code>)</h3>
+      <pre><code>0a1,2
+<span class="hl">&gt; checkout_failures_created</span>
+<span class="hl">&gt; checkout_failures_total</span>
+2,3d3
+<span class="hl">&lt; checkout_orders_failed_created</span>
+<span class="hl">&lt; checkout_orders_failed_total</span>
+diff exit=1</code></pre>
+      <p><b>pint</b> is a Prometheus rule linter. Its <code>promql/series</code> check asks a live Prometheus whether each metric a rule queries has any series [MT-15]. A problem graded <code>Bug</code> makes pint exit 1.</p>
+    </div>
+    <div>
+      <h3>pint against Prometheus scraping the new code (<code>pint-head-old-alerts.out</code>)</h3>
+      <pre><code><span class="bad">Bug: query on nonexistent series (promql/series)</span>
+  ---&gt; alerts.yml:6-8 -&gt; `CheckoutFailuresHigh`
+6 |           sum(rate(checkout_orders_failed_total[5m]))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       `local` Prometheus server at http://127.0.0.1:9090 didn't have any series for the
+                       `checkout_orders_failed_total` metric in the last 1w.
+...
+level=ERROR msg="Execution completed with error(s)" err="found 1 problem(s) with severity Bug or higher"
+exit=1</code></pre>
+      <p class="cm">With the alert renamed too (<code>pint-head-fixed-alerts.out</code>): no Bug, <code>exit=0</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · What a change can break, caught by real tools">
+  <h2>A new failure path with no counter</h2>
+  <div class="cols">
+    <div>
+      <p>Prometheus: "Every time there is a failure, a counter should be incremented", with another metric for the total number of attempts: "This makes the failure ratio easy to calculate" [MT-8]. That ratio is the good ÷ total SLI.</p>
+      <pre><code><span class="kw">def</span> refund(gateway_ok: bool) -&gt; bool:
+    REFUNDS.inc()
+    <span class="kw">if not</span> gateway_ok:
+<span class="hl">        REFUND_FAILURES.labels(reason=<span class="str">"gateway"</span>).inc()</span>
+        <span class="kw">return</span> False
+    <span class="kw">return</span> True</code></pre>
+      <p class="cm"><code>refund_fixed.py</code>. The buggy version lacks the highlighted line.</p>
+    </div>
+    <div>
+      <h3>pytest on the buggy version (<code>test-buggy.out</code>)</h3>
+      <pre><code>    def test_gateway_failure_is_counted() -&gt; None:
+        before = value("refund_failures_total", {"reason": "gateway"})
+        assert mod.refund(gateway_ok=False) is False
+<span class="hl">&gt;       assert value("refund_failures_total", {"reason": "gateway"}) == before + 1</span>
+<span class="bad">E       AssertionError: assert 0.0 == (0.0 + 1)</span>
+...
+1 failed, 1 passed in 0.04s
+exit=1</code></pre>
+      <p>On the fixed version: <code>2 passed in 0.05s</code>, <code>exit=0</code>. The second test checks that the success path does <b>not</b> move the failure counter.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · What a change can break, caught by real tools">
+  <h2>Unbounded labels: one series per user</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>"Do not use labels to store dimensions with high cardinality … such as user IDs, email addresses, or other unbounded sets of values" [MT-7]. <b>Cardinality</b> is the number of distinct series.</li>
+        <li>Guideline: keep a metric's cardinality "below 10" [MT-8]. OpenTelemetry: <code>http.route</code> "MUST be low-cardinality" [MT-12].</li>
+      </ul>
+      <pre><code><span class="cm">// handler_buggy.ts</span>
+<span class="hl">  requests.inc({ method, path: url, code: String(code) }); <span class="cm">// raw URL: one series per user id</span></span>
+<span class="cm">// handler_fixed.ts</span>
+  <span class="kw">const</span> path = code === 200 ? <span class="str">"/users/:id"</span> : <span class="str">"unmatched"</span>;</code></pre>
+    </div>
+    <div>
+      <h3>node --test after 1,000 distinct users</h3>
+      <pre><code><span class="cm">// test-buggy.out</span>
+api_http_requests_total series after 1000 users: <span class="bad">1001</span>
+✖ request counter stays bounded as distinct users grow (19.212572ms)
+...
+<span class="bad">  AssertionError [ERR_ASSERTION]: 1001 series &gt; 10</span>
+exit=1
+
+<span class="cm">// test-fixed.out</span>
+api_http_requests_total series after 1000 users: 2
+✔ request counter stays bounded as distinct users grow (8.853571ms)
+exit=0</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · What a change can break, caught by real tools">
+  <h2>Names and units are a contract too</h2>
+  <div class="cols">
+    <div>
+      <p>Prometheus naming rules for a metric name [MT-7]:</p>
+      <ul>
+        <li>"MUST refer to a single unit".</li>
+        <li>"SHOULD use base units (e.g. seconds, bytes …)".</li>
+        <li>"SHOULD have a suffix describing the unit, in plural form". Counters end in <code>_total</code>.</li>
+      </ul>
+      <p class="note">OpenTelemetry keeps the unit as metadata, not in the name [MT-13]. Switching SDK or exporter can therefore rename every metric at once.</p>
+    </div>
+    <div>
+      <h3>Go: <code>testutil.GatherAndLint</code> (client_golang v1.25.0)</h3>
+      <pre><code>--- FAIL: TestMetricNamesLint (0.00s)
+<span class="hl">    metrics_test.go:15: checkout_latency_milliseconds: use base unit "seconds" instead of "milliseconds"</span>
+<span class="hl">    metrics_test.go:15: checkout_orders: counter metrics should have "_total" suffix</span>
+FAIL
+FAIL	example.com/checkout	0.004s
+FAIL
+exit=1</code></pre>
+      <p>After renaming to <code>checkout_latency_seconds</code> and <code>checkout_orders_total</code>: <code>ok</code>, <code>exit=0</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Metrics in review and the SDLC">
+  <h2>How arbiter's review could prove each case</h2>
+  <p>arbiter blocks only on a <b>proof</b>. The proof is graded by rung (<code>docs/methodology.md</code>): <b>E1</b> = a compiler, linter or measured fact (deterministic tool output); <b>E4</b> = a repro test that fails before the fix and passes after.</p>
+  <table>
+    <tr><th>Case</th><th>Agent today</th><th>Proof</th></tr>
+    <tr><td>New failure path, no counter</td><td>A2 item 6, A8 item 7</td><td>E4: counter test (<code>py-error-path-counter</code>)</td></tr>
+    <tr><td>Renamed metric still queried</td><td>none (A8 item 3 covers env vars, not metrics)</td><td>E1: name diff + grep, or pint <code>promql/series</code></td></tr>
+    <tr><td>Unbounded label values</td><td>none</td><td>E4: series-count test (<code>ts-label-cardinality</code>)</td></tr>
+    <tr><td>Naming and units</td><td>none</td><td>E1: <code>GatherAndLint</code>, <code>promtool check metrics</code></td></tr>
+    <tr><td>Alert rule logic</td><td>none</td><td>E4: <code>promtool test rules</code></td></tr>
+  </table>
+  <p class="note">Today the <code>observability</code> axis accepts only E4, so the E1 rows cannot be used yet.</p>
+</section>
+
+<section data-lesson="Lesson 3 · Metrics in review and the SDLC">
+  <h2>Where it fits in the SDLC</h2>
+  <svg viewBox="0 0 900 150" role="img" aria-label="Seven SDLC stages; plan, implement, code review and test can be carried by arbiter or devrem; release and operate need production data and sit outside arbiter">
+    <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor" text-anchor="middle">
+      <rect x="5" y="20" width="118" height="56" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="64" y="53">Plan</text>
+      <rect x="133" y="20" width="118" height="56" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="192" y="53">Design</text>
+      <rect x="261" y="20" width="118" height="56" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="320" y="53">Implement</text>
+      <rect x="389" y="20" width="118" height="56" rx="8" fill="var(--accent)" fill-opacity=".15" stroke="var(--accent)" stroke-width="3"/><text x="448" y="53">Review</text>
+      <rect x="517" y="20" width="118" height="56" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="576" y="53">Test</text>
+      <rect x="645" y="20" width="118" height="56" rx="8" fill="none" stroke="var(--muted)" stroke-dasharray="5 4"/><text x="704" y="53" fill="var(--muted)">Release</text>
+      <rect x="773" y="20" width="118" height="56" rx="8" fill="none" stroke="var(--muted)" stroke-dasharray="5 4"/><text x="832" y="53" fill="var(--muted)">Operate</text>
+      <text x="320" y="110" fill="var(--accent)">before merge: arbiter and devrem can check this</text>
+      <text x="768" y="110" fill="var(--muted)">needs production data</text>
+    </g>
+  </svg>
+  <table>
+    <tr><th>Stage</th><th>What it does</th><th>Carried by</th></tr>
+    <tr><td>Plan</td><td>Name the SLI affected and the metrics added, renamed or removed</td><td>devrem planner: "Signals" line (proposed)</td></tr>
+    <tr><td>Design</td><td>The SLI is a user-visible symptom; the page is multiwindow burn-rate</td><td>fresh design review (T-49, T-50)</td></tr>
+    <tr><td>Review</td><td>The five cases on the previous slide</td><td>A2, A8, proof agent (E1/E4)</td></tr>
+    <tr><td>Test</td><td>The failure counter moves by 1; alert rules have firing and quiet cases</td><td>e2e-design oracle, e2e-judge</td></tr>
+    <tr><td>Release / Operate</td><td>Error-budget freeze, canary analysis, burn-rate pages</td><td>outside arbiter; canaries are T-64</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Metrics in review and the SDLC">
+  <h2>What this cannot do</h2>
+  <ul>
+    <li>A metric counts how often something happened, not whether the answer was right. Wrong content served with HTTP 200 needs an end-to-end test [MT-1].</li>
+    <li>A diff that holds only application code does not show which rules or dashboards read a name. Rules often live in another repo.</li>
+    <li>pint needs a live Prometheus; a grep misses names built from strings.</li>
+    <li>arbiter has no production data, so it cannot run an error-budget release gate. It can only check that the gate's input metrics still exist.</li>
+    <li>Prometheus and OpenTelemetry name the same quantity differently, so a naming lint must know which convention the repo follows.</li>
+    <li>The evidence that renames break alerts is one company's account [MT-16]. No study measuring how often it happens was found.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 3 · Metrics in review and the SDLC">
+  <h2>Proposals for the ledger (draft, owner decides)</h2>
+  <table>
+    <tr><th>Draft</th><th>Change</th><th>Cheapest deciding experiment</th></tr>
+    <tr><td>TBD-1</td><td>A8 flags a removed or renamed metric that a rule, dashboard or SLO file still queries</td><td>Seeded case from <code>py-renamed-metric</code>, 3 runs; adopt if A8 flags it in at least 2 of 3</td></tr>
+    <tr><td>TBD-2</td><td>The <code>observability</code> axis also accepts E1 (pint, promtool, promlint, name diff)</td><td>Run the four examples through the proof sandbox</td></tr>
+    <tr><td>TBD-3</td><td>Flag a label value taken from unbounded input</td><td>Grep 20 SWR-Bench PRs for such labels</td></tr>
+    <tr><td>TBD-4</td><td>e2e-design oracle: the failure counter moves by exactly 1</td><td>One remembrance issue, checked with a removed-<code>inc()</code> mutant</td></tr>
+    <tr><td>TBD-5</td><td>Issue template "Signals" line</td><td>Fill it by hand on the next three issues</td></tr>
+    <tr><td>TBD-6</td><td>Run <code>promtool</code> when rule files change</td><td>Count eval repos with rule files; park if there are fewer than 2</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Metrics in review and the SDLC">
+  <h2>Exercise: will this page fire?</h2>
+  <div class="cols">
+    <div>
+      <p>This is the slide 7 rule with the denominator of each window changed back to a bare <code>sum</code>. Errors run at 2% for 2 hours (burn rate 20, above 14.4).</p>
+      <ol>
+        <li>Does the alert fire at the 90-minute mark?</li>
+        <li>Does <code>promtool check rules</code> notice?</li>
+        <li>Which check would prove it, and at which rung?</li>
+      </ol>
+      <p class="cm">Hint: a PromQL division matches the label sets on its two sides.</p>
+    </div>
+    <div><h3>From <code>rules-buggy.yml</code> (the 5m window has the same change)</h3>
+    <pre><code>        <span class="kw">expr</span>: |
+          (
+            sum by (job) (rate(http_requests_total{job=<span class="str">"checkout"</span>, code=~<span class="str">"5.."</span>}[1h]))
+              /
+<span class="hl">            sum (rate(http_requests_total{job=<span class="str">"checkout"</span>}[1h]))</span>
+          ) &gt; (14.4 * 0.001)
+          and
+          ...</code></pre></div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Metrics in review and the SDLC">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+      <ol>
+        <li><b>No.</b> The left side carries the label <code>job</code>; the bare <code>sum</code> carries none. The label sets do not match, so the division returns nothing.</li>
+        <li><b>No.</b> The syntax check passes.</li>
+        <li><code>promtool test rules</code> with a firing case: a test that fails before the fix and passes after, so <b>E4</b>. The fix is <code>sum by (job)</code> on both sides.</li>
+      </ol>
+    </div>
+    <div>
+      <pre><code><span class="cm"># check-rules-buggy.out</span>
+Checking rules-buggy.yml
+  SUCCESS: 1 rules found
+
+exit=0
+<span class="cm"># test-rules-buggy.out</span>
+  <span class="bad">FAILED:</span>
+    alertname: CheckoutErrorBudgetBurn, time: 1h30m, 
+        exp:[
+            0:
+              Labels:{alertname="CheckoutErrorBudgetBurn", job="checkout", severity="page"}
+              Annotations:{}
+            ], 
+<span class="hl">        got:[]</span>
+exit=1
+<span class="cm"># test-rules-fixed.out</span>
+  SUCCESS
+
+exit=0</code></pre>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

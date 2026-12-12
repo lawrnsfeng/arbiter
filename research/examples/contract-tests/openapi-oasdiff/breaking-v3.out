@@ -1,4 +1,4 @@
-$ oasdiff breaking users-v1.yaml users-v3.yaml --fail-on ERR
+$ oasdiff breaking users-v1.yaml users-v3.yaml --fail-on ERR --color never
 No breaking changes to report, but the specs are different.
 Run 'oasdiff diff' to see structural differences.
 exit 0

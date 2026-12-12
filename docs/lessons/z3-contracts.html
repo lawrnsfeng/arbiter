@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Z3 and contracts</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · Asking a solver">
+  <h1>Z3 and contracts: let a solver find the input your tests missed</h1>
+  <p class="sub">Three lessons for someone who has never used a solver: sat, unsat and models; bounded checks and induction; design by contract on real code.</p>
+  <p class="note">Every listing and output in this deck is copied from <code>research/examples/z3-contracts/</code>, run on 2026-12-10 and 2026-12-12 with Z3 5.3.3 and the tools named on each slide. Background and sources: <code>research/research-z3-contracts.md</code>.</p>
+</section>
+
+<section data-lesson="Lesson 1 · Asking a solver">
+  <h2>Why: a test checks a few inputs, a solver searches all of them</h2>
+  <div class="cols">
+    <div>
+      <p>A unit test runs the code on inputs you picked. A bug that needs an input you did not think of stays hidden.</p>
+      <p>An <b>SMT solver</b> (Satisfiability Modulo Theories) such as <b>Z3</b> takes a set of logical <b>constraints</b> over numbers, booleans, arrays and so on, and answers: can they all be true at once?</p>
+      <p>Ask it "is there an input where the code breaks its promise?" and it either hands you that input or tells you none exists.</p>
+      <p class="note">Z3 is "a low-level tool... best used as a component in the context of other tools" [ZC-1]. Tools translate code into constraints for it.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 440 360" role="img" aria-label="Input space as a grid of dots: four tested inputs pass, the solver points at one failing input none of the tests chose">
+        <g fill="none" stroke="var(--muted)" stroke-width="1"><rect x="10" y="10" width="420" height="270" rx="8"/></g>
+        <g fill="var(--muted)" opacity=".45">
+          <circle cx="50" cy="50" r="4"/><circle cx="110" cy="50" r="4"/><circle cx="170" cy="50" r="4"/><circle cx="230" cy="50" r="4"/><circle cx="290" cy="50" r="4"/><circle cx="350" cy="50" r="4"/><circle cx="400" cy="50" r="4"/>
+          <circle cx="50" cy="110" r="4"/><circle cx="110" cy="110" r="4"/><circle cx="170" cy="110" r="4"/><circle cx="290" cy="110" r="4"/><circle cx="350" cy="110" r="4"/><circle cx="400" cy="110" r="4"/>
+          <circle cx="50" cy="170" r="4"/><circle cx="170" cy="170" r="4"/><circle cx="230" cy="170" r="4"/><circle cx="290" cy="170" r="4"/><circle cx="400" cy="170" r="4"/>
+          <circle cx="50" cy="230" r="4"/><circle cx="110" cy="230" r="4"/><circle cx="170" cy="230" r="4"/><circle cx="230" cy="230" r="4"/><circle cx="290" cy="230" r="4"/><circle cx="400" cy="230" r="4"/>
+        </g>
+        <g fill="var(--success)"><circle cx="230" cy="110" r="9"/><circle cx="110" cy="170" r="9"/><circle cx="350" cy="230" r="9"/><circle cx="350" cy="170" r="9"/></g>
+        <circle cx="400" cy="270" r="0"/>
+        <g stroke="var(--error)" stroke-width="3" fill="none"><circle cx="110" cy="230" r="14"/></g>
+        <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+          <text x="20" y="304" fill="var(--success)" font-size="14">● 4 inputs a test chose: pass</text>
+          <text x="20" y="326" fill="var(--error)" font-size="14">◯ the solver's input: fails</text>
+          <text x="20" y="348" fill="var(--muted)" font-size="13">every dot is one possible input</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Asking a solver">
+  <h2>Three answers: sat, unsat, unknown</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>sat</b> (satisfiable): yes, some values make every constraint true. Z3 can print them: that set of values is called a <b>model</b> (a satisfying assignment).</li>
+        <li><b>unsat</b>: no values can, ever. Nothing is left to try.</li>
+        <li><b>unknown</b>: it gave up, for example at a time limit.</li>
+      </ul>
+      <p>Z3 reads <b>SMT-LIB</b>, a text format in prefix notation: the operator comes first, inside parentheses.</p>
+    </div>
+    <div>
+      <table>
+        <tr><th>SMT-LIB</th><th>means</th></tr>
+        <tr><td><code>(declare-const x Int)</code></td><td>an unknown integer x</td></tr>
+        <tr><td><code>(assert (&gt; x 10))</code></td><td>require x &gt; 10</td></tr>
+        <tr><td><code>(* 3 x)</code></td><td>3 · x</td></tr>
+        <tr><td><code>(check-sat)</code></td><td>answer sat or unsat</td></tr>
+        <tr><td><code>(get-model)</code></td><td>print the values found</td></tr>
+        <tr><td><code>; text</code></td><td>a comment</td></tr>
+      </table>
+      <p class="note">Run any example with <code>~/.cache/arbiter/bin/z3 -smt2 file.smt2</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Asking a solver">
+  <h2>sat with a model, and unsat</h2>
+  <div class="cols">
+    <div>
+      <h3>puzzle.smt2: x &gt; 10 and 3x = 42?</h3>
+<pre><code>(declare-const x Int)
+(assert (&gt; x 10))
+(assert (= (* 3 x) 42))
+(check-sat)
+(get-model)</code></pre>
+      <h3>puzzle.out</h3>
+<pre><code><span class="hl">sat</span>
+(
+  (define-fun x () Int
+    <span class="hl">14)</span>
+)</code></pre>
+    </div>
+    <div>
+      <h3>nope.smt2: x &gt; 10 and x &lt; 5?</h3>
+<pre><code>(declare-const x Int)
+(assert (&gt; x 10))
+(assert (&lt; x 5))
+(check-sat)</code></pre>
+      <h3>nope.out</h3>
+<pre><code><span class="hl">unsat</span></code></pre>
+      <p>The model <code>x = 14</code> is a witness you can check by hand: 14 &gt; 10 and 3 · 14 = 42. An <code>unsat</code> has no witness; you trust the solver.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Asking a solver">
+  <h2>A model is a test input: which inputs reach this branch?</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">; which inputs reach the "free shipping" branch?</span>
+<span class="cm">; if (total &gt;= 50 &amp;&amp; !member &amp;&amp; total - coupon &lt; 0) ...</span>
+(declare-const total Int)
+(declare-const coupon Int)
+(declare-const member Bool)
+(assert (&gt;= total 50))
+(assert (not member))
+(assert (&gt;= coupon 0))
+<span class="hl">(assert (&lt; (- total coupon) 0))</span>
+(check-sat)
+(get-model)</code></pre>
+    </div>
+    <div>
+      <h3>branch.out</h3>
+<pre><code>sat
+(
+  (define-fun coupon () Int
+    <span class="hl">51)</span>
+  (define-fun total () Int
+    <span class="hl">50)</span>
+  (define-fun member () Bool
+    false)
+)</code></pre>
+      <p>Each <code>if</code> on the way to a line becomes one constraint. The model is an input that reaches it: a 51 coupon on a 50 order, a case few people would write a test for.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Checking every step">
+  <h2>From one call to many: invariants, steps, and two kinds of check</h2>
+  <div class="cols">
+    <div>
+      <p>An <b>invariant</b> is a fact that must hold in every state an object can reach, e.g. "a shipped order is paid".</p>
+      <p>Write state at step t as variables <code>c0</code>, <code>c1</code>, … and each method call as a constraint linking step t to step t+1.</p>
+      <ul>
+        <li><b>Bounded model checking (BMC)</b>: unroll k steps from the start and ask for a run that breaks the invariant. A <code>sat</code> answer is a shortest counterexample [ZC-3].</li>
+        <li><b>Induction</b>: ask whether one good state can step to a bad one. <code>unsat</code> plus a good start proves the invariant at every depth. <b>k-induction</b> assumes k good states in a row [ZC-4].</li>
+      </ul>
+    </div>
+    <div>
+      <svg viewBox="0 0 460 300" role="img" aria-label="Top: BMC unrolls states s0 to s3 from the start state and looks for a bad one. Bottom: the induction step takes any good state and asks if one step can reach a bad state">
+        <defs><marker id="z1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+          <text x="10" y="24" fill="var(--accent)">BMC: from the start, k = 3 steps</text>
+          <rect x="10" y="40" width="70" height="44" rx="8" fill="none" stroke="var(--accent)" stroke-width="2.5"/><text x="45" y="67" text-anchor="middle">s0</text>
+          <rect x="130" y="40" width="70" height="44" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="165" y="67" text-anchor="middle">s1</text>
+          <rect x="250" y="40" width="70" height="44" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="285" y="67" text-anchor="middle">s2</text>
+          <rect x="370" y="40" width="70" height="44" rx="8" fill="none" stroke="var(--error)" stroke-width="2.5" stroke-dasharray="6 4"/><text x="405" y="67" text-anchor="middle" fill="var(--error)">bad?</text>
+          <text x="10" y="112" fill="var(--muted)" font-size="13">sat = a real run that breaks it</text>
+          <text x="10" y="170" fill="var(--accent)">Induction step: from ANY good state</text>
+          <rect x="60" y="190" width="120" height="44" rx="8" fill="none" stroke="var(--success)" stroke-width="2.5"/><text x="120" y="217" text-anchor="middle" fill="var(--success)">good</text>
+          <rect x="280" y="190" width="120" height="44" rx="8" fill="none" stroke="var(--error)" stroke-width="2.5" stroke-dasharray="6 4"/><text x="340" y="217" text-anchor="middle" fill="var(--error)">bad?</text>
+          <text x="10" y="270" fill="var(--muted)" font-size="13">unsat = no step ever leaves "good": proved</text>
+          <text x="10" y="290" fill="var(--muted)" font-size="13">sat = maybe a bug, maybe a weak invariant</text>
+        </g>
+        <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#z1)">
+          <path d="M82 62 L126 62"/><path d="M202 62 L246 62"/><path d="M322 62 L366 62"/><path d="M182 212 L276 212"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Checking every step">
+  <h2>The induction step finds a forgotten guard</h2>
+  <div class="cols">
+    <div>
+      <h3>counter_step.smt2: dec only when count &gt; 0</h3>
+<pre><code><span class="cm">; step case: if count &gt;= 0 now and one call happens, is count &gt;= 0 after?</span>
+(declare-const c0 Int)
+(declare-const c1 Int)
+(assert (&gt;= c0 0))
+(assert (or (= c1 (+ c0 1))                    <span class="cm">; inc</span>
+            <span class="hl">(and (&gt; c0 0) (= c1 (- c0 1)))</span>      <span class="cm">; dec, guarded</span>
+            (= c1 c0)))                         <span class="cm">; nothing</span>
+(assert (not (&gt;= c1 0)))                         <span class="cm">; look for a way to break it</span>
+(check-sat)</code></pre>
+      <h3>counter_step.out</h3>
+<pre><code><span class="hl">unsat</span></code></pre>
+    </div>
+    <div>
+      <h3>counter_bug.smt2: the guard forgotten</h3>
+<pre><code>(declare-const c0 Int)
+(declare-const c1 Int)
+(assert (&gt;= c0 0))
+(assert (or (= c1 (+ c0 1))
+            <span class="hl">(= c1 (- c0 1))</span>                     <span class="cm">; dec, guard forgotten</span>
+            (= c1 c0)))
+(assert (not (&gt;= c1 0)))
+(check-sat)
+(get-model)</code></pre>
+      <h3>counter_bug.out</h3>
+<pre><code><span class="bad">sat</span>
+(
+  (define-fun c0 () Int
+    0)
+  (define-fun c1 () Int
+    (- 1))
+)</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Checking every step">
+  <h2>True is not enough: an invariant must be inductive</h2>
+  <div class="cols">
+    <div>
+      <h3>odd_step.smt2: x starts at 0, adds 2; claim x ≠ 3</h3>
+<pre><code><span class="cm">; x starts at 0, each step adds 2. Invariant: x != 3 (true, but not inductive)</span>
+(declare-const x0 Int)
+(declare-const x1 Int)
+(assert (not (= x0 3)))
+(assert (= x1 (+ x0 2)))
+(assert (= x1 3))
+(check-sat)
+(get-model)</code></pre>
+      <h3>odd_step.out</h3>
+<pre><code>sat
+(
+  (define-fun x0 () Int
+    <span class="hl">1)</span>
+  (define-fun x1 () Int
+    3)
+)</code></pre>
+    </div>
+    <div>
+      <p>x is always 0, 2, 4, … so x ≠ 3 is true. But the step query starts from <em>any</em> state with x ≠ 3, including x = 1, which no run reaches. So the step is <code>sat</code>.</p>
+      <h3>even_step.smt2: say what really holds (x is even)</h3>
+<pre><code><span class="cm">; strengthened invariant: x is even (and so never 3)</span>
+(declare-const x0 Int)
+(declare-const x1 Int)
+(assert (= (mod x0 2) 0))
+(assert (= x1 (+ x0 2)))
+(assert (not (= (mod x1 2) 0)))
+(check-sat)</code></pre>
+      <h3>even_step.out</h3>
+<pre><code><span class="hl">unsat</span></code></pre>
+      <p class="note">A <code>sat</code> step is a lead, not a verdict: check the starting state is reachable (BMC) before calling it a bug.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Checking every step">
+  <h2>arbiter does this today: the state gate's BMC on <code>Order</code></h2>
+  <div class="cols">
+    <div>
+      <p><code>Order</code> has two booleans, <code>paid</code> and <code>shipped</code>, and methods <code>pay</code>, <code>ship</code>, <code>refund</code>. Its contract: a shipped order is always paid.</p>
+      <p>arbiter's <code>statecheck.render_smt</code> writes the query itself: each variable at step t is an <code>Int</code> indexing its values (0 = false, 1 = true); <code>|paid@2|</code> is <code>paid</code> after step 2.</p>
+      <h3>order3.smt2 (excerpt: one step of the transition)</h3>
+<pre><code>(set-logic QF_LIA)
+(declare-fun |paid@0| () Int)
+(assert (and (&lt;= 0 |paid@0|) (&lt; |paid@0| 2)))
+...
+(assert (or (and (= |shipped@0| 0) (= |paid@1| 1) (= |shipped@1| |shipped@0|)) (and (= |paid@0| 1) (= |shipped@1| 1) (= |paid@1| |paid@0|)) (and true (= |paid@1| 0) (= |shipped@1| |shipped@0|)) (and (= |paid@1| |paid@0|) (= |shipped@1| |shipped@0|))))
+...</code></pre>
+    </div>
+    <div>
+      <h3>order3.out</h3>
+<pre><code>sat
+((|paid@0| 0)
+ (|shipped@0| 0)
+ (|paid@1| 1)
+ (|shipped@1| 0)
+ (|paid@2| 1)
+ (|shipped@2| 1)
+ <span class="hl">(|paid@3| 0)</span>
+ <span class="hl">(|shipped@3| 1))</span></code></pre>
+      <svg viewBox="0 0 460 110" role="img" aria-label="The model read as a trace: start, pay, ship, refund, ending shipped but unpaid">
+        <defs><marker id="z2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <g font-family="ui-monospace, monospace" font-size="13" fill="currentColor">
+          <rect x="5" y="30" width="90" height="46" rx="7" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="50" y="50" text-anchor="middle">paid 0</text><text x="50" y="68" text-anchor="middle">ship 0</text>
+          <rect x="125" y="30" width="90" height="46" rx="7" fill="none" stroke="currentColor"/><text x="170" y="50" text-anchor="middle">paid 1</text><text x="170" y="68" text-anchor="middle">ship 0</text>
+          <rect x="245" y="30" width="90" height="46" rx="7" fill="none" stroke="currentColor"/><text x="290" y="50" text-anchor="middle">paid 1</text><text x="290" y="68" text-anchor="middle">ship 1</text>
+          <rect x="365" y="30" width="90" height="46" rx="7" fill="none" stroke="var(--error)" stroke-width="2.5" stroke-dasharray="6 3"/><text x="410" y="50" text-anchor="middle" fill="var(--error)">paid 0</text><text x="410" y="68" text-anchor="middle" fill="var(--error)">ship 1</text>
+          <text x="110" y="20" text-anchor="middle">pay</text><text x="230" y="20" text-anchor="middle">ship</text><text x="350" y="20" text-anchor="middle" fill="var(--error)">refund</text>
+          <text x="5" y="102" fill="var(--muted)">step 0 … step 3: refund after ship breaks the contract</text>
+        </g>
+        <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#z2)"><path d="M96 53 L122 53"/><path d="M216 53 L242 53"/><path d="M336 53 L362 53" stroke="var(--error)"/></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Checking every step">
+  <h2>With a guard on <code>refund</code>, induction proves it at k = 1</h2>
+  <div class="cols">
+    <div>
+      <h3>gstep.smt2 (excerpt): the step query arbiter writes</h3>
+<pre><code>(set-logic QF_LIA)
+...
+<span class="cm">; refund now needs shipped@0 = 0:</span>
+(assert (or ... (and <span class="hl">(= |shipped@0| 0)</span> (= |paid@1| 0) (= |shipped@1| |shipped@0|)) ...))
+<span class="cm">; good at step 0 ...</span>
+(assert (not (and (= |shipped@0| 1) (= |paid@0| 0))))
+<span class="cm">; ... bad at step 1</span>
+(assert (not (not (and (= |shipped@1| 1) (= |paid@1| 0)))))
+(check-sat)</code></pre>
+      <h3>gstep.out</h3>
+<pre><code><span class="hl">unsat</span></code></pre>
+    </div>
+    <div>
+      <h3>order_smt.out (arbiter's own functions)</h3>
+<pre><code>=== bmc k=2 (too short) []
+=== guarded induct k = 1
+=== unguarded induct k = None</code></pre>
+      <ul>
+        <li>BMC with k = 2 finds nothing: the bug needs 3 steps. A bounded check only covers its bound.</li>
+        <li><code>induct</code> proves the guarded <code>Order</code> at k = 1, for runs of any length.</li>
+        <li>arbiter replays every z3 trace in its own interpreter before it counts ("z3 trace did not replay" otherwise), with a 60 s solver limit (<code>statecheck._z3</code>, ledger T-43).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contracts">
+  <h2>Design by contract: a promise written next to the function</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Precondition</b> (pre): what callers must guarantee.</li>
+        <li><b>Postcondition</b> (post): what the function guarantees back.</li>
+        <li><b>Class invariant</b>: what holds between calls.</li>
+      </ul>
+      <p>Eiffel introduced them as <code>require</code> and <code>ensure</code> [ZC-5]. A solver checks one by asking: <em>is there an input that meets pre, runs the body, and breaks post?</em> <code>sat</code> gives that input (a <b>counterexample</b>); <code>unsat</code> is a proof, as far as the tool's translation of the language is right.</p>
+      <p>The running example: <code>page_bounds</code> returns the slice <code>[start, end)</code> of one page.</p>
+    </div>
+    <div>
+      <h3>crosshair/page_bug.py (PEP 316 docstring contract)</h3>
+<pre><code><span class="kw">def</span> page_bounds(page: int, size: int, total: int) -&gt; tuple[int, int]:
+    <span class="str">"""Slice bounds [start, end) of one page of `total` items.
+
+    pre: page &gt;= 1
+    pre: size &gt;= 1
+    pre: total &gt;= 0
+    post: 0 &lt;= __return__[0] &lt;= __return__[1] &lt;= total
+    post: __return__[1] - __return__[0] &lt;= size
+    """</span>
+<span class="hl">    start = (page - 1) * size</span>
+    end = start + size
+    <span class="kw">return</span> start, min(end, total)</code></pre>
+      <p>The fix (<code>page_fixed.py</code>): <code>start = min((page - 1) * size, total)</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contracts">
+  <h2>CrossHair finds the input in 0.2 s</h2>
+  <div class="cols">
+    <div>
+      <h3>crosshair/bug.out</h3>
+<pre><code>/home/lawrence/relic/arbiter-ts/research/examples/z3-contracts/crosshair/page_bug.py:7: error: false when calling <span class="hl">page_bounds(2, 1, 0) (which returns (1, 0))</span></code></pre>
+      <p>Page 2 of an empty list starts at 1 and ends at 0: <code>start &gt; end</code>.</p>
+      <h3>crosshair/fixed.out</h3>
+<pre><code><span class="cm">(empty: exit 0)</span></code></pre>
+      <p class="note">Empty means "no counterexample within the time budget", not a proof.</p>
+    </div>
+    <div>
+      <h3>How CrossHair works [ZC-6]</h3>
+      <ul>
+        <li>It calls your Python function with <b>symbolic</b> stand-ins that behave like an <code>int</code> but record every comparison as a Z3 constraint.</li>
+        <li>At each branch it asks Z3 which ways are still possible and explores them over repeated runs.</li>
+        <li>When a postcondition comes out false, it asks Z3 for a model, calls the function again with those concrete values, and "only reports the counterexample if it reproduces".</li>
+        <li>It reads leading <code>assert</code>s, PEP 316 docstrings, icontract or deal decorators.</li>
+        <li>It really runs your code, so it belongs in a sandbox with no network [ZC-7].</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contracts">
+  <h2>The same bug in TypeScript and Rust</h2>
+  <div class="cols">
+    <div>
+      <h3>theoremts/obj.out (theoremts 0.11.0, TypeScript)</h3>
+<pre><code>  pageBounds
+    ✗  0 &lt;= output().start &amp;&amp; output().start &lt;= output().end &amp;&amp; output().end &lt;= total
+       counterexample: <span class="hl">page = 2, size = 1, total = 0</span>, result = 0, result.start = 1, result.end = 0, ...
+
+  pageBoundsFixed
+    ✓  0 &lt;= output().start &amp;&amp; output().start &lt;= output().end &amp;&amp; output().end &lt;= total
+...
+  1 proved  ·  1 failed  0.2s</code></pre>
+      <h3>ts/replay.out: a hand-written z3 query, its model run on the real TS</h3>
+<pre><code>pageBounds(11, 16, 5) = [160, 5] post <span class="bad">BROKEN</span>
+pageBoundsFixed(11, 16, 5) = [5, 5] post holds</code></pre>
+    </div>
+    <div>
+      <h3>kani/bug.out (Kani 0.68.0, Rust, u32 inputs)</h3>
+<pre><code>VERIFICATION RESULT:
+ ** 3 of 121 failed (3 unreachable)
+Failed Checks: <span class="hl">attempt to multiply with overflow</span>
+ File: "src/lib.rs", line 6, in page_bounds::{closure#2}::{closure#1}
+Failed Checks: <span class="hl">attempt to add with overflow</span>
+ File: "src/lib.rs", line 7, in page_bounds::{closure#2}::{closure#1}
+Failed Checks: |r: &amp;(u32, u32)| r.0 &lt;= r.1 &amp;&amp; r.1 &lt;= total &amp;&amp; r.1 - r.0 &lt;= size
+ File: "src/lib.rs", line 4, in page_bounds::{closure#2}
+
+VERIFICATION:- FAILED</code></pre>
+      <h3>kani/fixed.out (saturating arithmetic, clamped start)</h3>
+<pre><code>VERIFICATION:- SUCCESSFUL
+...
+Complete - 1 successfully verified harnesses, 0 failures, 1 total.</code></pre>
+      <p>Kani also caught two overflows Python cannot have, and proved the fix for every u32 input.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contracts">
+  <h2>Trust the counterexample, not the "proved"</h2>
+  <div class="cols">
+    <div>
+      <h3>deal/page.out (deal-solver 0.1.2): buggy function "proved"</h3>
+<pre><code>deal_page.py
+  page_bounds
+    <span class="bad">proved! post-condition</span>
+  page_bounds_fixed
+    proved! post-condition</code></pre>
+      <p>Cause: the chained contract <code>0 &lt;= r[0] &lt;= r[1] &lt;= total</code>. Written with <code>and</code>, deal finds <code>page=15, size=1, total=7</code> (<code>deal/unchained.out</code>).</p>
+      <h3>theoremts/tuple.out: tuple return, exit 0 with --strict</h3>
+<pre><code>⚠ pageBounds in page_tuple.ts: 4 contract(s) present but no obligation could be translated — the body shape is not yet modeled; <span class="bad">contracts are NOT being checked</span>
+...
+No contract violations found in .../page_tuple.ts (2 contracts loaded).</code></pre>
+    </div>
+    <div>
+      <svg viewBox="0 0 440 300" role="img" aria-label="sat gives a witness input that a sandbox can replay, so it becomes evidence; unsat gives only a claim that rests on the tool's translation, so it is never evidence">
+        <defs><marker id="z3m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+          <rect x="10" y="30" width="100" height="50" rx="8" fill="none" stroke="var(--error)" stroke-width="2.5"/><text x="60" y="61" text-anchor="middle">sat</text>
+          <rect x="160" y="30" width="120" height="50" rx="8" fill="none" stroke="currentColor"/><text x="220" y="52" text-anchor="middle">input</text><text x="220" y="70" text-anchor="middle" font-size="12">(witness)</text>
+          <rect x="320" y="30" width="110" height="50" rx="8" fill="none" stroke="var(--success)" stroke-width="2.5"/><text x="375" y="52" text-anchor="middle" fill="var(--success)">replay</text><text x="375" y="70" text-anchor="middle" fill="var(--success)" font-size="12">= evidence</text>
+          <rect x="10" y="180" width="100" height="50" rx="8" fill="none" stroke="var(--success)" stroke-width="2.5"/><text x="60" y="211" text-anchor="middle">unsat</text>
+          <rect x="150" y="180" width="285" height="50" rx="8" fill="none" stroke="var(--muted)" stroke-dasharray="6 4"/><text x="292" y="201" text-anchor="middle" fill="var(--muted)" font-size="13">only a claim: it rests on</text><text x="292" y="220" text-anchor="middle" fill="var(--muted)" font-size="13">the tool's translation</text>
+          <text x="10" y="280" fill="var(--muted)" font-size="13">2 of 4 checkers here passed broken code</text>
+        </g>
+        <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#z3m)"><path d="M112 55 L156 55"/><path d="M282 55 L316 55"/><path d="M112 205 L146 205"/></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contracts">
+  <h2>Checking a "no behaviour change" claim: <code>crosshair diffbehavior</code></h2>
+  <div class="cols">
+    <div>
+      <p><code>diffbehavior</code> runs two versions of a function on the same symbolic inputs and reports an input where they differ [ZC-7].</p>
+      <p>A commit says "refactor: simplify page_bounds, no behaviour change". Base clamps <code>start</code>; HEAD dropped the clamp.</p>
+      <h3>crosshair/diff_raw.out: no precondition, any int</h3>
+<pre><code>Given: (page=0, size=1, total=-2),
+  refactor.page_bounds_base : returns (-2, -2)
+  refactor.page_bounds_head : returns (-1, -2)</code></pre>
+      <p class="note">A real difference, but at <code>page=0</code>, which no caller may pass. Even PEP 316 <code>pre:</code> lines do not stop this (<code>diff_pre.out</code>, run by hand).</p>
+    </div>
+    <div>
+      <h3>refactor.py: wrap both in the precondition</h3>
+<pre><code><span class="kw">def</span> _domain(page: int, size: int, total: int) -&gt; bool:
+    <span class="kw">return</span> page &gt;= 1 <span class="kw">and</span> size &gt;= 1 <span class="kw">and</span> total &gt;= 0
+
+
+<span class="kw">def</span> base_in_domain(page: int, size: int, total: int) -&gt; tuple[int, int] | None:
+    <span class="kw">return</span> page_bounds_base(page, size, total) <span class="kw">if</span> _domain(page, size, total) <span class="kw">else</span> None</code></pre>
+      <h3>crosshair/diff_domain.out (0.37 s)</h3>
+<pre><code>Given: <span class="hl">(page=2, size=1, total=0)</span>,
+  refactor.base_in_domain : returns (0, 0)
+  refactor.head_in_domain : returns (1, 0)</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contracts">
+  <h2>What it costs and what it cannot see</h2>
+  <div class="cols">
+    <div>
+      <h3>timings.out: wall time, one small function</h3>
+      <table>
+        <tr><th>Tool</th><th>Bug</th><th>Fix</th></tr>
+        <tr><td>CrossHair 0.0.118</td><td>0.20 s</td><td>0.22 s</td></tr>
+        <tr><td>deal-solver 0.1.2 (both fns)</td><td colspan="2">0.23 s</td></tr>
+        <tr><td>theoremts 0.11.0 (both fns)</td><td colspan="2">0.54 s</td></tr>
+        <tr><td>z3 5.3.3, hand translation</td><td>0.03 s</td><td>0.03 s</td></tr>
+        <tr><td>Kani 0.68.0 (warm build)</td><td>0.46 s</td><td>1.11 s</td></tr>
+        <tr><td>Kani concrete playback</td><td colspan="2">48.10 s</td></tr>
+      </table>
+    </div>
+    <div>
+      <ul>
+        <li><b>A wrong contract.</b> If post says the wrong thing, the proof proves the wrong thing. On 500 real issues, only 56% of agent-written specs passed audit; the usual failure is a spec too weak [ZC-27].</li>
+        <li><b>Code outside the tool's subset.</b> deal: "will work for only 1% of your code" [ZC-9]. CrossHair: aim at "the smallest piece of logic possible" [ZC-7].</li>
+        <li><b>Non-termination</b> and non-deterministic code [ZC-9] [ZC-7].</li>
+        <li><b>TypeScript and Go</b> have no mature checker: theoremts is months old; Gobra needs Java [ZC-20] [ZC-18].</li>
+      </ul>
+      <p class="note">Nearly a third of test-passing patches in SWE-Proof still admitted counterexamples [ZC-27].</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contracts">
+  <h2>Where it fits: the SDLC and arbiter's review</h2>
+  <p class="note">Terms: arbiter ranks proof on an evidence ladder; <b>E3</b> = a snippet run, <b>E4</b> = a test that fails before a fix and passes after, <b>E6</b> = a property-test or fuzz counterexample. <b>P</b> = the proof agent, <b>SPEC</b> = the agent that checks a change's claims, <b>SJ</b> = the judge of state models.</p>
+  <table>
+    <tr><th>Stage</th><th>What contracts and solvers do</th><th>Carried by (proposal)</th></tr>
+    <tr><td>Plan / spec</td><td>Write a pure function's acceptance criterion as pre + post, from the issue text</td><td>planner, forge spec (TBD-4)</td></tr>
+    <tr><td>Design review</td><td>Check a written contract is not too weak</td><td>SJ-style contract judge (TBD-5)</td></tr>
+    <tr><td>Code review</td><td>Counterexample from CrossHair / Kani / z3, replayed as a call, counts as E6</td><td>P agent (TBD-1)</td></tr>
+    <tr><td>Code review</td><td>"No behaviour change" claim → <code>diffbehavior</code> base vs HEAD</td><td>SPEC agent (TBD-2)</td></tr>
+    <tr><td>Code review</td><td>A tool's "proved" never clears or blocks a finding</td><td>evidence rules (TBD-3)</td></tr>
+    <tr><td>Code review, today</td><td>z3 BMC and k-induction on state models</td><td>state gate, <code>statecheck.py</code> (T-43)</td></tr>
+    <tr><td>Test</td><td>A counterexample becomes a regression test (Kani playback)</td><td>e2e-design, property tests (T-52)</td></tr>
+    <tr><td>Release, operate</td><td>n/a here; runtime contract checks belong to T-59</td><td>—</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Contracts">
+  <h2>Exercise: is the seat counter safe?</h2>
+  <div class="cols">
+    <div>
+      <p><code>s</code> counts free seats. The promise: <code>0 &lt;= s &lt;= 10</code>. <code>book</code> takes a seat when one is free; <code>cancel</code> gives one back.</p>
+      <h3>seats.smt2</h3>
+<pre><code><span class="cm">; invariant: 0 &lt;= s &lt;= 10. Is it inductive?</span>
+(declare-const s0 Int)
+(declare-const s1 Int)
+(assert (and (&lt;= 0 s0) (&lt;= s0 10)))
+(assert (or (and (&gt; s0 0) (= s1 (- s0 1)))   <span class="cm">; book</span>
+            (= s1 (+ s0 1))                  <span class="cm">; cancel</span>
+            (= s1 s0)))
+(assert (not (and (&lt;= 0 s1) (&lt;= s1 10))))
+(check-sat)
+(get-model)</code></pre>
+    </div>
+    <div>
+      <ol>
+        <li>Is this the base query or the step query?</li>
+        <li>Predict z3's answer and, if sat, the model.</li>
+        <li>If the step is sat, is it a real bug or a weak invariant? Which query tells you?</li>
+        <li>Write the fix as one changed line.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contracts">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+      <h3>seats.out: the step is sat</h3>
+<pre><code>sat
+(
+  (define-fun s0 () Int
+    <span class="hl">10)</span>
+  (define-fun s1 () Int
+    <span class="hl">11)</span>
+)</code></pre>
+      <h3>seats_base.smt2 → seats_base.out: s = 10 is reachable (all seats free), so it is a real bug</h3>
+<pre><code>(assert (= s0 10))
+...
+sat
+(
+  (define-fun s1 () Int
+    11)
+  (define-fun s0 () Int
+    10)
+)</code></pre>
+    </div>
+    <div>
+      <h3>seats_fixed.smt2: guard cancel</h3>
+<pre><code>(assert (or (and (&gt; s0 0) (= s1 (- s0 1)))   <span class="cm">; book</span>
+            <span class="hl">(and (&lt; s0 10) (= s1 (+ s0 1)))</span>  <span class="cm">; cancel, guarded</span>
+            (= s1 s0)))</code></pre>
+      <h3>seats_fixed.out</h3>
+<pre><code><span class="hl">unsat</span></code></pre>
+      <ol>
+        <li>The step query: it starts from any good <code>s0</code>, not from the start state.</li>
+        <li><code>sat</code>, <code>s0 = 10, s1 = 11</code>: cancelling when every seat is free.</li>
+        <li>Real: the base query reaches it from <code>s0 = 10</code>.</li>
+        <li><code>cancel</code> only when <code>s0 &lt; 10</code>; the step is then <code>unsat</code>, so the invariant holds forever.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

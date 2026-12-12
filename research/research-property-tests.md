@@ -36,6 +36,9 @@ A small example from arbiter's own seeded case `python/01-pagination-off-by-one`
 on 1-based `page`". One property follows from it: the pages, put back together in order, give back the list, and no
 page holds more than `per_page` items.
 
+Trimmed from `py-pagination/test_paginate.py`; the run also has a `@ci` decorator, `settings(derandomize=True,
+database=None)`, so the seed is fixed and the output reproduces:
+
 ```python
 @given(st.lists(st.integers()), st.integers(1, 10))
 def test_pages_partition_the_list(items, per_page):
@@ -69,16 +72,20 @@ is the same trace the gate's own `enumerate_` reports for the same machine (`gat
 - A passing PBT only means the generator found no counterexample. It is not proof `[PB-4]`.
 - A property can only be as right as the spec it was read from. "Errors are often in the model, rather than the code"
   `[PB-2]`.
-- A metamorphic property is necessary but not sufficient. In `ts-date-range/buggy.out`, "widening the period never
-  drops a booking" passes on the buggy `< to`. Only the oracle property drawn from the doc comment fails.
+- An **oracle property** compares the result with what the spec says it should be: "a booking is kept exactly when
+  from <= day <= to". A **metamorphic property** compares two runs without knowing either right answer: "widening the
+  period never drops a booking". A metamorphic property is necessary but not sufficient. In `ts-date-range/buggy.out`
+  the metamorphic property passes on the buggy `< to`. Only the oracle property drawn from the doc comment fails.
 
 ## 3. Findings
 
 **Which properties practitioners write.**
 - At Jane Street, 30 interviews `[PB-4]`:
-  - *differential* or model-based properties were the most common (17/30);
-  - then *round-trip* (11/30), *classical* algebraic or invariant properties (11/30), and *catastrophic-failure*
-    properties (7/30);
+  - *differential* or model-based properties were the most common (17/30): compare the code with "a reference
+    implementation of the same functionality" or an abstract model of it;
+  - then *round-trip* (11/30): `decode(encode(x)) == x`; *classical* algebraic or invariant properties (11/30):
+    `sort(sort(xs)) == sort(xs)`, a tree stays ordered after `insert`; and *catastrophic-failure* properties (7/30):
+    "no valid input makes it crash or raise";
   - users apply PBT "opportunistically", where a property is easy to see, and rarely write subtle specifications.
 - Python corpus, 426 Hypothesis projects: Ravi and Coblenz defined 12 structural categories that cover 94% of
   property assertions. Unit tests remain 98.4% of all tests `[PB-5]`.
@@ -144,7 +151,10 @@ is the same trace the gate's own `enumerate_` reports for the same machine (`gat
   and from 31.4% to 76.7% without one `[PB-15]`.
 - Outside Python libraries (10 programs in 5 domains), 180 reports led to 65 confirmed and 23 fixed `[PB-17]`.
 
-**Bridge to the state gate (this file's own evidence).**
+**Bridge to the state gate (this file's own evidence).** Vocabulary: the *state gate* is arbiter's step that has an
+agent (ST) write a `Machine` for changed stateful code, a judge agent (SJ) check it against the code, and then
+enumerates every reachable model state (`arbiter/statecheck.py`). *Conformance* (`statecheck.conform`) checks that
+the model matches what the real code did in recorded test runs; *drift* means the model and the code disagree.
 - Each gate `Machine` already holds everything a stateful PBT needs:
   - `init` is the initial model;
   - `guard` with `guard_enforced` says whether a call must succeed or must raise;
@@ -154,19 +164,23 @@ is the same trace the gate's own `enumerate_` reports for the same machine (`gat
 - The generic converter (`machine_test.py`) is 76 lines, and it ran unchanged on machines 08 and 09:
   - 08 on buggy code fails `ShippedPaid`;
   - 09 on fixed code passes 200 programs (`fixed-09.out`);
-  - machine 08 run against the *fixed* code fails with `ValueError: already shipped` (`drift-08-on-fixed.out`).
+  - machine 08 run against the *fixed* code fails with `ValueError: already shipped` (`drift-08-on-fixed.out`). That
+    is drift: the model says refund is always allowed, the code refuses it.
 - The drift run checks the model against the code, which is what the gate's `conform` does today from recorded test
   traces (`arbiter/pipeline.py` `_conform`). Hypothesis also printed "These lines were always and only run by failing
   test cases: … order.py:21", which points at the guard the model lacks.
-- The TypeScript twin used fast-check `commands` and the Go twin used rapid `t.Repeat`. Both found `[pay, ship,
-  refund]` and passed on the guarded code (`ts-order-model/*.out`, `go-order-rapid/*.out`). A TS drift run failed the
-  same way (`drift-08-on-fixed.out`).
-- **[INFERENCE]** A derived stateful PBT could give TypeScript targets the runtime conformance check that T-48 marks
-  `not observable`. It runs real code over generated call orders, not only the orders the project's tests happen to
-  make.
+- The TypeScript twin (fast-check `commands`) and the Go twin (rapid `t.Repeat`) are **hand-written** from the same
+  machine: `order.test.ts` switches on `MACHINE === "09"`, and `order_test.go` hard-codes the machine. No automatic
+  TS or Go converter exists yet. Both found `[pay, ship, refund]` and passed on the guarded code
+  (`ts-order-model/*.out`, `go-order-rapid/*.out`). A TS drift run failed the same way (`drift-08-on-fixed.out`).
+- **[INFERENCE]** A derived stateful PBT could give TypeScript targets a runtime conformance check. Today T-48 (the
+  ledger row that added TS to the gate) reports TS conformance as `not observable`, because TS test runs are not
+  traced. A derived PBT runs real code over generated call orders, not only the orders the project's tests make.
 - **[INFERENCE]** What the PBT adds to the gate's exhaustive search: the gate already visits every reachable *model*
   state, so the PBT finds no new *model* violations. Its value is on the *code* side:
-  - it confirms a model violation on real code, with a shrunk counterexample (the E6 rung);
+  - it confirms a model violation on real code, with a shrunk counterexample. On arbiter's evidence ladder
+    (`skills/arbiter-review/references/evidence.md`, rungs E1–E9) that is **E6**, "property test / fuzz with a
+    minimized counterexample"; E4 is a repro test that fails before a fix and passes after;
   - it catches a model that does not match the code.
 
 ## 4. Tools and current practice
@@ -181,25 +195,26 @@ is the same trace the gate's own `enumerate_` reports for the same machine (`gat
 | gopter | Go | QuickCheck-style with commands | 640 stars; v0.2.8 (2020); leanovate | `[PB-11]` `[PB-18]` |
 | quickcheck (Rust) | Rust | QuickCheck port | 2,819 stars; no GitHub releases; BurntSushi | `[PB-18]` |
 
-arbiter's language cookbooks already list `rapid.Check` (Go), Hypothesis `@given` (Python) and `proptest!`/quickcheck
-(Rust) (`skills/*-review/references/cookbook.md`). Each row is marked `†` or `V`. The TS cookbook has no PBT row.
+arbiter's language cookbooks already have a property-testing row for all four languages: `rapid.Check` (Go),
+Hypothesis `@given` (Python), `proptest!`/quickcheck (Rust) and `fc.assert(fc.property(...))` (TypeScript)
+(`skills/*-review/references/cookbook.md`, line 11). Each row is marked `†` or `V`. None has a stateful/model-based row.
 
 ## 5. SDLC map
 
 | Stage | What the technique does here | Carried by (arbiter / devrem part, or proposed) | Existing coverage (path) |
 |---|---|---|---|
-| Plan / spec | Turns a contract sentence ("a shipped order is always paid", "both days included") into a named invariant or oracle *before* the code exists. Round-trip and model-based properties are the high-leverage ones `[PB-4]` `[PB-3]`. | planner, forge spec: acceptance criteria that name invariants. Proposed: P4. | `skills/e2e-design/SKILL.md` step 4 ("one stateful property test per stateful feature", "≥2 metamorphic relations"); `skills/e2e-design/references/techniques.md` §4 |
+| Plan / spec | Turns a contract sentence ("a shipped order is always paid", "both days included") into a named invariant or oracle *before* the code exists. Round-trip and model-based properties are the high-leverage ones `[PB-4]` `[PB-3]`. | planner, forge spec: acceptance criteria that name invariants. Proposed: TBD-4. | `skills/e2e-design/SKILL.md` step 4 ("one stateful property test per stateful feature", "≥2 metamorphic relations"); `skills/e2e-design/references/techniques.md` §4 |
 | Design review | Asks: which state outlives a call, and which call orders are legal? That is the input of both the state gate and a stateful PBT. | EGM-style fresh review (T-49, T-50) | none for properties; the state gate's ST/SJ briefs cover modelling (`skills/arbiter-review/references/agents/ST.md`, `SJ.md`) |
-| Implement | Properties written next to unit tests, within a few-second budget `[PB-4]`; derandomized, no database in CI `[PB-8]`. | rulebook, go/rust engineers; language cookbooks | `skills/python-review/references/cookbook.md`, `skills/go-review/references/cookbook.md`, `skills/rust-review/references/cookbook.md` (PBT rows); `ts-review` has none |
-| Code review | (a) Proof: E6, a shrunk counterexample for a logic/edge candidate. (b) Question: "which invariant must this change keep?", and is there a property for it? (c) State gate: a modelled machine becomes a runnable stateful PBT that confirms violations on real code and detects model/code drift, including for TS. | arbiter agents A1a/A1b (E6 already named), proof agent P (E6 cookbook row), state gate (`arbiter/statecheck.py`, `pipeline._conform`), verifier V. Proposed: P1, P2, P3. | `docs/methodology.md` §3.4 (E6 accepted for logic/edge); `skills/arbiter-review/references/evidence.md` E6 row; `skills/arbiter-review/references/agents/A1a.md`, `A1b.md` ("E6: a property test…"); `P.md` step 9 |
-| Test | Judges a property test's strength: a passing property may be a weak generator `[PB-4]`. Mutation of code (T-55) and of the property `[PB-14]` measure it. | e2e-design, e2e-judge, test-engineer. Proposed: P4. | `skills/e2e-judge/SKILL.md` (smell cap exception for `property`/`metamorphic`); `skills/e2e-judge/references/evidence.md` (`property`, `metamorphic` obligations need E4) |
+| Implement | Properties written next to unit tests, within a few-second budget `[PB-4]`; derandomized, no database in CI `[PB-8]`. | rulebook, go/rust engineers; language cookbooks | `skills/python-review/references/cookbook.md`, `skills/go-review/references/cookbook.md`, `skills/rust-review/references/cookbook.md`, `skills/ts-review/references/cookbook.md` (PBT rows, line 11; none stateful) |
+| Code review | (a) Proof: E6, a shrunk counterexample for a logic/edge candidate. (b) Question: "which invariant must this change keep?", and is there a property for it? (c) State gate: a modelled machine becomes a runnable stateful PBT that confirms violations on real code and detects model/code drift, including for TS. | arbiter agents A1a/A1b (E6 already named), proof agent P (E6 cookbook row), state gate (`arbiter/statecheck.py`, `pipeline._conform`), verifier V. Proposed: TBD-1, TBD-2, TBD-3. | `docs/methodology.md` §3.4 (E6 accepted for logic/edge); `skills/arbiter-review/references/evidence.md` E6 row; `skills/arbiter-review/references/agents/A1a.md`, `A1b.md` ("E6: a property test…"); `P.md` step 9 |
+| Test | Judges a property test's strength: a passing property may be a weak generator `[PB-4]`. Mutation of code (T-55) and of the property `[PB-14]` measure it. | e2e-design, e2e-judge, test-engineer. Proposed: TBD-4. | `skills/e2e-judge/SKILL.md` (smell cap exception for `property`/`metamorphic`); `skills/e2e-judge/references/evidence.md` (`property`, `metamorphic` obligations need E4) |
 | Release | Longer runs of the same properties (more examples, more steps) as a nightly job, like the out-of-band fuzzing Jane Street describes `[PB-4]`. The CI run stays short. | A8, forge release step | n/a today. [INFERENCE] Release gates do not need PBT beyond what the Test stage ran. |
 | Operate | n/a. PBT runs before deploy. A property becomes a runtime check only as an assertion (T-59), and a production trace only as observability (T-61). | runtime traces, metrics, alerts | n/a |
 
 ## 6. Relation to the other booked topics
 
 - **T-56 TLA+ / state gate (depends on, complements).** The gate enumerates the model exhaustively. A derived stateful
-  PBT replays the same machine against real code, on many call orders. P1 needs the gate's `Machine` contract as is.
+  PBT replays the same machine against real code, on many call orders. TBD-1 needs the gate's `Machine` contract as is.
 - **T-55 mutation testing (complements).** Mutation is how both studies measured PBT strength `[PB-5]` `[PB-4]`.
   Mutating the *property* is a separate measure `[PB-14]`.
 - **T-53 fuzzing (overlaps).** Same input-generation roots. Fuzzing runs for hours "out of band" and looks for crashes;
@@ -210,7 +225,7 @@ arbiter's language cookbooks already list `rapid.Check` (Go), Hypothesis `@given
   only `[PB-10]`.
 - **T-59 assertions/invariants (complements).** The same `forbid` list can be a PBT invariant before deploy and a
   runtime assertion after.
-- **T-61 traces (alternative).** It would close TS conformance from real runs. P1 closes it from generated runs.
+- **T-61 traces (alternative).** It would close TS conformance from real runs. TBD-1 closes it from generated runs.
 - **T-57 Z3 contracts (complements).** SMT proves a property for all inputs in a bounded model. PBT samples it on real
   code.
 - **T-51 golden tests (contrast).** A golden test records one output. A property states a rule over many.
@@ -221,9 +236,9 @@ arbiter's language cookbooks already list `rapid.Check` (Go), Hypothesis `@given
 
 | id (TBD) | title | status | evidence (keys, size) | where | next |
 |---|---|---|---|---|---|
-| TBD-1 | State gate derives a stateful property test from every modelled machine and runs it on the code (Python: Hypothesis, TS: fast-check) | proposed | `[PB-7]` `[PB-9]` `[PB-3]` (model-based properties fail after 5.8 tests on average, 8 planted bugs); this file's examples: one machine pair, three languages, violation and drift both caught (measured, n=1 case pair) | `arbiter/statecheck.py` (render a test from `Machine`), `pipeline.state` (run it in the sandbox); a confirmed violation counts as E6 for the candidate; a code/model mismatch feeds `_conform`'s repair loop; for TS it replaces `not observable` | Cheapest experiment: run `machine_test.py` on seeded python 08/09 and ts 08/09 with the gate's ST machines, then count agreements with `enumerate_` and false drift reports. Decide by zero false drifts on the clean cases. |
+| TBD-1 | State gate derives a stateful property test from every modelled machine and runs it on the code (Python: Hypothesis, TS: fast-check) | proposed | `[PB-7]` `[PB-9]` `[PB-3]` (model-based properties fail after 5.8 tests on average, 8 planted bugs); this file's examples: one machine pair; the Python converter reads the Machine JSON, the TS and Go twins are hand-written; violation and drift both caught (measured, n=1 case pair) | `arbiter/statecheck.py` (render a test from `Machine`; a TS converter does not exist yet and must be written), `pipeline.state` (run it in the sandbox); a confirmed violation counts as E6 for the candidate; a code/model mismatch feeds `_conform`'s repair loop; for TS it replaces `not observable` | Cheapest experiment: run `machine_test.py` on seeded python 08/09 and ts 08/09 with the gate's ST machines, then count agreements with `enumerate_` and false drift reports. Decide by zero false drifts on the clean cases. |
 | TBD-2 | Proof agent P prefers E6 (a shrunk property counterexample) for logic/edge candidates about a class of inputs, with a fixed recipe | proposed | `[PB-5]` (≈50× mutants per test, 40 projects, corpus study); `[PB-8]` (`ci` profile); examples `py-pagination`, `ts-date-range` (n=2, both shrank to minimal inputs) | `skills/arbiter-review/references/agents/P.md` step 9 and the language cookbooks: Hypothesis `@settings(derandomize=True, database=None)`, fast-check `{ seed }`, rapid `-rapid.seed -rapid.nofailfile`; oracle from the docstring (`oracle_source`); save the shrunk input as an E4 regression | Run P on seeded python/01 and ts/04, forced to E4 and then to E6, and compare proof success and seconds. |
-| TBD-3 | Review asks "which invariant must this change keep?" and flags round-trip pairs or lifecycles changed without a property | proposed | `[PB-4]` (18/30 use properties in review; reviewers ask for them; anecdote-level, one company) | A1a/A1b checklist (advice/should-fix only, never block); `ts-review` cookbook gains a fast-check row | Add the question to A1a on the seeded set. Measure new true findings against noise over one eval run. |
+| TBD-3 | Review asks "which invariant must this change keep?" and flags round-trip pairs or lifecycles changed without a property | proposed | `[PB-4]` (18/30 use properties in review; reviewers ask for them; anecdote-level, one company) | A1a/A1b checklist (advice/should-fix only, never block); the four language cookbooks gain a stateful row (Hypothesis `RuleBasedStateMachine`, fast-check `commands`, rapid `t.Repeat`, proptest-state-machine) | Add the question to A1a on the seeded set. Measure new true findings against noise over one eval run. |
 | TBD-4 | e2e-design/e2e-judge: property obligations name their source clause, and the judge checks generator strength (property mutants, discard counts) | proposed | `[PB-4]` (11/30 never checked passing properties); `[PB-14]` (property coverage via property mutants); `[PB-3]` (validity properties alone missed 5/8 bugs) | `skills/e2e-design/SKILL.md` step 4; `skills/e2e-judge/references/evidence.md` `property` row | On one existing e2e suite with properties, mutate each property's assertion and count the mutants the suite fails to kill. |
 
 ## 8. Risks and open questions

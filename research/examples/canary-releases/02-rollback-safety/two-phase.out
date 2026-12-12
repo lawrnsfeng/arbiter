@@ -1,6 +1,6 @@
-✔ two-phase: v1 -> prepare is safe to roll forward and back (4.571242ms)
-✔ two-phase: prepare -> activate is safe to roll forward and back (2.869919ms)
-✔ two-phase: activate cannot roll back past prepare (AWS: you cannot roll back both changes) (0.812838ms)
+✔ two-phase: v1 -> prepare is safe to roll forward and back (4.624111ms)
+✔ two-phase: prepare -> activate is safe to roll forward and back (2.975879ms)
+✔ two-phase: activate cannot roll back past prepare (AWS: you cannot roll back both changes) (0.819596ms)
 ℹ tests 3
 ℹ suites 0
 ℹ pass 3
@@ -8,5 +8,5 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 93.922932
+ℹ duration_ms 86.804839
 exit=0

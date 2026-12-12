@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contract tests: catching the change that breaks someone else</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · What a contract is">
+  <h1>Contract tests: catching the change that breaks someone else</h1>
+  <p class="sub">Schemas, consumer-driven contracts, and what review should ask for when an interface changes</p>
+  <p class="note">Every listing and output in this deck comes from <code>research/examples/contract-tests/</code>, run on 2026-12-12. Sources are keyed <code>[CT-n]</code> in <code>research/research-contract-tests.md</code>.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a contract is">
+  <h2>The bug: a tidy rename that passes every test</h2>
+  <div class="cols">
+    <div>
+      <p>The <b>users service</b> (the <i>provider</i>) renames a response field from <code>name</code> to <code>full_name</code>. Its own code and tests are happy.</p>
+      <p>The <b>billing service</b> (a <i>consumer</i>) still reads <code>name</code>. Its unit tests run against a fake users service, so they still pass too.</p>
+      <p>Nothing fails until both are deployed and talk to each other for real.</p>
+      <p class="note">This is the gap a contract test closes: it checks the place where two programs meet, without deploying both.</p>
+    </div>
+    <div>
+      <h3>py-pact/provider.py (excerpt)</h3>
+<pre><code>SHAPES = {
+    <span class="str">"v1"</span>: <span class="kw">lambda</span>: {<span class="str">"id"</span>: 7, <span class="str">"name"</span>: <span class="str">"Ada"</span>},
+    <span class="cm"># v2 "cleans up" the field name: the provider's own tests still pass, billing breaks</span>
+<span class="hl">    <span class="str">"v2"</span>: <span class="kw">lambda</span>: {<span class="str">"id"</span>: 7, <span class="str">"full_name"</span>: <span class="str">"Ada"</span>},</span>
+    ...
+}</code></pre>
+      <h3>py-pact/client.py (excerpt)</h3>
+<pre><code><span class="kw">def</span> greeting(base_url: str, user_id: int) -&gt; str:
+    body = requests.get(f<span class="str">"{base_url}/users/{user_id}"</span>, timeout=5).json()
+<span class="hl">    <span class="kw">return</span> f<span class="str">"Hello, {body['name']}"</span>  <span class="cm"># the only field billing depends on</span></span></code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a contract is">
+  <h2>Words first</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning here</th></tr>
+    <tr><td><b>Provider</b></td><td>The program that answers: an HTTP API, a gRPC service, the publisher of an event.</td></tr>
+    <tr><td><b>Consumer</b></td><td>A program that calls the provider or reads its events.</td></tr>
+    <tr><td><b>Contract</b></td><td>What both sides agree on where they meet: paths, field names and types, status codes, event payloads.</td></tr>
+    <tr><td><b>Test double / fake</b></td><td>A stand-in for the other service so your tests are fast. A contract test checks the fake still behaves like the real one [CT-1].</td></tr>
+    <tr><td><b>Schema</b></td><td>A file that declares the contract: OpenAPI (HTTP), <code>.proto</code> (Protobuf/gRPC), GraphQL SDL, JSON Schema or Avro (events).</td></tr>
+    <tr><td><b>Pact</b></td><td>A JSON file that records, by example, what one consumer sends and reads. Also the name of the tool [CT-3].</td></tr>
+    <tr><td><b>Breaking change</b></td><td>A change after which "a consumer that followed the old contract can stop working" [CT-13].</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 1 · What a contract is">
+  <h2>Two families of contract checks</h2>
+  <svg viewBox="0 0 900 330" role="img" aria-label="Two families. Top: schema diff compares old schema and new schema with a diff tool and needs no server. Bottom: consumer-driven contracts, a consumer test writes a pact file and the provider replays it against its real code.">
+    <defs><marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+      <text x="20" y="28" fill="var(--accent)" font-weight="600">1. Schema diff (provider-authored, static)</text>
+      <rect x="20" y="48" width="170" height="56" rx="8" fill="none" stroke="currentColor"/>
+      <text x="105" y="81" text-anchor="middle">old schema</text>
+      <rect x="20" y="118" width="170" height="56" rx="8" fill="none" stroke="currentColor"/>
+      <text x="105" y="151" text-anchor="middle">new schema</text>
+      <rect x="300" y="83" width="200" height="56" rx="8" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="400" y="107" text-anchor="middle">oasdiff / buf /</text><text x="400" y="127" text-anchor="middle">graphql-inspector</text>
+      <rect x="610" y="83" width="270" height="56" rx="8" fill="none" stroke="var(--error)" stroke-width="2"/>
+      <text x="745" y="107" text-anchor="middle" fill="var(--error)">breaking changes</text><text x="745" y="127" text-anchor="middle" fill="var(--muted)">exit 1, no server needed</text>
+
+      <text x="20" y="208" fill="var(--accent)" font-weight="600">2. Consumer-driven contract (by example)</text>
+      <rect x="20" y="228" width="170" height="70" rx="8" fill="none" stroke="currentColor"/>
+      <text x="105" y="258" text-anchor="middle">consumer test</text><text x="105" y="280" text-anchor="middle" fill="var(--muted)">vs mock server</text>
+      <rect x="300" y="228" width="200" height="70" rx="8" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="400" y="258" text-anchor="middle">pact file</text><text x="400" y="280" text-anchor="middle" fill="var(--muted)">what it reads</text>
+      <rect x="610" y="228" width="270" height="70" rx="8" fill="none" stroke="var(--success)" stroke-width="2"/>
+      <text x="745" y="258" text-anchor="middle">provider verification</text><text x="745" y="280" text-anchor="middle" fill="var(--muted)">replay vs real provider</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#arA)">
+      <path d="M192 76 L298 104"/><path d="M192 146 L298 118"/><path d="M502 111 L608 111"/>
+      <path d="M192 263 L298 263"/><path d="M502 263 L608 263"/>
+    </g>
+  </svg>
+  <div class="cols" style="flex:none">
+    <div class="card"><p><b>Schema diff</b> covers everything the schema declares, whether or not anyone uses it. Seconds, in CI, no server [CT-10] [CT-12].</p></div>
+    <div class="card"><p><b>Consumer-driven</b>: "only parts of the communication that are actually used by the consumer(s) get tested" [CT-3]. Needs both teams and a way to share pacts [CT-4].</p></div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a contract is">
+  <h2>Which changes break consumers</h2>
+  <table>
+    <tr><th>Change</th><th>Breaks</th><th>Source</th></tr>
+    <tr><td>Remove or rename a field, method, endpoint, enum value</td><td>Everyone who used it. A rename is "remove and add".</td><td>[CT-15]</td></tr>
+    <tr><td>Add a required request field or argument</td><td>Old requests become invalid, even if the server still accepts them</td><td>[CT-13] [CT-15]</td></tr>
+    <tr><td>Change a field's type</td><td>Generated code; wire readers when the wire type changes</td><td>[CT-15] [CT-11]</td></tr>
+    <tr><td>Reuse or renumber a protobuf field number</td><td>Silent misparsing, "Leaked PII/SPII", "Data corruption"</td><td>[CT-11]</td></tr>
+    <tr><td>Change a default, a value format, how defaults serialize</td><td>Code relying on old behaviour. <span class="bad">Invisible to schema diffs.</span></td><td>[CT-15]</td></tr>
+    <tr><td>Add an enum value to a response</td><td>Exhaustive <code>switch</code> in clients: <i>dangerous</i>, not always breaking</td><td>[CT-11] [CT-14]</td></tr>
+  </table>
+  <p class="note">Common, but narrow: in Maven Central, 83.4% of 119,879 upgrades followed semver, "most BCs affect code that is not used by any client", and 7.9% of clients were affected [CT-21].</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a contract is">
+  <h2>"Breaking" has layers</h2>
+  <div class="cols">
+    <div>
+      <p>Google's AIP-180 splits compatibility in three [CT-15]:</p>
+      <ul>
+        <li><b>Source</b>: old code still compiles against the new version.</li>
+        <li><b>Wire</b>: old clients still talk to new servers; bytes still decode.</li>
+        <li><b>Semantic</b>: old code still gets "what most reasonable developers would expect".</li>
+      </ul>
+      <p><code>buf breaking</code> lets you pick which layer you promise, strictest to loosest: <code>FILE</code>, <code>PACKAGE</code>, <code>WIRE_JSON</code>, <code>WIRE</code>. <code>FILE</code> applies when <code>buf.yaml</code> sets nothing [CT-10].</p>
+      <p class="note">Tools are good at source and wire. A 97-study review found detectors reach "high accuracy on syntactic breaks but limited coverage on behavioral ones" [CT-25].</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 420 300" role="img" aria-label="Three nested layers: semantic outermost and not checked by tools, source in the middle checked by FILE and PACKAGE, wire innermost checked by WIRE_JSON and WIRE.">
+        <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+          <rect x="10" y="10" width="400" height="280" rx="12" fill="none" stroke="var(--error)" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="30" y="38" fill="var(--error)">semantic: judgment, no tool</text>
+          <rect x="45" y="60" width="330" height="210" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/>
+          <text x="65" y="88" fill="var(--accent)">source: FILE, PACKAGE</text>
+          <rect x="85" y="115" width="250" height="135" rx="8" fill="none" stroke="var(--success)" stroke-width="2.5"/>
+          <text x="210" y="170" text-anchor="middle" fill="var(--success)">wire:</text>
+          <text x="210" y="195" text-anchor="middle" fill="var(--success)">WIRE_JSON, WIRE</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Tools, with real runs">
+  <h2>How consumer-driven contracts flow</h2>
+  <svg viewBox="0 0 900 300" role="img" aria-label="Flow: the consumer test runs against a Pact mock server, writes a pact file, the pact goes to a broker or the repo, the provider verifier replays each interaction against the real provider, and can-i-deploy gates the release.">
+    <defs><marker id="arB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor">
+      <rect x="10" y="40" width="160" height="70" rx="8" fill="none" stroke="currentColor"/>
+      <text x="90" y="70" text-anchor="middle">consumer test</text><text x="90" y="92" text-anchor="middle" fill="var(--muted)">billing / web</text>
+      <rect x="230" y="40" width="160" height="70" rx="8" fill="none" stroke="currentColor"/>
+      <text x="310" y="70" text-anchor="middle">Pact mock</text><text x="310" y="92" text-anchor="middle" fill="var(--muted)">server</text>
+      <rect x="450" y="40" width="160" height="70" rx="8" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="530" y="70" text-anchor="middle">pact file</text><text x="530" y="92" text-anchor="middle" fill="var(--muted)">JSON, any language</text>
+      <rect x="670" y="40" width="220" height="70" rx="8" fill="none" stroke="currentColor"/>
+      <text x="780" y="70" text-anchor="middle">broker (or repo)</text><text x="780" y="92" text-anchor="middle" fill="var(--muted)">pending pacts [CT-6]</text>
+      <rect x="450" y="190" width="220" height="70" rx="8" fill="none" stroke="var(--success)" stroke-width="2.5"/>
+      <text x="560" y="220" text-anchor="middle">provider verifier</text><text x="560" y="242" text-anchor="middle" fill="var(--muted)">replays vs real code</text>
+      <rect x="730" y="190" width="160" height="70" rx="8" fill="none" stroke="var(--error)" stroke-width="2"/>
+      <text x="810" y="220" text-anchor="middle">can-i-deploy</text><text x="810" y="242" text-anchor="middle" fill="var(--muted)">exit 0 / 1 [CT-5]</text>
+      <rect x="160" y="190" width="200" height="70" rx="8" fill="none" stroke="currentColor"/>
+      <text x="260" y="220" text-anchor="middle">real provider</text><text x="260" y="242" text-anchor="middle" fill="var(--muted)">users service</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#arB)">
+      <path d="M172 75 L228 75"/><path d="M392 75 L448 75"/><path d="M612 75 L668 75"/>
+      <path d="M780 112 Q780 160 672 205"/><path d="M448 225 L362 225"/><path d="M672 225 L728 225"/>
+    </g>
+  </svg>
+  <p class="note">The consumer only records what it reads, so "any provider behaviour not used by current consumers is free to change without breaking tests" [CT-3].</p>
+</section>
+
+<section data-lesson="Lesson 2 · Tools, with real runs">
+  <h2>Step 1: the consumer writes down what it needs</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="kw">def</span> test_greeting_reads_user_name() -&gt; <span class="kw">None</span>:
+    pact = Pact(<span class="str">"billing"</span>, <span class="str">"users"</span>).with_specification(<span class="str">"V4"</span>)
+    (
+        pact.upon_receiving(<span class="str">"a request for user 7"</span>)
+        .given(<span class="str">"user 7 exists"</span>)
+        .with_request(<span class="str">"GET"</span>, <span class="str">"/users/7"</span>)
+        .will_respond_with(200)
+<span class="hl">        .with_body({<span class="str">"id"</span>: match.int(7), <span class="str">"name"</span>: match.str(<span class="str">"Ada"</span>)}, content_type=<span class="str">"application/json"</span>)</span>
+    )
+    <span class="kw">with</span> pact.serve() <span class="kw">as</span> srv:
+        <span class="kw">assert</span> greeting(str(srv.url), 7) == <span class="str">"Hello, Ada"</span>
+    pact.write_file(PACTS, overwrite=<span class="kw">True</span>)</code></pre>
+      <p class="note">py-pact/test_consumer.py · pact-python 4.2.0. <code>match.str</code> means "any string": consumers should match types, not values [CT-28].</p>
+    </div>
+    <div>
+      <h3>py-pact/pacts/billing-users.json (excerpt)</h3>
+<pre><code>"response": {
+  "body": {
+    "content": {
+      "id": 7,
+      "name": "Ada"
+    },
+  ...
+  "matchingRules": {
+    "body": {
+      "$.id": { ... "match": "integer" ... },
+<span class="hl">      "$.name": { ... "match": "type" ... }</span>
+    }
+  },
+  "status": 200
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Tools, with real runs">
+  <h2>Step 2: the provider replays every pact</h2>
+  <div class="cols">
+    <div>
+      <h3>python verify_provider.py v2 → verify-v2.out (excerpt)</h3>
+<pre><code>Verifying a pact between billing and users
+
+  a request for user 7 (0s loading, 9ms verification)
+     Given user 7 exists
+    returns a response which
+      has status code 200 (OK)
+      includes headers
+        "Content-Type" with value "application/json" (OK)
+<span class="hl">      has a matching body (FAILED)</span>
+...
+    1.1) has a matching body
+<span class="hl">           $ -&gt; Actual map is missing the following keys: name</span>
+...
+provider v2: VERIFICATION FAILED
+...
+exit 1</code></pre>
+    </div>
+    <div>
+      <h3>v3: add <code>full_name</code>, keep <code>name</code> → verify-v3.out (excerpt)</h3>
+<pre><code><span class="str">"v3"</span>: <span class="kw">lambda</span>: {<span class="str">"id"</span>: 7, <span class="str">"name"</span>: <span class="str">"Ada"</span>, <span class="str">"full_name"</span>: <span class="str">"Ada"</span>},</code></pre>
+<pre><code>      has a matching body (OK)
+
+
+provider v3: pact verified
+exit 0</code></pre>
+      <p class="note">The provider's own tests never knew billing reads <code>name</code>. The pact told it.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Tools, with real runs">
+  <h2>Any language, and events too</h2>
+  <div class="cols">
+    <div>
+      <h3>ts-pact/client.pact.test.ts (excerpt) · Pact JS 17.1.4, node --test</h3>
+<pre><code><span class="kw">await</span> pact
+  .addInteraction()
+  .given(<span class="str">"user 7 exists"</span>)
+  .uponReceiving(<span class="str">"a request for user 7 from the web front end"</span>)
+  .withRequest(<span class="str">"GET"</span>, <span class="str">"/users/7"</span>, (b) =&gt; b.headers({ Accept: <span class="str">"application/json"</span> }))
+<span class="hl">  .willRespondWith(200, (b) =&gt; b.jsonBody({ id: MatchersV3.integer(7), name: MatchersV3.string(<span class="str">"Ada"</span>) }))</span>
+  .executeTest(<span class="kw">async</span> (server) =&gt; {
+    assert.equal(<span class="kw">await</span> displayName(server.url, 7), <span class="str">"ADA"</span>);
+  });</code></pre>
+      <p>The TypeScript pact is replayed by the <b>Python</b> verifier: same <code>missing the following keys: name</code> on v2, pass on v3 (ts-pact/verify-v2.out, verify-v3.out).</p>
+    </div>
+    <div>
+      <h3>Event payload: python verify_event.py v2 → verify-event-v2.out (excerpt)</h3>
+<pre><code>Verifying a pact between analytics and orders
+
+  an order.paid event (0s loading, 21ms verification)
+    generates a message which
+      includes metadata
+        "contentType" with value "application/json" (OK)
+      has a matching body (FAILED)
+...
+<span class="hl">           $ -&gt; Actual map is missing the following keys: amount_cents</span>
+    {
+    -  "amount_cents": 1999,
+    +  "amount": "19.99",
+      "order_id": "o-1"
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Tools, with real runs">
+  <h2>Schema diff: OpenAPI with oasdiff</h2>
+  <div class="cols">
+    <div>
+      <h3>openapi-oasdiff/users-v2.yaml (excerpt)</h3>
+<pre><code>components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id: {type: integer}
+<span class="hl">        full_name: {type: string}</span>
+<span class="hl">      required: [id, full_name]</span></code></pre>
+      <p>No server, no consumer test: two files in, a verdict out. oasdiff judges "against the contract, not against what a server accepts" [CT-13].</p>
+    </div>
+    <div>
+      <h3>breaking-v2.out · oasdiff 1.43.0</h3>
+<pre><code>$ oasdiff breaking users-v1.yaml users-v2.yaml --fail-on ERR --color never
+1 changes: 1 error, 0 warning, 0 info
+<span class="hl">error	[response-required-property-removed] at users-v1.yaml</span>
+	in API GET /users/{id}
+		removed the required property `name` from the response with the `200` status
+
+
+exit 1</code></pre>
+      <h3>breaking-v3.out (name kept, deprecated)</h3>
+<pre><code>$ oasdiff breaking users-v1.yaml users-v3.yaml --fail-on ERR --color never
+No breaking changes to report, but the specs are different.
+Run 'oasdiff diff' to see structural differences.
+exit 0</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Tools, with real runs">
+  <h2>Schema diff: Protobuf with buf, and why the layer matters</h2>
+  <div class="cols">
+    <div>
+      <h3>proto-buf/v2/user.proto</h3>
+<pre style="white-space:pre-wrap"><code><span class="kw">message</span> User {
+<span class="hl">  <span class="kw">string</span> id = 1;        <span class="cm">// was int32: new wire type on tag 1</span></span>
+  <span class="kw">string</span> full_name = 2; <span class="cm">// was name: same tag and type, new name</span>
+}</code></pre>
+      <p>Two separate changes: <code>id</code> changes type (planted on purpose), and field 2 is renamed.</p>
+      <p>Under <code>WIRE</code>, the rename is fine: binary readers only see tag 2 and its type. JSON and generated code do see the name.</p>
+    </div>
+    <div>
+      <h3>breaking-v2.out · buf 1.76.0 (excerpt)</h3>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code>$ buf breaking v2 --against v1
+v2/user.proto:5:3:Field "1" with name "id" on message "User" changed type from "int32" to "string".
+<span class="hl">v2/user.proto:6:3:Field "2" with name "full_name" on message "User" changed option "json_name" from "name" to "fullName".</span>
+<span class="hl">v2/user.proto:6:10:Field "2" on message "User" changed name from "name" to "full_name".</span>
+exit 100
+
+# same v2 schema, buf.yaml breaking.use: [WIRE] (only the binary wire format matters)
+$ buf breaking v2-wire --against v1
+v2-wire/user.proto:5:3:Field "1" with name "id" on message "User" changed type from "int32" to "string". See https://developers.google.com/protocol-buffers/docs/proto3#updating for wire compatibility rules.
+exit 100</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Tools, with real runs">
+  <h2>Schema diff: GraphQL, breaking vs dangerous</h2>
+  <div class="cols">
+    <div>
+      <h3>graphql-inspector/schema-v2.graphql (excerpt)</h3>
+<pre><code><span class="kw">type</span> Query {
+<span class="hl">  user(id: ID!, region: String!): User</span>
+}
+
+<span class="kw">enum</span> Status {
+  ACTIVE
+  SUSPENDED
+<span class="hl">  BANNED</span>
+}
+
+<span class="kw">type</span> User {
+  id: ID!
+<span class="hl">  fullName: String!</span>
+  status: Status!
+}</code></pre>
+    </div>
+    <div>
+      <h3>diff-v2.out · graphql-inspector 8.0.1</h3>
+<pre><code>$ graphql-inspector diff schema-v1.graphql schema-v2.graphql
+[log] 
+Detected the following changes (4) between schemas:
+
+<span class="hl">[log] ✖  Argument Query.user(region:) of type String! was added</span>
+<span class="hl">[log] ✖  Object field User.name was removed</span>
+[log] ⚠  Enum value Status.BANNED was added
+[log] ✔  Object field User.fullName was added
+[error] Detected 2 breaking changes
+exit 1</code></pre>
+      <p class="note">⚠ <i>dangerous</i>: a new enum value is wire-safe, but "a compilation break for any code with an exhaustive switch on that enum" [CT-11].</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contract tests in review">
+  <h2>What contract tests cannot see</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Business logic.</b> Pact checks "the contents and format of requests and responses", not provider behaviour [CT-4]; "not to simulate full behavior" [CT-9].</li>
+        <li><b>Semantic breaks.</b> A changed default, a value format (IPv4→IPv6), how defaults serialize: breaking per AIP-180, yet the schema can be identical [CT-15].</li>
+        <li><b>Consumers without a pact.</b> CDC fits poorly where consumers "cannot be individually identified (eg. public APIs)" [CT-4].</li>
+        <li><b>Undocumented reliance.</b> "All observable behaviors of your system will be depended on by somebody" (Hyrum's Law) [CT-17].</li>
+      </ul>
+    </div>
+    <div>
+      <h3>How strong is the evidence?</h3>
+      <ul>
+        <li>A literature review plus action research: CDC "can ensure syntactic interoperability" [CT-27]. No effect size.</li>
+        <li>4 open-source systems, 22 microservices: CDC "seems to minimize the number of system tests" [CT-29].</li>
+        <li>eBay moved from Spring Cloud Contract to Pact for its broker; no defect numbers [CT-28].</li>
+        <li>No controlled study of defects found was located. Treat contract tests as cheap, precise evidence for <i>syntactic</i> breaks.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contract tests in review">
+  <h2>The fix pattern: expand, then contract</h2>
+  <svg viewBox="0 0 900 230" role="img" aria-label="Timeline: step 1 expand, add full_name and keep name deprecated; step 2 migrate, consumers move to full_name and their pacts verify; step 3 contract, remove name when no deployed consumer pact reads it.">
+    <defs><marker id="arC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+      <rect x="10" y="40" width="260" height="110" rx="8" fill="none" stroke="var(--success)" stroke-width="2.5"/>
+      <text x="140" y="70" text-anchor="middle" fill="var(--success)">1. expand</text>
+      <text x="140" y="98" text-anchor="middle">add full_name</text><text x="140" y="122" text-anchor="middle">keep name, deprecated</text>
+      <rect x="320" y="40" width="260" height="110" rx="8" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="450" y="70" text-anchor="middle" fill="var(--accent)">2. migrate</text>
+      <text x="450" y="98" text-anchor="middle">consumers read full_name</text><text x="450" y="122" text-anchor="middle">their pacts verify</text>
+      <rect x="630" y="40" width="260" height="110" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
+      <text x="760" y="70" text-anchor="middle">3. contract</text>
+      <text x="760" y="98" text-anchor="middle">remove name when no</text><text x="760" y="122" text-anchor="middle">deployed pact reads it</text>
+      <text x="450" y="200" text-anchor="middle" fill="var(--muted)">every v3 example (oasdiff, buf, graphql-inspector, Pact) is step 1, and passes</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#arC)"><path d="M272 95 L318 95"/><path d="M582 95 L628 95"/></g>
+  </svg>
+  <p>AIP-180: a service "may add the new component, but must not remove the existing one" within a major version [CT-15]. For events, the compatibility mode also fixes who upgrades first: under <code>BACKWARD</code>, "upgrade all consumers before you start producing new events" [CT-16].</p>
+</section>
+
+<section data-lesson="Lesson 3 · Contract tests in review">
+  <h2>Where it fits: the SDLC and arbiter's review</h2>
+  <p class="note">Terms: <b>A5</b> is arbiter's agent for contracts, data formats and portability; <b>A8</b> covers config and deploy order. Evidence rungs: <b>E1</b> = static tool output on the cited line, <b>E4</b> = a repro test that fails on the change and passes on a fix, <b>E9</b> = an integration run across a boundary.</p>
+  <table>
+    <tr><th>Stage</th><th>What contract checks do</th><th>Carried by (today, or proposed)</th></tr>
+    <tr><td>Plan / spec</td><td>Write the contract and the promised layer and deprecation window</td><td>devrem planner <code>## Contract</code>; forge architect</td></tr>
+    <tr><td>Design review</td><td>Frozen contract vs generated schema</td><td>T-49 / T-50 drift checks (proposed)</td></tr>
+    <tr><td>Implement</td><td>Consumer tests against an honest mock</td><td>devrem test-engineer; e2e-design contract layer</td></tr>
+    <tr><td>Code review</td><td>Schema diff base vs head as E1; replay repo pacts as E4/E9</td><td>A5 (fires via <code>triggers.A5_PATH</code> on openapi, .proto, .graphql); <b>proposed</b> schema-diff tools in A5</td></tr>
+    <tr><td>Test</td><td>A layer between unit and e2e; format, not behaviour</td><td>e2e-design / e2e-judge</td></tr>
+    <tr><td>Release</td><td><code>can-i-deploy</code>, major bump on breaks, event upgrade order</td><td>A5 item 6 (semver), A8 item 4 (deploy order); forge integration train</td></tr>
+    <tr><td>Operate</td><td>Schema registry at publish time; Schemathesis on staging</td><td>n/a for arbiter (no runtime inputs)</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Contract tests in review">
+  <h2>Proposed changes (drafts for the ledger)</h2>
+  <table>
+    <tr><th>Draft</th><th>Change</th><th>Cheapest deciding experiment</th></tr>
+    <tr><td>T-54a</td><td>A5 gets <code>oasdiff</code>, <code>buf breaking</code>, <code>graphql-inspector diff</code> as E1 when a schema file changes</td><td>Seeded rename case + clean "expand" twin per language; recall and false positives with vs without</td></tr>
+    <tr><td>T-54b</td><td>Run the schema diff as an analyzer in <code>gates.py</code>; breaks on added lines become verifier candidates</td><td>Ablation on T-54a's cases with the A5 finder skipped</td></tr>
+    <tr><td>T-54c</td><td>A changed wire contract needs a passing diff, a contract test, or a declared break with version bump; else A5 <code>api</code> at <code>warn</code></td><td>Replay 20 past reviews touching schema files; count fires and owner agreement</td></tr>
+    <tr><td>T-54d</td><td>devrem: diff remembrance's generated OpenAPI (huma serves <code>/openapi.json</code>) in the integration train</td><td>Dump the spec at two tags with one known change; oasdiff must report exactly it</td></tr>
+    <tr><td>T-54e</td><td>e2e-judge: a contract test covers a boundary obligation's format half, never its behaviour half</td><td>Re-grade one suite that has mock-server client tests</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Contract tests in review">
+  <h2>Exercise: an event schema change</h2>
+  <div class="cols">
+    <div>
+      <h3>exercise-buf/v1/order.proto</h3>
+<pre><code><span class="kw">message</span> OrderPaid {
+  <span class="kw">string</span> order_id = 1;
+  <span class="kw">int64</span> amount_cents = 2;
+}</code></pre>
+      <h3>exercise-buf/v2/order.proto</h3>
+<pre><code><span class="kw">message</span> OrderPaid {
+  <span class="kw">string</span> order_id = 1;
+<span class="hl">  <span class="kw">string</span> amount = 2; <span class="cm">// "19.99"</span></span>
+}</code></pre>
+    </div>
+    <div>
+      <p>A producer changes the <code>order.paid</code> event from integer cents to a decimal string, reusing tag 2.</p>
+      <ol>
+        <li>Which of the three layers (source, wire, semantic) does this break?</li>
+        <li>How many problems will <code>buf breaking v2 --against v1</code> report, and would <code>WIRE</code> alone still fail?</li>
+        <li>Write the v3 schema that passes, and say when <code>amount_cents</code> may finally go.</li>
+      </ol>
+      <p class="note">Hint: slide 6 (layers), slide 12 (buf), slide 15 (expand, then contract).</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Contract tests in review">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+      <h3>exercise-buf/breaking.out · buf 1.76.0</h3>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code>$ buf breaking v2 --against v1
+v2/order.proto:6:3:Field "2" with name "amount" on message "OrderPaid" changed option "json_name" from "amountCents" to "amount".
+<span class="hl">v2/order.proto:6:3:Field "2" with name "amount" on message "OrderPaid" changed type from "int64" to "string".</span>
+v2/order.proto:6:10:Field "2" on message "OrderPaid" changed name from "amount_cents" to "amount".
+exit 100
+
+# same v2 schema, buf.yaml breaking.use: [WIRE]
+$ buf breaking v2-wire --against v1
+<span class="hl">v2-wire/order.proto:6:3:Field "2" with name "amount" on message "OrderPaid" changed type from "int64" to "string". ...</span>
+exit 100
+
+$ buf breaking v3 --against v1
+exit 0</code></pre>
+    </div>
+    <div>
+      <ol>
+        <li><b>All three.</b> The type change on tag 2 breaks the wire (old readers misread the bytes) and source; the unit change (cents → decimal) is semantic too.</li>
+        <li><b>Three problems</b> (type, name, <code>json_name</code>). Under <code>WIRE</code> only the type change is left, and it still fails.</li>
+        <li>Expand: keep tag 2, add a new tag; never reuse a number [CT-11].</li>
+      </ol>
+<pre><code><span class="kw">message</span> OrderPaid {
+  <span class="kw">string</span> order_id = 1;
+  <span class="kw">int64</span> amount_cents = 2 [deprecated = <span class="kw">true</span>];
+<span class="hl">  <span class="kw">string</span> amount = 3; <span class="cm">// "19.99"</span></span>
+}</code></pre>
+      <p class="note"><code>amount_cents</code> goes when no deployed consumer's pact reads it [CT-5] and, for a topic with a registry, the compatibility mode allows it [CT-16].</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

@@ -1,3 +1,5 @@
+=== RUN   TestQuoteInsideQuotedFieldIsDoubled
+--- PASS: TestQuoteInsideQuotedFieldIsDoubled
 === RUN   TestLineGolden
 --- PASS: TestLineGolden
 PASS

@@ -59,6 +59,23 @@ that trace through the real class as a `node:test` test fails with `shipped=true
 `Refund == ~shipped /\ ...` the model has 3 reachable states and no error, and the same test passes once `refund()`
 throws after shipping.
 
+Reading the model: `=>` is "implies", `/\` is "and", `~` is "not", and `paid'` is the value of `paid` after the step
+(a primed variable). `Spec == Init /\ [][Next]_vars` allows *stuttering* steps, which change no variable, so a
+behaviour may also pause; this is why a finished order with no enabled method is not an error `[TL-13]`.
+
+**Terms used below.**
+- *ST* and *SJ*: arbiter's two state agents. ST extracts a model (the "Machine" JSON) from the changed code; SJ
+  judges whether that model is faithful to the code (`skills/arbiter-review/references/agents/ST.md`, `SJ.md`).
+- *T-nn*, *X-nn*: rows of arbiter's decision ledger `docs/decisions.jsonl`; *SWR*: the 20-PR benchmark that T-47
+  cites.
+- *Component*: a group of variables that no action or property couples to the others; arbiter checks each alone.
+- *BMC* (bounded model checking): an SMT solver (z3) searches all runs up to k steps; it can miss longer bugs.
+- *k-induction*: proves an invariant for all run lengths by showing that k good steps always lead to another good
+  one. The *ladder* is arbiter's fallback order above its search cap: everystate plus BMC, then k-induction, then a
+  depth-limited search (T-43).
+- *Weak fairness* (`WF_vars(A)`): an action that stays enabled is eventually taken; liveness needs it.
+- *Vacuous invariant*: one that no state breaks even with every guard removed, so it checks nothing.
+
 ## 3. Findings
 
 ### 3.1 Why industry uses TLA+: design bugs that review and testing miss
@@ -97,8 +114,9 @@ measures that setting. Ledger T-47 already records 0 state findings on 25 real P
 
 - **Drift is the main failure.**
   - AWS could not check code against design `[TL-3]`.
-  - MongoDB abandoned model-based trace-checking (MBTC) of the server after 10 engineer-weeks `[TL-5]`. The effort was
-    570 lines of C++ tracing, 252 of 345 spec lines changed and a 484-line Python post-processor `[TL-5]`.
+  - MongoDB abandoned model-based trace-checking (MBTC) of the server after 10 weeks of effort by two engineers
+    `[TL-5]`. The work was 570 lines of C++ tracing, 252 of 345 spec lines changed and a 484-line Python
+    post-processor `[TL-5]`.
   - The first discrepancy came 4 steps into a 2,683-step trace, "and left the remaining 2,683 steps unchecked" `[TL-5]`.
   - Making the spec trace-checkable grew it from 42,034 to 371,368 states, and model checking from 2 seconds to
     14 minutes `[TL-5]`.
@@ -146,8 +164,9 @@ hand-written.
 - **Apalache** is a symbolic checker. It translates the problem into SMT constraints for z3 or cvc5 instead of
   enumerating states `[TL-11]`.
   - Its default mode is bounded: "Bounded model checking is an incomplete technique" `[TL-11]`.
-  - Its inductive-invariant recipe (`Init => IndInv`, `IndInv /\ Next => IndInv'`) is what arbiter's z3
-    k-induction ladder (T-43) does on its own rendering `[TL-11]`.
+  - Its inductive-invariant recipe (`Init => IndInv`, `IndInv /\ Next => IndInv'`) `[TL-11]` is the k=1 case of the
+    z3 k-induction that arbiter's ladder (T-43) runs on its own rendering [INFERENCE: arbiter is not described in the
+    source].
   - It needs a JVM; latest release v0.63.0 (2026-11-10) `[TL-14]`.
   - [INFERENCE] Apalache adds nothing the gate lacks, because its finite string domains are what explicit search does
     best.
@@ -163,7 +182,8 @@ hand-written.
   `[TL-3]`; papers using it "justify this solely by its intuitive and programmer-friendly syntax" `[TL-10]`; Learn
   TLA+ teaches it first `[TL-13]`. Example 02 writes the deck's `Seats.book()` race in PlusCal with one label per
   atomic step, so the `await` is a label boundary. `everystate pcal` translates it, and the check finds the oversell
-  in 7 states. Holding a lock from check to decrement passes, with 16 distinct states. The same interleaving
+  as a 7-state trace (17 distinct states explored). Holding a lock from check to decrement passes, with 16 distinct
+  states. The same interleaving
   reproduces in real asyncio and in real TS promises (`left: -1`), and both fixes give `left: 0`.
   [INFERENCE] PlusCal labels are a natural way for a reviewer to read "what is one atomic step". The gate's JSON
   contract does not need PlusCal, because ST never writes TLA+ (T-39).
@@ -227,10 +247,11 @@ needs and the deck does not say.
 
 Wrong or misleading:
 1. **Slide 20, the history variable's `code`.** `everCancelled` cites `subscription.ts:11`, but the schema says
-   `code` is "the `path:line` where the state lives". This variable lives nowhere in the code. SJ checklist item 1
-   only asks for state the code reads or writes. [INFERENCE] A strict SJ may flag it, and the contract has no field
-   that marks a model-only (history) variable. The slide should say that "again" can only be expressed this way
-   because the contract has no action properties (§3.5 item 7).
+   `code` is "the `path:line` where the state lives". This variable lives nowhere in the code; line 11 of the
+   exercise is `this.status = "cancelled"` inside `cancel()`, the step that would set it, which is the closest honest
+   citation. SJ checklist item 1 only asks for state the code reads or writes. [INFERENCE] A strict SJ may flag
+   it, and the contract has no field that marks a model-only (history) variable. The slide should say that "again"
+   can only be expressed this way because the contract has no action properties (§3.5 item 7).
 2. **Slide 7, the refactor.** The `NEXT` table changes behaviour as well as representation: `pay()` on a paid order,
    which was allowed before, now throws (`paid -> paid` is not in the table). The slide calls the change only "the
    illegal state became unrepresentable". A reviewer should treat that refactor as a behaviour change that needs its
@@ -270,7 +291,7 @@ Omitted:
 
 ## 4. Tools and current practice
 
-| Tool | Languages | What it does | Maturity (stars, last release, owner) | Key |
+| Tool | Languages | What it does | Maturity (stars, last release, owner; GitHub metadata as of 2026-12-12) | Key |
 |---|---|---|---|---|
 | TLC (`tlaplus/tlaplus`) | TLA+, PlusCal; Java runtime | Reference explicit-state checker, trace explorer, PlusCal translator | 3,399 stars, v1.7.4 2024-08-05 (commits to 2026-12-12), TLA+ Foundation | `[TL-1]` `[TL-14]` |
 | everystate | TLA+, PlusCal; Rust binary, WASM for Node/Bun | TLC-compatible checker, `conform`, `pcal`, `-dump`, `-simulate`, SQLite store | 1,263 stars, v0.4.9 2026-12-11, Matt Carey; arbiter pins 0.4.6 | `[TL-12]` `[TL-14]` |
@@ -331,8 +352,9 @@ Omitted:
   need a matching defect kind.
 - **everystate is young.** It has 1,263 stars and was created on 2026-11-12 `[SV-23]` `[TL-14]`. Its claimed TLC
   agreement is self-reported `[TL-12]`. Java TLC was not run here to confirm example outputs (no JVM).
-- **Temporal exit codes.** In example 04 the safety-shaped temporal property `[](p => []q)` exited 12, not 13
-  (observed with 0.4.6). Any arbiter use must read the JSON `status`, not the exit code.
+- **Temporal exit codes.** In example 04 the safety-shaped temporal property `[](p => []q)` exited 12, not 13. This
+  is one observation with the pinned 0.4.6; upstream is already at 0.4.9 and was not tried. Any arbiter use must
+  read the JSON `status`, not the exit code.
 - **Open question.** Should the gate's models be kept in the repo (as MongoDB does `[TL-5]`) so the next change is
   reviewed against the last approved model? This is T-47's base-versus-head idea taken one step further.
 

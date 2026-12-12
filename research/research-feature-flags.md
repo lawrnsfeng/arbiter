@@ -37,7 +37,9 @@ at runtime" `[FF-1]`. Hodgson names the parts:
 - the **toggle point** is the `if` in the code;
 - the **toggle router** decides the value;
 - the **toggle configuration** is what the router reads;
-- the **toggle context** is the request or user the decision is about `[FF-1]`.
+- the **toggle context** is the request or user the decision is about `[FF-1]`;
+- a **decision object** collects every flag decision behind named methods, so the toggle point asks a question instead
+  of naming a flag: `if (featureDecisions.includeOrderCancellationInEmail()) ...` `[FF-1]`.
 
 ```python
 if client.get_boolean_value("new-coupon-rules", False):   # toggle point; False is the default value
@@ -74,7 +76,8 @@ code, the default value and any registry file that is checked in.
 **Small example.** `research/examples/feature-flags/py-both-states/`:
 - A suite that runs only the default (off) state passes (`off_only.out`: 3 passed).
 - Running every test in both states with OpenFeature's `InMemoryProvider` fails on the flag-on path, with totals of
-  −300 and −270 cents (`both_states.out`).
+  −300 and −270 cents (`both_states.out`). The bug: the new rules subtract the coupon without clamping at 0, which
+  breaks the module's contract "a total is never negative" (`pricing.py` lines 1 and 12).
 - The fix passes 6 of 6 (`fixed.out`).
 
 ## 3. Findings
@@ -142,7 +145,8 @@ code, the default value and any registry file that is checked in.
   - cap the number of live flags.
 
 **Toggle code smells can be detected, with modest precision.** TS-Detector looks for five toggle usage patterns
-across ten projects in six languages. It reports true-positive rates of 80% (Spread), 86.4% (Nested) and 66.6% (Dead)
+across ten projects in six languages. It reports true-positive rates of 80% (Spread), 86.4% (Nested) and 66.6% (Dead),
+and a 100% true-negative rate for Mixed and Enum usages; the abstract gives no true-positive rate for those two
 `[FF-13]`.
 
 **Evidence that flags reduce defects is weak.** Across 949 open-source projects, adopting a toggle framework went
@@ -195,7 +199,12 @@ should treat them that way.
   (`arbiter/pipeline.py`). For `pricing.py` it requires lines 12–13, the flag-on body, and not line 14, the flag-off
   fall-through (`state-gate-coverage/needed_lines.out`).
   - A flag-off-only suite misses 12–13, so the gate would flag it.
-  - A flag-on-only suite executes everything the gate asks for and leaves line 14 unexecuted (`coverage_on.out`).
+  - A flag-on-only suite executes everything the gate asks for and leaves line 14 unexecuted (`coverage_on.out`). That
+    run reports "2 failed, 1 passed" because it uses the buggy `pricing.py`; coverage records every line a test runs,
+    pass or fail, so the failures do not change which lines count as executed.
+  - Line 13 is required through branch `b2`, an `IfExp` (`net * 9 // 10 if member else net`). Both arms sit on one
+    line, so line coverage cannot tell whether `else net` ran. Any line-based rule, T-63b included, has the same
+    blind spot; branch coverage or a mutant (T-55) would see it.
   - Line 14 is the legacy path that a kill switch or a flag-service outage falls back to.
 
 **Piranha's built-in clean-up is uneven across arbiter's languages.**
@@ -227,10 +236,10 @@ Flipt (4,962★) and GrowthBook (8,712★) are other open-source flag services `
 
 | Stage | What the technique does here | Carried by (arbiter / devrem part, or proposed) | Existing coverage (path) |
 |---|---|---|---|
-| Plan / spec | Decide whether a risky change ships behind a flag. If it does, record the flag's name, kind (release, experiment, ops, permission), safe default, owner, expiry and removal issue `[FF-1]` `[FF-3]` §6 `[FF-5]` | planner skill, forge spec (devrem): proposed "Rollout" field in the issue template (P4) | none: no flag field in `skills/e2e-design` inputs or planner output in this repo |
+| Plan / spec | Decide whether a risky change ships behind a flag. If it does, record the flag's name, kind (release, experiment, ops, permission), safe default, owner, expiry and removal issue `[FF-1]` `[FF-3]` §6 `[FF-5]` | planner skill, forge spec (devrem): proposed "Rollout" field in the issue template (T-63d) | none in arbiter-ts (`skills/e2e-design` inputs have no flag field); devrem's planner skill lives outside this repo and was not checked |
 | Design review | Check that the toggle point sits where the context is available (edge for per-request flags, core for technical ones), that decisions go through one decision object, and that long-lived flags use a strategy instead of scattered `if`s `[FF-1]` | EGM-style fresh review (T-49, T-50) | none |
 | Implement | Legacy behaviour on "off"; the default value is the safe value; the flag is read in the condition, not stored and reused; one flag means one thing, never reused `[FF-1]` `[FF-2]` `[FF-3]` `[FF-8]` | rulebook, go/rust engineers (devrem); `ts-review`/`python-review` canon | `skills/arbiter-review/references/agents/A6d.md` item 5 covers boolean *parameters* (flag arguments), a different concept |
-| Code review | A flag added in code: is the key defined, is the default safe, are both sides tested, is the kind/owner/expiry recorded? A flag removed: are all references, the dead branch and the obsolete flag-state tests gone, and is the name retired, not reused? | A8 (trigger widened, checklist extended: P1, P3); state gate coverage (P2); optional registry gate (P5); verifier and proof agent replay with an in-memory provider | A8 item 2 (`agents/A8.md`), but its trigger misses SDK calls (`a8-trigger/a8_trigger.out`); state gate requires the flag-on body only (`state-gate-coverage/`) |
+| Code review | A flag added in code: is the key defined, is the default safe, are both sides tested, is the kind/owner/expiry recorded? A flag removed: are all references, the dead branch and the obsolete flag-state tests gone, and is the name retired, not reused? | A8 (trigger widened, checklist extended: T-63a, T-63c); state gate coverage (T-63b); optional registry gate (T-63e); verifier and proof agent replay with an in-memory provider | A8 item 2 (`agents/A8.md`), but its trigger misses SDK calls (`a8-trigger/a8_trigger.out`); state gate requires the flag-on body only (`state-gate-coverage/`) |
 | Test | Run the tests in the production configuration, with the flags about to be released on, and with them off; inject a missing or disabled flag to check the fall-back `[FF-1]` `[FF-2]` | e2e-design (flag state as a partition and an unhappy class), e2e-judge, test-engineer (devrem) | `skills/e2e-design/references/techniques.md` (flag as an E2E partition and config-matrix dimension); `unhappy.md` lists "feature flag off" only as an `[INFERENCE]` extra class |
 | Release | Turn the flag on for a cohort, watch the metrics, widen or roll back automatically; keep a rollback path that does not need a deploy `[FF-1]` `[FF-6]` `[FF-15]` | A8 (deploy order), forge release step (devrem); T-64 canary | A8 item 4 (deploy order) |
 | Operate | Kill switches stay; temporary flags show up as stale after their expected lifetime and are removed (Piranha, LLM clean-up, code references) `[FF-3]` `[FF-5]` `[FF-7]` `[FF-12]` | runtime traces and metrics (T-61, T-62); flag service; scheduled clean-up jobs | n/a in arbiter: arbiter reviews diffs, so it never sees a flag that stays untouched. The stale-flag inventory lives in the flag service `[FF-5]` `[FF-7]` |
@@ -246,15 +255,15 @@ Flipt (4,962★) and GrowthBook (8,712★) are other open-source flag services `
   which side ran. OpenFeature hooks run before and after every evaluation `[FF-2]` §4, but no OpenFeature telemetry
   convention was read here.
 - **T-55 Mutation testing.** [INFERENCE] Flipping a flag's default, or replacing `get_boolean_value(...)` with
-  `True`/`False`, is a natural mutant. A suite that kills it tests both sides. That would be a stronger check than P2's
+  `True`/`False`, is a natural mutant. A suite that kills it tests both sides. That would be a stronger check than T-63b's
   line coverage.
 - **T-38 / T-56 state gate and TLA+.** A flag value read in several methods is a state variable. The state gate's
-  coverage rule is where P2 lands. Knight's repurposed flag is a two-meaning state that a model would expose only if
+  coverage rule is where T-63b lands. Knight's repurposed flag is a two-meaning state that a model would expose only if
   both deployments were modelled [INFERENCE].
 - **T-52 Property-based tests.** The flag state can be one more generated input, so properties must hold in both
   states [INFERENCE].
 - **T-54 Contract tests.** A flag that changes a wire format needs contract tests in both states [INFERENCE].
-- **e2e-design / e2e-judge.** Flag state is already an E2E partition (`techniques.md`). P2-style evidence would make
+- **e2e-design / e2e-judge.** Flag state is already an E2E partition (`techniques.md`). T-63b-style evidence would make
   "flag off" a required unhappy class whenever a requirement names a flag.
 
 ## 7. Proposals
@@ -277,9 +286,9 @@ and TS cascades also did not run in this test (§3).
   feature flag. T-63a's seeded run must measure the false positives before it is adopted. TS-Detector's 66.6–86.4%
   true-positive rates `[FF-13]` suggest that pattern detection is imperfect.
 - **Which default is "safe" is a product decision.** For a kill switch whose "on" means "disable", the safe default may
-  be `true`, as in Unleash's inverted parent-dependency case `[FF-5]`. A8 must cite the flag's stated kind or contract,
+  be `true`: Unleash lets a child flag depend on its parent being *disabled*, for a parent used as a kill switch with "inverted enabled/disabled logic" `[FF-5]`. A8 must cite the flag's stated kind or contract,
   not assume `false` [INFERENCE].
-- **Both-state coverage grows with flag combinations** `[FF-1]`. P2 asks only for each changed branch's two sides, not
+- **Both-state coverage grows with flag combinations** `[FF-1]`. T-63b asks only for each changed branch's two sides, not
   for combinations, which follows Hodgson's advice that most flags do not interact `[FF-1]`.
 - **Flags outside the diff.** arbiter cannot see the production flag value or the flag service's stale list. Operate
   stays outside arbiter.

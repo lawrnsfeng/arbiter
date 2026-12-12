@@ -1,0 +1,48 @@
+=== fixed order (case 09)
+--- cfg
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Inv_ShippedPaid
+CHECK_DEADLOCK FALSE
+crosscheck: agrees
+states: 3 components: [('Order', 3, 3, 'enumerated')]
+violations: []
+dead_values: [] dead_actions: [] vacuous: []
+
+=== fixed order, init = every stored value
+crosscheck: agrees
+states: 4 components: [('Order', 4, 1, 'enumerated')]
+violations: [{"kind": "invariant", "name": "ShippedPaid", "trace": [[null, {"paid": "false", "shipped": "true"}]]}]
+dead_values: [] dead_actions: [] vacuous: []
+
+=== liveness, refund unguarded
+---- MODULE Order ----
+VARIABLES paid, shipped
+vars == <<paid, shipped>>
+Init == paid \in {"false"} /\ shipped \in {"false"}
+pay == shipped \in {"false"} /\ paid' = "true" /\ UNCHANGED <<shipped>>
+ship == paid \in {"true"} /\ shipped' = "true" /\ UNCHANGED <<paid>>
+refund == TRUE /\ paid' = "false" /\ UNCHANGED <<shipped>>
+Next == pay \/ ship \/ refund
+Spec == Init /\ [][Next]_vars /\ WF_vars(ship)
+TypeOK == paid \in {"false", "true"} /\ shipped \in {"false", "true"}
+Live_PaidShips == []((paid \in {"true"}) => <>(shipped \in {"true"}))
+====
+crosscheck: agrees
+states: 4 components: [('Order', 4, 4, 'enumerated')]
+violations: [{"kind": "liveness", "name": "PaidShips", "trace": [[null, {"paid": "false", "shipped": "false"}], ["pay", {"paid": "true", "shipped": "false"}], ["refund", {"paid": "false", "shipped": "false"}]]}]
+dead_values: [] dead_actions: [] vacuous: []
+
+=== liveness, no refund
+crosscheck: agrees
+states: 3 components: [('Order', 3, 3, 'enumerated')]
+violations: []
+dead_values: [] dead_actions: [] vacuous: []
+
+=== suspicious model
+crosscheck: agrees
+states: 3 components: [('Order', 3, 3, 'enumerated')]
+violations: []
+dead_values: [{"var": "shipped", "value": "lost"}] dead_actions: ['recover'] vacuous: ['NeverLost']
+
+exit 0

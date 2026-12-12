@@ -1,0 +1,6 @@
+$ du -sh /tmp/elan/toolchains/leanprover--lean4---v4.36.0
+3.1G	/tmp/elan/toolchains/leanprover--lean4---v4.36.0
+$ docker images rocq/rocq-prover:9.1 --format "{{.Repository}}:{{.Tag}} {{.Size}}"
+rocq/rocq-prover:9.1 4.59GB
+$ docker image inspect rocq/rocq-prover:9.1 --format "{{.Size}}"
+1057171864

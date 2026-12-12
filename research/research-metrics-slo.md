@@ -42,6 +42,13 @@ The sources, and how far each was read:
 
 A **metric** is a number a running program keeps up to date: a counter (requests served, failures), a gauge (queue length) or a histogram (latency counts in buckets). A monitoring system such as Prometheus reads these numbers every few seconds and stores each distinct name-plus-labels combination as a *time series* `[MT-7]`. Alerts and dashboards are queries over those series.
 
+Terms used below:
+- **PromQL** is Prometheus's query language. An *alerting rule* is a PromQL expression plus a name; the alert fires while the expression returns at least one series. A *recording rule* stores a PromQL result under a new metric name so other rules can reuse it `[MT-4]` `[MT-9]`.
+- An alert's **`for:`** option makes it fire only after its expression has held for that long `[MT-4]`.
+- **Exposition text** is the plain-text page (`/metrics`) a program serves for Prometheus to scrape. `promtool check metrics` lints it: its help text (promtool 3.5.0) reads "Pass Prometheus metrics over stdin to lint them for consistency and correctness".
+- **pint** is a Prometheus rule linter. It grades each problem with a severity; `Bug` and above make it exit non-zero `[MT-15]` (observed in `py-renamed-metric/pint-head-old-alerts.out`).
+- **E1 and E4** are arbiter's proof rungs (`docs/methodology.md`, rung table): E1 is a compiler, linter or measured fact (deterministic tool output); E4 is a repro test that fails before the fix and passes after.
+
 There are four standard checklists for *which* metrics to keep:
 
 - **The four golden signals** `[MT-1]`:
@@ -55,13 +62,13 @@ There are four standard checklists for *which* metrics to keep:
 - **USE** gives it per resource (CPU, disk, bus): **U**tilization, **S**aturation, **E**rrors `[MT-11]`.
 - **SLI, SLO and error budget** turn metrics into a promise:
   - An **SLI** (service level indicator) is "a carefully defined quantitative measure of some aspect of the level of service" `[MT-2]`. The workbook recommends one form for it: good events divided by total events `[MT-3]`.
-  - An **SLO** (objective) is the target for that ratio, for example 99.9% over four weeks `[MT-2]` `[MT-3]`.
+  - An **SLO** (objective) is the target for that ratio over a window, for example 99.9% over four weeks `[MT-2]` `[MT-3]`. The burn-rate numbers below come from the workbook, which uses a 30-day window `[MT-4]`.
   - The **error budget** is 1 minus the SLO. At 99.9% and 1,000,000 requests in four weeks, the budget is 1,000 failed requests `[MT-5]`.
   - The **burn rate** is how fast the budget is being spent. A burn rate of 1 uses exactly the whole budget by the end of the window; at 99.9%, a burn rate of 1,000 (100% errors) empties a 30-day budget in 43 minutes `[MT-4]`.
 
 What this technique checks for a code change:
 - **Emit.** A new failure mode needs a counter, or the error SLI cannot see it.
-- **Keep.** An alert or dashboard depends on a metric's name, labels and unit. Renaming or removing one silently disables the alert.
+- **Keep.** An alert or dashboard depends on a metric's name, labels and unit. If a change renames or removes the metric, the alert's PromQL expression matches no series and returns an empty result, not an error, so the alert can never fire `[MT-16]`.
 - **Bound.** A label whose values come from unbounded input (user id, raw URL) multiplies series without limit.
 - **Gate.** A release goes forward only while the error budget is not spent.
 
@@ -120,7 +127,7 @@ The examples show machine checks for both rules:
 - These rules are easy to get wrong in ways a syntax check passes. The example `promtool-burn-rate/` divides `sum by (job)` by a bare `sum`. The label sets do not match, so the division returns nothing.
   - `promtool check rules` reports `SUCCESS`.
   - `promtool test rules` with 2% errors for 2 h reports `FAILED … got:[]`.
-  - The fixed rule fires at 90 m and stays silent at a 0.1% error rate (burn rate 1).
+  - The fixed rule is firing at the 90 m check and stays silent at a 0.1% error rate (burn rate 1).
 - Prometheus documents this `test rules` format (`input_series`, `alert_rule_test`, `exp_alerts`) as its unit-test facility `[MT-9]`.
 - The OXN paper makes the same argument: alerts "often cover uncommon faults, so the code is rarely executed and therefore rarely checked" `[MT-24]`. Its abstract gives no measured result.
 
@@ -162,8 +169,8 @@ GitHub metadata as of 2026-12-12.
 | OpenTelemetry Weaver | any (schema) | Semantic-convention registry check and diff, and live-check of emitted telemetry in CI | 554 stars; v0.29.0 2026-12-03; OpenTelemetry | `[MT-17]` |
 | Sloth | SLO spec → Prometheus rules | Generates SLI recording rules and multiwindow multi-burn-rate alerts from a short SLO spec | 2,585 stars; v0.16.0 2026-04-04; slok | `[MT-18]` |
 | Pyrra | SLO spec → Prometheus rules, UI | Generates recording rules and "4 Multi Burn Rate Alerts"; UI sorted by remaining budget | 1,580 stars; v0.10.2 2026-09-18; prometheus-community | `[MT-19]` |
-| OpenSLO | YAML spec | Vendor-neutral SLO definition format | 1,552 stars; no GitHub release; OpenSLO | `[MT-20]` |
-| Argo Rollouts | Kubernetes | Progressive delivery. `AnalysisTemplate` gates each step on a Prometheus query | 3,645 stars; v1.11.0 2026-12-09; Argo / CNCF | `[MT-21]` |
+| OpenSLO | YAML spec (context, language-agnostic) | Vendor-neutral SLO definition format | 1,552 stars; no GitHub release; OpenSLO | `[MT-20]` |
+| Argo Rollouts | Kubernetes (context, language-agnostic; release gating, see F6) | Progressive delivery. `AnalysisTemplate` gates each step on a Prometheus query | 3,645 stars; v1.11.0 2026-12-09; Argo / CNCF | `[MT-21]` |
 
 Current practice in the owner's repos (grep, 2026-12-12):
 - remembrance uses OpenTelemetry for traces (`go.mod`: `otelgin`, `otelmongo`, `otlptracegrpc`).
@@ -180,7 +187,7 @@ Current practice in the owner's repos (grep, 2026-12-12):
 | Implement | Instrument with the library's types; base units and `_total` `[MT-7]`; bounded labels `[MT-8]` `[MT-12]`; a counter beside each new failure log `[MT-8]` | devrem go/rust engineers; language rulebooks (`skills/*-review`) | None explicit. A2/A8 find omissions after the fact |
 | Code review | (a) New failure path with no counter. (b) Removed or renamed metric still queried by rules or dashboards. (c) Unbounded label values. (d) Naming lint. (e) Changed alert rules without a `promtool test rules` case | A2 (errors, observability), A8 (ops, observability); proof agent with E1 (pint/promtool/promlint, name diff) and E4 (fail-before test) | A2 item 6 and A8 item 7 (`skills/arbiter-review/references/agents/A2.md`, `A8.md`) cover (a). A8 item 3 covers renamed env vars and ports, not metrics. `docs/methodology.md` accepts only E4 for `observability` |
 | Test | The failure-branch test asserts the failure counter moved (oracle side-effect); alert rules get `promtool test rules` with a firing and a quiet case `[MT-9]` | e2e-design (oracle), e2e-judge (grades the oracle), devrem test-engineer | `skills/e2e-design/SKILL.md` rule 9 already allows "a log line, span or metric that only that branch emits" as proof of reachability; it is not part of the oracle |
-| Release | Error-budget policy halts releases when the budget is spent `[MT-5]`; canary analysis gates each step on SLI queries `[MT-6]` `[MT-21]` | Not arbiter (no production data). devrem release-engineer could read a budget status if a repo ever publishes one; T-64 owns canary design | None. `devrem/agents/release-engineer.md` runs the local gate and opens the PR only |
+| Release | Error-budget policy halts releases when the budget is spent `[MT-5]`; canary analysis gates each step on SLI queries `[MT-6]` `[MT-21]` | Not arbiter (no production data). devrem release-engineer could read a budget status if a repo ever publishes one; T-64 owns canary design | None. `devrem/agents/release-engineer.md` runs the local gate, opens the PR and cuts semver releases; it reads no SLO or budget status |
 | Operate | Burn-rate pages and tickets `[MT-4]`; pint as a sidecar on live servers `[MT-16]`; Weaver live-check of emitted telemetry `[MT-17]` | Outside arbiter's review. For devrem's own repos, remembrance's Grafana stack | remembrance `configs/grafana/provisioning/dashboards` (dashboards only, no rules) |
 
 ## 6. Relation to the other booked topics
@@ -235,7 +242,7 @@ Not proposed: error-budget release gates inside arbiter. arbiter has no producti
 | MT-7 | Metric and label naming | Prometheus Authors | fetched 2026-12-12 | https://prometheus.io/docs/practices/naming/ | full |
 | MT-8 | Instrumentation | Prometheus Authors | fetched 2026-12-12 | https://prometheus.io/docs/practices/instrumentation/ | full |
 | MT-9 | Unit testing for rules | Prometheus Authors | fetched 2026-12-12 | https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/ | docs page; used in `promtool-burn-rate/` |
-| MT-10 | The RED Method: How to Instrument Your Services | Julie Dam (reporting Tom Wilkie) / Grafana Labs | 2018-08-03 | https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/ | second-hand (blog report of a talk) |
+| MT-10 | The RED Method: How to Instrument Your Services | Julie Dam (reporting Tom Wilkie) / Grafana Labs | 2018-08-03 as shown on the page; the URL path says 2018/08/02 (likely a time-zone difference, [INFERENCE]) | https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/ | second-hand (blog report of a talk) |
 | MT-11 | The USE Method | Brendan Gregg | fetched 2026-12-12 | https://www.brendangregg.com/usemethod.html | docs page (summary and definitions) |
 | MT-12 | Semantic conventions for HTTP metrics | OpenTelemetry | semconv 1.45.0, fetched 2026-12-12 | https://opentelemetry.io/docs/specs/semconv/http/http-metrics/ | docs page (`http.route` attribute) |
 | MT-13 | Metrics semantic conventions (general) | OpenTelemetry | semconv 1.45.0, fetched 2026-12-12 | https://opentelemetry.io/docs/specs/semconv/general/metrics/ | docs page (naming and units) |

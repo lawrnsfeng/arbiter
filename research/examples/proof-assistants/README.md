@@ -14,6 +14,9 @@ Tools, installed outside arbiter's dependencies:
 
 Check times on this machine: `lean OrderFixed.lean` 0.65 s, `lean Spec.lean` 0.56 s (`/usr/bin/time -f %e`).
 
+Toolchain sizes (`sizes.out`, commands inside): the Lean 4.36.0 toolchain is 3.1 GB (`du -sh`); the Rocq image is
+1,057,171,864 bytes by `docker image inspect` and 4.59 GB by `docker images` (unpacked on disk).
+
 ## 01-order-invariant: prove the state gate's `Order` contract, or get the exact failing case
 
 The `Order` class is arbiter's state-gate fixture (`order.ts`, contract "a shipped order is always paid"). The Lean

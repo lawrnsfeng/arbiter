@@ -45,6 +45,8 @@ for (const [from, to] of plans[plan]) {
   test(`${plan}: ${from.name} -> ${to.name} is safe to roll forward and back`, () => upgradeDowngrade(from, to));
 }
 
-test("two-phase: activate cannot roll back past prepare (AWS: you cannot roll back both changes)", () => {
-  assert.throws(() => upgradeDowngrade(v1, activate), /cannot parse/);
-});
+if (plan === "two-phase") {
+  test("two-phase: activate cannot roll back past prepare (AWS: you cannot roll back both changes)", () => {
+    assert.throws(() => upgradeDowngrade(v1, activate), /cannot parse/);
+  });
+}

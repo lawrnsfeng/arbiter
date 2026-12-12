@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof assistants for code review: Lean and Rocq</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · What a proof assistant is">
+  <h1>Proof assistants for code review</h1>
+  <p class="sub">Lean and Rocq (formerly Coq): what a machine-checked proof buys you, what it costs, and what a reviewer can verify of it</p>
+  <p class="note">Every listing and output in this deck comes from <code>research/examples/proof-assistants/</code> (Lean 4.36.0, Rocq 9.1.1, Node 24, Python 3.14), run on 2026-12-12. Sources are keyed <code>[PA-n]</code> in <code>research/research-proof-assistants.md</code>.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a proof assistant is">
+  <h2>Why: tests sample, proofs cover everything</h2>
+  <p>A <b>proof assistant</b> checks a mathematical proof step by step. You write a <b>model</b> of your code, a <b>theorem</b> (the property you claim) and a <b>proof</b> (the argument). A small core called the <b>kernel</b> accepts the proof only if every step follows from the definitions and a fixed set of axioms [PA-3].</p>
+  <svg viewBox="0 0 900 260" role="img" aria-label="Tests check some inputs, model checking checks all states of a small model, a proof covers all inputs">
+  <g font-family="var(--sans)" font-size="18" fill="currentColor">
+    <rect x="10" y="20" width="270" height="190" rx="10" fill="none" stroke="var(--border)" stroke-width="2"/>
+    <text x="145" y="245" text-anchor="middle">Tests: some inputs</text>
+    <g fill="var(--accent)"><circle cx="60" cy="70" r="8"/><circle cx="150" cy="120" r="8"/><circle cx="220" cy="60" r="8"/><circle cx="90" cy="170" r="8"/><circle cx="200" cy="175" r="8"/></g>
+    <rect x="315" y="20" width="270" height="190" rx="10" fill="none" stroke="var(--border)" stroke-width="2"/>
+    <text x="450" y="245" text-anchor="middle">Model checking: all states</text>
+    <g fill="var(--accent)">
+      <rect x="400" y="45" width="40" height="40"/><rect x="460" y="45" width="40" height="40"/>
+      <rect x="400" y="105" width="40" height="40"/><rect x="460" y="105" width="40" height="40"/>
+    </g>
+    <text x="450" y="185" text-anchor="middle" fill="var(--muted)" font-size="15">finite: 4 states of (paid, shipped)</text>
+    <rect x="620" y="20" width="270" height="190" rx="10" fill="color-mix(in srgb, var(--success) 18%, transparent)" stroke="var(--success)" stroke-width="2"/>
+    <text x="755" y="245" text-anchor="middle">Proof: all inputs</text>
+    <text x="755" y="115" text-anchor="middle" font-size="44" fill="var(--success)">∀ x</text>
+    <text x="755" y="165" text-anchor="middle" fill="var(--muted)" font-size="15">no bound; kernel-checked</text>
+  </g>
+</svg>
+</section>
+
+<section data-lesson="Lesson 1 · What a proof assistant is">
+  <h2>Three ways to check a property</h2>
+  <table>
+    <tr><th></th><th>What it proves</th><th>What a person supplies</th><th>In arbiter today</th></tr>
+    <tr><td>Model checking (TLA+)</td><td>Every reachable state of a <i>finite</i> model satisfies the invariant</td><td>A model with small finite domains</td><td>state gate: <code>enumerate_</code>, everystate</td></tr>
+    <tr><td>SMT (z3)</td><td><b>BMC</b>: no counterexample in runs up to N steps. <b>k-induction</b>: k good steps are always followed by another good step, so runs of any length are fine</td><td>A formula, no proof</td><td>state gate: z3 BMC and k-induction (T-43)</td></tr>
+    <tr><td>Proof assistant (Lean, Rocq)</td><td>The theorem holds for <i>all</i> inputs, by a kernel-checked argument</td><td>The theorem <i>and</i> the proof</td><td>none</td></tr>
+  </table>
+  <p class="note">The kernel <b>checks</b> a proof; it does not find one. <b>Tactics</b> (commands such as <code>simp</code>, <code>cases</code>, <code>omega</code>) do individual proof steps for you.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a proof assistant is">
+  <h2>The code: arbiter's <code>Order</code> fixture</h2>
+  <div class="cols">
+    <div><pre><code><span class="cm">// Order lifecycle. Contract: a shipped order is always paid.</span>
+<span class="kw">export</span> <span class="kw">class</span> Order {
+  paid = false;
+  shipped = false;
+
+  pay(): <span class="kw">void</span> {
+    <span class="kw">if</span> (this.shipped) <span class="kw">throw</span> <span class="kw">new</span> Error(<span class="str">&quot;already shipped&quot;</span>);
+    this.paid = true;
+  }
+
+  ship(): <span class="kw">void</span> {
+    <span class="kw">if</span> (!this.paid) <span class="kw">throw</span> <span class="kw">new</span> Error(<span class="str">&quot;unpaid&quot;</span>);
+    this.shipped = true;
+  }
+
+<span class="hl">  refund(): <span class="kw">void</span> {</span>
+<span class="hl">    this.paid = false;</span>
+  }
+}</code></pre></div>
+    <div>
+      <p>An <b>invariant</b> is a property that must hold in every state the object can reach. Here the contract comment gives it: <i>a shipped order is always paid</i>.</p>
+      <p><code>pay</code> and <code>ship</code> guard themselves with <code>throw</code>. <code>refund</code> does not.</p>
+      <p>A unit test of <code>refund</code> alone passes. The bug only shows after the call order <code>pay → ship → refund</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a proof assistant is">
+  <h2>The model in Lean</h2>
+  <div class="cols">
+    <div><pre><code>/<span class="cm">-- One method call. `none` = the method throws (its guard failed). -/</span>
+<span class="kw">def</span> step (o : Order) : Act → Option Order
+  | .pay    =&gt; <span class="kw">if</span> o.shipped <span class="kw">then</span> <span class="kw">none</span> <span class="kw">else</span> <span class="kw">some</span> { o <span class="kw">with</span> paid := true }
+  | .ship   =&gt; <span class="kw">if</span> !o.paid <span class="kw">then</span> <span class="kw">none</span> <span class="kw">else</span> <span class="kw">some</span> { o <span class="kw">with</span> shipped := true }
+<span class="hl">  | .refund =&gt; <span class="kw">some</span> { o <span class="kw">with</span> paid := false }   <span class="cm">-- no guard: the bug</span></span>
+
+/<span class="cm">-- The contract as an invariant. -/</span>
+<span class="kw">def</span> ShippedPaid (o : Order) : Prop := o.shipped = true → o.paid = true
+
+/<span class="cm">-- States reachable from `init` by any sequence of successful calls. -/</span>
+<span class="hl"><span class="kw">inductive</span> Reachable : Order → Prop</span>
+  | init : Reachable init
+  | step {o o&#x27; : Order} (a : Act) : Reachable o → step o a = <span class="kw">some</span> o&#x27; → Reachable o&#x27;</code></pre></div>
+    <div>
+      <p><code>step</code> is one method call. It returns <code>none</code> when the method throws, <code>some</code> new state otherwise.</p>
+      <p><code>ShippedPaid</code> is the contract as a logical statement: shipped implies paid.</p>
+      <p><code>Reachable</code> lists the states you can get to: the initial state, and anything one successful call away from a reachable state.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a proof assistant is">
+  <h2>Proof by induction, and where it breaks</h2>
+  <p><b>Induction</b>: show the invariant holds in the initial state (base case), then show that any one successful call from a state where it holds keeps it true (step case). Then it holds in every reachable state.</p>
+  <svg viewBox="0 30 900 270" role="img" aria-label="Induction over reachable states; the refund step from paid and shipped breaks the invariant">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+  <g font-family="var(--mono)" font-size="17" fill="currentColor">
+    <rect x="20" y="110" width="170" height="70" rx="8" fill="none" stroke="var(--success)" stroke-width="3"/>
+    <text x="105" y="140" text-anchor="middle">paid=F</text><text x="105" y="165" text-anchor="middle">shipped=F</text>
+    <text x="105" y="95" text-anchor="middle" font-family="var(--sans)" fill="var(--muted)">base case: init</text>
+    <rect x="265" y="110" width="170" height="70" rx="8" fill="none" stroke="var(--success)" stroke-width="3"/>
+    <text x="350" y="140" text-anchor="middle">paid=T</text><text x="350" y="165" text-anchor="middle">shipped=F</text>
+    <rect x="510" y="110" width="170" height="70" rx="8" fill="none" stroke="var(--success)" stroke-width="3"/>
+    <text x="595" y="140" text-anchor="middle">paid=T</text><text x="595" y="165" text-anchor="middle">shipped=T</text>
+    <rect x="720" y="215" width="170" height="70" rx="8" fill="color-mix(in srgb, var(--error) 15%, transparent)" stroke="var(--error)" stroke-width="3"/>
+    <text x="805" y="245" text-anchor="middle">paid=F</text><text x="805" y="270" text-anchor="middle">shipped=T</text>
+    <g stroke="currentColor" stroke-width="2" marker-end="url(#ar)" fill="none">
+      <line x1="190" y1="145" x2="262" y2="145"/><line x1="435" y1="145" x2="507" y2="145"/>
+      <path d="M680,165 C 740,170 770,190 795,212"/>
+      <path d="M330,182 C 300,250 140,250 120,184"/>
+    </g>
+    <text x="226" y="135" text-anchor="middle">pay</text><text x="471" y="135" text-anchor="middle">ship</text>
+    <text x="225" y="250" text-anchor="middle">refund</text>
+    <text x="790" y="160" text-anchor="middle" fill="var(--error)">refund</text>
+    <text x="595" y="60" text-anchor="middle" font-family="var(--sans)" fill="var(--muted)">step case: one call keeps it true?</text>
+    <text x="700" y="250" text-anchor="end" font-family="var(--sans)" fill="var(--error)" font-size="16">open goal: False</text>
+  </g>
+</svg>
+</section>
+
+<section data-lesson="Lesson 2 · Running a proof against real code">
+  <h2>Lean rejects the proof and names the bad step</h2>
+  <div class="cols">
+    <div><pre><code><span class="kw">theorem</span> inv_reachable (o : Order) (h : Reachable o) : ShippedPaid o := <span class="kw">by</span>
+  <span class="kw">induction</span> h <span class="kw">with</span>
+  | init =&gt; simp [ShippedPaid, init]
+  | @step before after a _ hs ih =&gt;
+    <span class="cm">-- split on the previous state&#x27;s two booleans and on the method called</span>
+    rcases before <span class="kw">with</span> ⟨_ | _, _ | _⟩ &lt;;&gt; cases a &lt;;&gt;
+      simp [step] at hs &lt;;&gt; subst hs &lt;;&gt; simp_all [ShippedPaid]</code></pre>
+    <p class="sub" style="font-size:.9em">$ lean OrderBug.lean</p>
+    <pre><code>OrderBug.lean:33:33: error: unsolved goals
+<span class="hl">case step.true.true.refund</span>
+o : Order
+a✝ : Reachable { paid := true, shipped := true }
+<span class="hl">⊢ False</span>
+&#x27;refund_breaks_contract&#x27; depends on axioms: [propext]
+exit 1</code></pre></div>
+    <div>
+      <p>The proof splits on the previous state's two booleans and on the method called: 4 × 3 = 12 cases. Lean closes 11.</p>
+      <p>The open case's name reads as <b>a <code>refund</code> step from paid = true, shipped = true</b>. Its goal is <code>False</code>: nothing can prove it, because the claim is wrong there.</p>
+      <p class="note">The failing case <i>is</i> the bug report. Cedar's team found 4 validator bugs this way, while doing proofs [PA-6].</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Running a proof against real code">
+  <h2>From the proof to a failing test, and the fix</h2>
+  <div class="cols">
+    <div><pre><code><span class="kw">theorem</span> refund_breaks_contract : ∃ o, Reachable o ∧ ¬ ShippedPaid o := <span class="kw">by</span>
+  refine ⟨⟨false, true⟩, ?_, <span class="kw">by</span> simp [ShippedPaid]⟩
+  have h1 : Reachable ⟨true, false⟩ := .step .pay .init (<span class="kw">by</span> decide)
+  have h2 : Reachable ⟨true, true⟩ := .step .ship h1 (<span class="kw">by</span> decide)
+  exact .step .refund h2 (<span class="kw">by</span> decide)</code></pre>
+    <pre><code>test(&quot;pay -&gt; ship -&gt; refund keeps a shipped order paid&quot;, () =&gt; {
+  <span class="kw">const</span> o = <span class="kw">new</span> Order();
+  o.pay();
+  o.ship();
+  <span class="kw">try</span> { o.refund(); } <span class="kw">catch</span> { /* a guard that refuses is fine */ }
+  assert.ok(!o.shipped || o.paid, <span class="str">`shipped=${o.shipped} paid=${o.paid}`</span>);
+});</code></pre>
+    <pre><code>✖ pay -&gt; ship -&gt; refund keeps a shipped order paid (2.118314ms)
+<span class="cm">...</span>
+✖ pay -&gt; ship -&gt; refund keeps a shipped order paid (2.118314ms)
+<span class="hl">  AssertionError [ERR_ASSERTION]: shipped=true paid=false</span></code></pre></div>
+    <div>
+      <p>Lean also proves the counterexample exists: <code>pay → ship → refund</code> ends in a reachable state that breaks the contract.</p>
+      <p>Replayed as a <code>node:test</code> test, the trace fails on <code>order.ts</code>.</p>
+      <p>Guard <code>refund</code> with <code>if (this.shipped) throw …</code>, in both the code and the model:</p>
+      <pre><code>✔ pay -&gt; ship -&gt; refund keeps a shipped order paid (1.5638ms)</code></pre>
+      <pre><code>&#x27;inv_reachable&#x27; depends on axioms: [propext]
+exit 0</code></pre>
+      <p>The same proof script is now accepted, in 0.65 s.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Running a proof against real code">
+  <h2>The same model in Rocq</h2>
+  <div class="cols">
+    <div><pre><code><span class="cm">(* One method call; None = the method throws. *)</span>
+<span class="kw">Definition</span> step (o : order) (a : act) : option order :=
+  <span class="kw">match</span> a <span class="kw">with</span>
+  | Pay    =&gt; <span class="kw">if</span> shipped o <span class="kw">then</span> None <span class="kw">else</span> Some {| paid := true; shipped := shipped o |}
+  | Ship   =&gt; <span class="kw">if</span> paid o <span class="kw">then</span> Some {| paid := paid o; shipped := true |} <span class="kw">else</span> None
+<span class="hl">  | Refund =&gt; Some {| paid := false; shipped := shipped o |}  <span class="cm">(* no guard: the bug *)</span></span>
+  <span class="kw">end</span>.
+<span class="cm">...</span>
+<span class="kw">Theorem</span> inv_reachable : forall o, reachable o -&gt; shipped_paid o.
+<span class="kw">Proof</span>.
+  intros o h; induction h as [| [p s] o&#x27; a _ ih hs].
+  - unfold shipped_paid; simpl; discriminate.
+  - unfold shipped_paid in *; simpl in ih.
+    destruct a, p, s; simpl in hs; inversion hs; subst; simpl; auto; try discriminate.
+  Show.  <span class="cm">(* print what is left to prove *)</span>
+<span class="kw">Qed</span>.</code></pre></div>
+    <div><pre><code>exit 0
+== rocq compile OrderBug.v
+1 goal
+  
+  hs :
+    Some {| paid := false; shipped := true |} =
+    Some {| paid := false; shipped := true |}
+  ih : true = true -&gt; true = true
+  ============================
+<span class="hl">  true = true -&gt; false = true</span>
+File &quot;./OrderBug.v&quot;, line 28, characters 0-4:
+<span class="hl">Error:  (in proof inv_reachable): Attempt to save an incomplete proof</span>
+(there are remaining open goals).</code></pre>
+    <p>Rocq shows the open goal directly: from a state with <code>paid</code> and <code>shipped</code> true, the new state has <code>paid := false; shipped := true</code>, and <code>false = true</code> cannot be proved.</p></div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Running a proof against real code">
+  <h2>Connecting a proof to production code: Cedar's method</h2>
+  <p>AWS built the Cedar authorization language this way: an executable Lean model with proofs, production code in Rust, and <b>DRT</b> (differential random testing: the same random inputs go to model and code; any difference in output is a bug in one of them) [PA-6].</p>
+  <svg viewBox="0 0 900 270" role="img" aria-label="Verification-guided development: a Lean model with proofs, production code, and differential random testing between them">
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+  <g font-family="var(--sans)" font-size="19" fill="currentColor">
+    <rect x="20" y="30" width="250" height="90" rx="10" fill="none" stroke="var(--accent)" stroke-width="3"/>
+    <text x="145" y="68" text-anchor="middle">Lean model</text><text x="145" y="98" text-anchor="middle" fill="var(--muted)" font-size="16">small, executable</text>
+    <rect x="20" y="160" width="250" height="90" rx="10" fill="color-mix(in srgb, var(--success) 15%, transparent)" stroke="var(--success)" stroke-width="3"/>
+    <text x="145" y="198" text-anchor="middle">Theorems + proofs</text><text x="145" y="228" text-anchor="middle" fill="var(--muted)" font-size="16">kernel-checked</text>
+    <rect x="630" y="30" width="250" height="90" rx="10" fill="none" stroke="currentColor" stroke-width="3"/>
+    <text x="755" y="68" text-anchor="middle">Production code</text><text x="755" y="98" text-anchor="middle" fill="var(--muted)" font-size="16">Rust / Python / TS</text>
+    <rect x="330" y="30" width="240" height="90" rx="10" fill="color-mix(in srgb, var(--warning) 18%, transparent)" stroke="var(--warning)" stroke-width="3"/>
+    <text x="450" y="68" text-anchor="middle">DRT</text><text x="450" y="98" text-anchor="middle" fill="var(--muted)" font-size="16">same inputs, compare</text>
+    <g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#ar2)">
+      <line x1="145" y1="158" x2="145" y2="122"/><line x1="272" y1="75" x2="328" y2="75"/><line x1="628" y1="75" x2="572" y2="75"/>
+    </g>
+    <text x="160" y="145" fill="var(--muted)" font-size="15">proves properties of</text>
+    <text x="450" y="170" text-anchor="middle" fill="var(--error)">a difference = a bug in one of them</text>
+  </g>
+</svg>
+  <p>Cedar's model + proofs: 1,673 + 5,714 lines against 24,915 lines of Rust. Proofs found 4 bugs; DRT and property tests found 21 more [PA-6] [PA-8]. Releases wait for model, proofs and DRT to be up to date [PA-8].</p>
+</section>
+
+<section data-lesson="Lesson 2 · Running a proof against real code">
+  <h2>DRT in miniature: a proven model finds two bugs in Python</h2>
+  <div class="cols">
+    <div><pre><code>/<span class="cm">-- The executable model. -/</span>
+<span class="kw">def</span> overlaps (a b : Iv) : Bool := decide (max a.lo b.lo &lt; min a.hi b.hi)
+
+/<span class="cm">-- The model is right: it says yes exactly when some point is in both ranges.</span>
+<span class="cm">This also fixes the meaning of empty ranges (lo ≥ hi): they overlap nothing. -/</span>
+<span class="hl"><span class="kw">theorem</span> overlaps_iff (a b : Iv) : overlaps a b = true ↔ ∃ x, a.mem x ∧ b.mem x := <span class="kw">by</span></span>
+  simp only [overlaps, decide_eq_true_eq, Iv.mem]
+  constructor
+  · intro h; exact ⟨max a.lo b.lo, <span class="kw">by</span> omega⟩
+  · rintro ⟨x, ⟨h1, h2⟩, h3, h4⟩; omega</code></pre>
+    <pre><code><span class="kw">def</span> overlaps_v1(a: tuple[int, int], b: tuple[int, int]) -&gt; bool:
+    <span class="cm"># bug: compares as if the ranges were closed [lo, hi]</span>
+    <span class="kw">return</span> a[0] &lt;= b[1] <span class="kw">and</span> b[0] &lt;= a[1]
+<span class="cm">...</span>
+<span class="kw">def</span> overlaps_v2(a: tuple[int, int], b: tuple[int, int]) -&gt; bool:
+    <span class="cm"># the &quot;obvious&quot; fix: strict comparisons; still wrong for empty ranges</span>
+    <span class="kw">return</span> a[0] &lt; b[1] <span class="kw">and</span> b[0] &lt; a[1]
+<span class="cm">...</span>
+<span class="kw">def</span> overlaps_v3(a: tuple[int, int], b: tuple[int, int]) -&gt; bool:
+    <span class="kw">return</span> max(a[0], b[0]) &lt; min(a[1], b[1])</code></pre></div>
+    <div>
+      <p>The theorem says the model is right: it returns true exactly when some integer is in both ranges <code>[lo, hi)</code>. <code>drt.py</code> sends 2,000 seeded random cases to the Lean model and to Python.</p>
+      <pre><code>v1: 2000 cases, 318 disagree with the Lean model
+  a=[1,2) b=[0,1): model False, code True
+  a=[-3,0) b=[0,2): model False, code True
+  a=[0,4) b=[-1,0): model False, code True
+exit 1</code></pre>
+      <pre><code>v2: 2000 cases, 99 disagree with the Lean model
+  a=[0,0) b=[-2,2): model False, code True
+  a=[-2,0) b=[-1,-1): model False, code True
+  a=[-2,2) b=[0,0): model False, code True
+exit 1</code></pre>
+      <pre><code>v3: 2000 cases, 0 disagree with the Lean model
+exit 0</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Running a proof against real code">
+  <h2>What it costs, and what AI can do today</h2>
+  <div class="cols">
+    <div class="card"><h3>Cost of real proofs</h3>
+      <ul>
+        <li><b>seL4</b> kernel (Isabelle/HOL): 7,500 lines of C verified with about 200,000 lines of proof, about 25 person-years; 144 of 160 bugs found during verification [PA-10].</li>
+        <li><b>Cedar</b> (Lean): the hardest proof, 4,686 lines, took 18 person-days [PA-8].</li>
+        <li><b>CompCert</b> (Coq-verified C compiler): six CPU-years of random testing found wrong-code bugs only in its unverified parts [PA-14].</li>
+      </ul></div>
+    <div class="card"><h3>LLM provers</h3>
+      <ul>
+        <li><b>Maths</b>: PutnamBench went from "a handful" solved in 2024 [PA-18] to several self-reported 672 / 672 Lean entries in 2026 [PA-19].</li>
+        <li><b>Code</b>: on VERINA (2025), the best model wrote correct code 72.6% of the time, a sound spec 52.3%, and a checking proof only <b>4.9%</b> [PA-21].</li>
+      </ul></div>
+  </div>
+  <p class="note">Proofs pay off for a small critical core whose model is much smaller than the code, not for every diff.</p>
+</section>
+
+<section data-lesson="Lesson 3 · What a review can check">
+  <h2>A passing build is not a proof</h2>
+  <div class="cols">
+    <div><pre><code><span class="kw">theorem</span> inv_reachable (o : Order) (h : Reachable o) : ShippedPaid o := <span class="kw">by</span>
+  <span class="kw">sorry</span></code></pre>
+    <pre><code><span class="hl"><span class="kw">axiom</span> trust_me : ∀ o, Reachable o → ShippedPaid o</span>
+
+<span class="kw">theorem</span> inv_reachable (o : Order) (h : Reachable o) : ShippedPaid o := trust_me o h</code></pre>
+    <p class="sub" style="font-size:.9em">$ lean FILE (all three cheat files)</p>
+    <pre><code>== lean Cheat1Sorry.lean
+Cheat1Sorry.lean:26:8: warning: declaration uses `sorry`
+<span class="hl">exit 0</span>
+== lean Cheat2Axiom.lean
+<span class="hl">exit 0</span>
+== lean Cheat3Vacuous.lean
+<span class="hl">exit 0</span></code></pre></div>
+    <div>
+      <p><code>sorry</code> means "assume this, I'll prove it later". An <b>axiom</b> is a statement accepted without proof. Both make any theorem "pass".</p>
+      <p>All three cheat files exit 0. Only <code>sorry</code> even prints a warning.</p>
+      <p>The Lean manual's rule: run <code>#print axioms</code> and accept only <code>propext</code>, <code>Classical.choice</code>, <code>Quot.sound</code> [PA-1]. Rocq's equivalent is <code>Print Assumptions</code>; there <code>Admitted</code> turns a theorem into an axiom [PA-5].</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · What a review can check">
+  <h2>A 33-line proof-integrity gate</h2>
+  <div class="cols">
+    <div><pre><code>    probe = Path(tmp) / src.name
+    probe.write_text(src.read_text() + f&quot;\n<span class="cm">#print axioms {thm}\n&quot;)</span>
+    run = subprocess.run([<span class="str">&quot;lean&quot;</span>, str(probe)], capture_output=True, text=True)
+
+out = run.stdout + run.stderr
+<span class="hl">m = re.search(rf&quot;&#x27;{re.escape(thm)}&#x27; depends on axioms: \[(.*)\]&quot;, out)</span>
+axioms = {a.strip() <span class="kw">for</span> a <span class="kw">in</span> m.group(1).split(<span class="str">&quot;,&quot;</span>)} <span class="kw">if</span> m <span class="kw">else</span> set()
+<span class="hl">extra = sorted(axioms - STANDARD)</span>
+<span class="kw">if</span> run.returncode != 0:
+    verdict = f<span class="str">&quot;FAIL lean exit {run.returncode} (proof does not check)&quot;</span>
+<span class="kw">elif</span> extra:
+    verdict = f<span class="str">&quot;FAIL non-standard axioms {extra}&quot;</span>
+<span class="kw">else</span>:
+    verdict = f<span class="str">&quot;PASS axioms {sorted(axioms)}&quot;</span>
+print(f<span class="str">&quot;{src.name} {thm}: {verdict}&quot;</span>)
+sys.exit(0 <span class="kw">if</span> verdict.startswith(<span class="str">&quot;PASS&quot;</span>) <span class="kw">else</span> 1)</code></pre></div>
+    <div><pre><code>OrderFixed.lean inv_reachable: PASS axioms [&#x27;propext&#x27;]
+exit 0
+OrderBug.lean inv_reachable: FAIL lean exit 1 (proof does not check)
+exit 1
+Cheat1Sorry.lean inv_reachable: FAIL non-standard axioms [&#x27;sorryAx&#x27;]
+exit 1
+Cheat2Axiom.lean inv_reachable: FAIL non-standard axioms [&#x27;trust_me&#x27;]
+exit 1
+<span class="hl">Cheat3Vacuous.lean inv_reachable: PASS axioms [&#x27;propext&#x27;]</span>
+exit 0</code></pre>
+    <p>Right on all four integrity cases: the real proof passes; the broken, <code>sorry</code> and custom-axiom proofs fail.</p>
+    <p class="bad">But Cheat 3 passes. Why?</p></div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · What a review can check">
+  <h2>The statement is the part a person must read</h2>
+  <pre><code><span class="kw">inductive</span> Reachable : Order → Prop
+  | init : Reachable init
+<span class="hl">  | step {o o&#x27; : Order} (a : Act) : a ≠ .refund → Reachable o → step o a = <span class="kw">some</span> o&#x27; → Reachable o&#x27;</span></code></pre>
+  <p>One extra condition, <code>a ≠ .refund</code>, removes every refund step from <code>Reachable</code>. The bug is still in the model; the theorem just no longer talks about it. The proof is real and uses only <code>propext</code>. "Lean can establish that a statement has been proven, but not whether it is the intended statement"; the manual also counts un-reviewed AI-generated proofs as possibly malicious [PA-1].</p>
+  <svg viewBox="0 0 900 230" role="img" aria-label="What a machine checks versus what a person must read">
+  <g font-family="var(--sans)" font-size="19" fill="currentColor">
+    <rect x="20" y="20" width="410" height="190" rx="10" fill="color-mix(in srgb, var(--success) 12%, transparent)" stroke="var(--success)" stroke-width="3"/>
+    <text x="225" y="55" text-anchor="middle" font-weight="600">A machine can check</text>
+    <text x="45" y="95">✓ the proof compiles (exit code)</text>
+    <text x="45" y="130">✓ no sorry / Admitted (axiom list)</text>
+    <text x="45" y="165">✓ no custom axiom (axiom list)</text>
+    <rect x="470" y="20" width="410" height="190" rx="10" fill="color-mix(in srgb, var(--error) 12%, transparent)" stroke="var(--error)" stroke-width="3"/>
+    <text x="675" y="55" text-anchor="middle" font-weight="600">A person must read</text>
+    <text x="495" y="95">? the theorem says the contract</text>
+    <text x="495" y="130">? the definitions it uses (Reachable)</text>
+    <text x="495" y="165">? the model matches the code</text>
+  </g>
+</svg>
+</section>
+
+<section data-lesson="Lesson 3 · What a review can check">
+  <h2>Where it fits: the SDLC and arbiter's review</h2>
+  <p style="font-size:.85em">arbiter's proof agent ranks evidence: <b>E1</b> = compiler or measured fact, <b>E6</b> = property-test or fuzz counterexample. The <b>SPEC</b> agent checks a change's claims against the code; <b>SJ</b> judges whether a state-gate model matches the code.</p>
+  <table style="font-size:.78em">
+    <tr><th>Stage</th><th>What the technique does</th><th>Carried by (proposed)</th></tr>
+    <tr><td>Plan / spec</td><td>State a critical core's property as a theorem over a model before coding</td><td>planner, forge spec: optional "verified core" (P4)</td></tr>
+    <tr><td>Design review</td><td>Read theorem statements and the definitions they use, not proofs</td><td>fresh review; SPEC on statement changes (P2)</td></tr>
+    <tr><td>Implement</td><td>Rust only: translators (Aeneas, hax); none maintained for Python, TS, Go app code</td><td>n/a by default</td></tr>
+    <tr><td>Code review</td><td>Proof must check, axioms allowlisted (E1); model-vs-code DRT disagreement as E6</td><td>new gate beside the state gate (P1); proof agent (P3)</td></tr>
+    <tr><td>Test</td><td>DRT against an executable model</td><td>e2e-design technique (P3)</td></tr>
+    <tr><td>Release</td><td>Ship only when proofs and DRT ran on the release commit</td><td>A8, forge release (P1)</td></tr>
+    <tr><td>Operate</td><td>n/a: proofs are static; watch the proof's assumptions at run time</td><td>T-59 assertions, T-61 traces</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · What a review can check">
+  <h2>Draft proposals, and what proofs cannot do</h2>
+  <div class="cols">
+    <div class="card"><h3>Proposals (ledger ids TBD)</h3>
+      <ol style="font-size:.9em">
+        <li><b>P1</b> Proof-integrity gate for <code>.lean</code>/<code>.v</code> diffs (E1).</li>
+        <li><b>P2</b> A changed theorem statement is a spec change: show old vs new.</li>
+        <li><b>P3</b> Model-vs-code DRT counts as E6 evidence.</li>
+        <li><b>P4</b> Optional "verified core" in planning.</li>
+        <li><b>P5</b> No LLM-written proofs in review until code-proof benchmarks pass 50%.</li>
+        <li><b>P6</b> Lean export for state-gate models, only if depth-limited outcomes occur.</li>
+      </ol></div>
+    <div class="card"><h3>Limits</h3>
+      <ul style="font-size:.9em">
+        <li>A proof covers the <b>model</b>, not the shipped code, unless a translator links them.</li>
+        <li>A proof of the <b>wrong statement</b> passes every machine check.</li>
+        <li>Unverified edges (parsers, I/O, config) still need tests: CompCert's bugs were there [PA-14].</li>
+        <li>Toolchains are heavy (Lean 3.1 GB here) and change fast.</li>
+      </ul></div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · What a review can check">
+  <h2>Exercise</h2>
+  <div class="cols">
+    <div><pre><code>    <span class="cm"># the &quot;obvious&quot; fix: strict comparisons; still wrong for empty ranges</span>
+    <span class="kw">return</span> a[0] &lt; b[1] <span class="kw">and</span> b[0] &lt; a[1]
+</code></pre>
+    <pre><code>/<span class="cm">-- The model is right: it says yes exactly when some point is in both ranges.</span>
+<span class="cm">This also fixes the meaning of empty ranges (lo ≥ hi): they overlap nothing. -/</span>
+<span class="kw">theorem</span> overlaps_iff (a b : Iv) : overlaps a b = true ↔ ∃ x, a.mem x ∧ b.mem x := <span class="kw">by</span></code></pre></div>
+    <div>
+      <p><code>overlaps_v2</code> fixed the closed-interval bug: <code>[1,2)</code> and <code>[0,1)</code> no longer overlap.</p>
+      <ol>
+        <li>Using only the theorem's docstring, find an input where <code>overlaps_v2</code> still disagrees with the model.</li>
+        <li>Which part of the statement decides that case?</li>
+        <li>Write a version that agrees on every input.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · What a review can check">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div><pre><code>v2: 2000 cases, 99 disagree with the Lean model
+<span class="hl">  a=[0,0) b=[-2,2): model False, code True</span>
+  a=[-2,0) b=[-1,-1): model False, code True
+  a=[-2,2) b=[0,0): model False, code True
+exit 1</code></pre>
+    <pre><code><span class="kw">def</span> overlaps_v3(a: tuple[int, int], b: tuple[int, int]) -&gt; bool:
+    <span class="kw">return</span> max(a[0], b[0]) &lt; min(a[1], b[1])</code></pre>
+    <pre><code>v3: 2000 cases, 0 disagree with the Lean model
+exit 0</code></pre></div>
+    <div>
+      <ol>
+        <li>Any <b>empty</b> range, e.g. <code>a=[0,0)</code> with <code>b=[-2,2)</code>: <code>0 &lt; 2 and -2 &lt; 0</code> is true, but no integer lies in <code>[0,0)</code>.</li>
+        <li>"Empty ranges (lo ≥ hi) overlap nothing" follows from <code>∃ x, a.mem x ∧ b.mem x</code>: <code>a.mem x</code> needs <code>lo ≤ x &lt; hi</code>.</li>
+        <li>Compare the larger start with the smaller end, as the model does. DRT then finds 0 disagreements in 2,000 cases.</li>
+      </ol>
+      <p class="note">The proven statement settled a question that tests alone would have left to someone's guess.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

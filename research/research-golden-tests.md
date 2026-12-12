@@ -29,6 +29,13 @@ What was read, and how deeply:
   - code: `arbiter/units.py`, `arbiter/plan.py`, `arbiter/diff.py`;
   - briefs and references: `skills/arbiter-review/references/agents/A1c.md`, `skills/arbiter-review/references/evidence.md`;
   - skills: `skills/e2e-judge/SKILL.md`, `skills/e2e-judge/references/adequacy.md`, `skills/python-refactor/SKILL.md`.
+- Prior arbiter research the T-51 card names, read for every passage mentioning "snapshot":
+  - `research/research-e2e-adequacy.md` §6 test-smell table, row "Snapshot-only" (same row as
+    `skills/e2e-judge/references/adequacy.md` §6);
+  - `research/research-e2e-unhappy.md` and `skills/e2e-design/references/unhappy.md` §7 "Negative assertions":
+    snapshot every side-effect channel before the action, diff after it settles;
+  - `research/research-e2e-current.md`: Playwright MCP "drives the browser through accessibility snapshots" (a
+    tool feature, not a golden file).
 
 Sources not read:
 
@@ -78,7 +85,7 @@ serve as an oracle for existing functionality" `[GT-13]`.
 **The examples** in `research/examples/golden-tests/` show four things:
 - the technique catching a real regression in Python (syrupy), Go (standard library) and TypeScript (Vitest);
 - a golden that froze a bug at first recording (TypeScript);
-- a golden re-approved together with a bug (Python);
+- a golden re-approved together with a bug, then caught by a contract test (Python, Go);
 - a script plus a replay that catch that re-approval.
 
 The smallest case is `py-receipt/`. The receipt's contract says line totals round half up. Changing `ROUND_HALF_UP` to
@@ -101,8 +108,9 @@ The same bug committed with `pytest --snapshot-update` passes. The golden diff i
 
 - For *corrective* modifications, "desired functionality remains the same", so version *i*'s oracle serves version
   *i+1*.
-- For *perfective* modifications, the oracle "must be modified to cater for newly added behaviours" ($D_{i+1} = D_i
-  \cup \Delta D$).
+- For *perfective* modifications, the oracle "must be modified to cater for newly added behaviours". In the survey's
+  notation $D_i$ is the oracle of version *i*: the set of behaviours it approves as correct. So $D_{i+1} = D_i \cup
+  \Delta D$, where $\Delta D$ is the newly added behaviour.
 
 For golden tests this means two things [INFERENCE]:
 
@@ -136,7 +144,8 @@ Stryker on 51 `[GT-12]`:
 | Median statement coverage | 59.6% | 69.9% | 86.7% |
 | Median mutation score | 22.2% | 28.8% | 36.5% |
 
-- Adding the snapshot tests detected "1.3 times more mutants" than the other tests alone.
+- Adding the snapshot tests "detected 1.3 times more mutants than those relying solely on traditional tests"
+  (abstract; §1 says "over 1.3 times"). From the medians above, 36.5 / 28.8 ≈ 1.27.
 - Each kind killed mutants the other missed: a median 9.5% only by snapshots, 9.9% only by other tests, and 12.4% by
   both.
 - Per mutator type, snapshots killed a median 1.5% of ArithmeticOperator mutants against 31.6% for other tests. No
@@ -290,11 +299,25 @@ Re-running a snapshot update is the cheapest possible test modification [INFEREN
 | `bug` (with the golden) | `other` | A1a, A1b, A2, A3 |
 | `bug-nogolden` | `python` | A1a, A1b, A1c, A2, A3, A6a–A6d |
 
-Two code paths cause this:
+What the agents named here do (from their briefs in `skills/arbiter-review/references/agents/`):
+
+| Agent | Looks for |
+|---|---|
+| A1a logic | wrong results on intended inputs: conditions, operators, off-by-one |
+| A1b edge | breakage on boundary inputs: null, empty, overflow, encoding |
+| **A1c tests** | changed behaviour no test would catch: missing tests, assertion-free tests, tests asserting the bug |
+| A2 failure paths | swallowed errors, missing timeout, retry or rollback |
+| A3 security and privacy | attacker-controlled source reaching a dangerous sink |
+| A6a–A6d | idiom, design, docs, readability and complexity |
+| P proof | runs commands to build ground-truth evidence for one verified finding |
+| V verifier | tries to disprove one candidate finding |
+
+Three code paths cause this:
 
 - A diff of fewer than 4 files becomes one unit when its churn is small (`arbiter/units.py` lines 75-78).
-- `units._unit` takes the language with the most churn. The `.ambr` file ties `receipt.py` at 4 lines, and the tie
-  goes to the first file (`arbiter/units.py` lines 51-63).
+- `units._unit` takes the language with the most churn (`arbiter/units.py` lines 51-63). The `.ambr` file ties
+  `receipt.py` at 4 lines. `Counter.most_common` keeps insertion order on ties, and the `.ambr` is the first piece in
+  diff order (it sorts before `receipt.py`; `plan.out` lists it first). So the unit becomes `other`.
 - A unit of language `other` runs only the correctness agents (`arbiter/plan.py` line 26 `CORRECTNESS`, line 114).
 
 So adding the golden to the diff removes the tests agent A1c: the one agent whose brief covers "asserting the buggy
@@ -336,13 +359,16 @@ A note on names: arbiter's eval also uses "golden" for the Martian benchmark's e
 
 ## 5. SDLC map
 
+Evidence levels used below come from `skills/arbiter-review/references/evidence.md`. **E4** is a reproduction test:
+it fails on the reviewed code and passes on a minimal fix. **E7** is mutation testing on the diff.
+
 | Stage | What the technique does here | Carried by (arbiter / devrem part, or proposed) | Existing coverage (path) |
 |---|---|---|---|
 | Plan / spec | Approved examples in the issue become the expected values a golden must hold. A change that will alter recorded output names that output in its acceptance criteria, so the golden diff can be checked against the issue `[GT-13]` [INFERENCE] | planner, forge spec (proposal P5) | `skills/e2e-design` derives obligations from "approved examples"; nothing ties them to golden files |
 | Design review | Decide which outputs are a stable interface worth a golden: own formatters, CLI text, error messages, serialized API bodies. Not bytes from a dependency (`json.Marshal`) `[GT-15]` `[GT-8]` | EGM-style fresh review (T-49, T-50) | none |
 | Implement | Normalise ids and times (matchers, redactions); keep snapshots under about 50 lines and named after their content; one golden per behaviour; never record before the code is believed right `[GT-1]` `[GT-4]` `[GT-5]` `[GT-14]` | rulebook, go/rust engineers; language `idioms.md` Testing rows (proposal P4) | `skills/python-refactor/SKILL.md` step 3 adds characterization tests that "pin today's observable output" before a refactor: the valid use (§3.1) |
 | Code review | Unchanged golden plus changed code: the golden is a valid regression oracle. Changed golden plus changed code: each hunk is a behaviour claim needing a contract; replay the base golden to show what changed; write an E4 contract test to prove it wrong (§3.5) | Unit planning (P1); A1c checklist (P2); proof agent P and verifiers V replay recipe (P3) | `A1c.md` item 4 ("asserting the buggy output copied from the code"); `evidence.md` "oracle must come from spec"; **gap measured**: a golden in the diff drops A1c (`cochange/plan.out`) |
-| Test | A golden-only obligation is weak; a golden counts as a strong oracle only for outputs whose values trace to an approved example. A changed golden in an agent-written suite is a changed expected literal | e2e-design, e2e-judge, test-strength (P5) | `skills/e2e-judge/references/adequacy.md` §6 "Snapshot-only" smell; `e2e-judge` step 3 audits "a changed expected literal" and step 2 marks frozen-suite edits `GAP-TAMPERED`, but neither names snapshot files |
+| Test | A golden-only obligation is weak; a golden counts as a strong oracle only for outputs whose values trace to an approved example. A changed golden in an agent-written suite is a changed expected literal. The e2e "snapshot before, diff after" technique is different: it records state *within one run*, so the oracle is the expected difference (`orders: 0`), not a stored file | e2e-design, e2e-judge, test-strength (P5) | `skills/e2e-judge/references/adequacy.md` §6 and `research/research-e2e-adequacy.md` §6 "Snapshot-only" smell; `skills/e2e-design/references/unhappy.md` §7 (and `research/research-e2e-unhappy.md`) before/after side-effect snapshots; `e2e-judge` step 3 audits "a changed expected literal" and step 2 marks frozen-suite edits `GAP-TAMPERED`, but neither names snapshot files |
 | Release | CI must run in no-write mode: Jest without `-u`, Vitest `CI` set or `--update=none`, `INSTA_UPDATE=no`, no Go `-update` in CI scripts `[GT-1]` `[GT-3]` `[GT-5]` | A8 (CI and deploy config), forge release step (P4) | none |
 | Operate | n/a: goldens are pre-merge artefacts. Recorded production behaviour as an oracle belongs to traces (T-61) | — | — |
 
@@ -362,6 +388,15 @@ A note on names: arbiter's eval also uses "golden" for the Martian benchmark's e
 - **T-50 Spec drift.** A golden that contradicts a checked-in spec is spec drift in test form.
 - **T-49 One fresh reviewer.** The evidence there is that one reviewer beat a panel. That suggests the golden check
   belongs in one existing agent (A1c), not a new one [INFERENCE].
+- **Prior e2e research (not a booked topic).** The card names two sources to reuse:
+  - `research/research-e2e-adequacy.md` §6 already lists "Snapshot-only" as a smell: "the snapshot is the only oracle
+    for a requirement". This file explains why. A golden is a derived oracle and judges nothing about the output it
+    rewrites (§3.1). P5 extends that row to re-recorded snapshot files.
+  - `skills/e2e-design/references/unhappy.md` §7 (from `research/research-e2e-unhappy.md`) uses "snapshot" in another
+    sense: state captured before an action and diffed after it inside one test. Its oracle is a spec-given expected
+    difference (`orders: 0, mail: 0`), not a stored file, so the golden-file risks in §3.5 do not apply to it.
+  - `research/research-e2e-current.md` uses "snapshot" only for Playwright MCP's accessibility snapshots, a tool
+    feature.
 
 ## 7. Proposals
 

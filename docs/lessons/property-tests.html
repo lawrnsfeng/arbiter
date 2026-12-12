@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Property-based tests: let the computer find the input you did not think of</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · What a property test is">
+  <h1>Property-based tests: let the computer find the input you did not think of</h1>
+  <p class="sub">Three lessons: what a property is and why it finds bugs · stateful tests and arbiter's state gate · limits, and where it fits in arbiter's review</p>
+  <p class="note">Every listing and output here comes from <code>research/examples/property-tests/</code>, run on 2026-12-12 (Hypothesis 6.173.2, fast-check 4.11.0, rapid 1.3.0). Sources: <code>research/research-property-tests.md</code>.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a property test is">
+  <h2>An example test checks one input. A property checks a rule.</h2>
+  <div class="cols">
+    <div>
+      <p><b>Example test</b>: you pick an input and its expected output. It can only fail on the cases you thought of.</p>
+      <p><b>Property</b>: a rule that must hold for <i>every</i> valid input, e.g. "the pages, put back together, give back the list".</p>
+      <p><b>Generator</b> (Hypothesis: <i>strategy</i>; fast-check: <i>arbitrary</i>): describes the valid inputs. The framework draws many of them.</p>
+      <p><b>Shrinking</b>: when an input breaks the rule, the framework makes it smaller and smaller while it still fails, and reports the smallest one.</p>
+      <p class="note">The bug below is arbiter's seeded case <code>python/01-pagination-off-by-one</code>: <code>items[start:end + 1]</code> returns one item too many per page.</p>
+    </div>
+    <div>
+      <h3>The example test the change shipped with (passes on the buggy code)</h3>
+<pre><code><span class="kw">def</span> test_example_from_the_patch() -&gt; <span class="kw">None</span>:
+    <span class="str">"""The example test the change shipped with: it passes on both versions."""</span>
+    <span class="kw">assert</span> paginate([1, 2, 3], 5, 2) == []</code></pre>
+      <h3>The buggy function</h3>
+<pre><code><span class="kw">def</span> paginate[T](items: list[T], page: int, per_page: int) -&gt; list[T]:
+    <span class="str">"""Return the items on 1-based `page`, with `per_page` items per page."""</span>
+    ...
+    start = (page - 1) * per_page
+    end = start + per_page
+<span class="hl">    <span class="kw">return</span> items[start:end + 1]</span></code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a property test is">
+  <h2>The property, and what Hypothesis reports</h2>
+  <div class="cols">
+    <div>
+      <h3>py-pagination/test_paginate.py</h3>
+<pre><code>ci = settings(derandomize=<span class="kw">True</span>, database=<span class="kw">None</span>)
+
+@ci
+<span class="hl">@given(st.lists(st.integers()), st.integers(1, 10))</span>
+<span class="kw">def</span> test_pages_partition_the_list(items: list[int], per_page: int) -&gt; <span class="kw">None</span>:
+    <span class="str">"""Round trip: the pages, concatenated in order, give back the list, and no page is over-full."""</span>
+    pages = [paginate(items, p, per_page) <span class="kw">for</span> p <span class="kw">in</span> range(1, len(items) // per_page + 2)]
+<span class="hl">    <span class="kw">assert</span> all(len(pg) &lt;= per_page <span class="kw">for</span> pg <span class="kw">in</span> pages)</span>
+<span class="hl">    <span class="kw">assert</span> [x <span class="kw">for</span> pg <span class="kw">in</span> pages <span class="kw">for</span> x <span class="kw">in</span> pg] == items</span></code></pre>
+      <p><code>@given</code> says "draw a list of integers and a page size from 1 to 10". <code>derandomize=True</code> fixes the seed so the run repeats exactly.</p>
+    </div>
+    <div>
+      <h3>py-pagination/buggy.out (excerpt)</h3>
+<pre><code>$ IMPL=pager_buggy pytest -q -p no:cacheprovider test_paginate.py
+F.                                                  [100%]
+...
+<span class="hl">E       Failing test case: test_pages_partition_the_list(</span>
+<span class="hl">E           items=[0, 0],</span>
+<span class="hl">E           per_page=1,</span>
+<span class="hl">E       )</span>
+...
+1 failed, 1 passed in 0.33s</code></pre>
+      <p>Two items, one per page: the smallest input that shows the bug. The example test still passed (<code>1 passed</code>). With the fix, <code>fixed.out</code> says <code>2 passed in 0.90s</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a property test is">
+  <h2>How a property test runs</h2>
+  <svg viewBox="0 -40 900 340" role="img" aria-label="Loop: generator draws an input, the code runs, the property is checked; on pass draw again up to the example budget; on fail shrink to the smallest failing input and report it">
+    <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <g fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="20" y="40" width="170" height="70" rx="8"/>
+      <rect x="250" y="40" width="170" height="70" rx="8"/>
+      <rect x="480" y="40" width="170" height="70" rx="8"/>
+      <rect x="480" y="190" width="170" height="70" rx="8" stroke="var(--error)"/>
+      <rect x="700" y="190" width="195" height="70" rx="8" stroke="var(--error)"/>
+      <rect x="710" y="40" width="170" height="70" rx="8" stroke="var(--success)"/>
+      <path d="M190 75H246" marker-end="url(#a1)"/><path d="M420 75H476" marker-end="url(#a1)"/><path d="M650 75H706" marker-end="url(#a1)"/>
+      <path d="M565 110V186" marker-end="url(#a1)" stroke="var(--error)"/>
+      <path d="M650 225H696" marker-end="url(#a1)" stroke="var(--error)"/>
+      <path d="M565 40 C565 -25 105 -25 105 36" marker-end="url(#a1)" stroke="var(--success)"/>
+    </g>
+    <g fill="currentColor" font-size="17" text-anchor="middle" font-family="system-ui, sans-serif">
+      <text x="105" y="72">generator</text><text x="105" y="94" font-size="14">draws an input</text>
+      <text x="335" y="72">run the code</text><text x="335" y="94" font-size="14">paginate(items, p, n)</text>
+      <text x="565" y="72">check property</text><text x="565" y="94" font-size="14">assert the rule</text>
+      <text x="795" y="72" fill="var(--success)">all passed</text><text x="795" y="94" font-size="14">after the budget (100)</text>
+      <text x="565" y="222" fill="var(--error)">shrink</text><text x="565" y="244" font-size="14">smaller input, still fails?</text>
+      <text x="795" y="222" fill="var(--error)">report</text><text x="797" y="244" font-size="13">items=[0, 0], per_page=1</text>
+      <text x="335" y="-22" font-size="14" fill="var(--success)">pass: draw the next input</text>
+      <text x="600" y="155" font-size="14" text-anchor="start" fill="var(--error)">fail</text>
+    </g>
+  </svg>
+  <p class="note">A pass after the budget is not a proof: it only means the generator found no counterexample. Hypothesis's default budget is <code>max_examples=100</code>.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a property test is">
+  <h2>Which properties people actually write</h2>
+  <table>
+    <tr><th>Kind</th><th>Rule, in one line</th><th>Jane Street (30 interviews)</th></tr>
+    <tr><td>Differential / model-based</td><td>The code agrees with a reference implementation or a simpler model</td><td>17/30, the most common</td></tr>
+    <tr><td>Round-trip</td><td><code>decode(encode(x)) == x</code>; the pages, joined, give back the list</td><td>11/30</td></tr>
+    <tr><td>Classical (algebra, invariants)</td><td><code>sort(sort(xs)) == sort(xs)</code>; a tree stays ordered after <code>insert</code></td><td>11/30</td></tr>
+    <tr><td>Catastrophic failure</td><td>No valid input makes it crash or raise</td><td>7/30</td></tr>
+    <tr><td>Oracle</td><td>The result equals what the spec says, e.g. "kept exactly when from ≤ day ≤ to"</td><td>—</td></tr>
+    <tr><td>Metamorphic</td><td>Two related runs agree, without knowing either answer: "widening the period never drops a booking"</td><td>—</td></tr>
+  </table>
+  <p class="note">Users reach for a property "opportunistically", where it is easy to see, and rarely write subtle specs [PB-4]. Oracle and metamorphic are Hughes's and this file's terms [PB-3].</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a property test is">
+  <h2>What the studies measured</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>Python, 40 projects, mutation testing [PB-5]</h3>
+      <p>A <b>mutant</b> is a copy of the code with one small change (<code>+</code> to <code>-</code>). A test "kills" it if it fails.</p>
+      <ul>
+        <li>Each property test killed about <b>50×</b> as many mutants as the average unit test, also controlling for coverage.</li>
+        <li>55% of the mutants a property found fell to its first input; 76% within 20 inputs.</li>
+        <li>Corpus study: it cannot show cause. Better testers may simply choose PBT.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Haskell, 8 planted bugs, 1,000 seeds per property [PB-3]</h3>
+      <table>
+        <tr><th>Property type</th><th>Mean tests to fail</th></tr>
+        <tr><td>Model-based</td><td>5.8 (3.1–9.8)</td></tr>
+        <tr><td>Metamorphic</td><td>56 (2.4–714)</td></tr>
+        <tr><td>Postcondition</td><td>77 (7.1–245)</td></tr>
+      </table>
+      <p>Validity properties alone missed 5 of the 8 bugs.</p>
+      <p>At Jane Street, 10/30 said PBT found bugs other methods missed [PB-4].</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Stateful tests and the state gate">
+  <h2>Stateful property tests: generate call sequences, not inputs</h2>
+  <div class="cols">
+    <div>
+      <p>Some bugs live <i>between</i> calls. A stateful (model-based) test is given:</p>
+      <ul>
+        <li><b>actions</b>: the methods it may call;</li>
+        <li><b>preconditions</b>: when each action may run;</li>
+        <li>a <b>model</b>: a small, simple copy of the state you expect;</li>
+        <li><b>invariants</b>: rules checked after every step.</li>
+      </ul>
+      <p>It generates random call sequences, runs them on the real object and the model side by side, and shrinks a failing sequence to the shortest one.</p>
+      <p>Python: Hypothesis <code>RuleBasedStateMachine</code>. TypeScript: fast-check <code>fc.commands</code> + <code>modelRun</code>. Go: rapid <code>t.Repeat</code>. Rust: proptest-state-machine.</p>
+    </div>
+    <svg viewBox="0 0 440 330" role="img" aria-label="Two lanes: real Order object and model; each generated call pay, ship, refund goes to both; after each step the invariant check compares them; after refund the check fails">
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g stroke="currentColor" stroke-width="1.5" fill="none">
+        <path d="M110 32V290M330 32V290" stroke="var(--muted)" stroke-dasharray="4 4"/>
+        <path d="M190 75H120" marker-end="url(#a2)"/><path d="M250 75H320" marker-end="url(#a2)"/><path d="M190 155H120" marker-end="url(#a2)"/><path d="M250 155H320" marker-end="url(#a2)"/>
+        <path d="M190 235H120" marker-end="url(#a2)" stroke="var(--error)"/><path d="M250 235H320" marker-end="url(#a2)" stroke="var(--error)"/>
+      </g>
+      <g font-family="system-ui, sans-serif" font-size="15" fill="currentColor" text-anchor="middle" stroke="var(--bg)" stroke-width="6" paint-order="stroke">
+        <text x="110" y="24">real Order</text><text x="330" y="24">model</text>
+        <text x="220" y="80">pay()</text><text x="220" y="160">ship()</text><text x="220" y="240" fill="var(--error)">refund()</text>
+        <text x="110" y="105" font-size="13">paid=T shipped=F</text><text x="330" y="105" font-size="13">paid=T shipped=F</text>
+        <text x="110" y="185" font-size="13">paid=T shipped=T</text><text x="330" y="185" font-size="13">paid=T shipped=T</text>
+        <text x="110" y="265" font-size="13" fill="var(--error)">paid=F shipped=T</text><text x="330" y="265" font-size="13">paid=F shipped=T</text>
+        <text x="220" y="315" fill="var(--error)">invariant: shipped ⇒ paid  ✗</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Stateful tests and the state gate">
+  <h2>The Order bug, and the state gate's machine for it</h2>
+  <div class="cols">
+    <div>
+      <h3>py-order-stateful/shop_08/shop/order.py (seeded case 08)</h3>
+<pre><code><span class="str">"""Order lifecycle. Contract: a shipped order is always paid."""</span>
+<span class="kw">class</span> Order:
+    <span class="kw">def</span> __init__(self) -&gt; <span class="kw">None</span>:
+        self.paid = <span class="kw">False</span>
+        self.shipped = <span class="kw">False</span>
+    <span class="kw">def</span> pay(self) -&gt; <span class="kw">None</span>:
+        <span class="kw">if</span> self.shipped:
+            <span class="kw">raise</span> ValueError(<span class="str">"already shipped"</span>)
+        self.paid = <span class="kw">True</span>
+    ...
+<span class="hl">    <span class="kw">def</span> refund(self) -&gt; <span class="kw">None</span>:</span>
+<span class="hl">        self.paid = <span class="kw">False</span></span></code></pre>
+    </div>
+    <div>
+      <p>arbiter's <b>state gate</b> has an agent (ST) write a <b>Machine</b> for changed stateful code: variables, actions with a <code>guard</code> (precondition) and <code>effect</code>, and invariants as <code>forbid</code> lists. arbiter then visits every reachable model state.</p>
+      <h3>machine-08.json (excerpt)</h3>
+<pre><code>      <span class="str">"name"</span>: <span class="str">"refund"</span>,
+      <span class="str">"code"</span>: <span class="str">"shop/order.py:20"</span>,
+      <span class="str">"call"</span>: <span class="str">"Order.refund"</span>,
+<span class="hl">      <span class="str">"guard"</span>: [],</span>
+      <span class="str">"guard_enforced"</span>: true,
+      <span class="str">"effect"</span>: [
+        {
+          <span class="str">"var"</span>: <span class="str">"paid"</span>,
+          <span class="str">"to"</span>: <span class="str">"false"</span>
+  ...
+  <span class="str">"invariants"</span>: [
+    {
+<span class="hl">      <span class="str">"name"</span>: <span class="str">"ShippedPaid"</span>,</span>
+      <span class="str">"forbid"</span>: [ ... shipped in ["true"], paid in ["false"] ... ],
+      <span class="str">"source"</span>: <span class="str">"a shipped order is always paid"</span></code></pre>
+      <p class="note">That is everything a stateful property test needs.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Stateful tests and the state gate">
+  <h2>A 76-line converter: Machine JSON → Hypothesis test</h2>
+  <div class="cols">
+    <div>
+      <h3>py-order-stateful/machine_test.py (excerpt)</h3>
+<pre><code><span class="kw">def</span> make_rule(a: dict[str, Any]):
+    <span class="kw">def</span> step(self: <span class="str">"MachineTest"</span>) -&gt; <span class="kw">None</span>:
+        method = getattr(self.real, a[<span class="str">"call"</span>].split(<span class="str">"."</span>)[-1])
+<span class="hl">        <span class="kw">if</span> holds(a[<span class="str">"guard"</span>], self.model):</span>
+            method()
+            <span class="kw">for</span> e <span class="kw">in</span> a[<span class="str">"effect"</span>]:
+                self.model[e[<span class="str">"var"</span>]] = e[<span class="str">"to"</span>]
+<span class="hl">        <span class="kw">elif</span> a[<span class="str">"guard_enforced"</span>]:</span>
+            <span class="kw">try</span>:
+                method()
+            <span class="kw">except</span> Exception:
+                <span class="kw">return</span>
+            <span class="kw">raise</span> AssertionError(f<span class="str">"{a['name']}() ran although its guard {a['guard']} fails"</span>)
+    ...
+    <span class="kw">return</span> rule()(step)</code></pre>
+    </div>
+    <div>
+      <p>One <b>rule</b> per action. Guard holds on the model → the call must succeed and the model takes the effect. Guard fails and is enforced → the call must raise.</p>
+      <p>After every step two <b>invariants</b> run:</p>
+<pre><code>    @invariant()
+    <span class="kw">def</span> code_matches_model(self) -&gt; <span class="kw">None</span>:
+        <span class="kw">assert</span> observe(self.real) == self.model, ...
+
+    @invariant()
+    <span class="kw">def</span> machine_invariants(self) -&gt; <span class="kw">None</span>:
+        state = observe(self.real)
+        <span class="kw">for</span> inv <span class="kw">in</span> M[<span class="str">"invariants"</span>]:
+            <span class="kw">assert</span> <span class="kw">not</span> holds(inv[<span class="str">"forbid"</span>], state), ...</code></pre>
+      <p><code>observe</code> reads the real fields through each variable's <code>observe</code> map (Python only today).</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Stateful tests and the state gate">
+  <h2>Random search and exhaustive search find the same trace</h2>
+  <div class="cols">
+    <div>
+      <h3>py-order-stateful/buggy-08.out (excerpt)</h3>
+<pre><code>$ MACHINE=machine-08.json CODE=shop_08 pytest -q -p no:cacheprovider machine_test.py
+...
+E   AssertionError: ShippedPaid (a shipped order is always paid) broken in {'paid': 'false', 'shipped': 'true'}
+...
+E   Failing test case: &lt;state machine&gt;
+E   state = MachineTest()
+...
+<span class="hl">E   state.pay()</span>
+...
+<span class="hl">E   state.ship()</span>
+...
+<span class="hl">E   state.refund()</span>
+...</code></pre>
+    </div>
+    <div>
+      <h3>py-order-stateful/gate-enumerate.out (arbiter's <code>enumerate_</code>, excerpt)</h3>
+<pre><code>machine-08.json [{"kind": "invariant", "name": "ShippedPaid", "trace": [
+ {"action": null, "state": {"paid": "false", "shipped": "false"}},
+<span class="hl"> {"action": "pay", ...}, {"action": "ship", ...},</span>
+<span class="hl"> {"action": "refund", "state": {"paid": "false", "shipped": "true"}}]}]</span>
+machine-09.json []</code></pre>
+      <p>The gate searches the <i>model</i>. The property test runs the <i>real code</i>. When both agree, the violation is confirmed on the code with a shrunk call sequence.</p>
+      <p>With the guarded refund (case 09), <code>fixed-09.out</code>: <code>1 passed in 0.92s</code> (200 generated programs).</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Stateful tests and the state gate">
+  <h2>It also catches a model that does not match the code</h2>
+  <div class="cols">
+    <div>
+      <p><b>Conformance</b> means the model behaves like the code. <b>Drift</b> means they disagree. Today arbiter checks conformance from recorded test runs (<code>pipeline._conform</code>), and only for Python.</p>
+      <p>Here machine 08 (refund always allowed) runs against the <i>fixed</i> code (refund raises once shipped):</p>
+      <p class="note">Hypothesis even names the line only failing runs reached: the guard the model lacks.</p>
+    </div>
+    <div>
+      <h3>py-order-stateful/drift-08-on-fixed.out (excerpt)</h3>
+<pre><code>$ MACHINE=machine-08.json CODE=shop_09 pytest -q -p no:cacheprovider machine_test.py
+...
+<span class="hl">&gt;           raise ValueError("already shipped")</span>
+E           ValueError: already shipped
+...
+E           Explanation:
+E               These lines were always and only run by failing test cases:
+<span class="hl">E                   .../py-order-stateful/shop_09/shop/order.py:21</span>
+...
+FAILED machine_test.py::TestMachine::runTest - ValueError: already shipped</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Stateful tests and the state gate">
+  <h2>The same machine in TypeScript and Go (hand-written)</h2>
+  <div class="cols">
+    <div>
+      <h3>ts-order-model/order.test.ts (excerpt) — fast-check</h3>
+<pre><code><span class="kw">class</span> Refund <span class="kw">implements</span> fc.Command&lt;Model, Order&gt; {
+  check = (m: Readonly&lt;Model&gt;) =&gt; !GUARDED || !m.shipped;
+  run(m: Model, r: Order): <span class="kw">void</span> {
+    r.refund();
+    m.paid = <span class="kw">false</span>; <span class="cm">// effect: paid := false</span>
+    checkInvariant(r);
+  }
+  toString = () =&gt; <span class="str">"refund"</span>;
+}</code></pre>
+      <h3>ts-order-model/buggy.out</h3>
+<pre><code>  Error: Property failed after 1 tests
+  { seed: 42, path: "0:2", endOnFailure: true }
+<span class="hl">  Counterexample: [pay,ship,refund /*replayPath="DBC:F"*/]</span>
+  Shrunk 1 time(s)</code></pre>
+    </div>
+    <div>
+      <h3>go-order-rapid/buggy.out — rapid</h3>
+<pre><code>--- FAIL: TestOrderMachine (0.02s)
+    order_test.go:13: [rapid] failed after 0 tests: ShippedPaid broken (a shipped order is always paid): {Paid:false Shipped:true}
+        To reproduce, specify -run="TestOrderMachine" -rapid.seed=1
+        Failed test output:
+<span class="hl">    order_test.go:16: [rapid] draw action: "pay"</span>
+<span class="hl">    order_test.go:16: [rapid] draw action: "ship"</span>
+<span class="hl">    order_test.go:16: [rapid] draw action: "refund"</span>
+    order_test.go:52: ShippedPaid broken (a shipped order is always paid): {Paid:false Shipped:true}</code></pre>
+      <p>Both pass on the guarded code (<code>fixed.out</code>). These twins were translated by hand; only the Python converter reads the Machine JSON. No TS or Go converter exists yet.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits and arbiter">
+  <h2>What a property test cannot do</h2>
+  <ul>
+    <li><b>Passing is not proof.</b> It only means the generator found no counterexample. 11/30 Jane Street users admitted they did not check whether a passing property tested enough [PB-4].</li>
+    <li><b>The property is only as right as its spec.</b> "Errors are often in the model, rather than the code" [PB-2]. A model written from the code can share the code's mistake; fast-check warns against "testing the code by comparing it to itself" [PB-9].</li>
+    <li><b>A metamorphic property is necessary, not sufficient.</b> On the buggy date-range code, "widening never drops a booking" <i>passes</i>; only the oracle from the doc comment fails (<code>ts-date-range/buggy.out</code>).</li>
+    <li><b>Machines without parameters only explore call orders.</b> Data-dependent bugs need hand-written generators. [INFERENCE]</li>
+    <li><b>Sequential by default.</b> Hypothesis and proptest state machines run one call at a time; fast-check's <code>scheduledModelRun</code> interleaves async calls [PB-9] [PB-10].</li>
+    <li><b>LLM-written properties are often wrong.</b> 56% of an agent's 50 hand-checked reports were valid bugs [PB-12].</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 3 · Limits and arbiter">
+  <h2>Where it fits: the SDLC and arbiter's review</h2>
+  <p class="note">arbiter's evidence ladder (<code>skills/arbiter-review/references/evidence.md</code>): <b>E4</b> = a repro test that fails before a fix and passes after; <b>E6</b> = a property test or fuzz run with a minimized counterexample. A blocking logic/edge finding needs E3, E4 or E6.</p>
+  <table>
+    <tr><th>Stage</th><th>What properties do</th><th>Carried by / exists today</th></tr>
+    <tr><td>Plan / spec</td><td>Turn "a shipped order is always paid" into a named invariant before coding</td><td>planner, forge; e2e-design already asks "one stateful property test per stateful feature"</td></tr>
+    <tr><td>Implement</td><td>Properties next to unit tests, seconds per property, fixed seed in CI</td><td>all four <code>*-review</code> cookbooks have a property row; none stateful</td></tr>
+    <tr><td>Code review</td><td>E6 proof; "which invariant must this change keep?"; gate Machine → runnable stateful test</td><td>A1a/A1b and proof agent P name E6; state gate (<code>statecheck.py</code>, <code>_conform</code>)</td></tr>
+    <tr><td>Test</td><td>Judge a property's strength (code and property mutants)</td><td>e2e-judge <code>property</code> obligations</td></tr>
+    <tr><td>Release / Operate</td><td>Longer nightly runs; at runtime only as assertions (T-59) or traces (T-61)</td><td>n/a today</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Limits and arbiter">
+  <h2>Proposals for arbiter (drafts, owner decides)</h2>
+  <div class="cols">
+    <svg viewBox="0 0 440 330" role="img" aria-label="TBD-1 flow: ST writes a Machine; arbiter enumerates the model and derives a stateful test; the test runs on the code; a confirmed violation becomes E6 evidence, a mismatch goes to the conformance repair">
+      <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="150" y="10" width="140" height="44" rx="6"/>
+        <rect x="20" y="100" width="170" height="44" rx="6"/>
+        <rect x="250" y="100" width="170" height="44" rx="6" stroke="var(--accent)"/>
+        <rect x="250" y="190" width="170" height="44" rx="6" stroke="var(--accent)"/>
+        <rect x="160" y="275" width="130" height="44" rx="6" stroke="var(--success)"/>
+        <rect x="310" y="275" width="120" height="44" rx="6" stroke="var(--error)"/>
+        <path d="M200 54L120 96" marker-end="url(#a3)"/><path d="M240 54L320 96" marker-end="url(#a3)"/><path d="M335 144V186" marker-end="url(#a3)"/><path d="M310 234L240 271" marker-end="url(#a3)"/><path d="M360 234L370 271" marker-end="url(#a3)"/>
+        <path d="M105 144L200 271" marker-end="url(#a3)" stroke-dasharray="5 4"/>
+      </g>
+      <g fill="currentColor" font-family="system-ui, sans-serif" font-size="14" text-anchor="middle">
+        <text x="220" y="37">ST writes Machine</text>
+        <text x="105" y="127">enumerate_ (model)</text>
+        <text x="335" y="127" fill="var(--accent)">derive stateful test</text>
+        <text x="335" y="217" fill="var(--accent)">run on real code</text>
+        <text x="225" y="302" fill="var(--success)">violation: E6</text>
+        <text x="370" y="302" fill="var(--error)">drift: repair</text>
+      </g>
+    </svg>
+    <div>
+      <ul>
+        <li><b>TBD-1</b> State gate derives a stateful test from every Machine and runs it on the code (Python now; a TS converter must be written). Cheapest check: seeded 08/09, zero false drifts on clean cases.</li>
+        <li><b>TBD-2</b> Proof agent P prefers E6 for class-of-input logic/edge bugs, fixed seeds. Check: py/01 and ts/04 proved by E4 vs E6, success and seconds.</li>
+        <li><b>TBD-3</b> Review asks "which invariant must this change keep?" (advice only); cookbooks gain a stateful row.</li>
+        <li><b>TBD-4</b> e2e-design/judge: properties name their spec clause; judge mutates the property to test its strength.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits and arbiter">
+  <h2>Exercise: write the property</h2>
+  <div class="cols">
+    <div>
+      <h3>ts-date-range/report_buggy.ts (seeded case ts/04)</h3>
+<pre><code><span class="kw">export interface</span> Booking { id: string; day: string; guests: number }
+
+<span class="cm">/** Bookings whose day falls between `from` and `to`, both days included. */</span>
+<span class="kw">export function</span> bookingsBetween(bookings: Booking[], from: string, to: string): Booking[] {
+  <span class="kw">return</span> bookings.filter((b) =&gt; b.day &gt;= from &amp;&amp; b.day &lt; to);
+}</code></pre>
+    </div>
+    <div>
+      <ol>
+        <li>Read the doc comment. Which rule must hold for <i>every</i> list of bookings and every period?</li>
+        <li>Write it as a fast-check property: draw bookings and two days.</li>
+        <li>How would you make the generator hit the edge days often?</li>
+        <li>Bonus: "widening the period never drops a booking" is a metamorphic property. Does it catch this bug?</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits and arbiter">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+      <h3>ts-date-range/report.test.ts (excerpt)</h3>
+<pre><code><span class="cm">// ISO days in a small range, so generated bookings often land on `from` or `to`</span>
+<span class="kw">const</span> day = fc
+  .integer({ min: 0, max: 60 })
+  .map((n) =&gt; <span class="kw">new</span> Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10));
+...
+      <span class="kw">const</span> kept = bookingsBetween(bs, from, to);
+<span class="hl">      <span class="kw">const</span> expected = bs.filter((x) =&gt; from &lt;= x.day &amp;&amp; x.day &lt;= to); <span class="cm">// oracle: the doc comment</span></span>
+      <span class="kw">if</span> (JSON.stringify(kept) !== JSON.stringify(expected)) {
+        <span class="kw">throw new</span> Error(`kept ${kept.map((x) =&gt; x.day)} expected ${expected.map((x) =&gt; x.day)}`);
+      }</code></pre>
+    </div>
+    <div>
+      <h3>ts-date-range/buggy.out (excerpt)</h3>
+<pre><code>✖ a booking is kept exactly when from &lt;= day &lt;= to (both days included) (30.151244ms)
+✔ metamorphic: widening the period never drops a booking (29.607132ms)
+...
+  Error: Property failed after 7 tests
+  { seed: 42, path: "6:1:1:1:1:1:3:3:3:3", endOnFailure: true }
+<span class="hl">  Counterexample: [[{"id":"00000000-0000-1000-8000-000000000000","day":"2026-01-03","guests":1}],"2026-01-01","2026-01-03"]</span>
+  Shrunk 9 time(s)</code></pre>
+      <p>One booking on the <code>to</code> day is dropped. The metamorphic property passes on the bug (bonus answer: no). With <code>&lt;= to</code>, <code>fixed.out</code> shows both tests pass.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

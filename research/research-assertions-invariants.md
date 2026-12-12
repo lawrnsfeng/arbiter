@@ -45,8 +45,8 @@ stops the program (or reports) when it is false. Python writes `assert x >= 0`; 
 - a **precondition** is true when a function starts (the caller's promise);
 - a **postcondition** is true when it returns (the function's promise);
 - an **invariant** is true between any two public calls on an object (the object's promise). arbiter's state gate
-  already writes invariants down, as `forbid` rules in the Machine JSON, for example "never `shipped = true` and
-  `paid = false`".
+  already writes invariants down, as `forbid` rules in the Machine JSON: a list of conditions `{var, in}` that must
+  never all hold at once, for example "never `shipped = true` and `paid = false`".
 
 An assertion is not error handling. A missing file or a bad user input is an *operating error*: expected, and the code
 must handle it. A broken invariant is a *programmer error*: the code is wrong `[AS-4]`. Python's style guide draws the
@@ -74,26 +74,40 @@ Under `python -O` the same run ends silently in the illegal state `paid=False sh
 The seeded case's own three tests pass on the buggy code even with the invariant installed (`tests.out`): no test calls
 `refund` after `ship`.
 
+Terms used below:
+- **ST** is arbiter's state-machine extractor agent. It writes the Machine JSON (variables, actions, `forbid`
+  invariants).
+- **SJ** is the judge agent. It checks that a Machine is faithful to the code before its violations count.
+- **Evidence rungs E1–E8** are arbiter's proof levels (`skills/arbiter-review/references/evidence.md`):
+  - E1: compiler or linter output;
+  - E2: a SAST rule hit (SAST is static security analysis, such as Bandit);
+  - E4: a reproduction test that fails on the code under review and passes on a minimal fix;
+  - E7: mutation testing (deliberately changing code to see whether a test fails).
+- **Seeded cases** (`eval/seeded/`) are small repos with a known, planted bug, used to measure arbiter.
+
 ## 3. Findings
 
 ### 3.1 Evidence that assertions go with fewer defects
 
 **One industrial study, moderate negative correlation.** `[AS-1]` measured two Microsoft components written in C and
 C++, with two internal releases each. They were 104 to 372 KLOC with 26.63 to 39.49 assertions per KLOC. Per file, the
-Spearman correlation between assertion density and post-release fault density was −0.320, −0.209, −0.384 and −0.295
-(p < 0.002 in all four). On average, 14.5% of component A's faults and 6.5% of component B's were "related to
-assertions" (the paper's example: assertion failures). The authors call the significance levels "not high (around 0.3's)".
+Spearman correlation (a rank correlation, robust to non-linear data) between assertion density and post-release fault
+density was −0.320, −0.209, −0.384 and −0.295 (p < 0.002 in all four). Files with neither faults nor assertions were
+dropped before the correlation; files with only one of the two were kept. On average, 14.5% of component A's faults
+and 6.5% of component B's were "related to assertions" (the paper's example: assertion failures). The authors call the
+significance levels "not high (around 0.3's)".
 They name the main threat themselves: developers who write good assertions may simply understand the code better.
 They "believe enforcing the use of assertions would not work well", for example a mandated 30 asserts/KLOC `[AS-1]`.
 This is correlation in one company, not a causal result.
 
 **One large open-source study, small effect, mostly from the first assert.** `[AS-2]` mined 69 of the 100 most popular
-C and C++ GitHub projects (35,262 KLOC, 689,995 methods); 4.6% of methods contain asserts. A hurdle regression with
-size and developer count as controls gives a significant negative coefficient for asserts on "any defect at all"
-(−0.079, n = 909,421 methods and containers). On the defect count it is nearly insignificant (−0.014, n = 14,432). The
-authors read this as: the first assert has "a significant and sizable effect", and after it more asserts make "no
-appreciable difference". The effect is larger in methods touched by more developers. The controls (size, developers)
-explain far more deviance than asserts do `[AS-2]`.
+C and C++ GitHub projects (35,262 KLOC, 689,995 methods); 4.6% of methods contain asserts. A hurdle regression (two
+models: one for "zero defects or not", one for the count when there are some) with size and developer count as
+controls gives a negative coefficient for asserts on "any defect at all" (−0.079, n = 909,421 methods and containers).
+The authors call this effect "small but highly significant": about 1% of the total deviance. On the defect count it is
+nearly insignificant (−0.014, n = 14,432). They sum up that adding the first assert has "a significant and sizable
+effect", and after it more asserts make "no appreciable difference". The effect is larger in methods touched by more
+developers. The controls (size, developers) explain far more deviance than asserts do `[AS-2]`.
 
 **One replication found little.** In the test classes of two industrial Java telecom systems, `[AS-3]` "found only
 limited evidence to support" `[AS-2]`'s result.
@@ -132,7 +146,8 @@ contract" needs two checks, one at the call site and one at the definition site 
 **SQLite** `[AS-7]` separates two promises:
 
 - `assert(X)` means the developers "have a proof that X is always true". It is a no-op in release builds, because
-  leaving the asserts on "causes SQLite to run about three times slower" and would make 100% MC/DC impossible.
+  leaving the asserts on "causes SQLite to run about three times slower" and would make 100% MC/DC impossible (MC/DC, modified condition/decision coverage: every condition in every
+  decision is shown by a test to change the outcome on its own).
 - `ALWAYS(X)` / `NEVER(X)` mark beliefs without proof. They abort in testing builds, and in release they pass the
   value through to simple recovery code ("defense-in-depth").
 - `testcase(X)` marks a condition that is *not* an invariant, and the coverage build checks that tests make it both
@@ -190,10 +205,11 @@ is the decorator in §2, and running the model's own counterexample on the real 
 predicted step (`replay_buggy.out`). The fixed code (seeded case 09) passes (`replay_fixed.out`).
 
 icontract checks an invariant "after initialization and before and after a call to any public instance method"
-`[AS-11]`. That is the same granularity as the Machine's actions, which are public methods
-(`ST.md` item 12) `[INFERENCE]`. CrossHair can check icontract invariants and plain `assert`s symbolically `[AS-13]`,
-and deal derives tests from contracts `[AS-12]`. So an emitted invariant also becomes an oracle for the property-based
-and symbolic tools of T-52 and T-57.
+`[AS-11]`. That matches the Machine's actions only when each action's `call` is a public method of the target class.
+ST.md item 12 also allows "another function or method in the target's files (a worker thread, a collaborator)"; those
+actions are not checked by the class invariant. CrossHair can check icontract invariants and plain `assert`s
+symbolically `[AS-13]`, and deal derives tests from contracts `[AS-12]`. So an emitted invariant also becomes an oracle
+for the property-based and symbolic tools of T-52 and T-57.
 
 Limits, found by running it:
 - Only invariants whose variables all have `observe` can be emitted. TypeScript targets have no `observe` (T-48:
@@ -204,9 +220,14 @@ Limits, found by running it:
   plain call crashed with `SyntaxError: Decorator corresponding to the line 5 could not be found` (first run; see the
   examples README). Generated code must use decorator syntax.
 - Under `-O` the emitted check disappears unless it is generated with `enabled=True` `[AS-11]`.
+- Actions whose `call` is a module function, a private method or another class's method (ST.md item 12) change state
+  without passing a public method of the class, so icontract never checks the invariant at them. They need an explicit
+  check at the end of that function.
 - A method-boundary invariant says nothing about the middle of an `async` method; across an `await`, even a
-  precondition can go stale `[AS-4]`. `ts-seats/` shows the fix: assert after the effect, and reserve before the
-  suspension point.
+  precondition can go stale `[AS-4]`. In `ts-seats/` the assert runs after `charge()` and after `this.left -= 1`, so
+  when it fires the payment is already taken and `left` is already −1. The assert only *detects* the oversell, loudly
+  and late; it does not prevent it, which is short of §3.3's rule to stop before a durable write. The *fix* is the
+  reservation in `seats_fixed.ts`: decrement before the `await`, give the seat back if payment fails.
 
 A cheaper variant needs no change to the user's code. The Python tracer already records each test run's states as
 model values for `conform` (`statecheck.observe_spec`, `pipeline._conform`). Checking those recorded states against
@@ -235,16 +256,18 @@ one of these:
 - an equal or stronger check replaces it (for example `raise ValueError`);
 - the stated contract changed in the same diff (docstring, spec, issue).
 
-The evidence is an E4 test that drives the violating path: before the change the check fires; after it, the state is
-silently wrong (as in `ts-seats/`). For SQLite-style code, `assert` → `ALWAYS` is a deliberate downgrade from proof to
+The evidence is an E4 test (arbiter's "reproduction test" rung: it fails on the code under review and passes on a
+minimal fix) that drives the violating path: before the change the check fires; after it, the state is silently wrong
+(as in `ts-seats/`). For SQLite-style code, `assert` → `ALWAYS` is a deliberate downgrade from proof to
 belief, not a weakening `[AS-7]`.
 
 ### 3.6 How arbiter's gates see asserts today
 
 - arbiter runs Bandit with default settings on changed Python files (`arbiter/tools.py`, the `bandit` spec). B101 fires
   on every `assert`, including correct invariant checks (`py-order/bandit.out`: Low severity, High confidence).
-- `pipeline.py` attaches any analyzer hit within `F.NEAR` lines of a finding as `E2` support. A B101 hit on a nearby
-  invariant assert can therefore be attached to an unrelated finding `[INFERENCE from the code, not run]`.
+- `pipeline.py:1076-1079` attaches every `analyzer_hits` entry within `F.NEAR` lines of a finding as `E2` support
+  (E2 is the evidence rung "SAST rule hit"), and `tools.analyzer_hits` keeps all bandit results with no severity
+  filter. A B101 hit on a nearby invariant assert can therefore be attached to an unrelated finding.
 - The language skills already state the idiom: python-review `idioms.md` row Errors flags "`assert` used to validate
   input or required logic", and `severity.md` lists it. ts-review flags assertion functions "that don't throw on every
   mismatch" and "type guards/assertion functions that lie". go-review treats assert libraries in tests as should-fix.
@@ -271,12 +294,12 @@ belief, not a weakening `[AS-7]`.
 | Stage | What the technique does here | Carried by (arbiter / devrem part, or proposed) | Existing coverage (path) |
 |---|---|---|---|
 | Plan / spec | Write invariants as "always/never" acceptance criteria, so they exist as stated contracts. ST may only use a quoted contract. | planner, forge spec: one "Invariants" line per stateful feature (proposed) | `skills/arbiter-review/references/agents/ST.md` item 5 (invariants only from stated contracts); e2e-design must-not clauses (`skills/e2e-design`) |
-| Design review | Decide the failure policy per invariant: crash, raise before a durable write, or report and continue (§3.3). | EGM-style fresh review (T-49, T-50): ask "what happens when this invariant breaks?" | none |
+| Design review | Decide the failure policy per invariant: crash, raise before a durable write, or report and continue (§3.3). | EGM-style fresh review (T-49, T-50): ask "what happens when this invariant breaks?" | n/a: no existing coverage; owned by proposed TBD-4 (the failure policy is written in the spec) |
 | Implement | Put the invariant in code at the end of each mutating method. Use `raise`, not `assert`, for input. Pair checks across a boundary. Keep checks out of the middle of `await`. | rulebook, go/rust engineers; forge implement step can paste the emitted invariant (proposal P2) | `skills/python-review/references/idioms.md` row Errors; `skills/ts-review/references/idioms.md` (assertion functions that lie); `skills/go-review/references/idioms.md`, `severity.md` |
 | Code review | (a) Judge removed or weakened production asserts (§3.5). (b) Offer the model invariant as a runtime check in the state gate's finding. (c) Use an assertion message as the oracle of an E4 proof. | A2 failure paths (P1); state gate + proof agent P (P2); gates: Bandit B101 | `arbiter/tools.py` bandit spec; `arbiter/pipeline.py` analyzer hits as E2 support; A1c (test assertions only); `skills/arbiter-review/references/agents/P.md` (E4 "assertion message matches the claim") |
 | Test | Run tests with every assertion on (no `-O`, debug builds, `-tags invariants`). Check traced states against model invariants. Use contracts as oracles for property and symbolic tests. | state gate `conform` (P3); test-engineer; e2e-design / e2e-judge | `statecheck.observe_spec`, `pipeline._conform` (Python traces, behaviour conformance only); `skills/e2e-design/references/current-practice.md` (assertion weakening = coverage loss) |
 | Release | Confirm which checks survive the release build: Python `-O`, Rust `debug_assert!`, Go tags, icontract/deal toggles. A flag change that strips them is a config change. | A8 rollout safety (config that changes behaviour silently) | `skills/arbiter-review/references/agents/A8.md` (config without validation); no assertion-specific item |
-| Operate | A failed invariant in production is a signal: count it, alert on it, and either crash and restart (crash-only) or report and continue (Antithesis style). | runtime traces, metrics, alerts: T-61, T-62 | none in arbiter; `[AS-19]` `[AS-20]` |
+| Operate | A failed invariant in production is a signal: count it, alert on it, and either crash and restart (crash-only) or report and continue (Antithesis style). | runtime traces, metrics, alerts: T-61, T-62 | n/a: arbiter reviews diffs and has no runtime sink; owned by T-61 / T-62. Practice: `[AS-19]` `[AS-20]` |
 
 ## 6. Relation to the other booked topics
 

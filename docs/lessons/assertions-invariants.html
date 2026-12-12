@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assertions and invariants in code</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: .9em; }
+.small { font-size: .85em; }
+.tag { display: inline-block; padding: 0 .4em; border-radius: 4px; border: 1px solid var(--border); font-family: var(--mono); font-size: .85em; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) { .two { grid-template-columns: 1fr; } table { font-size: .8em; display: block; overflow-x: auto; max-width: 100%; } }
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · What assertions are, and why">
+  <h1>Assertions and invariants in code</h1>
+  <p class="sub">Runtime checks that keep a model's promises true in the running program: what they cost, when they fire, and how review should judge them.</p>
+  <p class="small">Three lessons: (1) what and why, (2) how it works on real code, (3) assertions in review and the SDLC. Every listing comes from <code>research/examples/assertions-invariants/</code>.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What assertions are, and why">
+  <h2>An assertion states a belief, and stops when it is false</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Precondition</b>: true when a function starts. The caller's promise.</li>
+        <li><b>Postcondition</b>: true when it returns. The function's promise.</li>
+        <li><b>Invariant</b>: true between any two public calls on an object. The object's promise.</li>
+      </ul>
+      <p>An assertion is <b>not</b> error handling:</p>
+      <ul>
+        <li>a bad input or a missing file is an <b>operating error</b>: expected, so handle it;</li>
+        <li>a broken invariant is a <b>programmer error</b>: the code is wrong.</li>
+      </ul>
+      <p class="note">Python style guide: never validate input with <code>assert</code>; "assert conditionals are not guaranteed to be evaluated" [AS-9].</p>
+    </div>
+    <div>
+      <h3>py-order/order_with_assert.py (excerpt)</h3>
+<pre><code><span class="str">"""Order lifecycle. Contract: a shipped order is always paid. ..."""</span>
+...
+    <span class="kw">def</span> _check(self) -&gt; None:
+<span class="hl">        <span class="kw">assert</span> <span class="kw">not</span> (self.shipped <span class="kw">and</span> <span class="kw">not</span> self.paid), <span class="str">"ShippedPaid: a shipped order is always paid"</span></span>
+
+    <span class="kw">def</span> pay(self) -&gt; None:
+        <span class="kw">if</span> self.shipped:
+            <span class="kw">raise</span> ValueError(<span class="str">"already shipped"</span>)   <span class="cm"># operating error</span>
+        self.paid = True
+        self._check()                              <span class="cm"># programmer error check</span></code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What assertions are, and why">
+  <h2>Words used in this deck</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td>Contract</td><td>A stated promise: docstring, spec, type, issue text. Invariants come only from contracts.</td></tr>
+    <tr><td>Debug / release build</td><td>Two ways to build the same code. Some languages drop assertions in the release build (Python <code>-O</code>, Rust <code>debug_assert!</code>).</td></tr>
+    <tr><td>State gate</td><td>arbiter's step that writes each changed class down as a state machine and checks every reachable state.</td></tr>
+    <tr><td>Machine, <code>forbid</code></td><td>The state machine as JSON. An invariant is a <code>forbid</code> list: conditions <code>{var, in}</code> that must never all hold at once.</td></tr>
+    <tr><td>ST, SJ</td><td>ST is the agent that writes the Machine; SJ is the judge that checks it matches the code.</td></tr>
+    <tr><td>Evidence rungs</td><td>arbiter's proof levels. <b>E2</b>: a static-analysis rule hit. <b>E4</b>: a reproduction test that fails on the code under review and passes on a minimal fix. <b>E7</b>: mutation testing.</td></tr>
+    <tr><td>Seeded case</td><td>A small repo in <code>eval/seeded/</code> with a planted bug, used to measure arbiter.</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 1 · What assertions are, and why">
+  <h2>Evidence: a moderate correlation, not a density rule</h2>
+  <div class="cols">
+    <div>
+      <svg viewBox="0 0 440 300" role="img" aria-label="Bar chart of Spearman correlations between assertion density and fault density at Microsoft: A-1 minus 0.320, A-2 minus 0.209, B-1 minus 0.384, B-2 minus 0.295">
+        <g font-family="ui-monospace, monospace" font-size="13" fill="currentColor">
+          <line x1="60" y1="40" x2="420" y2="40" stroke="currentColor" stroke-width="1.5"/>
+          <text x="20" y="44">0</text>
+          <text x="10" y="44" dy="160">−0.4</text>
+          <line x1="60" y1="200" x2="420" y2="200" stroke="var(--muted)" stroke-dasharray="4 4"/>
+          <rect x="80" y="40" width="60" height="128" fill="var(--accent)"/>
+          <rect x="165" y="40" width="60" height="83.6" fill="var(--accent)"/>
+          <rect x="250" y="40" width="60" height="153.6" fill="var(--accent)"/>
+          <rect x="335" y="40" width="60" height="118" fill="var(--accent)"/>
+          <text x="110" y="28" text-anchor="middle">A-1</text><text x="195" y="28" text-anchor="middle">A-2</text>
+          <text x="280" y="28" text-anchor="middle">B-1</text><text x="365" y="28" text-anchor="middle">B-2</text>
+          <text x="110" y="186" text-anchor="middle">−0.320</text><text x="195" y="141" text-anchor="middle">−0.209</text>
+          <text x="280" y="212" text-anchor="middle">−0.384</text><text x="365" y="176" text-anchor="middle">−0.295</text>
+          <text x="240" y="245" text-anchor="middle" fill="var(--muted)">Spearman: assertion density vs fault density</text>
+          <text x="240" y="265" text-anchor="middle" fill="var(--muted)">per file, 2 Microsoft components × 2 releases</text>
+          <text x="240" y="285" text-anchor="middle" fill="var(--muted)">p &lt; 0.002 in all four [AS-1]</text>
+        </g>
+      </svg>
+    </div>
+    <div>
+      <ul class="small">
+        <li><b>Microsoft</b> [AS-1]: C/C++ components of 104–372 KLOC (thousand lines), 26.63–39.49 asserts per KLOC. Spearman is a rank correlation. Files with neither faults nor asserts were dropped first. The authors call the levels "not high", and they say mandating a density "would not work well".</li>
+        <li><b>69 GitHub C/C++ projects</b> [AS-2]: 4.6% of methods have asserts. The effect on "any defect at all" is "small but highly significant" (about 1% of deviance). It comes mostly from the <b>first</b> assert. 64.59% of added asserts were later deleted or modified.</li>
+        <li><b>Replication</b> in industrial Java [AS-3]: "only limited evidence".</li>
+      </ul>
+      <p class="note">Reading: an assert at a stated contract is worth having. A count target is not supported.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What assertions are, and why">
+  <h2>Three rule books agree on asserting, not on failing</h2>
+  <div class="cols3">
+    <div class="card"><h3>NASA Power of Ten, rule 5 [AS-6]</h3>
+      <p>At least 2 assertions per function on average, side-effect free. <code>assert(true)</code> padding does not count.</p>
+      <p>On failure: "an explicit recovery action", e.g. return an error to the caller.</p></div>
+    <div class="card"><h3>TigerBeetle Tiger Style [AS-4]</h3>
+      <p>Also 2 per function. "The only correct way to handle corrupt code is to crash."</p>
+      <p>Pair assertions: check one property on two paths. Preconditions hold only if a function runs "to completion without suspending".</p></div>
+    <div class="card"><h3>SQLite [AS-7]</h3>
+      <p><code>assert(X)</code> = proven, and a no-op in release builds. Asserts on make SQLite "about three times slower".</p>
+      <p><code>ALWAYS</code>/<code>NEVER</code> = believed, not proven. They abort in tests and pass through to recovery code in release.</p></div>
+  </div>
+  <p class="note">Go leaves assertions out on purpose: programmers use them "as a crutch to avoid thinking about proper error handling" [AS-16]. SQLite disagrees openly [AS-7].</p>
+</section>
+
+<section data-lesson="Lesson 1 · What assertions are, and why">
+  <h2>Choose the failure policy per invariant</h2>
+  <svg viewBox="0 0 900 330" role="img" aria-label="Decision diagram: an invariant breaks; if continuing could write corrupt state somewhere durable, stop the operation by crashing or raising before the write; otherwise report and continue">
+    <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+      <rect x="330" y="10" width="240" height="50" rx="10" fill="none" stroke="var(--error)" stroke-width="2.5"/>
+      <text x="450" y="41" text-anchor="middle">an invariant breaks</text>
+      <rect x="230" y="105" width="440" height="60" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <text x="450" y="131" text-anchor="middle">can continuing write the bad state</text>
+      <text x="450" y="152" text-anchor="middle">somewhere durable (DB, payment, file)?</text>
+      <rect x="40" y="225" width="370" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="225" y="252" text-anchor="middle">yes: stop the operation</text>
+      <text x="225" y="274" text-anchor="middle" font-size="13" fill="var(--muted)">crash and restart [AS-4][AS-19]</text>
+      <text x="225" y="293" text-anchor="middle" font-size="13" fill="var(--muted)">or raise before the write [AS-6]</text>
+      <rect x="490" y="225" width="370" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="675" y="252" text-anchor="middle">no: report and continue</text>
+      <text x="675" y="274" text-anchor="middle" font-size="13" fill="var(--muted)">count it, alert on it [AS-20]</text>
+      <text x="675" y="293" text-anchor="middle" font-size="13" fill="var(--muted)">SQLite ALWAYS/NEVER in release [AS-7]</text>
+      <text x="255" y="190" fill="var(--success)">yes</text><text x="625" y="190" fill="var(--success)">no</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#a1)">
+      <path d="M450 60 L450 103"/><path d="M350 165 L260 223"/><path d="M550 165 L640 223"/>
+    </g>
+  </svg>
+  <p class="small">The sources disagree: Tiger Style crashes, Power of Ten returns an error, Antithesis reports without exiting. The yes/no question above is this research's own synthesis [INFERENCE], not a quoted rule.</p>
+</section>
+
+<section data-lesson="Lesson 2 · How it works on real code">
+  <h2>Is the check still there in production?</h2>
+  <table>
+    <tr><th>Language</th><th>Built-in</th><th>Off in the release build?</th><th>On failure</th></tr>
+    <tr><td>Python</td><td><code>assert</code></td><td>Yes, under <code>-O</code>: "emits no code for an assert statement" [AS-8]</td><td><code>AssertionError</code></td></tr>
+    <tr><td>Python libraries</td><td>icontract, deal</td><td>Default follows <code>-O</code> too; both can be forced on or off [AS-11][AS-12]</td><td>violation error</td></tr>
+    <tr><td>TypeScript / JS</td><td><code>assert.ok</code> (<code>node:assert</code>)</td><td>No disabling flag documented [INFERENCE]</td><td><code>AssertionError</code></td></tr>
+    <tr><td>Go</td><td>none</td><td>A build tag can compile a check in or out (example later)</td><td><code>panic</code> for the impossible [AS-17]</td></tr>
+    <tr><td>Rust</td><td><code>assert!</code>, <code>debug_assert!</code></td><td><code>assert!</code> never; <code>debug_assert!</code> yes</td><td>panic</td></tr>
+  </table>
+  <p class="note">Rust: "Unsafe code may rely on <code>assert!</code>". Swap to <code>debug_assert!</code> only after profiling, and only in safe code [AS-18]. Bandit rule B101 flags every Python <code>assert</code> for the <code>-O</code> reason [AS-10].</p>
+</section>
+
+<section data-lesson="Lesson 2 · How it works on real code">
+  <h2>From the state gate's model to a runtime check</h2>
+  <div class="cols">
+    <div>
+      <h3>py-order/model.out: arbiter's counterexample (excerpt)</h3>
+<pre><code>[
+  {
+    "kind": "invariant",
+    "name": <span class="str">"ShippedPaid"</span>,
+    "trace": [
+      ... "action": null,  ... "paid": "false", "shipped": "false"
+      ... "action": "pay", ... "paid": "true",  "shipped": "false"
+      ... "action": "ship", ... "paid": "true", "shipped": "true"
+<span class="hl">      ... "action": "refund", ... "paid": "false", "shipped": "true"</span>
+    ]
+  }
+]</code></pre>
+    </div>
+    <div>
+      <h3>py-order/order_invariants.py (generated by emit_invariants.py)</h3>
+<pre><code><span class="cm"># Generated by emit_invariants.py from machine 'Order'. Do not edit.</span>
+<span class="kw">import</span> icontract
+
+
+<span class="kw">def</span> install(cls):
+<span class="hl">    @icontract.invariant(<span class="kw">lambda</span> self: <span class="kw">not</span> ((repr(self.shipped) == <span class="str">'True'</span>) <span class="kw">and</span> (repr(self.paid) == <span class="str">'False'</span>)), <span class="str">'ShippedPaid: a shipped order is always paid'</span>)</span>
+    <span class="kw">class</span> Checked(cls):
+        <span class="kw">pass</span>
+
+    Checked.__name__ = Checked.__qualname__ = cls.__name__
+    <span class="kw">return</span> Checked</code></pre>
+      <p class="small">Each Machine variable has an <code>observe</code> expression (<code>self.paid</code>) and a map (<code>"False" → "false"</code>). Inverting the map turns each <code>forbid</code> condition into Python.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · How it works on real code">
+  <h2>The pipeline of the prototype</h2>
+  <svg viewBox="0 0 900 300" role="img" aria-label="Flow: changed code, ST writes Machine JSON, arbiter enumerates states and finds the trace, the emitter writes an icontract invariant, replaying the trace on the real class raises a violation at refund">
+    <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor">
+      <rect x="10" y="40" width="160" height="70" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="90" y="70" text-anchor="middle">changed code</text><text x="90" y="92" text-anchor="middle" font-size="12" fill="var(--muted)">order_buggy.py</text>
+      <rect x="230" y="40" width="190" height="70" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <text x="325" y="70" text-anchor="middle">Machine JSON</text><text x="325" y="92" text-anchor="middle" font-size="12" fill="var(--muted)">ST + SJ</text>
+      <rect x="480" y="40" width="190" height="70" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <text x="575" y="70" text-anchor="middle">enumerate_</text><text x="575" y="92" text-anchor="middle" font-size="12" fill="var(--muted)">model.out trace</text>
+      <rect x="230" y="190" width="190" height="70" rx="10" fill="none" stroke="var(--success)" stroke-width="2"/>
+      <text x="325" y="220" text-anchor="middle">emit_invariants</text><text x="325" y="242" text-anchor="middle" font-size="12" fill="var(--muted)">icontract decorator</text>
+      <rect x="480" y="190" width="190" height="70" rx="10" fill="none" stroke="var(--success)" stroke-width="2"/>
+      <text x="575" y="220" text-anchor="middle">replay.py</text><text x="575" y="242" text-anchor="middle" font-size="12" fill="var(--muted)">trace on real class</text>
+      <rect x="720" y="190" width="170" height="70" rx="10" fill="none" stroke="var(--error)" stroke-width="2.5"/>
+      <text x="805" y="220" text-anchor="middle" fill="var(--error)">VIOLATION</text><text x="805" y="242" text-anchor="middle" font-size="12" fill="var(--error)">at refund</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#a2)">
+      <path d="M170 75 L228 75"/><path d="M420 75 L478 75"/><path d="M325 110 L325 188"/>
+      <path d="M575 110 L575 188"/><path d="M420 225 L478 225"/><path d="M670 225 L718 225"/>
+    </g>
+    <text x="450" y="290" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="var(--muted)">today arbiter stops at the trace; the green half is the prototype (proposal TBD-2)</text>
+  </svg>
+</section>
+
+<section data-lesson="Lesson 2 · How it works on real code">
+  <h2>Three runs of the same trace</h2>
+  <div class="cols3">
+    <div><h3>replay_buggy.out (excerpt)</h3>
+<pre><code>$ ... python replay.py order_buggy
+pay     ok        paid=True shipped=False
+ship    ok        paid=True shipped=True
+<span class="hl"><span class="bad">refund  VIOLATION</span> File ..., line 6 in install:</span>
+ShippedPaid: a shipped order is always paid: ...
+...
+self.paid was False
+self.shipped was True
+exit=1</code></pre></div>
+    <div><h3>replay_buggy_O.out</h3>
+<pre><code>$ ... python -O replay.py order_buggy
+pay     ok        paid=True shipped=False
+ship    ok        paid=True shipped=True
+<span class="hl">refund  ok        paid=False shipped=True</span>
+final state paid=False shipped=True (assertions enabled: False)
+exit=0</code></pre>
+      <p class="small"><code>-O</code>: the check is gone, and the run ends in the illegal state.</p></div>
+    <div><h3>replay_fixed.out</h3>
+<pre><code>$ ... python replay.py order_fixed
+pay     ok        paid=True shipped=False
+ship    ok        paid=True shipped=True
+<span class="hl">refund  refused   already shipped; paid=True shipped=True</span>
+final state paid=True shipped=True (assertions enabled: True)
+exit=0</code></pre>
+      <p class="small">The fix is the guard in <code>refund()</code>. The invariant holds.</p></div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · How it works on real code">
+  <h2>An assertion only fires on a path something runs, and it costs time</h2>
+  <div class="cols">
+    <div>
+      <h3>py-order/tests.out: the seeded tests, buggy code, invariant on</h3>
+<pre><code>$ ... python -m pytest -q -p no:cacheprovider test_order.py
+...                                                                      [100%]
+<span class="hl">3 passed in 0.03s</span>
+exit=0</code></pre>
+      <p>No test calls <code>refund</code> after <code>ship</code>, so the check never sees the bad state. A test, a fuzzer or a real user has to drive the code there.</p>
+    </div>
+    <div>
+      <h3>py-order/bench.out: one <code>pay()</code> call</h3>
+<pre><code>$ ... python bench.py
+bare                       22 ns per pay()
+inline assert              38 ns per pay()
+<span class="hl">icontract invariant       508 ns per pay()</span>
+exit=0</code></pre>
+      <p class="small">This is one machine and a trivial method; an earlier run gave 52 / 88 / 734 ns. icontract's own benchmark gives 2.04 µs for a decorated invariant against 0.23 µs inline (Python 3.9.9) [AS-11].</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · How it works on real code">
+  <h2>TypeScript: check-then-act across <code>await</code></h2>
+  <div class="cols">
+    <div>
+      <h3>ts-seats/seats.ts (excerpt)</h3>
+<pre><code>  <span class="kw">async</span> book(): Promise&lt;void&gt; {
+    <span class="kw">if</span> (<span class="kw">this</span>.left === 0) <span class="kw">throw new</span> Error(<span class="str">"sold out"</span>); <span class="cm">// check</span>
+<span class="hl">    <span class="kw">await this</span>.pay.charge(); <span class="cm">// another book() can run here</span></span>
+    <span class="kw">this</span>.left -= 1; <span class="cm">// act</span>
+    assert.ok(<span class="kw">this</span>.left &gt;= 0, <span class="str">"NeverOversold: left &gt;= 0"</span>); <span class="cm">// invariant after the effect</span>
+  }</code></pre>
+      <svg viewBox="0 0 440 170" role="img" aria-label="Two swimlanes: call a checks left is 1, call b checks left is 1, both await charge, a sets left to 0, b sets left to minus 1 and the assert fires">
+        <g font-family="ui-monospace, monospace" font-size="13" fill="currentColor">
+          <text x="10" y="45">a</text><text x="10" y="125">b</text>
+          <line x1="30" y1="40" x2="430" y2="40" stroke="var(--muted)"/><line x1="30" y1="120" x2="430" y2="120" stroke="var(--muted)"/>
+          <circle cx="60" cy="40" r="6" fill="var(--accent)"/><text x="40" y="25">left=1?</text>
+          <circle cx="120" cy="120" r="6" fill="var(--accent)"/><text x="100" y="150">left=1?</text>
+          <rect x="140" y="32" width="110" height="16" fill="none" stroke="currentColor" stroke-dasharray="4 3"/><text x="150" y="25">await charge</text>
+          <rect x="200" y="112" width="110" height="16" fill="none" stroke="currentColor" stroke-dasharray="4 3"/><text x="210" y="150">await charge</text>
+          <circle cx="280" cy="40" r="6" fill="var(--success)"/><text x="265" y="25">left=0</text>
+          <circle cx="350" cy="120" r="7" fill="var(--error)"/><text x="285" y="105" fill="var(--error)">left=−1: assert fires</text>
+        </g>
+      </svg>
+    </div>
+    <div>
+      <h3>ts-seats/test_buggy.out (excerpt)</h3>
+<pre><code>$ node --test seats.test.ts
+✖ two concurrent bookings for the last seat: one wins, one is sold out (7.772705ms)
+✔ a single booking succeeds (5.569803ms)
+...
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+<span class="hl">  +   'NeverOversold: left &gt;= 0',</span>
+      'ok',
+  -   'sold out'
+    ]</code></pre>
+      <p class="note">The assert <b>detects</b> the oversell, but late: the payment is taken and <code>left</code> is already −1. It does not prevent it.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · How it works on real code">
+  <h2>The fix prevents; the check detects. Go: switch a check on for tests</h2>
+  <div class="cols">
+    <div>
+      <h3>ts-seats/seats_fixed.ts (excerpt) and test_fixed.out</h3>
+<pre><code>    <span class="kw">if</span> (<span class="kw">this</span>.left === 0) <span class="kw">throw new</span> Error(<span class="str">"sold out"</span>);
+<span class="hl">    <span class="kw">this</span>.left -= 1; <span class="cm">// reserve before the suspension point</span></span>
+    <span class="kw">try</span> {
+      <span class="kw">await this</span>.pay.charge();
+    } <span class="kw">catch</span> (e) {
+      <span class="kw">this</span>.left += 1; <span class="cm">// give the seat back when payment fails</span>
+      <span class="kw">throw</span> e;
+    }
+---
+$ env SEATS=./seats_fixed.ts node --test seats.test.ts
+✔ two concurrent bookings for the last seat: one wins, one is sold out (5.955257ms)
+✔ a single booking succeeds (6.167217ms)</code></pre>
+    </div>
+    <div>
+      <h3>go-ledger: the same test, check off and on (excerpts)</h3>
+<pre><code>$ go test -count=1 -v ./buggy
+=== RUN   TestTransfers
+<span class="hl">    ledger_test.go:17: balances map[alice:75 bob:85], total 150</span>
+--- PASS: TestTransfers (&lt;time&gt;)
+
+$ go test -count=1 -v -tags invariants ./buggy
+=== RUN   TestTransfers
+--- FAIL: TestTransfers (&lt;time&gt;)
+<span class="hl"><span class="bad">panic: invariant MoneyConserved broken: sum of balances 160 != total 150</span> [recovered, repanicked]</span></code></pre>
+      <p class="small">A transfer from <code>bob</code> to <code>bob</code> creates money. With the check compiled out, the test passes. A <code>//go:build invariants</code> file compiles the check in for tests.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Assertions in review and the SDLC">
+  <h2>Judging a removed or weakened assert</h2>
+  <div class="cols">
+    <div>
+      <p>Removal is normal: 64.59% of added asserts were later deleted or modified [AS-2]. So the rule must say when removal is fine. Flag a removed or weakened production check <b>unless</b> the diff shows:</p>
+      <ol>
+        <li>a type or the construction now guarantees the condition;</li>
+        <li>an equal or stronger check replaces it (e.g. <code>raise ValueError</code>);</li>
+        <li>the stated contract changed in the same diff.</li>
+      </ol>
+      <p><b>Evidence:</b> an E4 test that drives the bad path. Before the change, the check fires; after it, the state is silently wrong.</p>
+    </div>
+    <div>
+      <table class="small">
+        <tr><th>Swap</th><th>Verdict</th></tr>
+        <tr><td>Python <code>raise</code> → <code>assert</code></td><td class="bad">regression: gone under <code>-O</code> [AS-8][AS-9]</td></tr>
+        <tr><td>Rust <code>assert!</code> → <code>debug_assert!</code> near <code>unsafe</code></td><td class="bad">regression [AS-18]</td></tr>
+        <tr><td>Python <code>assert</code> → <code>raise</code></td><td>improvement</td></tr>
+        <tr><td>SQLite <code>assert</code> → <code>ALWAYS</code></td><td>deliberate: from proof to belief [AS-7]</td></tr>
+        <tr><td>Test <code>toBe(5)</code> → <code>toBeTruthy()</code></td><td class="bad">weakening seen in 300 AI test-repair reports [AS-22]</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Assertions in review and the SDLC">
+  <h2>What assertions cannot do</h2>
+  <ul>
+    <li><b>Unexecuted paths stay invisible.</b> The seeded tests passed with the invariant on (<code>tests.out</code>).</li>
+    <li><b>They can vanish.</b> Python <code>-O</code> removes <code>assert</code>, icontract and deal by default (<code>replay_buggy_O.out</code>).</li>
+    <li><b>They often fire after the damage</b>, as in <code>ts-seats</code>. Prevention is a code fix.</li>
+    <li><b>Method-boundary invariants miss the middle of an <code>async</code> method.</b> Across an <code>await</code>, even a precondition can go stale [AS-4].</li>
+    <li><b>The emitter covers less than the model.</b> It needs <code>observe</code> on every variable, so there is no TypeScript path yet. It skips actions whose <code>call</code> is not a public method of the class (ST.md item 12).</li>
+    <li><b>The evidence is correlation.</b> Skill is a named confound [AS-1][AS-2]. No source measures a density rule.</li>
+    <li><b>Wrong model, wrong check.</b> A generated check enforces the model's reading of the contract. Offer it as a suggestion; never apply it automatically.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 3 · Assertions in review and the SDLC">
+  <h2>Where it fits: SDLC × arbiter</h2>
+  <table class="small">
+    <tr><th>Stage</th><th>What assertions do</th><th>arbiter / devrem part</th><th>Covered today</th></tr>
+    <tr><td>Plan / spec</td><td>"always/never" lines become contracts</td><td>planner, forge spec (TBD-4)</td><td>ST.md item 5</td></tr>
+    <tr><td>Design review</td><td>pick the failure policy</td><td>fresh review T-49/T-50</td><td>n/a, owned by TBD-4</td></tr>
+    <tr><td>Implement</td><td>invariant at the end of mutating methods; <code>raise</code> for input</td><td>rulebook, forge</td><td>python/ts/go-review idioms</td></tr>
+    <tr><td>Code review</td><td>removed or weakened asserts; model invariant as suggested check</td><td>A2 (TBD-1), state gate (TBD-2), Bandit B101 (TBD-5)</td><td><code>tools.py</code> bandit, A1c (tests only)</td></tr>
+    <tr><td>Test</td><td>run with checks on; check traced states</td><td><code>conform</code> (TBD-3), e2e-judge</td><td><code>_conform</code>: behaviour only</td></tr>
+    <tr><td>Release</td><td>which checks survive the build flags</td><td>A8</td><td>no assert item</td></tr>
+    <tr><td>Operate</td><td>a failed check is a signal</td><td>T-61 traces, T-62 metrics</td><td>n/a, no runtime sink</td></tr>
+  </table>
+  <p class="small">Proposals: <span class="tag">TBD-1</span> A2 checks removed asserts · <span class="tag">TBD-2</span> generated check with state findings · <span class="tag">TBD-3</span> conform checks <code>forbid</code> on traced states · <span class="tag">TBD-4</span> spec invariants + failure policy · <span class="tag">TBD-5</span> B101 not attached as E2 support.</p>
+</section>
+
+<section data-lesson="Lesson 3 · Assertions in review and the SDLC">
+  <h2>Exercise: a pull request deletes one line</h2>
+  <div class="cols">
+    <div>
+      <h3>diff ts-seats/seats.ts → seats_noassert.ts (the code line)</h3>
+<pre><code>    <span class="kw">await this</span>.pay.charge(); <span class="cm">// another book() can run here</span>
+    <span class="kw">this</span>.left -= 1; <span class="cm">// act</span>
+<span class="hl"><span class="bad">-   assert.ok(this.left &gt;= 0, "NeverOversold: left &gt;= 0"); // invariant after the effect</span></span>
+  }</code></pre>
+    </div>
+    <div>
+      <ol>
+        <li>Under the rule on the "Judging" slide, is this a finding? Which of the three exceptions could apply?</li>
+        <li>What E4 evidence would you ask for, and what would it show?</li>
+        <li>Is putting the line back the right fix?</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Assertions in review and the SDLC">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+      <ol>
+        <li><b>Yes, a finding.</b> No type guarantees <code>left &gt;= 0</code>, no stronger check replaces the line, and the contract ("never oversold") did not change.</li>
+        <li><b>Evidence:</b> two concurrent bookings for the last seat. With the line, a promise rejects with <code>NeverOversold</code>. Without it, both calls report <code>ok</code>: a second customer pays for a seat that does not exist. Only the test's own result check notices.</li>
+        <li><b>No.</b> The assert only detects, after the payment. The real fix is the reservation in <code>seats_fixed.ts</code>; keep the assert as the second line of defence.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>ts-seats/test_noassert.out (excerpt)</h3>
+<pre><code>$ env SEATS=./seats_noassert.ts node --test seats.test.ts
+✖ two concurrent bookings for the last seat: one wins, one is sold out (6.905873ms)
+...
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      'ok',
+<span class="hl">  +   'ok'</span>
+  -   'sold out'
+    ]</code></pre>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

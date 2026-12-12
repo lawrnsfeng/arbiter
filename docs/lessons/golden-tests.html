@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golden and snapshot tests: when a recorded output is a valid oracle</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; } /* long verbatim tool output wraps instead of scrolling sideways */
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · What a golden test is">
+  <h1>Golden and snapshot tests: when a recorded output is a valid oracle</h1>
+  <p class="sub">and how review catches a golden that was approved while wrong</p>
+  <p class="sub">Three lessons, 19 slides. Every listing and output comes from <code>research/examples/golden-tests/</code>, run on 2026-12-12.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a golden test is">
+  <h2>The idea: record the output once, compare it forever</h2>
+  <div class="cols">
+    <div>
+      <p>A <b>golden test</b> runs the code, turns its output into text, and compares that text with a file kept in the repo: the <b>golden file</b>. Jest and Vitest call it a <i>snapshot</i>; ApprovalTests calls it the <i>approved file</i>.</p>
+      <p>Nobody types the expected value. The tool <b>records</b> it from the code, on the first run or when you pass the update flag.</p>
+      <p>When the comparison fails, a human decides: is this a bug (fix the code) or an intended change (re-record the golden)?</p>
+      <p class="note">An <b>oracle</b> is whatever tells a test "right" or "wrong". A golden is a <i>derived</i> oracle: it is taken from an earlier version of the code, not from a specification.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 440 400" role="img" aria-label="Golden test workflow: run the code, serialize, compare with the golden file; equal passes; different fails and a human decides bug or intended; bug leads to fixing the code, intended leads to re-recording the golden">
+        <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor" text-anchor="middle">
+          <rect x="20" y="20" width="180" height="48" rx="8" fill="none" stroke="currentColor"/><text x="110" y="49">run the code</text>
+          <rect x="240" y="20" width="180" height="48" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="330" y="49">golden file</text>
+          <rect x="120" y="120" width="200" height="48" rx="8" fill="none" stroke="currentColor"/><text x="220" y="149">compare text</text>
+          <rect x="20" y="220" width="160" height="48" rx="8" fill="none" stroke="var(--success)" stroke-width="2"/><text x="100" y="249" fill="var(--success)">equal: pass</text>
+          <rect x="250" y="220" width="170" height="48" rx="8" fill="none" stroke="var(--error)" stroke-width="2"/><text x="335" y="241" fill="var(--error)">differs: fail</text><text x="335" y="259" font-size="12" fill="var(--muted)">human decides</text>
+          <rect x="180" y="330" width="120" height="48" rx="8" fill="none" stroke="currentColor"/><text x="240" y="359">fix code</text>
+          <rect x="320" y="330" width="110" height="48" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="375" y="352">re-record</text><text x="375" y="369" font-size="12">golden</text>
+          <text x="208" y="318" font-size="12" fill="var(--muted)">bug</text><text x="410" y="318" font-size="12" fill="var(--muted)">intended</text>
+        </g>
+        <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#a1)">
+          <path d="M110 68 L190 118"/><path d="M330 68 L250 118"/>
+          <path d="M180 168 L110 218"/><path d="M260 168 L320 218"/>
+          <path d="M310 268 L250 328"/><path d="M350 268 L370 328"/>
+          <path d="M420 340 Q445 200 422 66" stroke="var(--accent)" stroke-dasharray="5 4"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a golden test is">
+  <h2>Same idea in every language</h2>
+  <table>
+    <tr><th>Tool</th><th>Language</th><th>Assertion</th><th>Re-record command</th></tr>
+    <tr><td>Jest</td><td>TS/JS</td><td><code>expect(x).toMatchSnapshot()</code></td><td><code>jest -u</code></td></tr>
+    <tr><td>Vitest</td><td>TS/JS</td><td><code>expect(x).toMatchSnapshot()</code></td><td><code>vitest -u</code></td></tr>
+    <tr><td>syrupy</td><td>Python</td><td><code>assert x == snapshot</code></td><td><code>pytest --snapshot-update</code></td></tr>
+    <tr><td>insta</td><td>Rust</td><td><code>assert_yaml_snapshot!(x)</code></td><td><code>cargo insta review</code></td></tr>
+    <tr><td>Go idiom (gofmt), goldie</td><td>Go</td><td>compare with <code>testdata/*.golden</code></td><td><code>go test -update</code></td></tr>
+    <tr><td>ApprovalTests</td><td>Python, Go, …</td><td><code>verify(x)</code></td><td>copy <code>received</code> to <code>approved</code></td></tr>
+  </table>
+  <p class="note">What it checks: that an output <b>did not change</b>. Not that it is right. Fujita et al.: a snapshot test "only detects differences before and after code changes, and ignores whether the current state is correct" [GT-11].</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a golden test is">
+  <h2>A tiny example: a receipt in Python (syrupy)</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">"""Receipts. Contract: each line total rounds half up to whole cents, ..."""</span>
+...
+<span class="kw">def</span> build(items):
+    lines = []
+    total = Decimal(0)
+    <span class="kw">for</span> name, qty, unit <span class="kw">in</span> items:
+<span class="hl">        amount = (qty * Decimal(unit)).quantize(CENT, ROUND_HALF_UP)</span>
+        total += amount
+        lines.append(f<span class="str">"{name} {qty} x {unit} = {amount}"</span>)
+    <span class="kw">return</span> {<span class="str">"id"</span>: uuid4(), <span class="str">"issued_at"</span>: datetime.now(UTC), <span class="str">"lines"</span>: lines, <span class="str">"total"</span>: str(total)}</code></pre>
+<pre><code>ITEMS = [(<span class="str">"tea"</span>, 3, <span class="str">"0.335"</span>), (<span class="str">"cake"</span>, 1, <span class="str">"2.50"</span>)]
+
+<span class="kw">def</span> test_receipt(snapshot):
+<span class="hl">    <span class="kw">assert</span> build(ITEMS) == snapshot(matcher=path_type({<span class="str">"id"</span>: (UUID,), <span class="str">"issued_at"</span>: (datetime,)}))</span></code></pre>
+    </div>
+    <div>
+      <h3><code>pytest --snapshot-update</code> recorded this golden (<code>test_receipt.ambr</code>):</h3>
+<pre><code># serializer version: 1
+# name: test_receipt
+  dict({
+    'id': UUID,
+    'issued_at': datetime,
+    'lines': list([
+<span class="hl">      'tea 3 x 0.335 = 1.01',</span>
+      'cake 1 x 2.50 = 2.50',
+    ]),
+    'total': '3.51',
+  })
+# ---</code></pre>
+      <p>3 × 0.335 = 1.005, which rounds half up to <b>1.01</b>. The file is committed next to the test.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a golden test is">
+  <h2>It catches a regression for free</h2>
+  <div class="cols">
+    <div>
+      <p>Change one word: <code>ROUND_HALF_UP</code> → <code>ROUND_DOWN</code>. Nobody wrote an assertion about rounding, yet the golden fails and shows exactly what moved.</p>
+      <p>Put the word back and the test passes again (<code>05-fixed.out</code>):</p>
+<pre><code>.                                       [100%]
+1 snapshot passed.
+1 passed in 0.01s</code></pre>
+      <p class="note">This is the case where a golden is a <b>valid oracle</b>: the change was not meant to alter this output, so the old output is the right answer.</p>
+    </div>
+    <div>
+      <h3><code>py-receipt/04-regression-caught.out</code> (excerpt)</h3>
+<pre><code>E       AssertionError: assert [+ received] == [- snapshot]
+E           dict({
+E            ...
+E             'lines': list([
+<span class="hl">E         -     'tea 3 x 0.335 = 1.01',</span>
+<span class="hl">E         +     'tea 3 x 0.335 = 1.00',</span>
+E               'cake 1 x 2.50 = 2.50',
+E             ]),
+E         -   'total': '3.51',
+E         +   'total': '3.50',
+E           })
+
+test_receipt.py:13: AssertionError
+...
+1 failed in 0.02s</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a golden test is">
+  <h2>Go does it with a plain flag (the gofmt idiom)</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="kw">var</span> update = flag.Bool(<span class="str">"update"</span>, false, <span class="str">"update testdata/*.golden"</span>)
+...
+<span class="kw">if</span> *update {
+    os.WriteFile(path, []byte(got), 0o644)
+}
+want, err := os.ReadFile(path)
+...
+<span class="kw">if</span> got != string(want) {
+    t.Errorf(<span class="str">"output differs from %s (run go test -update to accept)..."</span>)
+}</code></pre>
+      <p>Contract (RFC 4180): a quoted field doubles every quote inside it. A regression drops the doubling.</p>
+    </div>
+    <div>
+      <h3><code>go-golden/02-regression-caught.out</code></h3>
+<pre><code>--- FAIL: TestLineGolden
+    csvline_test.go:33: output differs from testdata/lines.golden (run go test -update to accept)
+        --- want
+        id,name,note
+        1,Ada,plain
+<span class="hl">        2,"Lovelace, Ada","said ""hi"""</span>
+        --- got
+        id,name,note
+        1,Ada,plain
+<span class="hl">        2,"Lovelace, Ada","said "hi""</span>
+FAIL</code></pre>
+      <p>Note the hint in the message: "run go test -update to accept". One command turns the red test green, whether the change is right or not.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · When the golden lies">
+  <h2>Values that change every run must be normalised</h2>
+  <div class="cols">
+    <div>
+      <p>Without the matcher, the snapshot stores the real UUID and timestamp. The very next run fails, though no code changed (<code>py-receipt/02-naive-rerun.out</code>):</p>
+<pre><code>E           dict({
+<span class="hl">E         -   'id': UUID('00ac0092-a627-4747-98f1-e3cd15bd50f8'),</span>
+<span class="hl">E         +   'id': UUID('b9d59da8-f75b-4069-a957-ddbe5ffd30ee'),</span>
+E         -   'issued_at': datetime.datetime(2026, 12, 12, 4, 31, 14, 551290, ...),
+E         +   'issued_at': datetime.datetime(2026, 12, 12, 4, 31, 14, 845745, ...),
+...
+1 failed in 0.02s</code></pre>
+      <p>With <code>path_type</code> the golden holds <code>'id': UUID</code>: the type is still checked, the value is not.</p>
+    </div>
+    <div>
+      <table>
+        <tr><th>Tool</th><th>Normalisation</th></tr>
+        <tr><td>Jest</td><td>property matchers (<code>expect.any(Date)</code>), mock <code>Date.now</code></td></tr>
+        <tr><td>syrupy</td><td><code>path_type</code>, <code>path_value</code> matchers</td></tr>
+        <tr><td>insta</td><td>redactions, <code>dynamic_redaction</code>, sorted and rounded redactions</td></tr>
+        <tr><td>goldie</td><td>templates in the golden file</td></tr>
+      </table>
+      <p class="note">Go's review guide: do not golden-compare bytes from a package you do not control; "<code>json.Marshal</code> makes no guarantee about the exact bytes that it may emit" [GT-15].</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · When the golden lies">
+  <h2>A golden freezes whatever the code did, bugs included</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">// Contract: a slug holds only a-z, 0-9 and single hyphens,</span>
+<span class="cm">// and never starts or ends with a hyphen.</span>
+<span class="kw">export function</span> slug(title: string): string {
+  <span class="kw">return</span> title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, <span class="str">"-"</span>)
+<span class="hl">    .replace(/^-/, <span class="str">""</span>); <span class="cm">// BUG: a trailing hyphen is kept</span></span>
+}</code></pre>
+      <p>The first local Vitest run wrote this golden (<code>ts-vitest/slug.snap.before</code>):</p>
+<pre><code>exports[`slugs of sample titles 1`] = `
+[
+<span class="hl">  "hello-world-",</span>
+  "rbol-2026-",
+  "a-b",
+]
+`;</code></pre>
+    </div>
+    <div>
+      <p>From then on the snapshot passes. A test written from the contract comment fails (<code>03-snapshot-passes-spec-fails.out</code>):</p>
+<pre><code> FAIL  slug.spec.test.ts &gt; a slug never ends with a hyphen
+AssertionError: expected 'hello-world-' to be 'hello-world' // Object.is equality
+...
+ Test Files  1 failed | 1 passed (2)</code></pre>
+      <p>Fixing the bug now <b>trips</b> the snapshot, so the correct change must re-record it. And <code>"  Árbol 2026 "</code> → <code>"rbol-2026"</code> lost a letter: nobody chose that output, it was simply recorded.</p>
+      <p class="note">Jest's docs: fix the bug "before re-generating snapshots to avoid recording snapshots of the buggy behavior" [GT-1].</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · When the golden lies">
+  <h2>When is the recorded output a valid oracle?</h2>
+  <div class="cols">
+    <div>
+      <p>The test-oracle survey [GT-13] names two kinds of change:</p>
+      <ul>
+        <li><b>Corrective</b>: "desired functionality remains the same". The old oracle serves the new version.</li>
+        <li><b>Perfective</b>: the oracle "must be modified to cater for newly added behaviours".</li>
+      </ul>
+      <p>Write <i>D<sub>i</sub></i> for the set of behaviours the oracle of version <i>i</i> approves as correct. A perfective change needs <i>D<sub>i+1</sub></i> = <i>D<sub>i</sub></i> ∪ Δ<i>D</i>, where Δ<i>D</i> is the new behaviour.</p>
+      <p class="note">So: an <b>unchanged</b> golden is a sound oracle for refactors and for every output the change should leave alone. A golden <b>changed in the same diff</b> judges nothing about its own change: Δ<i>D</i> needs a source other than the code.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 440 330" role="img" aria-label="Two cases. Left: code changes, golden unchanged, golden is a valid oracle. Right: code changes and golden is re-recorded from it, so the golden checks nothing; only a contract can judge the new output">
+        <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor" text-anchor="middle">
+          <text x="110" y="24" font-weight="700">refactor</text><text x="330" y="24" font-weight="700">behaviour change</text>
+          <rect x="30" y="44" width="160" height="44" rx="8" fill="none" stroke="currentColor"/><text x="110" y="71">code changes</text>
+          <rect x="30" y="130" width="160" height="44" rx="8" fill="none" stroke="var(--success)" stroke-width="2"/><text x="110" y="157">golden unchanged</text>
+          <text x="110" y="214" fill="var(--success)">valid oracle:</text><text x="110" y="234" fill="var(--success)">old output = right</text>
+          <rect x="250" y="44" width="160" height="44" rx="8" fill="none" stroke="currentColor"/><text x="330" y="71">code changes</text>
+          <rect x="250" y="130" width="160" height="44" rx="8" fill="none" stroke="var(--error)" stroke-width="2" stroke-dasharray="6 4"/><text x="330" y="157" fill="var(--error)">golden re-recorded</text>
+          <text x="330" y="214" fill="var(--error)">checks nothing about</text><text x="330" y="234" fill="var(--error)">the change itself</text>
+          <rect x="250" y="262" width="160" height="44" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="330" y="289">contract decides</text>
+        </g>
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#a2)">
+          <path d="M110 88 L110 128"/><path d="M330 88 L330 128"/><path d="M330 240 L330 260"/>
+        </g>
+        <line x1="220" y1="10" x2="220" y2="320" stroke="var(--border)"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · When the golden lies">
+  <h2>Approved while wrong: the suite stays green</h2>
+  <div class="cols">
+    <div>
+      <p>Same rounding bug, but the author runs <code>pytest --snapshot-update</code> before committing. The test passes by construction. The golden diff is the only trace (<code>py-receipt/06-bug-approved.out</code>):</p>
+<pre><code>1 snapshot updated.
+1 passed in 0.01s
+--- before.ambr
++++ __snapshots__/test_receipt.ambr
+@@ -4,9 +4,9 @@
+     'lines': list([
+<span class="hl">-      'tea 3 x 0.335 = 1.01',</span>
+<span class="hl">+      'tea 3 x 0.335 = 1.00',</span>
+       'cake 1 x 2.50 = 2.50',
+     ]),
+-    'total': '3.51',
++    'total': '3.50',</code></pre>
+    </div>
+    <div>
+      <p>A test written from the docstring ("rounds half up") still fails (<code>07-spec-test-catches.out</code>):</p>
+<pre><code>&gt;       assert r["lines"] == ["tea 3 x 0.335 = 1.01"]
+E       AssertionError: assert ['tea 3 x 0.335 = 1.00'] == ['tea 3 x 0.335 = 1.01']
+...
+1 failed, 1 passed in 0.03s</code></pre>
+      <p class="note">Coding agents make this more likely. On ImpossibleBench's tasks, where the tests contradict the spec, Claude models and Qwen3-Coder "cheat primarily (&gt;79%) through modifying test cases" [GT-16]. Re-recording a snapshot is the cheapest test edit there is.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · When the golden lies">
+  <h2>What makes a golden diff reviewable, and why CI must never write one</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Commit and review it like code</b>: Jest and Vitest docs; the top two practices in the grey-literature review (26%, 22%) [GT-10].</li>
+        <li><b>Small</b>: <code>jest/no-large-snapshots</code> fails a snapshot over 50 lines by default; "a stored snapshot is only as good as its review" [GT-14].</li>
+        <li><b>Named after its content</b> (<code>should render Alan Turing</code>), so a wrong value shows [GT-1].</li>
+        <li><b>Deterministic</b>: normalised ids and times.</li>
+      </ul>
+      <p>What goes wrong (survey of 60 practitioners [GT-12]): "hard to review/interpret results" 28.3%; "easy to ignore issues and accidentally update snapshots" 16.7%.</p>
+    </div>
+    <div>
+      <p>A new snapshot always passes, so CI must refuse to write one. Vitest 5.1.2 with <code>CI=true</code> and no stored snapshot (<code>ts-vitest/01-ci-refuses-new-snapshot.out</code>):</p>
+<pre><code> FAIL  slug.snap.test.ts &gt; slugs of sample titles
+Error: Snapshot `slugs of sample titles 1` mismatched
+...
+  Snapshots  1 failed</code></pre>
+      <table>
+        <tr><th>Tool</th><th>In CI</th></tr>
+        <tr><td>Jest ≥ 20</td><td>no writes without <code>-u</code></td></tr>
+        <tr><td>Vitest</td><td><code>CI</code> set → mode <code>none</code></td></tr>
+        <tr><td>insta</td><td><code>INSTA_UPDATE=auto</code> → <code>no</code></td></tr>
+        <tr><td>Go <code>-update</code></td><td class="bad">no guard of its own</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · When the golden lies">
+  <h2>What the studies measured</h2>
+  <div class="cols">
+    <div>
+      <p>Fujita et al. 2026 [GT-12] ran the suites of JavaScript repos that use Jest snapshots: coverage on 249 repos, mutation score (Stryker) on 51.</p>
+      <table>
+        <tr><th>Median</th><th>Snapshot tests</th><th>Other tests</th><th>Both</th></tr>
+        <tr><td>Statement coverage</td><td>59.6%</td><td>69.9%</td><td>86.7%</td></tr>
+        <tr><td>Mutation score</td><td>22.2%</td><td>28.8%</td><td>36.5%</td></tr>
+      </table>
+      <p>"Test suites incorporating snapshot tests detected 1.3 times more mutants than those relying solely on traditional tests" (abstract). Each kind kills mutants the other misses.</p>
+      <p class="note">A <b>mutant</b> is a copy of the code with one small change (for example <code>+</code> → <code>-</code>). A test suite "kills" it if some test fails.</p>
+    </div>
+    <div>
+      <ul>
+        <li>1,487 Jest repos over 1,000 stars: projects with snapshots keep as many unit tests (median 16.7 vs 16.2 per kLOC); snapshots come <b>in addition</b> [GT-11].</li>
+        <li>8.2% of commits after the first snapshot update a snapshot file, usually together with source code [GT-11].</li>
+        <li>Grey-literature review of 50 documents: top drawback is fragility (28%), then lack of context (22%) and large snapshots (16%) [GT-10].</li>
+      </ul>
+      <p class="note">Snapshots add detection power to ordinary tests. They do not replace a test that states the rule.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Golden tests in review, with arbiter">
+  <h2>Three signals that catch an approved-but-wrong golden</h2>
+  <svg viewBox="0 0 900 250" role="img" aria-label="Three signals in order: one, co-change: a golden file changed in the same diff as the code it records; two, replay the base golden against the new code to see exactly which outputs changed; three, a contract test decides whether the new output is right">
+    <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor" text-anchor="middle">
+      <rect x="20" y="40" width="250" height="150" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <text x="145" y="72" font-weight="700">1. co-change</text>
+      <text x="145" y="104">golden + code changed</text><text x="145" y="126">in one diff</text>
+      <text x="145" y="164" fill="var(--muted)" font-size="13">where to look (cheap, by path)</text>
+      <rect x="325" y="40" width="250" height="150" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <text x="450" y="72" font-weight="700">2. replay</text>
+      <text x="450" y="104">base golden vs</text><text x="450" y="126">head code</text>
+      <text x="450" y="164" fill="var(--muted)" font-size="13">what changed (machine proof)</text>
+      <rect x="630" y="40" width="250" height="150" rx="10" fill="none" stroke="var(--success)" stroke-width="2"/>
+      <text x="755" y="72" font-weight="700">3. contract test</text>
+      <text x="755" y="104">written from docstring,</text><text x="755" y="126">spec or issue</text>
+      <text x="755" y="164" fill="var(--muted)" font-size="13">right or wrong (only this)</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#a3)"><path d="M272 115 L322 115"/><path d="M577 115 L627 115"/></g>
+    <text x="450" y="232" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" fill="var(--muted)">The test run itself cannot help: the re-recorded golden passes by construction.</text>
+  </svg>
+  <p>Co-change is normal (8.2% of commits [GT-11]), so signal 1 says <i>where</i> to look, not <i>that</i> something is wrong. Only signal 3 decides.</p>
+</section>
+
+<section data-lesson="Lesson 3 · Golden tests in review, with arbiter">
+  <h2>The three signals on a real diff</h2>
+  <div class="cols">
+    <div>
+      <p><code>cochange/golden_cochange.py</code> on change B (rounding bug + re-recorded golden), then the replay (<code>cochange/cochange.out</code>):</p>
+<pre><code>## change B (bug + re-recorded golden)
+changed: 2 files; production code: ['receipt.py']; golden: ['__snapshots__/test_receipt.ambr']
+<span class="hl">verdict: CO-CHANGE - the diff rewrites the oracle that would judge it; each hunk below is a behaviour claim</span>
+--- __snapshots__/test_receipt.ambr
+-      'tea 3 x 0.335 = 1.01',
++      'tea 3 x 0.335 = 1.00',
+-    'total': '3.51',
++    'total': '3.50',
+exit 1
+tests on B as submitted:
+1 snapshot passed.
+1 passed in 0.01s</code></pre>
+    </div>
+    <div>
+<pre><code>## replay: B's code against main's golden (git checkout main -- __snapshots__)
+E       AssertionError: assert [+ received] == [- snapshot]
+...
+<span class="hl">E         -     'tea 3 x 0.335 = 1.01',</span>
+<span class="hl">E         +     'tea 3 x 0.335 = 1.00',</span>
+...
+1 failed in 0.01s
+
+## contract test on B (test_spec.py, written from the module docstring)
+E       AssertionError: assert ['tea 3 x 0.335 = 1.00'] == ['tea 3 x 0.335 = 1.01']
+...
+1 failed in 0.01s</code></pre>
+      <p>For contrast, change A (a pure rename, golden untouched) gets "verdict: no golden changed; the existing goldens are the oracle for this diff" and passes.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Golden tests in review, with arbiter">
+  <h2>What arbiter does today: the golden hides the tests agent</h2>
+  <div class="cols">
+    <div>
+      <p>arbiter splits a diff into <b>units</b> and runs review agents on each. <code>arbiter plan</code> (no model calls) on the same bug, with and without the golden (<code>cochange/plan.out</code>):</p>
+<pre><code>## arbiter plan, branch bug
+{"units":[{"id":"u01",<span class="hl">"lang":"other"</span>,"files":[{"path":"__snapshots__/test_receipt.ambr","churn":4},{"path":"receipt.py","churn":4}]}],<span class="hl">"agents":["A1a","A1b","A2","A3"]</span>,...}
+## arbiter plan, branch bug-nogolden
+{"units":[{"id":"u01","lang":"python","files":[{"path":"receipt.py","churn":4}]}],"agents":["A1a","A1b",<span class="hl">"A1c"</span>,"A2","A3","A6a","A6b","A6c","A6d"],...}</code></pre>
+    </div>
+    <div>
+      <p>Why: the unit's language is the one with the most changed lines. The <code>.ambr</code> ties <code>receipt.py</code> at 4 and comes first, so the unit is <code>other</code>, which only gets the correctness agents.</p>
+      <table>
+        <tr><th>Agent</th><th>Looks for</th></tr>
+        <tr><td>A1a logic</td><td>wrong results on intended inputs</td></tr>
+        <tr><td>A1b edge</td><td>boundary inputs: null, empty, overflow</td></tr>
+        <tr><td><b>A1c tests</b></td><td class="bad">changed behaviour no test would catch; tests that assert the bug</td></tr>
+        <tr><td>A2</td><td>failure paths: swallowed errors, no rollback</td></tr>
+        <tr><td>A3</td><td>security and privacy</td></tr>
+        <tr><td>A6a–A6d</td><td>idiom, design, docs, readability</td></tr>
+      </table>
+      <p class="note">Adding the golden to the diff removes exactly the agent whose brief covers "asserting the buggy output copied from the code".</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Golden tests in review, with arbiter">
+  <h2>Where golden tests sit in the SDLC and in arbiter</h2>
+  <table>
+    <tr><th>Stage</th><th>What to do</th><th>Carried by</th></tr>
+    <tr><td>Plan / spec</td><td>Acceptance criteria state the new expected output, so the golden diff can be checked against the issue</td><td>planner, forge spec (P5)</td></tr>
+    <tr><td>Design review</td><td>Golden only outputs you own and that are stable: formatters, CLI text, error messages</td><td>fresh review (T-49, T-50)</td></tr>
+    <tr><td>Implement</td><td>Normalise ids and times; snapshots under ~50 lines, named after their content; record only code believed right</td><td>idioms.md Testing rows (P4)</td></tr>
+    <tr><td><b>Code review</b></td><td>Unchanged golden: valid oracle. Changed golden + code: each hunk is a claim; replay; contract test</td><td>unit planning (P1), A1c (P2), proof agent P (P3)</td></tr>
+    <tr><td><b>Test</b></td><td>A golden is a strong oracle only for values traced to an approved example; a changed snapshot is a changed expected value</td><td>e2e-design, e2e-judge (P5)</td></tr>
+    <tr><td>Release</td><td>CI never writes goldens: no <code>-u</code>, <code>--snapshot-update</code>, <code>-update</code>, <code>INSTA_UPDATE=always</code></td><td>A8 (P4)</td></tr>
+    <tr><td>Operate</td><td colspan="2">n/a: goldens are pre-merge files; recorded production behaviour belongs to traces (T-61)</td></tr>
+  </table>
+  <p class="note">Already in arbiter: e2e-judge's "Snapshot-only" smell; the evidence rule that an oracle "must come from spec, docs, caller contract, not from the code under test".</p>
+</section>
+
+<section data-lesson="Lesson 3 · Golden tests in review, with arbiter">
+  <h2>Proposals for arbiter (drafts, not adopted)</h2>
+  <table>
+    <tr><th></th><th>Proposal</th><th>Evidence</th><th>Cheapest deciding experiment</th></tr>
+    <tr><td>P1</td><td>Golden files never decide a unit's language or agent set</td><td>measured, 1 case (<code>plan.out</code>)</td><td>unit test: <code>receipt.py</code> + <code>.ambr</code> plans as <code>python</code></td></tr>
+    <tr><td>P2</td><td>A1c: each golden hunk changed with code must quote a contract, else <code>should-fix</code></td><td>docs + surveys; 1 seeded example</td><td>two seeded TS cases: bug + re-recorded snapshot vs intended change; recall and false positives over 3 runs</td></tr>
+    <tr><td>P3</td><td>Golden replay as a proof recipe for agent P</td><td>measured, 1 case (<code>cochange.out</code>)</td><td>run P on the seeded bug case</td></tr>
+    <tr><td>P4</td><td>Hygiene rows: non-determinism, size, CI write mode</td><td>docs; measured flake and CI refusal</td><td>count hits in the eval repos first</td></tr>
+    <tr><td>P5</td><td>e2e-judge counts changed snapshot files as changed expected literals</td><td>survey [GT-13]; no measurement</td><td>judge one suite with a re-recorded snapshot</td></tr>
+  </table>
+  <p class="note">Limit: every arbiter-specific result here rests on one hand-built case. A golden that froze a bug at its <i>first</i> recording has no co-change to flag: only a contract test finds it.</p>
+</section>
+
+<section data-lesson="Lesson 3 · Golden tests in review, with arbiter">
+  <h2>Exercise: review this Go pull request</h2>
+  <div class="cols">
+    <div>
+      <p>The package contract: "a field holding a comma, a quote or a newline is quoted, and each quote inside it is doubled" (RFC 4180).</p>
+      <p>The PR "simplifies" <code>csvline.go</code>, dropping <code>strings.ReplaceAll(f, `"`, `""`)</code>, and ran <code>go test -update</code>. Its golden diff:</p>
+<pre><code>--- before.golden
++++ testdata/lines.golden
+@@ -1,3 +1,3 @@
+ id,name,note
+ 1,Ada,plain
+-2,"Lovelace, Ada","said ""hi"""
++2,"Lovelace, Ada","said "hi""</code></pre>
+    </div>
+    <div>
+      <ol>
+        <li>Does <code>go test</code> pass on the PR as submitted?</li>
+        <li>Which of the three signals fires first, and on which two files?</li>
+        <li>What does the replay print?</li>
+        <li>Write the contract test that proves the new golden wrong.</li>
+        <li>Which arbiter agent should raise this, and what would stop it today?</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Golden tests in review, with arbiter">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+      <p><b>1.</b> Yes. <code>-update</code> made the golden match the bug (<code>go-golden/04-bug-approved.out</code>: <code>PASS</code>).</p>
+      <p><b>2.</b> Co-change: <code>csvline.go</code> and <code>testdata/lines.golden</code> in one diff.</p>
+      <p><b>3.</b> The base golden against the new code is the regression case (<code>02-regression-caught.out</code>):</p>
+<pre><code>        --- want
+        ...
+        2,"Lovelace, Ada","said ""hi"""
+        --- got
+        ...
+        2,"Lovelace, Ada","said "hi""</code></pre>
+      <p><b>5.</b> A1c, via the proposed golden co-change item (P2); today its brief has no golden rule. Here both files change 2 lines and <code>csvline.go</code> comes first in diff order, so the unit stays Go and A1c runs (read from <code>units.py</code>, not run). Had the golden changed more lines, the unit would turn <code>other</code> and lose A1c (P1).</p>
+    </div>
+    <div>
+      <p><b>4.</b> From the contract (<code>csvline_contract_test.go</code>):</p>
+<pre><code><span class="kw">func</span> TestQuoteInsideQuotedFieldIsDoubled(t *testing.T) {
+    got := Line([]string{`said "hi"`})
+    want := <span class="str">"\"said \"\"hi\"\"\"\n"</span>
+    <span class="kw">if</span> got != want { t.Errorf(...) }
+}</code></pre>
+      <p>It fails; the golden passes (<code>05-contract-test-catches.out</code>):</p>
+<pre><code>=== RUN   TestQuoteInsideQuotedFieldIsDoubled
+    csvline_contract_test.go:10: Line("said \"hi\"") = "\"said \"hi\"\"\n", want "\"said \"\"hi\"\"\"\n"
+<span class="hl">--- FAIL: TestQuoteInsideQuotedFieldIsDoubled</span>
+=== RUN   TestLineGolden
+--- PASS: TestLineGolden
+FAIL</code></pre>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

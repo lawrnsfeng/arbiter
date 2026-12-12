@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traces as evidence: observability, conformance and rollout</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hl { vertical-align: top; }
+.tbl { overflow-x: auto; min-width: 0; max-width: 100%; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · What a trace is">
+  <h1>Traces as evidence: from a test run to a checked state model</h1>
+  <p class="sub">Observability for code review, and how a TypeScript test run can feed arbiter's state gate</p>
+  <p class="note">Research file: <code>research/research-observability-rollout-traces.md</code> (ledger T-61). Every listing and output here comes from <code>research/examples/observability-rollout-traces/</code>, run on 2026-12-12.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a trace is">
+  <h2>Why: passing tests can hide a broken contract</h2>
+  <div class="cols">
+    <div>
+      <p>A class <code>Order</code> promises: <em>a shipped order is always paid</em>.</p>
+      <p>A change adds <code>refund()</code> with no check. Every test still passes. The bug appears only for one call order: <code>pay → ship → refund</code>.</p>
+      <p>Two questions follow:</p>
+      <ul>
+        <li>When this code fails in production, <b>will anyone see it?</b> Charity Majors' merge rule: never accept a PR unless you can answer <em>"how will I know when this isn't working?"</em> [OB-11]</li>
+        <li>Can the record of a <b>test run</b> show which call orders the code really allows?</li>
+      </ul>
+    </div>
+    <div>
+      <h3>ts-conform/test-buggy.out (excerpt)</h3>
+<pre><code>✔ pay then ship (2.031552ms)
+✔ ship unpaid throws (0.879894ms)
+✔ refund after pay (0.402577ms)
+✔ refund after ship (0.338704ms)
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0</code></pre>
+      <p class="note">All four tests pass on the buggy code. The fourth test even refunds a shipped order, but its assertion only checks what the code does.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a trace is">
+  <h2>Words you need</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Observability</b>: the running code tells you what it is doing, through <b>signals</b>: traces, metrics and logs [OB-2].</li>
+        <li><b>Trace</b>: the path of one request, made of spans [OB-1].</li>
+        <li><b>Span</b>: one unit of work. Name, start and end time, <b>attributes</b> (key-value pairs), <b>events</b> (timestamped notes) and a <b>status</b>: unset, OK or error [OB-1].</li>
+        <li><b>Exporter</b>: sends finished spans somewhere. <code>InMemorySpanExporter</code> keeps them in a list for tests [OB-5].</li>
+        <li><b>OpenTelemetry (OTel)</b>: the open standard API and SDKs for these signals, in JS, Python, Go and Rust.</li>
+      </ul>
+    </div>
+    <div>
+      <svg viewBox="0 0 420 220" role="img" aria-label="A trace: a root span with two child spans on a time axis">
+        <line x1="20" y1="200" x2="400" y2="200" stroke="currentColor" stroke-width="1"/>
+        <text x="400" y="215" font-size="11" text-anchor="end" fill="var(--muted)">time →</text>
+        <rect x="20" y="30" width="360" height="34" rx="4" fill="none" stroke="var(--accent)" stroke-width="2"/>
+        <text x="30" y="52" font-size="14" fill="currentColor">hello (root span)</text>
+        <rect x="50" y="90" width="200" height="34" rx="4" fill="none" stroke="var(--success)" stroke-width="2"/>
+        <text x="60" y="112" font-size="13" fill="currentColor">hello-greetings</text>
+        <rect x="200" y="140" width="150" height="34" rx="4" fill="none" stroke="var(--success)" stroke-width="2"/>
+        <text x="210" y="162" font-size="13" fill="currentColor">hello-salutations</text>
+        <line x1="60" y1="64" x2="60" y2="90" stroke="var(--muted)" stroke-dasharray="3 3"/>
+        <line x1="210" y1="64" x2="210" y2="140" stroke="var(--muted)" stroke-dasharray="3 3"/>
+        <text x="265" y="112" font-size="11" fill="var(--muted)">parent_id → root</text>
+      </svg>
+      <p class="note">The span names come from the OTel docs' own example trace [OB-1]. Children share the root's <code>trace_id</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a trace is">
+  <h2>One real span, recorded in a TypeScript test</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">// ts-conform/traces-buggy.spans.json (one span)</span>
+{
+ <span class="str">"name"</span>: <span class="str">"Order.ship"</span>,
+ <span class="hl"><span class="str">"status"</span>: { <span class="str">"code"</span>: 2, <span class="str">"message"</span>: <span class="str">"unpaid"</span> },</span>
+ <span class="str">"attributes"</span>: {
+  <span class="str">"arbiter.object"</span>: 2,
+  <span class="str">"arbiter.action"</span>: <span class="str">"ship"</span>,
+  <span class="hl"><span class="str">"state.before.paid"</span>: <span class="str">"false"</span>,</span>
+  <span class="hl"><span class="str">"state.before.shipped"</span>: <span class="str">"false"</span>,</span>
+  <span class="hl"><span class="str">"state.after.paid"</span>: <span class="str">"false"</span>,</span>
+  <span class="hl"><span class="str">"state.after.shipped"</span>: <span class="str">"false"</span></span>
+ },
+ <span class="str">"events"</span>: [ <span class="str">"exception"</span> ]
+}</code></pre>
+    </div>
+    <div>
+      <ul>
+        <li>The test wrapped <code>ship()</code> in a span. It wrote the object's fields into attributes before and after the call.</li>
+        <li><code>ship()</code> threw <code>"unpaid"</code>, so the span got status code 2 (<code>ERROR</code>) and an <code>exception</code> event.</li>
+        <li>OTel does <b>not</b> put <code>this.paid</code> into spans by itself. Its zero-code instrumentation covers libraries (HTTP, database, queues); "your application's code, however, is not typically instrumented" [OB-2]. The test's wrapper did it.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a trace is">
+  <h2>Rule for a visible failure, and how arbiter proves it</h2>
+  <div class="cols">
+    <div>
+      <h3>OTel "Recording errors" convention [OB-3] (status: Development)</h3>
+      <ul>
+        <li>Span status "MUST be left unset" when the operation ends without errors.</li>
+        <li>On error: "SHOULD set the span status code to <code>Error</code>" and "SHOULD set the <code>error.type</code> attribute".</li>
+        <li>Errors that were retried or handled "SHOULD NOT be recorded".</li>
+      </ul>
+    </div>
+    <div>
+      <h3>arbiter's proof rungs</h3>
+      <p>arbiter ranks the proof behind a finding by <b>rungs E1-E9</b>: E1 a compiler, linter or measured fact, E3 a snippet run, <b>E4 a repro test that fails before the fix and passes after</b>, and so on (<code>docs/methodology.md</code>).</p>
+      <p>For the <code>observability</code> axis, only <b>E4</b> counts. So "this failure is invisible" needs a test that fails on the change and passes once the failure is recorded.</p>
+      <p class="note">Review agents A2 (errors) and A8 (ops) already ask for "a new failure mode with no log, metric or alert".</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a trace is" style="font-size: .93em">
+  <h2>Example 5: an E4 proof for a swallowed error (Python)</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm"># py-error-span/payments.py</span>
+<span class="kw">def</span> charge(gateway, order_id: str, cents: int) -&gt; str | <span class="kw">None</span>:
+    <span class="kw">with</span> tracer.start_as_current_span(<span class="str">"payments.charge"</span>, attributes={<span class="str">"order.id"</span>: order_id}):
+        <span class="kw">try</span>:
+            <span class="kw">return</span> gateway.charge(order_id, cents)
+<span class="hl">        <span class="kw">except</span> GatewayError:</span>
+<span class="hl">            <span class="kw">return</span> <span class="kw">None</span>  <span class="cm"># new failure branch: the caller retries later, nobody can see it happened</span></span></code></pre>
+<pre><code><span class="cm"># test_payments_trace.py (excerpt)</span>
+<span class="kw">assert</span> payments.charge(Refusing(), <span class="str">"o-2"</span>, 500) <span class="kw">is None</span>
+(span,) = EXPORTER.get_finished_spans()
+<span class="hl"><span class="kw">assert</span> span.status.status_code == StatusCode.ERROR</span>
+<span class="kw">assert</span> span.attributes.get(<span class="str">"error.type"</span>) == <span class="str">"GatewayError"</span></code></pre>
+    </div>
+    <div>
+      <h3>pytest-buggy.out (excerpt)</h3>
+<pre><code>&gt;       assert span.status.status_code == StatusCode.ERROR
+<span class="bad">E       assert &lt;StatusCode.UNSET: 0&gt; == &lt;StatusCode.ERROR: 2&gt;</span>
+...
+1 failed, 1 passed in 0.40s
+exit 1</code></pre>
+      <h3>payments_fixed.py adds, then pytest-fixed.out</h3>
+<pre><code>span = trace.get_current_span()
+span.set_attribute(<span class="str">"error.type"</span>, <span class="str">"GatewayError"</span>)
+span.set_status(Status(StatusCode.ERROR, <span class="str">"gateway refused the charge"</span>))</code></pre>
+<pre><code>..                                       [100%]
+2 passed in 0.21s
+exit 0</code></pre>
+      <p class="note">Python 3.13.15, opentelemetry-sdk 1.46.1, pytest 9.2.0.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Traces check a state model">
+  <h2>Conformance: is this run a behaviour the model allows?</h2>
+  <div class="cols">
+    <div>
+      <p>arbiter's <b>state gate</b> writes the changed class down as a <b>model</b>: variables with a few values, actions with a <b>guard</b> (when the action may run) and an <b>effect</b>, and <b>invariants</b> (states that must never happen). It renders the model as TLA+ and checks every reachable state.</p>
+      <p><b>Conformance</b> asks the opposite question: is a <em>recorded run of the real code</em> one of the model's behaviours? If not, the model is wrong and its "no bug" verdict cannot be trusted. Ledger T-46 does this for Python with <code>everystate conform</code>.</p>
+      <p>TypeScript targets get <code>"not observable"</code> today, because nothing records a TS run (ledger T-48).</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 400 300" role="img" aria-label="Pipeline: test run, recorder, observations, everystate conform, verdict">
+        <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <rect x="110" y="10" width="180" height="40" rx="5" fill="none" stroke="currentColor"/>
+        <text x="200" y="35" font-size="14" text-anchor="middle" fill="currentColor">test run (node --test)</text>
+        <line x1="200" y1="50" x2="200" y2="72" stroke="currentColor" marker-end="url(#a1)"/>
+        <rect x="110" y="74" width="180" height="40" rx="5" fill="none" stroke="var(--accent)" stroke-width="2"/>
+        <text x="200" y="99" font-size="14" text-anchor="middle" fill="currentColor">recorder (spans)</text>
+        <line x1="200" y1="114" x2="200" y2="136" stroke="currentColor" marker-end="url(#a1)"/>
+        <rect x="90" y="138" width="220" height="40" rx="5" fill="none" stroke="currentColor"/>
+        <text x="200" y="163" font-size="13" text-anchor="middle" fill="currentColor">observations {action, state}</text>
+        <line x1="200" y1="178" x2="200" y2="200" stroke="currentColor" marker-end="url(#a1)"/>
+        <rect x="110" y="202" width="180" height="40" rx="5" fill="none" stroke="var(--accent)" stroke-width="2"/>
+        <text x="200" y="227" font-size="14" text-anchor="middle" fill="currentColor">everystate conform</text>
+        <rect x="10" y="202" width="80" height="40" rx="5" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/>
+        <text x="50" y="227" font-size="13" text-anchor="middle" fill="currentColor">model</text>
+        <line x1="90" y1="222" x2="108" y2="222" stroke="currentColor" marker-end="url(#a1)"/>
+        <line x1="200" y1="242" x2="120" y2="268" stroke="currentColor" marker-end="url(#a1)"/>
+        <line x1="200" y1="242" x2="280" y2="268" stroke="currentColor" marker-end="url(#a1)"/>
+        <text x="100" y="288" font-size="13" text-anchor="middle" fill="var(--success)">0 conforms</text>
+        <text x="300" y="288" font-size="13" text-anchor="middle" fill="var(--error)">20 mismatch · 12 invariant</text>
+      </svg>
+      <p class="note">everystate exit codes [OB-16]: 0 the trace conforms, 20 it does not, 12 the recorded behaviour violates an invariant.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Traces check a state model">
+  <h2>The code under review</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">// ts-conform/src/order.ts</span>
+<span class="cm">// Order lifecycle. Contract: a shipped order is always paid.</span>
+<span class="kw">export class</span> Order {
+  paid = <span class="kw">false</span>;
+  shipped = <span class="kw">false</span>;
+
+  pay(): <span class="kw">void</span> {
+    <span class="kw">if</span> (<span class="kw">this</span>.shipped) <span class="kw">throw new</span> Error(<span class="str">"already shipped"</span>);
+    <span class="kw">this</span>.paid = <span class="kw">true</span>;
+  }
+
+  ship(): <span class="kw">void</span> {
+    <span class="kw">if</span> (!<span class="kw">this</span>.paid) <span class="kw">throw new</span> Error(<span class="str">"unpaid"</span>);
+    <span class="kw">this</span>.shipped = <span class="kw">true</span>;
+  }
+
+<span class="hl">  refund(): <span class="kw">void</span> {</span>
+<span class="hl">    <span class="kw">this</span>.paid = <span class="kw">false</span>;</span>
+<span class="hl">  }</span>
+}</code></pre>
+    </div>
+    <div>
+      <p>This is arbiter's seeded case <code>eval/seeded/ts/08-refund-after-ship</code>.</p>
+      <p>Two booleans give four states. One, <code>shipped=true, paid=false</code>, breaks the contract.</p>
+      <p><code>refund()</code> has no guard, so <code>pay → ship → refund</code> reaches the forbidden state.</p>
+      <p>The fix (<code>src/order-fixed.ts</code>) adds one line to <code>refund()</code>:</p>
+<pre><code><span class="kw">if</span> (<span class="kw">this</span>.shipped) <span class="kw">throw new</span> Error(<span class="str">"already shipped"</span>);</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Traces check a state model">
+  <h2>Example 1: the recorder wraps each action in a span</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">// ts-conform/test/otel-trace.ts (excerpt)</span>
+cls.prototype[name] = <span class="kw">function</span> (<span class="kw">this</span>: object, ...args: unknown[]) {
+  <span class="kw">if</span> (!ids.has(<span class="kw">this</span>)) ids.set(<span class="kw">this</span>, ++next);
+  <span class="kw">const</span> span = tracer.startSpan(`${cls.name}.${name}`, {
+<span class="hl">    attributes: { <span class="str">"arbiter.object"</span>: ids.get(<span class="kw">this</span>)!, <span class="str">"arbiter.action"</span>: name, ...snap(<span class="kw">this</span>, <span class="str">"state.before"</span>) },</span>
+  });
+  <span class="kw">try</span> {
+    <span class="kw">return</span> orig.apply(<span class="kw">this</span>, args);
+  } <span class="kw">catch</span> (err) {
+    span.recordException(err <span class="kw">as</span> Error);
+<span class="hl">    span.setStatus({ code: SpanStatusCode.ERROR, message: (err <span class="kw">as</span> Error).message });</span>
+    <span class="kw">throw</span> err;
+  } <span class="kw">finally</span> {
+<span class="hl">    span.setAttributes(snap(<span class="kw">this</span>, <span class="str">"state.after"</span>));</span>
+    span.end();
+  }
+};</code></pre>
+    </div>
+    <div>
+<pre><code><span class="cm">// ts-conform/test/order.test.ts (excerpt)</span>
+observe(Order, [<span class="str">"pay"</span>, <span class="str">"ship"</span>, <span class="str">"refund"</span>], { paid: (o) =&gt; String(o.paid), shipped: (o) =&gt; String(o.shipped) });
+after(() =&gt; dump(process.env.TRACE_OUT ?? <span class="str">"traces.json"</span>, [<span class="str">"paid"</span>, <span class="str">"shipped"</span>]));</code></pre>
+      <ul>
+        <li>Spans go to an <code>InMemorySpanExporter</code> (Node v24.19.0, <code>@opentelemetry/api</code> 1.9.1, <code>@opentelemetry/sdk-trace-base</code> 2.12.1).</li>
+        <li>After the tests, <code>dump()</code> groups spans by object and writes one run per object.</li>
+        <li>A call that threw gets no action label, the same rule arbiter's Python tracer uses.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Traces check a state model">
+  <h2>From spans to observations</h2>
+  <div class="cols">
+    <div>
+      <svg viewBox="0 0 400 250" role="img" aria-label="Mapping of span fields to observation fields">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+        <text x="80" y="22" font-size="14" text-anchor="middle" fill="var(--accent)">OTel span</text>
+        <text x="320" y="22" font-size="14" text-anchor="middle" fill="var(--accent)">observation</text>
+        <rect x="10" y="40" width="140" height="34" rx="4" fill="none" stroke="currentColor"/>
+        <text x="80" y="62" font-size="12" text-anchor="middle" fill="currentColor">arbiter.action</text>
+        <rect x="250" y="40" width="140" height="34" rx="4" fill="none" stroke="currentColor"/>
+        <text x="320" y="62" font-size="12" text-anchor="middle" fill="currentColor">"action"</text>
+        <line x1="150" y1="57" x2="248" y2="57" stroke="currentColor" marker-end="url(#a2)"/>
+        <rect x="10" y="100" width="140" height="34" rx="4" fill="none" stroke="currentColor"/>
+        <text x="80" y="122" font-size="12" text-anchor="middle" fill="currentColor">state.after.*</text>
+        <rect x="250" y="100" width="140" height="34" rx="4" fill="none" stroke="currentColor"/>
+        <text x="320" y="122" font-size="12" text-anchor="middle" fill="currentColor">"state"</text>
+        <line x1="150" y1="117" x2="248" y2="117" stroke="currentColor" marker-end="url(#a2)"/>
+        <rect x="10" y="160" width="140" height="34" rx="4" fill="none" stroke="var(--error)" stroke-width="2"/>
+        <text x="80" y="182" font-size="12" text-anchor="middle" fill="currentColor">status ERROR</text>
+        <rect x="250" y="160" width="140" height="34" rx="4" fill="none" stroke="var(--error)" stroke-width="2"/>
+        <text x="320" y="182" font-size="12" text-anchor="middle" fill="currentColor">no "action" label</text>
+        <line x1="150" y1="177" x2="248" y2="177" stroke="currentColor" marker-end="url(#a2)"/>
+        <text x="200" y="235" font-size="12" text-anchor="middle" fill="var(--muted)">first span's state.before.* → the initial state</text>
+      </svg>
+    </div>
+    <div>
+      <h3>traces-buggy.json, run 4 (the lifecycle test)</h3>
+<pre><code>[{"state":{"paid":"false","shipped":"false"}},
+ {"action":"pay","state":{"paid":"true","shipped":"false"}},
+ {"action":"ship","state":{"paid":"true","shipped":"true"}},
+<span class="hl"> {"action":"refund","state":{"paid":"false","shipped":"true"}}]</span></code></pre>
+      <p>This is exactly the format arbiter's Python tracer (<code>covplugin.py</code>) writes. arbiter's unchanged <code>clean_traces</code> and <code>conform</code> read it.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Traces check a state model">
+  <h2>Example 2: four runs through arbiter's own check</h2>
+  <div class="tbl"><table>
+    <tr><th>Run</th><th>Code</th><th>Tests</th><th>Model of <code>refund</code></th><th><code>conform</code></th><th><code>enumerate_</code></th></tr>
+    <tr><td>a</td><td>buggy</td><td>3 seeded</td><td>optimistic: guarded by <code>shipped = false</code></td><td><code>conforms (3 traces)</code></td><td>none</td></tr>
+    <tr><td>b</td><td>buggy</td><td>+ lifecycle</td><td>optimistic</td><td class="bad"><code>fails: Order trace 4: {"action": "refund", "state": {"paid": "false", "shipped": "true"}}</code></td><td>none</td></tr>
+    <tr><td>c</td><td>buggy</td><td>+ lifecycle</td><td>faithful: unguarded</td><td><code>error: exit 12</code></td><td class="bad"><code>ShippedPaid: pay -&gt; ship -&gt; refund</code></td></tr>
+    <tr><td>d</td><td>fixed</td><td>+ lifecycle</td><td>guarded</td><td><code>conforms (4 traces)</code></td><td>none</td></tr>
+  </table></div>
+  <ul>
+    <li><b>Run b</b> is why conformance exists: a model that wrongly assumes a guard hides the bug, and the recorded run exposes the model.</li>
+    <li><b>Run a</b> shows the limit: with no test that refunds a shipped order, the wrong model passes.</li>
+    <li><b>Run d</b> passes after the fix. Values are verbatim from <code>ts-conform/check.out</code> (everystate 0.4.6).</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 2 · Traces check a state model">
+  <h2>Example 3: what everystate actually said about run 4</h2>
+  <div class="cols">
+    <div>
+      <h3>optimistic model: exit 20</h3>
+<pre><code>{"status":"mismatch","message":"refund cannot happen here: the spec does not allow it in the state the trace has reached.","line":4, ... "failed":{"index":4,"line":4,"observation":{"action":"refund","state":{"paid":"false","shipped":"true"}}}, ...}</code></pre>
+      <p>The model said refund needs <code>shipped = false</code>. The real run refunded a shipped order. The model is wrong.</p>
+    </div>
+    <div>
+      <h3>faithful model: exit 12</h3>
+<pre><code><span class="hl">{"status":"invariant","name":"Inv_ShippedPaid","message":"Invariant Inv_ShippedPaid is violated by the recorded behaviour at line 4.", ...}</span></code></pre>
+      <p>The model matches the run, and the <b>real test run reached the forbidden state</b>. That is stronger evidence than a model search, because the calls already ran against the code.</p>
+      <p class="note">Gap 1: arbiter reports this as <code>error: exit 12</code>, and only repairs on <code>fails:</code>. The evidence is lost, for Python targets too. (<code>ts-conform/es-raw.out</code>, excerpt)</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Traces check a state model">
+  <h2>Example 4: the same trace with no OTel at all</h2>
+  <div class="cols">
+    <div>
+<pre><code><span class="cm">// ts-conform/test/tracingchannel.ts (excerpt)</span>
+<span class="kw">import</span> { tracingChannel } <span class="kw">from</span> <span class="str">"node:diagnostics_channel"</span>;
+...
+<span class="kw">const</span> ch = tracingChannel(`order.${name}`);
+ch.subscribe({
+  start: (m: any) =&gt; { <span class="kw">if</span> (!steps.length) steps.push({ state: state(m.self) }); },
+<span class="hl">  end: (m: any) =&gt; steps.push({ ...(m.error ? {} : { action: name }), state: state(m.self) }),</span>
+  asyncStart() {}, asyncEnd() {}, error() {},
+});
+<span class="kw">const</span> orig = Order.prototype[name];
+Order.prototype[name] = <span class="kw">function</span> (<span class="kw">this</span>: Order) { <span class="kw">return</span> ch.traceSync(orig, { self: <span class="kw">this</span> }, <span class="kw">this</span>); };</code></pre>
+    </div>
+    <div>
+<pre><code><span class="cm">// tracingchannel.out</span>
+[{"state":{"paid":"false","shipped":"false"}},{"action":"pay","state":{"paid":"true","shipped":"false"}},{"action":"ship","state":{"paid":"true","shipped":"true"}},{"action":"refund","state":{"paid":"false","shipped":"true"}}]</code></pre>
+      <p>Node's built-in <code>diagnostics_channel.tracingChannel</code> fires start, end and error events around a call. The Node v26.15.0 docs mark the class "Stable" [OB-17].</p>
+      <p>The observation list is identical to example 1's run 4, with zero npm packages.</p>
+      <p><b>Conclusion:</b> the recorder is the real work, not OTel. arbiter should use a stdlib recorder for its own check (proposal P3), and read OTel spans only if a repo already records state in them.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, rollout and arbiter">
+  <h2>What traces cannot do</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Only what ran.</b> Run a: no test refunded a shipped order, so a wrong model conformed. The MongoDB team found trace checking "impractical" against an abstract spec, and generating tests from the model "highly successful" [OB-15].</li>
+        <li><b>Gap 2.</b> Line coverage passed in run a (<code>refund</code>'s line ran), yet <code>refund</code> never ran with <code>shipped = true</code>. A check "each guarded action is seen once where its guard is false" would have caught it (P5).</li>
+        <li><b>Sampling.</b> Production keeps only some traces [OB-4], so production runs have gaps.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><b>Async.</b> A method wrapper sees one step per settled promise. A check-then-act bug across an <code>await</code> needs a step at the <code>await</code>.</li>
+        <li><b>Intrusion.</b> Wrapping prototypes may change getters, <code>#private</code> fields or frozen classes. The examples cover none of these.</li>
+        <li><b>Runners.</b> vitest and jest run tests in workers. A preload must reach each one. Untested here.</li>
+        <li><b>Untrusted output.</b> The reviewed code writes the trace, so arbiter filters it (<code>clean_traces</code>) and must never <code>eval</code> an expression.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, rollout and arbiter">
+  <h2>Rollout: canaries watch signals in production</h2>
+  <div class="cols">
+    <div>
+      <p>A <b>canary</b> is "a partial and time-limited deployment of a change in a service and its evaluation": a small slice of traffic (the canary) is compared with the rest (the <b>control</b>) [OB-10].</p>
+      <p>Compare by <b>SLIs</b>, service-level indicators: measured numbers such as error rate or latency. The workbook advises a few SLIs, "perhaps no more than a dozen" [OB-10].</p>
+      <p>Tools turn this into thresholds. Argo Rollouts' example fails the analysis when success rate is under 95% three times [OB-18]. Flagger's example asks for a 99% success rate and P99 under 500 ms, else it rolls back [OB-19].</p>
+      <p class="note">arbiter reviews before merge, so it cannot watch a canary. It checks that a change is ready for one: failures visible, flags wired, deploy order safe (agent A8).</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 400 260" role="img" aria-label="Error rate: canary 20 percent, overall 1 percent">
+        <text x="200" y="20" font-size="13" text-anchor="middle" fill="currentColor">Candidate fails 20% of requests, canaried to 5% of traffic</text>
+        <line x1="60" y1="220" x2="380" y2="220" stroke="currentColor"/>
+        <line x1="60" y1="40" x2="60" y2="220" stroke="currentColor"/>
+        <text x="52" y="224" font-size="11" text-anchor="end" fill="var(--muted)">0%</text>
+        <text x="52" y="64" font-size="11" text-anchor="end" fill="var(--muted)">20%</text>
+        <line x1="56" y1="60" x2="380" y2="60" stroke="var(--muted)" stroke-dasharray="3 3"/>
+        <rect x="100" y="60" width="70" height="160" fill="var(--error)" opacity=".8"/>
+        <text x="135" y="240" font-size="12" text-anchor="middle" fill="currentColor">canary</text>
+        <text x="135" y="54" font-size="12" text-anchor="middle" fill="var(--error)">20%</text>
+        <rect x="270" y="212" width="70" height="8" fill="var(--accent)"/>
+        <text x="305" y="240" font-size="12" text-anchor="middle" fill="currentColor">whole service</text>
+        <text x="305" y="205" font-size="12" text-anchor="middle" fill="var(--accent)">1%</text>
+      </svg>
+      <p class="note">The workbook's own example [OB-10]: overall monitoring sees only 1%, so the canary must be compared by population.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, rollout and arbiter">
+  <h2>Where it fits: SDLC and arbiter's review</h2>
+  <div class="tbl"><table>
+    <tr><th>Stage</th><th>What traces do here</th><th>Carried by</th></tr>
+    <tr><td>Plan / spec</td><td>Each new failure path names the signal that shows it</td><td>planner, forge spec (P6)</td></tr>
+    <tr><td>Design review</td><td>Which spans change; which variables a run must record</td><td>fresh design review (T-49, T-50)</td></tr>
+    <tr><td>Implement</td><td>Instrument as you go; status unset on success, <code>Error</code> + <code>error.type</code> on failure [OB-3]</td><td>rulebook; A2 item 6, A8 item 7</td></tr>
+    <tr><td>Code review</td><td>E4 span test for invisible failures; TS conformance; exit 12 as evidence; untested guards</td><td>A2/A8 proof hints (P4); state gate (P1, P2, P5)</td></tr>
+    <tr><td>Test</td><td>Assert on spans; e2e may prove an unhappy branch ran through its span</td><td><code>skills/e2e-design</code> step 9</td></tr>
+    <tr><td>Release</td><td>Canary compared by SLIs, then proceed or roll back</td><td>A8 readiness; T-62/T-63/T-64</td></tr>
+    <tr><td>Operate</td><td>Watch new code in production; production conformance is possible but sampled</td><td>n/a for arbiter (pre-merge only)</td></tr>
+  </table></div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, rollout and arbiter">
+  <h2>Proposals for the ledger (all "proposed")</h2>
+  <ul>
+    <li><b>P1</b> everystate exit 12 becomes evidence: "violated by test run N", cited on the matching finding. Decide with a unit test on <code>es/faithful/trace4.jsonl</code>.</li>
+    <li><b>P2</b> A TypeScript recorder with no dependencies (Node preload + <code>diagnostics_channel</code>) and a TS <code>observe</code> grammar, closing T-48's "not observable". Decide by running it on seeded case 08 under node --test, vitest and jest.</li>
+    <li><b>P3</b> Do not use OTel as the conformance transport; read OTel spans only when a repo already records state in them.</li>
+    <li><b>P4</b> A2/A8 proof hint: an in-memory span test asserting <code>ERROR</code> + <code>error.type</code> on the new failure and <code>UNSET</code> on success (example 5).</li>
+    <li><b>P5</b> Guard coverage from traces: each guarded action must be seen once in a state where its guard is false.</li>
+    <li><b>P6</b> Plan/spec asks "how will I know when this isn't working?" for each new failure path.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, rollout and arbiter">
+  <h2>Exercise</h2>
+  <div class="cols">
+    <div>
+      <p>Run a: the buggy <code>Order</code>, the three seeded tests, and a model that says <code>refund</code> needs <code>shipped = false</code>.</p>
+<pre><code><span class="cm"># ts-conform/check.out, run a</span>
+## code+tests=seeded
+model=optimistic traces=3
+conform: conforms (3 traces)
+violations: none</code></pre>
+    </div>
+    <div>
+      <ol>
+        <li>Everything is green. Is the code correct?</li>
+        <li>Why did the wrong model conform?</li>
+        <li>Which one test would expose the wrong model?</li>
+        <li>What would <code>conform</code> say then, and what would it say with the faithful (unguarded) model?</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, rollout and arbiter">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+      <ol>
+        <li>No. <code>pay → ship → refund</code> leaves <code>paid=false, shipped=true</code>, breaking "a shipped order is always paid".</li>
+        <li>No trace ever calls <code>refund</code> on a shipped order. Conformance can only judge what ran.</li>
+        <li>A lifecycle test: <code>pay()</code>, <code>ship()</code>, then <code>refund()</code>.</li>
+        <li>The optimistic model fails (run b). The faithful model matches, enumeration finds the violation, and everystate exits 12 because the real run broke the invariant (run c).</li>
+      </ol>
+    </div>
+    <div>
+<pre><code><span class="cm"># ts-conform/check.out, runs b and c</span>
+## code+tests=buggy
+model=optimistic traces=4
+<span class="hl">conform: fails: Order trace 4: {"action": "refund", "state": {"paid": "false", "shipped": "true"}}</span>
+violations: none
+## code+tests=buggy
+model=faithful traces=4
+<span class="hl">conform: error: exit 12</span>
+<span class="hl">violation ShippedPaid: pay -&gt; ship -&gt; refund; final {'paid': 'false', 'shipped': 'true'}</span></code></pre>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

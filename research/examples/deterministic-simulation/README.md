@@ -1,6 +1,6 @@
 # Deterministic simulation examples: the `Seats.book` oversell
 
-Run on 2026-12-12 (Linux x64, WSL2). Every `*.out` file is verbatim tool output; Go timings are replaced by `Ns`.
+Run on 2026-12-12 (Linux x64, WSL2). Every `*.out` file is verbatim tool output; Go test durations are replaced by `Ns`, except `go/06-tie-seed86.out`, which keeps the raw `(0.00s)` per run.
 
 The defect in every language: `book()` checks `left`, awaits a payment (or charges with the lock released), then
 decrements `left`. Two calls can both pass the check while the first payment is in flight, so one seat is sold twice.
@@ -23,7 +23,7 @@ is never lost" (`left + sold == capacity`).
 | same | `... -seed 3` | same | `go/02-replay-seed3.out` | One seed replays the same trace |
 | same | `... -race -seed 3` | same, race detector on | `go/03-race-detector.out` | The race detector reports nothing: every access holds the mutex, so this is a logic race, not a data race; only the invariant catches it |
 | same | `... -fixed` | same | `go/04-fixed.out` | `BookFixed` passes 1,000 seeds |
-| same | repeated search and replay | same | `go/05-repeatability.out` | Seed 3 replays identically 10/10, but the 1,000-seed count varies 579-584 across 8 runs |
+| same | repeated search and replay | same | `go/05-repeatability.out` | Seed 3 replays identically 10/10, but the 1,000-seed count varies 577-584 across 9 runs (8 here plus `go/01`) |
 | same | `... -seed 86`, 6 times | same | `go/06-tie-seed86.out` | Why: at 40ms of fake time buyer 0's check and buyer 1's commit happen at the same instant; synctest fakes time but does not choose goroutine order, so seed 86 passes 3 times and fails 3 times |
 | `model/seats_model.py` | `uv run python research/examples/deterministic-simulation/model/seats_model.py` (from the arbiter repo root) | arbiter `statecheck.enumerate_` on branch `docs/research-backlog` | `model/01-enumerate.out` | The state gate's model of the same code finds `a_check, b_check, a_commit1, b_commit0` reaching `left=-1` |
 
@@ -34,3 +34,5 @@ is never lost" (`left + sold == capacity`).
 - Python: `sim.py` needs only the standard library. frontrun: `uv venv /tmp/deterministic-simulation-venv && uv pip
   install --python /tmp/deterministic-simulation-venv/bin/python frontrun`.
 - Go: `cd go && go test ...` (module `seats`, go 1.25+ for `testing/synctest` and `sync.WaitGroup.Go`).
+
+Timing: `py/05-timing.out` records `time python3 -B sim.py find Seats 1000` (1,000 seeds, wall time on this host).

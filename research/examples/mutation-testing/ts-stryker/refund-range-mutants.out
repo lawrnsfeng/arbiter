@@ -1,5 +1,5 @@
-17:9 ConditionalExpression Killed -> true
-16:18 BlockStatement Killed -> {}
 17:9 ConditionalExpression Killed -> false
 17:39 StringLiteral Survived -> ""
+16:18 BlockStatement Killed -> {}
 18:17 BooleanLiteral Killed -> true
+17:9 ConditionalExpression Killed -> true

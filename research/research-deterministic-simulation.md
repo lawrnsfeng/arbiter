@@ -89,7 +89,9 @@ async book(): Promise<void> {
 ```
 
 A seeded simulation decides when each buyer arrives, when each pending charge settles and whether a charge is
-declined.
+declined. The three variants differ in setup: TypeScript runs 2 or 3 buyers with fast-check generating the declines;
+Python runs 3 buyers with a 25% decline rate; Go runs 3 buyers and, having no `await`, releases the mutex between the
+check and the charge instead. Every variant has one seat and checks the same contract.
 
 - **TypeScript.** fast-check's scheduler with seed 42 finds the oversell on run 10 (`left=-1 sold=2`). Replaying
   seed 42 with path `9:0` reproduces it in one run. The fix passes 1,000 seeded schedules (`ts/01`, `02`, `04`).
@@ -99,6 +101,19 @@ declined.
   `03`).
 
 ## 3. Findings
+
+**Terms used below.**
+- *arbiter's agents*: A4 finds concurrency defects; ST writes a state machine from the code; SJ judges whether that
+  model is faithful; V verifies a finding; P (the proof agent) runs commands to prove it.
+- *Evidence rungs*: E4 is a reproduction test that fails before a fix and passes after it; E5 is a run under a
+  dynamic checker (race detector, sanitizer) taken from each language cookbook's "Sanitizer / race" row.
+- *`GAP-FLAKY`*: e2e-judge's label for a test whose outcome changes across runs.
+- *DPOR* (dynamic partial order reduction): explores only interleavings that differ in the order of conflicting
+  accesses. *PCT* (probabilistic concurrency testing): a randomized scheduler with a bound on how likely it is to hit a
+  bug of a given depth.
+- *C11 memory model*: the rules for which values a thread may read from atomic variables in C, C++ and Rust.
+- *BMC / k-induction*: bounded model checking (search every run up to k steps) and its induction extension that proves
+  an invariant for all lengths; the state gate runs both with z3.
 
 **DST is the main testing method of two databases, and their owners credit it with their reliability.**
 - *Scale.* FoundationDB runs "tens of thousands of simulations every night" and estimates "roughly one trillion
@@ -129,7 +144,7 @@ ordering of events, so an exact reproduction is guaranteed" `[DS-2]`.
   enforces them with ArchUnit tests and a runtime owner-thread check, because "relying on developer discipline or
   code reviews to enforce these rules does not scale" `[DS-17]`.
 - *Our own Go example hit this.* With `testing/synctest`, seed 3 replayed identically 10 out of 10 times. But the
-  number of failing seeds out of 1,000 varied from 579 to 584 across 8 identical runs (`go/05-repeatability.out`).
+  number of failing seeds out of 1,000 varied from 577 to 584 across 9 identical runs (`go/01-search.out` and the 8 runs in `go/05-repeatability.out`).
   The cause is visible in seed 86 (`go/06-tie-seed86.out`): at 40ms of fake time, buyer 0's check and buyer 1's
   commit happen at the same instant, and the seed passed 3 times and failed 3 times. synctest fakes time and detects
   when every goroutine is blocked `[DS-7]`. Its documentation says nothing about choosing the order of goroutines that
@@ -162,8 +177,8 @@ ask which faults and interleavings the harness can produce.
 **A data-race detector does not find these bugs.** `Seats.Book` in Go holds the mutex for every access to `Left`, so
 `go test -race` reports nothing. The seeded simulation fails on the invariant (`go/03-race-detector.out`). Shuttle's
 README opens with the same kind of bug: every access holds a `Mutex`, yet there is "an obvious race condition" that a
-plain test only finds if it gets lucky `[DS-13]`. [INFERENCE] arbiter's current concurrency evidence (E5: `-race`, Miri, TSan, `python
--X dev`) catches memory-level data races. It cannot confirm a check-then-act logic race, which is exactly what the
+plain test only finds if it gets lucky `[DS-13]`. [INFERENCE] arbiter's current concurrency evidence (E5, through the cookbooks' "Sanitizer / race" rows: `-race`,
+Miri, TSan, `python -X dev`) catches memory-level data races. It cannot confirm a check-then-act logic race, which is exactly what the
 state gate's concurrent models predict.
 
 **Controlled concurrency testing is an active research area, and agents now steer it.**
@@ -244,7 +259,7 @@ and faults matter, and the simulation confirms them on the real code.
 | Plan / spec | A requirement on shared state names the contract a simulation checks ("a seat is never sold twice", "a seat is never lost"), the concurrent callers, and the faults the environment can produce (declines, timeouts, restarts). | planner and forge spec: for a story with concurrent callers, add an acceptance criterion stating the invariant under interleaving and the fault list (proposed) | e2e-design names "concurrent access scenarios" through Kiro's analysis and has an invariant oracle for races: `skills/e2e-design/references/current-practice.md` §1, `references/unhappy.md` §8 |
 | Design review | Ask whether the design has a deterministic seam: clock, randomness, I/O and scheduling behind interfaces a test can replace `[DS-17]`. Whole-system DST is a design decision, not a test added later. | EGM-style fresh review (T-49, T-50): one question in the design checklist for services with consensus, replication or money movement (proposed) | none |
 | Implement | Write against injected clock and RNG; keep the six determinism rules `[DS-17]`; add buggification points on rare paths `[DS-2]`. | rulebook and the go/rust engineers: a rule "no wall clock or unseeded randomness inside a simulated core" only for repos that adopt DST (proposed, low priority) | none |
-| Code review | When the state gate finds an invariant violation on a concurrent target (`Target.concurrent`, `awaits`), the counterexample is an interleaving. A forced-schedule test turns it into an E4 proof on the real code (`ts/06`). A4 races get the same replay. A diff that adds a check-then-act across an `await` without a test that controls the schedule gets a missing-test finding. | state gate (`statecheck.candidates` → V → P), A4 brief, P brief E4/E5, language cookbooks (proposed: an interleaving-replay row) | `skills/arbiter-review/references/agents/ST.md` items 4 and 10; `arbiter/statecheck.py` `awaits`, `MAX_ACTIONS`; A4 item 7 "Show the interleaving"; E5 rows in `skills/{go,python,rust}-review/references/cookbook.md` cover data races only; the TS cookbook has no race row |
+| Code review | When the state gate finds an invariant violation on a concurrent target (`Target.concurrent`, `awaits`), the counterexample is an interleaving. A forced-schedule test turns it into an E4 proof on the real code (`ts/06`). A4 races get the same replay. A diff that adds a check-then-act across an `await` without a test that controls the schedule gets a missing-test finding. | state gate (`statecheck.candidates` → V → P), A4 brief, P brief E4/E5, language cookbooks (proposed: an interleaving-replay row) | `skills/arbiter-review/references/agents/ST.md` items 4 and 10; `arbiter/statecheck.py` `awaits`, `MAX_ACTIONS`; A4 item 7 "Show the interleaving"; the "Sanitizer / race" rows (used by E5) in `skills/{go,python,rust,ts}-review/references/cookbook.md` cover data races only, and the TS row (`node --trace-warnings`, `--unhandled-rejections=strict`) has no race detector at all |
 | Test | Seeded schedule and fault exploration of the changed class, with the contract as the oracle and seed replay for failures. e2e-judge counts a test whose outcome varies across runs as flaky; a seeded harness makes it fail every time instead. | e2e-design (a concurrency obligation is met by a seeded schedule test or a forced-schedule test), e2e-judge (accepts seed + replay as evidence), test-engineer | `skills/e2e-design/references/techniques.md` (fast-check `scheduledModelRun`, `seed`/`path` replay); `skills/e2e-judge/SKILL.md` `GAP-FLAKY`; `unhappy.md` §8 holds a request in `page.route` to force a race |
 | Release | Run many more seeds before a release, as FoundationDB does `[DS-2]`; record the seed count with the release. | forge release step, A8 (only for repos with a simulator) | none |
 | Operate | A production incident on shared state becomes a seed: improve the simulator until it reproduces the incident, then debug `[DS-2]`. Traces give the event order to reproduce. | runtime traces (T-61): an observed interleaving from a trace becomes a forced schedule | none in arbiter; Python conformance (`pipeline._conform`) checks sequential test traces only |
@@ -302,7 +317,7 @@ cannot add one.
   stable across Python versions" (its await-level schedules are) `[DS-15]`. arbiter should not depend on it without
   a trial.
 - **Sandbox cost.** A proof run must fit the P agent's sandbox budget. The examples run in seconds (1,000 Python seeds
-  in 0.23 s of wall time on this host). A real service's test fixture may not.
+  in 0.23 s of wall time on this host, `py/05-timing.out`). A real service's test fixture may not.
 - **Open: abstraction gap.** The model's actions (`a_check`, `a_commit1`) must map to scheduled tasks in the harness
   (arrival, charge settlement). The ST machine already cites `code` lines, but a mechanical mapping from action to
   scheduling point is not designed. How much can P derive without help?

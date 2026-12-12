@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mutation testing: does any test fail when the changed line is wrong?</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · Tests that run code vs tests that check it">
+  <h1>Mutation testing: does any test fail when the changed line is wrong?</h1>
+  <p class="sub">Three lessons for engineers who have never run a mutant. Every listing and output comes from <code>research/examples/mutation-testing/</code>, run 2026-12-12.</p>
+  <p class="note">Research file: <code>research/research-mutation-testing.md</code> (ledger T-55). Keys like [MU-1] point to its source table.</p>
+</section>
+
+<section data-lesson="Lesson 1 · Tests that run code vs tests that check it">
+  <h2>The problem: coverage says "ran", not "checked"</h2>
+  <div class="cols">
+    <div>
+      <p>The seeded case <code>09-clean-refund-guarded</code> adds a <b>guard</b>: an <code>if</code> that refuses an action in the wrong state.</p>
+<pre><code><span class="kw">def</span> refund(self) -&gt; <span class="kw">None</span>:
+<span class="hl">    <span class="kw">if</span> self.shipped:</span>
+        <span class="kw">raise</span> ValueError(<span class="str">"already shipped"</span>)
+    self.paid = <span class="kw">False</span></code></pre>
+      <p><b>Line coverage</b> counts which lines a test executed. It cannot see whether a test looked at the result.</p>
+    </div>
+    <div>
+      <h3>Case test (strong)</h3>
+<pre><code>o.pay(); o.ship()
+<span class="hl"><span class="kw">with</span> pytest.raises(ValueError):</span>
+    o.refund()</code></pre>
+      <h3>Weak variant (<code>weak-test.patch</code>)</h3>
+<pre><code>o.pay(); o.ship()
+<span class="kw">try</span>:
+    o.refund()
+<span class="hl"><span class="kw">except</span> ValueError:</span>
+<span class="hl">    <span class="kw">pass</span></span>
+<span class="kw">assert</span> o.shipped</code></pre>
+      <p>Both run every changed line. Coverage is the same for both: <code>91%</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Tests that run code vs tests that check it">
+  <h2>The idea: break the code on purpose, see if a test notices</h2>
+  <svg viewBox="0 0 900 300" role="img" aria-label="Mutation loop: source code is changed into a mutant, the test suite runs, a failing test means killed, all tests passing means survived">
+    <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="16" fill="currentColor" text-anchor="middle">
+      <rect x="20" y="110" width="170" height="70" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="105" y="140">source</text><text x="105" y="162" font-size="13" fill="var(--muted)">if self.shipped:</text>
+      <rect x="250" y="110" width="190" height="70" rx="10" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="345" y="140">mutant</text><text x="345" y="162" font-size="13" fill="var(--muted)">guard removed</text>
+      <rect x="500" y="110" width="150" height="70" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="575" y="150">run tests</text>
+      <rect x="690" y="30" width="205" height="70" rx="10" fill="none" stroke="var(--success)" stroke-width="2.5"/>
+      <text x="792" y="60" fill="var(--success)">KILLED</text><text x="792" y="82" font-size="13" fill="var(--muted)">a test failed: good</text>
+      <rect x="690" y="190" width="205" height="70" rx="10" fill="none" stroke="var(--error)" stroke-width="2.5" stroke-dasharray="7 4"/>
+      <text x="792" y="220" fill="var(--error)">SURVIVED</text><text x="792" y="242" font-size="13" fill="var(--muted)">all tests passed: hole</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#a1)">
+      <path d="M190 145 L248 145"/><path d="M440 145 L498 145"/>
+      <path d="M650 135 L688 80"/><path d="M650 155 L688 212" stroke="var(--error)"/>
+    </g>
+  </svg>
+  <p>A <b>mutant</b> is one small deliberate fault. <b>Killed</b> = at least one test failed. <b>Survived</b> = every test passed, so no test checks that spot [MU-13].</p>
+</section>
+
+<section data-lesson="Lesson 1 · Tests that run code vs tests that check it">
+  <h2>Two guard mutants, written by hand as patches</h2>
+  <div class="cols">
+    <div>
+      <h3><code>M1-drop-guard.patch</code></h3>
+<pre><code>     <span class="kw">def</span> refund(self) -&gt; <span class="kw">None</span>:
+<span class="hl"><span class="bad">-        if self.shipped:</span></span>
+<span class="hl"><span class="bad">-            raise ValueError("already shipped")</span></span>
+         self.paid = <span class="kw">False</span></code></pre>
+      <h3><code>M2-negate-guard.patch</code></h3>
+<pre><code>     <span class="kw">def</span> refund(self) -&gt; <span class="kw">None</span>:
+<span class="bad">-        if self.shipped:</span>
+<span class="hl"><span class="str">+        if not self.shipped:</span></span>
+             <span class="kw">raise</span> ValueError(<span class="str">"already shipped"</span>)</code></pre>
+    </div>
+    <div>
+      <p><code>run.sh</code> applies each patch with <code>git apply</code>, runs pytest, and reverts it:</p>
+<pre><code>git apply "$m"
+<span class="kw">if</span> python -m pytest -q -x tests; <span class="kw">then</span> r=SURVIVED
+<span class="kw">else</span> r=killed; <span class="kw">fi</span>
+git apply -R "$m"</code></pre>
+      <p class="note">No tool needed: a mutant is just a diff. Tools add many operators and speed; the idea stays this small.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Tests that run code vs tests that check it">
+  <h2>Result: equal coverage, different verdict</h2>
+  <div class="cols">
+    <div>
+<pre><code>## suite: case tests (change.patch)
+Name               Stmts   Miss Branch BrPart  Cover   Missing
+shop/order.py         16      1      6      1    91%   11
+4 passed in 0.06s
+<span class="hl">M1-drop-guard: killed</span>
+M2-negate-guard: killed
+## suite: weak test: try/except instead of pytest.raises
+Name               Stmts   Miss Branch BrPart  Cover   Missing
+shop/order.py         16      1      6      1    91%   11
+4 passed in 0.09s
+<span class="hl"><span class="bad">M1-drop-guard: SURVIVED</span></span>
+M2-negate-guard: killed</code></pre>
+      <p class="cm">py-guard-mutants/guard-mutants.out (line 11 is old code, not the change)</p>
+    </div>
+    <div>
+      <ul>
+        <li>Coverage rows are identical. Only the mutant tells the suites apart.</li>
+        <li><code>M2</code> dies in both: negating the guard breaks <code>refund after pay</code>.</li>
+        <li><code>M1</code> survives the weak test: with the guard gone, refund still leaves <code>shipped</code> true, which is all it checks.</li>
+        <li>Studies agree: coverage has "a low to moderate correlation" with fault detection once suite size is controlled [MU-8]; mutant detection tracks real faults "independently of code coverage" [MU-6].</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Tests that run code vs tests that check it">
+  <h2>Words you need</h2>
+  <div style="overflow-x: auto; min-height: 0"><table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td>Mutation score</td><td>detected ÷ valid mutants; Stryker counts killed + timeout as detected [MU-13]</td></tr>
+    <tr><td>Equivalent mutant</td><td>behaves exactly like the original, so no test can kill it; no tool finds them all [MU-15]</td></tr>
+    <tr><td>Operator</td><td>a rule that makes mutants: flip <code>&gt;</code>, delete a statement, condition → <code>false</code></td></tr>
+    <tr><td>Diff-scoped</td><td>only lines the change adds or edits get mutants</td></tr>
+    <tr><td>Baseline</td><td>the unmutated suite must pass first; every tool runs it</td></tr>
+    <tr><td>Arid line</td><td>Google's name for code where a mutant is almost never worth a test: logging, timeouts, flags [MU-1]</td></tr>
+  </table></div>
+</section>
+
+<section data-lesson="Lesson 2 · Real tools on the same refund()">
+  <h2>mutmut (Python): 4 of 5 refund mutants survive the case's tests</h2>
+  <div class="cols">
+    <div>
+<pre><code>    shop.order.xǁOrderǁrefund__mutmut_1: survived
+    shop.order.xǁOrderǁrefund__mutmut_2: survived
+    shop.order.xǁOrderǁrefund__mutmut_3: survived
+<span class="hl">    shop.order.xǁOrderǁrefund__mutmut_4: survived</span>
+    shop.order.xǁOrderǁrefund__mutmut_5: killed</code></pre>
+      <p class="cm">py-mutmut/results.out (refund rows; 12 of 20 survive in the file)</p>
+      <p>1–3 only change the message (<code>"XXalready shippedXX"</code>, <code>None</code>, upper case). No mutmut 3.10.0 operator touched <code>if self.shipped</code>.</p>
+    </div>
+    <div>
+<pre><code># shop.order.xǁOrderǁrefund__mutmut_4: survived
+ <span class="kw">def</span> refund(self) -&gt; <span class="kw">None</span>:
+     <span class="kw">if</span> self.shipped:
+         <span class="kw">raise</span> ValueError(<span class="str">"already shipped"</span>)
+<span class="bad">-    self.paid = False</span>
+<span class="hl"><span class="str">+    self.paid = None</span></span></code></pre>
+      <p class="cm">py-mutmut/refund-mutants.out</p>
+      <p>A real gap: the test says <code>assert not o.paid</code>, and <code>None</code> is falsy too. <code>assert o.paid is False</code> kills it.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Real tools on the same refund()">
+  <h2>cosmic-ray (Python): limit the run to the diff</h2>
+  <div class="cols">
+    <div>
+<pre><code>[cosmic-ray]
+module-path = <span class="str">"shop/order.py"</span>
+test-command = <span class="str">"python -m pytest -x -q tests"</span>
+
+[cosmic-ray.filters.git-filter]
+<span class="hl">branch = <span class="str">"HEAD~1"</span></span></code></pre>
+<pre><code>cosmic-ray init cosmic-ray.toml diff.sqlite
+<span class="hl">cr-filter-git --config cosmic-ray.toml diff.sqlite</span>
+cosmic-ray exec cosmic-ray.toml diff.sqlite</code></pre>
+    </div>
+    <div>
+<pre><code>core/ReplaceUnaryOperator_Delete_Not 0 line 15 skipped
+core/AddNot 0 line 10 skipped
+core/AddNot 1 line 15 skipped
+<span class="hl">core/AddNot 2 line 20 killed</span>
+core/ReplaceTrueWithFalse 0 line 12 skipped
+core/ReplaceTrueWithFalse 1 line 17 skipped
+core/ReplaceFalseWithTrue 0 line 6 skipped
+core/ReplaceFalseWithTrue 1 line 7 skipped
+<span class="hl">core/ReplaceFalseWithTrue 2 line 22 killed</span></code></pre>
+      <p class="cm">py-cosmic-ray/mutants-diff.out</p>
+      <p>9 mutants in the file, 2 on changed lines. <code>AddNot</code> on line 20 negates the refund guard; the case's tests kill it.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Real tools on the same refund()">
+  <h2>StrykerJS (TypeScript): a line range, then the weak test</h2>
+  <div class="cols">
+    <div>
+<pre><code>npx stryker run --mutate <span class="hl">src/order.ts:16-19</span></code></pre>
+<pre><code>17:9 ConditionalExpression Killed -&gt; false
+17:39 StringLiteral Survived -&gt; ""
+16:18 BlockStatement Killed -&gt; {}
+18:17 BooleanLiteral Killed -&gt; true
+17:9 ConditionalExpression Killed -&gt; true</code></pre>
+      <p class="cm">ts-stryker/refund-range-mutants.out (case tests)</p>
+      <p>Config: <code>"testRunner": "command"</code> with <code>node --test test/order.test.ts</code>.</p>
+    </div>
+    <div>
+<pre><code>[Survived] ConditionalExpression
+src/order.ts:17:9
+-       if (this.shipped) throw new Error("already shipped");
+<span class="hl">+       if (false) throw new Error("already shipped");</span>
+...
+<span class="hl">All files |  60.00 |   60.00 |        3 |         0 |          2 |</span></code></pre>
+      <p class="cm">ts-stryker/refund-range-weak-test.out (weak test: try/catch + <code>assert.equal(o.shipped, true)</code>)</p>
+      <p>Same lesson as Python: the guard runs, but the weak test never checks that it refused.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Real tools on the same refund()">
+  <h2>cargo-mutants (Rust): <code>--in-diff</code>, and an operator gap</h2>
+  <div class="cols">
+    <div>
+<pre><code>cargo-mutants 27.1.0
+## weak test: let _ = o.refund(); assert!(o.shipped)
+$ cargo mutants --list --in-diff
+<span class="hl">src/lib.rs:27:9: replace Order::refund -&gt; Result&lt;(), &amp;'static str&gt; with Ok(())</span>
+$ cargo mutants --in-diff
+Found 1 mutant to test
+ok       Unmutated baseline in 0s build + 0s test
+ INFO Auto-set test timeout to 20s
+1 mutant tested in 1s: 1 caught
+<span class="hl"><span class="bad">hand-written M1-drop-guard: SURVIVED</span></span>
+## fixed test: assert!(o.refund().is_err()); assert!(o.shipped &amp;&amp; o.paid)
+...
+hand-written M1-drop-guard: caught</code></pre>
+      <p class="cm">rust-cargo-mutants/run.out (Rust twin of the case)</p>
+    </div>
+    <div>
+      <p>The tool made one mutant (body → <code>Ok(())</code>) and the weak test caught it. "0 missed" looked clean.</p>
+      <p>cargo-mutants mutates function bodies, binary operators, <code>!</code>/<code>-</code> deletion, match arms and guards, struct fields [MU-19]. A plain <code>if self.shipped</code> has no operator.</p>
+      <p class="note">The hand-written drop-guard patch found the hole the tool could not reach.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Real tools on the same refund()">
+  <h2>Which tools mutate the guard itself?</h2>
+  <div style="overflow-x: auto; min-height: 0"><table>
+    <tr><th>Tool, version</th><th>Mutants on refund()</th><th>Guard condition?</th><th>Survivors (case tests)</th><th>Guard mutant vs weak test</th></tr>
+    <tr><td>mutmut 3.10.0</td><td>5</td><td class="bad">no</td><td>4: messages, <code>paid = None</code></td><td>none generated</td></tr>
+    <tr><td>cosmic-ray 8.9.0</td><td>2</td><td>yes (<code>AddNot</code>)</td><td>0</td><td>not run</td></tr>
+    <tr><td>StrykerJS 10.1.1</td><td>5</td><td>yes (<code>if (true)</code>, <code>if (false)</code>)</td><td>1: empty message</td><td class="bad">survives</td></tr>
+    <tr><td>cargo-mutants 27.1.0</td><td>1</td><td class="bad">no</td><td>0</td><td>none generated</td></tr>
+    <tr><td>hand-written patch</td><td>Python 2, Rust 1</td><td>yes</td><td>0</td><td class="bad">drop survives</td></tr>
+  </table></div>
+  <p class="note">One 20-line file per language: this shows operator coverage, not tool quality. Diff scope per tool: Stryker <code>--mutate file:lines</code> [MU-12], cosmic-ray <code>cr-filter-git</code> [MU-17], cargo-mutants <code>--in-diff</code> [MU-18], gremlins <code>--diff</code> for Go [MU-20].</p>
+</section>
+
+<section data-lesson="Lesson 2 · Real tools on the same refund()">
+  <h2>How Google and Meta run it at scale</h2>
+  <div class="cols">
+    <div>
+      <h3>Google: mutants as code-review comments [MU-1]</h3>
+      <ul>
+        <li>Mutate only changed, covered lines; skip arid lines; at most 1 mutant per line; report at most 7 × files in the change.</li>
+        <li>Median mutants per change: 820 → 77 (1 per line) → 7 (plus arid suppression).</li>
+        <li>Productive share rose from "about 15%" to 80%, later 89%; 82% of rated mutants overall.</li>
+        <li>70% of 1,502 high-priority bugs had a coupled mutant on the change that introduced them [MU-2].</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Meta: few mutants, aimed at a concern [MU-4] [MU-5]</h3>
+      <ul>
+        <li>ACH writes LLM mutants for one concern (privacy), then tests that kill them: 9,095 mutants, 571 tests.</li>
+        <li>277 of those 571 tests would have been discarded under line coverage alone.</li>
+        <li>LLM equivalence check: precision/recall 0.79/0.47 raw, 0.95/0.96 after pre-processing.</li>
+        <li>Just-in-Time catching: the diff's "risks" become mutants; 8 of 41 reported catches were real bugs.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, and where it fits in arbiter">
+  <h2>Limit 1: a mutant cannot change code that was never written</h2>
+  <div class="cols">
+    <div>
+<pre><code>## change.patch (src)
+@@ -15,3 +15,6 @@ class Order:
+         if not self.paid:
+             raise ValueError("unpaid")
+         self.shipped = True
++
++    def refund(self) -&gt; None:
+<span class="hl">+        self.paid = False</span>
+## mutants on changed lines
+core/ReplaceFalseWithTrue line 20 killed
+total jobs: 8
+complete: 8 (100.00%)
+<span class="hl">surviving mutants: 0 (0.00%)</span></code></pre>
+      <p class="cm">py-08-missing-guard/run.out (seeded case 08, the buggy refund)</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 440 300" role="img" aria-label="Two checks: the state gate finds a missing guard, mutation finds a guard that runs but is not checked">
+        <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor" text-anchor="middle">
+          <rect x="10" y="20" width="420" height="115" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/>
+          <text x="220" y="50" fill="var(--accent)" font-weight="700">state gate (model check)</text>
+          <text x="220" y="78">guard missing → trace</text>
+          <text x="220" y="102">pay → ship → refund</text>
+          <text x="220" y="124" font-size="13" fill="var(--muted)">breaks ShippedPaid</text>
+          <rect x="10" y="165" width="420" height="115" rx="10" fill="none" stroke="var(--success)" stroke-width="2"/>
+          <text x="220" y="195" fill="var(--success)" font-weight="700">mutation</text>
+          <text x="220" y="223">guard present, test weak →</text>
+          <text x="220" y="247">drop-guard mutant survives</text>
+          <text x="220" y="269" font-size="13" fill="var(--muted)">coverage looks complete</text>
+        </g>
+      </svg>
+      <p>0% survivors, bug still there. Google found the same class: 30% of bugs had no coupled mutant, often specs or protocols [MU-2].</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, and where it fits in arbiter">
+  <h2>Limit 2: noise, equivalents and the score trap</h2>
+  <ul>
+    <li><b>Noise.</b> 3 of 4 mutmut survivors on <code>refund()</code> only change the error text. Google suppressed this kind of mutant as unproductive; early on 85% of reported mutants were judged unproductive [MU-1]. mutmut can turn them off with <code>disable_mutation_types</code> or <code>do_not_mutate_patterns</code> [MU-16].</li>
+    <li><b>Equivalent mutants</b> can keep a score below 100% for good; Stryker says "don't be scared of not 100% mutation score" [MU-15].</li>
+    <li><b>Score as a gate.</b> Correlation between score and real fault detection is "weak when controlling for test suite size", yet higher-scoring suites still found more faults: good guidance, weak metric [MU-7].</li>
+    <li><b>Cost.</b> One suite run per mutant. Here: Stryker "Done in 1 second" for 18 mutants; mutmut "167.00 mutations/second". A 15-minute suite × 20 mutants is 5 hours, hence diff scope and per-test selection [MU-16] [MU-20].</li>
+    <li><b>Flaky tests</b> turn kills and survivals into noise; count a mutant only after a passing baseline.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, and where it fits in arbiter">
+  <h2>Where it fits in the SDLC</h2>
+  <svg viewBox="0 0 900 290" role="img" aria-label="SDLC stages: plan and design use spec mutants, implement and code review and test use code mutants, release and operate do not apply">
+    <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor" text-anchor="middle">
+      <rect x="10" y="40" width="115" height="60" rx="8" fill="none" stroke="var(--muted)" stroke-width="1.5"/><text x="67" y="76">Plan/spec</text>
+      <rect x="138" y="40" width="115" height="60" rx="8" fill="none" stroke="var(--muted)" stroke-width="1.5"/><text x="195" y="76">Design</text>
+      <rect x="266" y="40" width="115" height="60" rx="8" fill="none" stroke="var(--accent)" stroke-width="2.5"/><text x="323" y="76">Implement</text>
+      <rect x="394" y="40" width="115" height="60" rx="8" fill="none" stroke="var(--accent)" stroke-width="3"/><text x="451" y="76" font-weight="700">Review</text>
+      <rect x="522" y="40" width="115" height="60" rx="8" fill="none" stroke="var(--accent)" stroke-width="2.5"/><text x="579" y="76">Test</text>
+      <rect x="650" y="40" width="115" height="60" rx="8" fill="none" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="707" y="76" fill="var(--muted)">Release</text>
+      <rect x="778" y="40" width="115" height="60" rx="8" fill="none" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="835" y="76" fill="var(--muted)">Operate</text>
+      <g font-size="12" fill="var(--muted)">
+        <text x="131" y="130">spec mutants:</text><text x="131" y="148">"would a test notice</text><text x="131" y="166">if R said otherwise?"</text>
+        <text x="323" y="130">author runs</text><text x="323" y="148">diff-scoped tool</text><text x="323" y="166">before PR</text>
+        <text x="451" y="130">A1c E7 proof;</text><text x="451" y="148">state gate</text><text x="451" y="166">guard mutants</text>
+        <text x="579" y="130">e2e-judge</text><text x="579" y="148">targeted mutants</text><text x="579" y="166">on e2e suite</text>
+        <text x="771" y="130">n/a: score is not</text><text x="771" y="148">a release gate;</text><text x="771" y="166">runs before merge</text>
+      </g>
+      <line x1="266" y1="210" x2="637" y2="210" stroke="var(--accent)" stroke-width="3"/>
+      <text x="451" y="236" fill="var(--accent)">code mutants live here</text>
+      <line x1="10" y1="260" x2="253" y2="260" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 4"/>
+      <text x="131" y="284" fill="var(--muted)" font-size="12">spec mutants (e2e-design SM&lt;n&gt;)</text>
+    </g>
+  </svg>
+  <p class="cm">From research file §5. Existing paths: <code>skills/e2e-judge/SKILL.md</code> steps 6–7, cookbook "Mutation" rows, <code>A1c.md</code> E7 hint.</p>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, and where it fits in arbiter">
+  <h2>Proposed for arbiter: the state gate asks "does a guard mutant survive?"</h2>
+  <svg viewBox="0 0 900 200" role="img" aria-label="Proposed flow: the model names each enforced guard, arbiter writes drop and negate patches, runs the target's tests, and a survivor becomes a tests finding at rung E7">
+    <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor" text-anchor="middle">
+      <rect x="10" y="60" width="180" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="100" y="92">model action</text><text x="100" y="114" font-size="12" fill="var(--muted)">guard_enforced: true</text>
+      <rect x="240" y="60" width="180" height="80" rx="10" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="330" y="92">2 patches</text><text x="330" y="114" font-size="12" fill="var(--muted)">drop / negate guard</text>
+      <rect x="470" y="60" width="180" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="560" y="92">target's tests</text><text x="560" y="114" font-size="12" fill="var(--muted)">pytest / vitest / node</text>
+      <rect x="700" y="60" width="190" height="80" rx="10" fill="none" stroke="var(--error)" stroke-width="2.5" stroke-dasharray="7 4"/>
+      <text x="795" y="92" fill="var(--error)">survivor →</text><text x="795" y="114" font-size="12" fill="var(--muted)">tests finding, E7</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#a2)"><path d="M190 100 L238 100"/><path d="M420 100 L468 100"/><path d="M650 100 L698 100"/></g>
+  </svg>
+  <ul>
+    <li><b>Today</b> the state gate's rule T-41 only asks that tests <i>execute</i> each changed branch (line coverage). The weak test passes it.</li>
+    <li><b>Rung</b> = arbiter's evidence level. E4 is a test that fails before a fix and passes after; <b>E7</b> is a surviving mutant. A <code>tests</code> finding needs E4 or E7. <b>A1c</b> is the review agent for weak tests.</li>
+    <li>Draft rows: <b>T-55a</b> guard mutants in the state gate · <b>T-55b</b> diff-scoped tool commands for A1c proofs · <b>T-55c</b> no score gate · <b>T-55d</b> LLM concern mutants in deep mode.</li>
+    <li class="bad">Catch: E7 needs a non-zero exit, but a surviving mutant's tests exit 0, so the proof needs a wrapper that exits 1 on survival.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, and where it fits in arbiter">
+  <h2>Exercise: a survivor in code the change did not touch</h2>
+  <div class="cols">
+    <div>
+      <p>The whole-file Stryker run on TS case 09 (case tests only) reports:</p>
+<pre><code>[Survived] ConditionalExpression
+src/order.ts:7:9
+-       if (this.shipped) throw new Error("already shipped");
+<span class="hl">+       if (false) throw new Error("already shipped");</span>
+...
+All files |  77.78 |   77.78 |       14 |         0 |          4 |</code></pre>
+      <p class="cm">ts-stryker/full.out</p>
+    </div>
+    <div>
+<pre><code><span class="kw">pay</span>(): <span class="kw">void</span> {
+<span class="hl">  <span class="kw">if</span> (<span class="kw">this</span>.shipped) <span class="kw">throw new</span> Error(<span class="str">"already shipped"</span>);</span>
+  <span class="kw">this</span>.paid = <span class="kw">true</span>;
+}</code></pre>
+      <ol>
+        <li>Why does the guard on line 7 survive, though <code>"pay then ship"</code> runs line 7?</li>
+        <li>Write one <code>node:test</code> test that kills both mutants of this guard.</li>
+        <li>Which survivors will still remain afterwards, and should a reviewer ask for them?</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Limits, and where it fits in arbiter">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+      <p>1. Every test calls <code>pay()</code> before <code>ship()</code>, so <code>this.shipped</code> is always false there. <code>if (false)</code> changes nothing they can see.</p>
+<pre><code>+test(<span class="str">"pay after ship throws"</span>, () =&gt; {
++  <span class="kw">const</span> o = <span class="kw">new</span> Order();
++  o.pay();
++  o.ship();
+<span class="hl">+  assert.throws(() =&gt; o.pay(), /already shipped/);</span>
++});</code></pre>
+      <p class="cm">ts-stryker/exercise-test.patch</p>
+    </div>
+    <div>
+<pre><code>All tests
+  ✓ All tests (killed 16)
+
+[Survived] StringLiteral
+src/order.ts:12:37
+<span class="hl">+       if (!this.paid) throw new Error("");</span>
+
+[Survived] StringLiteral
+src/order.ts:17:39
+<span class="hl">+       if (this.shipped) throw new Error("");</span>
+...
+All files |  88.89 |   88.89 |       16 |         0 |          2 |</code></pre>
+      <p class="cm">ts-stryker/full-exercise-test.out</p>
+      <p>2–3. Killed rose from 14 to 16; both line-7 mutants are gone. The two left only blank an error message: usually not worth a test (Google's "unproductive" class) unless callers read the text.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

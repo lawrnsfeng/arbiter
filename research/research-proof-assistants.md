@@ -47,7 +47,7 @@ Rocq Prover was formerly known as the Coq Proof Assistant" `[PA-4]`.
 | | What it proves | Needs from a person | arbiter today |
 |---|---|---|---|
 | Model checking (TLA+) | Every reachable state of a *finite* model satisfies the invariant | A model with small finite domains | `statecheck.enumerate_` and everystate (`research-state-verification.md`) |
-| SMT (z3) | A formula has no counterexample in a decidable theory, or a bounded run has none | A formula; no proof | `statecheck.render_smt`, z3 BMC and k-induction (ledger T-43) |
+| SMT (z3) | A formula has no counterexample in a decidable theory. Bounded model checking (BMC) checks every run up to N steps; k-induction proves that k steps that keep the property true are always followed by one more that keeps it true, which covers runs of any length | A formula; no proof | `statecheck.render_smt`, z3 BMC and k-induction (ledger T-43) |
 | Proof assistant | The theorem holds for *all* inputs, unbounded, by a kernel-checked argument | The theorem statement *and* the proof (or an AI that writes it) | none |
 
 The gain is "all inputs": no bound, no finite abstraction. The cost is the proof. The kernel checks a proof; it does
@@ -60,7 +60,9 @@ statement has been proven, but not whether it is the intended statement" `[PA-1]
 **Small example** (`research/examples/proof-assistants/01-order-invariant/`). The state gate's `Order` fixture is a
 TypeScript class with `paid` and `shipped` and an unguarded `refund()`. `OrderBug.lean` models one method call as a
 function `step : Order → Act → Option Order` (`none` means the method threw), defines `Reachable` as "any sequence of
-successful calls from the initial state", and tries to prove `ShippedPaid` for every reachable state by induction.
+successful calls from the initial state", and tries to prove `ShippedPaid` for every reachable state by induction:
+show it holds in the initial state, then show that any one successful call from a state where it holds keeps it
+true. A *tactic* is a command such as `simp` or `cases` that does one proof step for you.
 Lean 4.36.0 rejects the proof with exactly one open case:
 
 ```
@@ -106,11 +108,15 @@ person years" for design, documentation, implementation and verification. That i
 of C (computed from `[PA-10]`). The team estimates "less than 10 person years" to redo it. Of 160 bugs found in the C
 code, 144 were found during the C verification phase `[PA-10]`. Cedar (Lean), measured in lines: Lean models 1,673,
 Lean proofs 5,714, Rust production code 24,915. The validator soundness proof is 4,686 lines and "took 18
-person-days"; the whole model and proofs took six months `[PA-8]`. So Cedar proved properties of a model about
+person-days"; of the whole effort the post says "Over the past 6 months, we built a formal model of Cedar in Lean"
+`[PA-8]`. So Cedar proved properties of a model about
 one-fifteenth the size of the code, not the code itself.
 
 **Proofs find bugs before and outside the proof itself.** In Cedar, "while carrying out proofs, we found and fixed 4
-bugs in Cedar's policy validator, and DRT and PBT helped us find and fix 21 additional bugs" `[PA-6]`. The paper says
+bugs in Cedar's policy validator, and DRT and PBT helped us find and fix 21 additional bugs" `[PA-6]`. DRT is
+differential random testing: the same random inputs go to the model and to the production code, and any difference
+in output is a bug in one of them. PBT is property-based testing: random inputs checked against a stated property.
+The paper says
 these "evade code reviews and unit testing" `[PA-6]`. In seL4, most bugs were found while doing the proof `[PA-10]`.
 Example 01 shows the same effect in small: the failing case name *is* the defect.
 
@@ -161,7 +167,8 @@ describes itself as "WIP, in pause" (48 stars) `[PA-27]`. No TypeScript translat
 and TypeScript, the realistic route is Cedar's: a hand-written model plus DRT, not a proof about the source.
 
 **Toolchain weight.** The Lean 4.36.0 toolchain takes 3.1 GB on disk here (`du -sh`, WSL2). The Rocq 9.1 Docker image
-is 1.06 GB. Single-file checks in the examples take under 1 s, without Mathlib. Lean moves fast: 4.36.0 was released
+is 1.06 GB by `docker image inspect` and 4.59 GB by `docker images` (`examples/proof-assistants/sizes.out`).
+Single-file checks in the examples take under 1 s, without Mathlib. Lean moves fast: 4.36.0 was released
 2026-11-16 `[PA-28]`, and the native-evaluation trust machinery changed between 4.28 and 4.35 `[PA-1]`. `[INFERENCE]`
 A review gate would need to use each repository's pinned toolchain (`lean-toolchain` file), not one global version.
 
@@ -181,6 +188,12 @@ A review gate would need to use each repository's pinned toolchain (`lean-toolch
 | LeanCopilot | Lean | LLM proof-step suggestions inside Lean | 1,358 stars; v4.36.0 (2026-11-16); lean-dojo | `[PA-20]` |
 
 ## 5. SDLC map
+
+Terms used in this table and in §7. arbiter's proof agent ranks evidence on a ladder (`docs/methodology.md`, E1–E9).
+**E1** is a compiler, linter or measured fact; **E4** a repro test that fails before the fix and passes after; **E6**
+a property-test or fuzz counterexample. The **SPEC agent** (`skills/arbiter-review/references/agents/SPEC.md`) checks
+each claim and acceptance criterion of a change against the code. The **SJ agent** judges whether a state-gate model
+is a faithful abstraction of the code.
 
 | Stage | What the technique does here | Carried by (arbiter / devrem part, or proposed) | Existing coverage (path) |
 |---|---|---|---|
@@ -222,7 +235,7 @@ A review gate would need to use each repository's pinned toolchain (`lean-toolch
 | P3 | Model-vs-code DRT as proof evidence: when a repo has an executable model (Lean `def` with a `main`, or a `cedar-spec`-style harness), the proof agent may run it and cite a disagreement as an E6 counterexample. e2e-design names DRT as a technique when a model exists. | proposed | `[PA-6]` (21 bugs by DRT and PBT in Cedar), `[PA-8]` (millions of inputs nightly, 5 µs per input), `[PA-14]` (differential testing found wrong-code bugs in every compiler tested); measured: example 02, 2,000 cases, 318 and then 99 disagreements, 0 after the fix | `skills/arbiter-review/references/agents/P.md` ladder note; `skills/e2e-design/references/techniques.md` §4 | Cheapest experiment: in a scratch clone of `cedar` plus `cedar-spec`, apply 10 single-line mutants to the Rust authorizer and run the existing DRT target for 10 minutes each. Record how many it kills. |
 | P4 | Verified-core option in planning: the planner offers "model + theorem + DRT" for a small, critical core named by the owner (authorization, money, lifecycle contract), never by default. | proposed | `[PA-8]` (Cedar: 1,673 model lines and 5,714 proof lines for 24,915 Rust lines; 18 person-days for the largest proof); `[PA-10]` (seL4: about 25 person-years); anecdotal for devrem: none | `skills/planner` issue template, forge spec step | Cheapest experiment: pick one remedy or remembrance issue with a pure core under 200 lines. Write the Lean model, one theorem and a DRT harness. Record person-hours and bugs found against the forge baseline for a similar issue. |
 | P5 | Keep LLM-written Lean proofs of reviewed code out of arbiter's review loop for now; revisit when a program-verification benchmark (VERINA or CLEVER) reports proof success above 50% at one trial. | proposed | `[PA-21]` (o3: 4.9% proof success, 52.3% specification), `[PA-22]`; contrast `[PA-19]` (math statements saturated, self-reported); `[PA-1]` (AI proofs count as "malicious" input) | ledger only; `docs/roadmap.md` trigger | Cheapest experiment: rerun VERINA's proof task with the review model (Sonnet) on 20 tasks at pass@1 and record the success rate and cost. |
-| P6 | Lean export for state-gate models that end "depth-limited (incomplete)": render the Machine JSON as Lean (as `render_tla` does for TLA+) and try `decide`/`simp` induction automatically. Only if P6's count shows the outcome occurs. | proposed | `[INFERENCE]`; measured only that a hand-written Lean model of the `Order` machine proves in 0.65 s (example 01) | `arbiter/statecheck.py` beside `render_tla`, `_induct` | Cheapest experiment: count state-gate targets whose outcome was depth-limited across the stored eval runs (`eval/` run directories). Stop if the count is 0. |
+| P6 | Lean export for state-gate models that end "depth-limited (incomplete)": render the Machine JSON as Lean (as `render_tla` does for TLA+) and try `decide`/`simp` induction automatically. Build it only if the depth-limited count in the experiment is non-zero. | proposed | `[INFERENCE]`; measured only that a hand-written Lean model of the `Order` machine proves in 0.65 s (example 01) | `arbiter/statecheck.py` beside `render_tla`, `_induct` | Cheapest experiment: count state-gate targets whose outcome was depth-limited across the stored eval runs (`eval/` run directories). Stop if the count is 0. |
 
 ## 8. Risks and open questions
 
@@ -247,6 +260,8 @@ A review gate would need to use each repository's pinned toolchain (`lean-toolch
   decides whether P1 is worth building; the P1 experiment answers it for one repo only.
 - **Open:** whether PutnamBench saturation `[PA-19]` carries over to program proofs in 2026. VERINA and CLEVER numbers
   are from 2025.
+- **Open:** Mathlib, named on the topic card, was not read beyond GitHub metadata. Its relevance to program proofs
+  (ready-made lemmas, build cache size, version pinning against the toolchain) is unmeasured here.
 
 ## 9. Sources
 

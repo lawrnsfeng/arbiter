@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature flags: switching code paths safely, and reviewing them</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<section class="title" data-lesson="Lesson 1 · What a feature flag is">
+  <h1>Feature flags: switching code paths safely, and reviewing them</h1>
+  <p class="sub">Three lessons: what a flag is and what it costs · testing, failing safe and removing a flag · where flags fit in arbiter's review</p>
+  <p class="note">Every listing and output in this deck comes from <code>research/examples/feature-flags/</code>, run on 2026-12-12. Sources are keyed <code>[FF-n]</code> as in <code>research/research-feature-flags.md</code>.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a feature flag is">
+  <h2>Why teams use flags</h2>
+  <div class="cols">
+    <div>
+      <p>A <b>feature flag</b> (or feature toggle) is a named switch read while the program runs. It picks one of two code paths inside the same deployed program <code>[FF-1]</code>.</p>
+      <ul>
+        <li><b>Deploy is not release.</b> Unfinished code can sit on the main branch, switched off.</li>
+        <li><b>Quick rollback.</b> Flag frameworks "allow you to separate feature launches from binary releases", so a feature that misbehaves can be turned off without a new build <code>[FF-15]</code>.</li>
+        <li><b>Gradual exposure.</b> Turn the new path on for 1% of users, watch the numbers, then widen <code>[FF-1]</code>.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>The catch</h3>
+      <ul>
+        <li>Both paths are now live code: "we must perform test our artifact in <b>both</b> states" <code>[FF-1]</code>.</li>
+        <li>The value used when the flag service fails is behaviour too.</li>
+        <li>A flag costs effort for as long as it exists: "inventory which comes with a carrying cost" <code>[FF-1]</code>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a feature flag is">
+  <h2>The parts of a flag</h2>
+  <svg viewBox="0 0 900 300" role="img" aria-label="The toggle point in code asks the toggle router, which reads the toggle configuration and the toggle context, and returns on or off; off runs the legacy path, on runs the new path">
+    <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+      <rect x="30" y="110" width="200" height="70" rx="10" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <text x="130" y="140" text-anchor="middle">toggle point</text><text x="130" y="162" text-anchor="middle" fill="var(--muted)" font-size="13">the if in the code</text>
+      <rect x="350" y="110" width="200" height="70" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="450" y="140" text-anchor="middle">toggle router</text><text x="450" y="162" text-anchor="middle" fill="var(--muted)" font-size="13">decides on / off</text>
+      <rect x="350" y="10" width="200" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="450" y="35" text-anchor="middle">configuration</text><text x="450" y="55" text-anchor="middle" fill="var(--muted)" font-size="13">file, DB or flag service</text>
+      <rect x="350" y="226" width="200" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="450" y="251" text-anchor="middle">context</text><text x="450" y="271" text-anchor="middle" fill="var(--muted)" font-size="13">user, request</text>
+      <rect x="680" y="50" width="190" height="56" rx="10" fill="none" stroke="var(--success)" stroke-width="2"/>
+      <text x="775" y="84" text-anchor="middle" fill="var(--success)">on: new path</text>
+      <rect x="680" y="186" width="190" height="56" rx="10" fill="none" stroke="var(--muted)" stroke-width="2"/>
+      <text x="775" y="220" text-anchor="middle">off: legacy path</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#a1)">
+      <path d="M232 135 L348 135"/><path d="M348 158 L232 158"/>
+      <path d="M450 68 L450 108"/><path d="M450 224 L450 182"/>
+      <path d="M552 130 Q620 80 678 78" stroke="var(--success)"/><path d="M552 160 Q620 210 678 214"/>
+    </g>
+  </svg>
+  <pre><code><span class="kw">if</span> client.get_boolean_value(<span class="str">"new-coupon-rules"</span>, <span class="kw">False</span>):   <span class="cm"># toggle point; False is the default value</span></code></pre>
+  <p class="note">A <b>decision object</b> hides flag names behind named questions, e.g. <code style="overflow-wrap: anywhere">featureDecisions.includeOrderCancellationInEmail()</code>, so the code asks "should I?" instead of naming a flag <code>[FF-1]</code>.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a feature flag is">
+  <h2>Four kinds of flag, four lifetimes</h2>
+  <table>
+    <tr><th>Kind</th><th>Purpose <code>[FF-1]</code></th><th>Expected lifetime in Unleash <code>[FF-5]</code></th></tr>
+    <tr><td>Release</td><td>Hide unfinished code on the main branch</td><td>40 days</td></tr>
+    <tr><td>Experiment</td><td>Send user groups down different paths for an A/B test</td><td>40 days</td></tr>
+    <tr><td>Ops (operational)</td><td>Let operators turn a costly or risky feature off quickly</td><td>7 days</td></tr>
+    <tr><td>Kill switch (a long-lived ops flag)</td><td>Gracefully turn off non-vital features under load</td><td>permanent</td></tr>
+    <tr><td>Permission</td><td>Give premium or beta users a feature</td><td>permanent</td></tr>
+  </table>
+  <p class="note">The kind tells a reviewer what to expect: a release flag needs an owner, an expiry date and a removal plan; a kill switch is meant to stay. Unleash marks a flag "potentially stale" once it passes its expected lifetime <code>[FF-5]</code>.</p>
+</section>
+
+<section data-lesson="Lesson 1 · What a feature flag is">
+  <h2>When a flag goes wrong: Knight Capital, 2012</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>New code "repurposed a flag that was formerly used to activate the Power Peg code", unused since 2003 but "present and callable" <code>[FF-8]</code> ¶13.</li>
+        <li>A technician did not copy the new code to one of the eight servers <code>[FF-8]</code> ¶15.</li>
+        <li>On that server, orders with the reused flag "triggered the defective Power Peg code" <code>[FF-8]</code> ¶16.</li>
+        <li>About 45 minutes, over 4 million executions, a loss of "over $460 million" <code>[FF-8]</code> ¶1.</li>
+      </ul>
+      <p class="note">Three hazards in one: dead code behind a flag, a reused flag name, and servers that disagreed on what the flag meant.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 440 300" role="img" aria-label="Eight servers; seven run the new RLP code, one still runs Power Peg; an order with the flag set to yes reaches all of them">
+        <g font-family="ui-monospace, monospace" font-size="13" fill="currentColor">
+          <rect x="140" y="10" width="160" height="44" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/>
+          <text x="220" y="37" text-anchor="middle">order, flag = yes</text>
+          <g stroke="currentColor" stroke-width="1.2" fill="none">
+            <path d="M220 56 L30 120"/><path d="M220 56 L85 120"/><path d="M220 56 L140 120"/><path d="M220 56 L195 120"/>
+            <path d="M220 56 L250 120"/><path d="M220 56 L305 120"/><path d="M220 56 L360 120"/><path d="M220 56 L415 120" stroke="var(--error)" stroke-width="2.4"/>
+          </g>
+          <g fill="none" stroke="var(--success)" stroke-width="2">
+            <rect x="12" y="122" width="38" height="60" rx="5"/><rect x="67" y="122" width="38" height="60" rx="5"/><rect x="122" y="122" width="38" height="60" rx="5"/><rect x="177" y="122" width="38" height="60" rx="5"/>
+            <rect x="232" y="122" width="38" height="60" rx="5"/><rect x="287" y="122" width="38" height="60" rx="5"/><rect x="342" y="122" width="38" height="60" rx="5"/>
+          </g>
+          <rect x="397" y="122" width="38" height="60" rx="5" fill="none" stroke="var(--error)" stroke-width="3" stroke-dasharray="6 3"/>
+          <text x="12" y="210" fill="var(--success)">7 servers: new RLP code</text>
+          <text x="435" y="236" text-anchor="end" fill="var(--error)">1 server: old Power Peg</text>
+          <text x="220" y="280" text-anchor="middle" fill="var(--error)" font-size="15" font-weight="700">same flag, two meanings</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · What a feature flag is">
+  <h2>Flags pile up: removal lags addition</h2>
+  <div class="cols3">
+    <div class="card"><h3>Google Chrome <code>[FF-10]</code></h3><p>263 toggles at release 5, 1,040 at release 42. A clean-up campaign at release 35 "lost its momentum at release 39".</p></div>
+    <div class="card"><h3>Kubernetes, GitLab <code>[FF-11]</code></h3><p>Removals lag additions by about 35% and 13%. Median toggle lifespan 734 and 185 days.</p></div>
+    <div class="card"><h3>DoorDash <code>[FF-12]</code></h3><p>Over 56,000 flags in 623 repositories; 1,659 stale in May 2026; one to two hours per manual clean-up.</p></div>
+  </div>
+  <p>Why removal is hard, from Uber's Piranha paper <code>[FF-3]</code> §3: staleness is ambiguous (kill switches sit at 100% on purpose), owners leave, and new features are rewarded more than paying down debt.</p>
+  <p class="note">Piranha's advice <code>[FF-3]</code> §6: give every flag an owner and an expiry date when it is created.</p>
+</section>
+
+<section data-lesson="Lesson 2 · Testing, failing safe, removing">
+  <h2>Test both states: a bug that hides behind "off"</h2>
+  <div class="cols">
+    <div>
+      <pre><code><span class="cm">"""Order pricing. Contract: a total is never negative."""</span>
+...
+<span class="kw">def</span> total_cents(subtotal: int, coupon: int, member: bool) -&gt; int:
+    client = api.get_client()
+    <span class="kw">if</span> client.get_boolean_value(FLAG, <span class="kw">False</span>):
+        <span class="cm"># new rules: coupon first, then a 10% member discount</span>
+<span class="hl">        net = subtotal - coupon</span>
+        <span class="kw">return</span> net * 9 // 10 <span class="kw">if</span> member <span class="kw">else</span> net
+    <span class="kw">return</span> max(subtotal - coupon, 0)</code></pre>
+      <p>The new rules forget to clamp at 0. A suite that only runs the default state never reaches that line:</p>
+    </div>
+    <div>
+      <pre><code>$ pytest -q -p no:cacheprovider -k off test_pricing.py   # a suite that only knows the default (off) state
+...                                                                      [100%]
+3 passed, 3 deselected in 0.06s
+exit 0</code></pre>
+      <p>The tests run each case once per state with OpenFeature's <b>in-memory provider</b>: a flag source for tests whose values are set in code <code>[FF-2]</code> Appendix A.</p>
+      <pre><code><span class="kw">@pytest.fixture</span>(params=[<span class="str">"off"</span>, <span class="str">"on"</span>])
+<span class="kw">def</span> flag(request):
+    <span class="str">"""Run every test once per flag state (Hodgson: test both sides of a toggle)."""</span>
+    api.set_provider(InMemoryProvider({pricing.FLAG: InMemoryFlag(request.param, {<span class="str">"on"</span>: True, <span class="str">"off"</span>: False})}))</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Testing, failing safe, removing">
+  <h2>Both states: the bug appears, then the fix passes</h2>
+  <div class="cols">
+    <div>
+      <pre><code>$ pytest -q -p no:cacheprovider test_pricing.py   # both flag states
+.F.F..                                                                   [100%]
+...
+E       assert -300 == 0
+...
+<span class="hl">FAILED test_pricing.py::test_coupon_larger_than_subtotal_is_free[on] - assert -300 == 0</span>
+...
+<span class="hl">FAILED test_pricing.py::test_member_coupon_larger_than_subtotal_is_free[on] - assert -270 == 0</span>
+...
+2 failed, 4 passed in 0.27s
+exit 1</code></pre>
+    </div>
+    <div>
+      <p>Fix in <code>pricing_fixed.py</code>: <code>net = max(subtotal - coupon, 0)</code>.</p>
+      <pre><code>$ PRICING_MODULE=pricing_fixed pytest -q -p no:cacheprovider test_pricing.py
+......                                                                   [100%]
+6 passed in 0.12s
+exit 0</code></pre>
+      <p class="note">Hodgson's rule: test the configuration going live (flags about to be turned on) and the fall-back with them off. Keep legacy behaviour on "off" <code>[FF-1]</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Testing, failing safe, removing">
+  <h2>The default value is behaviour: fail safe</h2>
+  <div class="cols">
+    <div>
+      <p><b>OpenFeature</b> is a vendor-neutral flag API (a CNCF project). Every evaluation takes a default value. On any error the call "MUST NOT throw" and must "return the <code>default value</code>" <code>[FF-2]</code> 1.4.10. A missing flag is an error with code <code>FLAG_NOT_FOUND</code>.</p>
+      <pre><code><span class="cm">/** Contract: the legacy path runs unless the flag service says "on". */</span>
+<span class="kw">export async function</span> paymentPath(): Promise&lt;<span class="str">"legacy"</span> | <span class="str">"new"</span>&gt; {
+  <span class="kw">const</span> client = OpenFeature.getClient();
+<span class="hl">  <span class="kw">return</span> (<span class="kw">await</span> client.getBooleanValue(FLAG, <span class="kw">true</span>)) ? <span class="str">"new"</span> : <span class="str">"legacy"</span>;</span>
+}</code></pre>
+    </div>
+    <div>
+      <pre><code>$ node --test payments.test.ts
+details: errorCode=FLAG_NOT_FOUND reason=ERROR
+✔ flag off: legacy path (3.608071ms)
+✔ flag on: new path (2.923197ms)
+<span class="bad">✖ flag missing (archived, renamed or not yet created): legacy path (4.118968ms)</span>
+<span class="bad">✖ flag disabled in the flag service: legacy path (1.021807ms)</span>
+...</code></pre>
+      <p>With the default changed to <code>false</code>:</p>
+      <pre><code>$ PAYMENTS_MODULE=./payments_fixed.ts node --test payments.test.ts
+...
+ℹ pass 4
+ℹ fail 0</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Testing, failing safe, removing">
+  <h2>Removing a stale flag with Piranha</h2>
+  <div class="cols">
+    <div>
+      <p><b>Piranha</b> (Uber) rewrites code for a stale flag: you give it the flag name and the side to keep, it replaces the flag call and simplifies. At Uber it made diffs for 1,381 flags; 65% landed unchanged <code>[FF-3]</code>.</p>
+      <pre><code>after/checkout.go: rewrite by stale_flag_treated
+after/checkout.go: rewrite by simplify_true_and_something
+...
+ func CheckoutFlow(flags Flags, cart []string) string {
+<span class="bad">-	if flags.IsEnabled("new-checkout") &amp;&amp; len(cart) &gt; 0 {</span>
+<span class="hl">+	if len(cart) &gt; 0 {</span>
+ 		return "new"</code></pre>
+      <p class="note">In Go the clean-up cascade ran. With Python and TypeScript the same rule left <code>if True and cart:</code> in place (<code>piranha_py_ts.out</code>).</p>
+    </div>
+    <div>
+      <pre><code>$ go test ./...   # after cleanup, tests unchanged
+--- FAIL: TestCheckoutFlowFlagOff (0.00s)
+    checkout_test.go:17: flag off, cart with items: got "new", want "legacy"
+FAIL
+FAIL	example.com/checkout	0.003s
+FAIL
+exit 1</code></pre>
+      <pre><code>$ go test ./...   # after cleanup, flag-off test deleted (Piranha paper: obsolete flag tests go too)
+ok  	example.com/checkout	0.003s
+exit 0</code></pre>
+      <p>A removal is complete only when the tests pinned to the removed state are gone too <code>[FF-3]</code> §3.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · Testing, failing safe, removing">
+  <h2>Flags and canaries: the switch and the watch</h2>
+  <svg viewBox="0 0 900 250" role="img" aria-label="Guarded rollout: the flag serves the new path to 1 percent, then 10, then 50, then 100 percent; a metric check sits between steps; a regression rolls the flag back to off">
+    <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="ui-monospace, monospace" font-size="16" fill="currentColor">
+      <rect x="20" y="40" width="120" height="56" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="80" y="74" text-anchor="middle">1%</text>
+      <rect x="250" y="40" width="120" height="56" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="310" y="74" text-anchor="middle">10%</text>
+      <rect x="480" y="40" width="120" height="56" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="540" y="74" text-anchor="middle">50%</text>
+      <rect x="710" y="40" width="160" height="56" rx="10" fill="none" stroke="var(--success)" stroke-width="2.5"/><text x="790" y="74" text-anchor="middle" fill="var(--success)">100%</text>
+      <text x="195" y="30" text-anchor="middle" fill="var(--muted)" font-size="13">metric ok?</text>
+      <text x="425" y="30" text-anchor="middle" fill="var(--muted)" font-size="13">metric ok?</text>
+      <text x="655" y="30" text-anchor="middle" fill="var(--muted)" font-size="13">metric ok?</text>
+      <rect x="300" y="180" width="300" height="52" rx="10" fill="none" stroke="var(--error)" stroke-width="2.5" stroke-dasharray="7 4"/>
+      <text x="450" y="212" text-anchor="middle" fill="var(--error)">regression: roll back to off</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#a2)">
+      <path d="M142 68 L248 68"/><path d="M372 68 L478 68"/><path d="M602 68 L708 68"/>
+      <path d="M195 72 Q200 160 298 200" stroke="var(--error)"/><path d="M425 72 L440 178" stroke="var(--error)"/><path d="M655 72 Q650 160 602 200" stroke="var(--error)"/>
+    </g>
+  </svg>
+  <p>LaunchDarkly's <b>guarded rollouts</b> attach metrics to a flag rollout. A regression is a "statistically significant negative impact"; the flag can roll back automatically <code>[FF-6]</code>. Hodgson's canary: 1% of users first, compare business metrics, then widen <code>[FF-1]</code>.</p>
+  <p class="note">So before merge a risky flagged change needs a safe off-value and a metric that can show the new path regressing. Canaries and metrics are separate topics (ledger T-64, T-62).</p>
+</section>
+
+<section data-lesson="Lesson 3 · Flags in arbiter's review">
+  <h2>arbiter today: the ops agent does not see flag code</h2>
+  <div class="cols">
+    <div>
+      <p>arbiter splits a diff into units and runs finder agents on them. <b>A8</b> is the ops and config agent. Its checklist item 2 is "Feature flag or config key added but never read, or read under a different name".</p>
+      <p>A8 only runs when a <b>trigger</b> fires: a regular expression on the file path (Dockerfile, <code>config/</code>, ...) or on an added line (env var reads), in <code>arbiter/triggers.py</code>.</p>
+      <p class="note">Measured: four flag-SDK lines in <code>src/</code> do not wake A8. A flag added through a flag library gets no ops review.</p>
+    </div>
+    <div>
+      <pre><code>$ python research/examples/feature-flags/a8-trigger/a8_trigger.py   # arbiter-ts @ 22a7ed1
+<span class="bad">A8 silent: src/pricing.py: if client.get_boolean_value("new-coupon-rules", False):</span>
+<span class="bad">A8 silent: src/payments.ts: return (await client.getBooleanValue(FLAG, true)) ? "new" : "legacy";</span>
+<span class="bad">A8 silent: src/checkout.go: if flags.IsEnabled("new-checkout") &amp;&amp; len(cart) &gt; 0 {</span>
+<span class="bad">A8 silent: src/invoiceEmailer.js: if( featureDecisions.includeOrderCancellationInEmail() ){</span>
+A8 fires: src/settings.py: NEW_CHECKOUT = os.environ.get("NEW_CHECKOUT", "0") == "1"
+A8 fires: config/flags.yaml: new-checkout: {kind: release, expires: 2027-01-31}
+exit 0</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Flags in arbiter's review">
+  <h2>arbiter today: the coverage rule checks one side</h2>
+  <div class="cols">
+    <div>
+      <p>arbiter's <b>state gate</b> requires every changed branch body to be run by some test. A miss becomes an <code>arbiter-state-coverage</code> finding at severity <b>should-fix</b> (reported, not blocking) and rung <b>E1</b> (evidence is a measured fact, here coverage).</p>
+      <pre><code>needed lines: {'pricing.py': {12, 13}}</code></pre>
+      <svg viewBox="0 0 440 170" role="img" aria-label="Lines 12 and 13 of pricing.py are the flag-on body and are required; line 14, the flag-off fall-through, is not required">
+        <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor">
+          <text x="10" y="30">10 if flag:</text>
+          <rect x="40" y="44" width="380" height="58" rx="6" fill="none" stroke="var(--success)" stroke-width="2"/>
+          <text x="54" y="68">12-13 flag-on body</text><text x="410" y="90" text-anchor="end" fill="var(--success)">required</text>
+          <rect x="10" y="116" width="410" height="40" rx="6" fill="none" stroke="var(--error)" stroke-width="2" stroke-dasharray="6 3"/>
+          <text x="24" y="142">14 flag-off fall-through</text><text x="410" y="142" text-anchor="end" fill="var(--error)">not required</text>
+        </g>
+      </svg>
+    </div>
+    <div>
+      <pre><code>$ coverage run ... -k off ...   # flag-off tests only
+Name         Stmts   Miss  Cover   Missing
+pricing.py       8      2    75%   <span class="hl">12-13</span></code></pre>
+      <pre><code>$ coverage run ... -k "not off" ...   # flag-on tests only
+2 failed, 1 passed, 3 deselected in 0.06s
+Name         Stmts   Miss  Cover   Missing
+pricing.py       8      1    88%   <span class="hl">14</span></code></pre>
+      <p>Off-only: lines 12-13 missed, the gate reports it. On-only: only line 14 missed, the gate is silent.</p>
+      <p class="note">Line 14 is the path a kill switch or a flag-service outage falls back to. (The failures come from the buggy code; coverage counts lines run either way.)</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Flags in arbiter's review">
+  <h2>Flags across the SDLC and arbiter</h2>
+  <table>
+    <tr><th>Stage</th><th>What to check</th><th>Who carries it</th></tr>
+    <tr><td>Plan / spec</td><td>Flag name, kind, safe default, owner, expiry, removal issue</td><td>devrem planner, forge spec (T-63d)</td></tr>
+    <tr><td>Design review</td><td>Toggle point placement; one decision object; strategy objects for long-lived flags</td><td>fresh design review (T-49, T-50)</td></tr>
+    <tr><td>Implement</td><td>Legacy on "off"; safe default; never reuse a flag name</td><td>rulebook, language engineers</td></tr>
+    <tr><td>Code review</td><td>Key defined, default safe, both sides tested; on removal: references, dead branch and flag tests gone</td><td>A8 (T-63a, T-63c), state gate (T-63b), registry gate (T-63e)</td></tr>
+    <tr><td>Test</td><td>Live config, flags-to-release on, fall-back off; missing or disabled flag</td><td>e2e-design, e2e-judge</td></tr>
+    <tr><td>Release</td><td>Cohort rollout with metric gates and automatic rollback</td><td>A8 deploy order, forge release, T-64</td></tr>
+    <tr><td>Operate</td><td>Stale-flag inventory and clean-up</td><td>flag service, scheduled clean-up; not arbiter (it sees only diffs)</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Flags in arbiter's review">
+  <h2>Proposals for the ledger</h2>
+  <table>
+    <tr><th>Id</th><th>Change</th><th>Evidence</th><th>Cheapest deciding experiment</th></tr>
+    <tr><td>T-63a</td><td>A8 fires on flag-evaluation calls; checks the default, the key and the metadata</td><td>4 of 4 flag lines silent; 2 runnable defects</td><td>Seeded TS case with a <code>true</code> default; A8 before and after</td></tr>
+    <tr><td>T-63b</td><td>State gate requires both sides of a flag branch</td><td>Line 14 not required (measured)</td><td>Unit test on <code>pricing.py</code>; count new false positives on the seeded suite</td></tr>
+    <tr><td>T-63c</td><td>Review rule for flag removal and flag-name reuse</td><td>Knight <code>[FF-8]</code>; Go clean-up example</td><td>Two seeded cases: leftover flag test, reused key</td></tr>
+    <tr><td>T-63d</td><td>Rollout field in planner and forge issues</td><td>Practice only <code>[FF-1]</code> <code>[FF-3]</code></td><td>Next 5 flagged issues; removal closed within 8 weeks?</td></tr>
+    <tr><td>T-63e</td><td>Flag-registry check as a tool gate (low priority)</td><td>Toy repo</td><td>Count eval repos that check in a registry</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Flags in arbiter's review">
+  <h2>What review cannot do</h2>
+  <ul>
+    <li><b>It cannot see production.</b> Which value the flag service serves, and who flips it, live outside the repo <code>[FF-1]</code> <code>[FF-5]</code>.</li>
+    <li><b>"Safe default" is a product decision.</b> For a kill switch whose "on" means "disable", the safe default may be <code>true</code>; the reviewer needs the flag's stated kind.</li>
+    <li><b>Combinations grow fast.</b> Two states per flag multiply. Hodgson: most flags do not interact, so test each changed flag's two sides, not every combination <code>[FF-1]</code>.</li>
+    <li><b>Pattern detection is imperfect.</b> TS-Detector finds dead toggles at a 66.6% true-positive rate <code>[FF-13]</code>; a grep-style trigger will also hit non-flag <code>isEnabled</code> calls.</li>
+    <li><b>Line coverage misses one-line branches.</b> <code>net * 9 // 10 if member else net</code> counts as run whichever arm ran.</li>
+    <li><b>Evidence is small.</b> No study measures review recall on flag defects; arbiter-side results here come from toy examples.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 3 · Flags in arbiter's review">
+  <h2>Exercise: review this change</h2>
+  <div class="cols">
+    <div>
+      <h3><code>app/checkout.py</code></h3>
+      <pre><code><span class="kw">from</span> openfeature <span class="kw">import</span> api
+
+client = api.get_client()
+
+
+<span class="kw">def</span> checkout_flow() -&gt; str:
+    <span class="kw">if</span> client.get_boolean_value(<span class="str">"new-chekout"</span>, <span class="kw">False</span>):
+        <span class="kw">return</span> <span class="str">"new"</span>
+    <span class="kw">return</span> <span class="str">"legacy"</span>
+
+
+<span class="kw">def</span> search_backend() -&gt; str:
+    <span class="kw">return</span> <span class="str">"v1"</span> <span class="kw">if</span> client.get_boolean_value(<span class="str">"old-search"</span>, <span class="kw">False</span>) <span class="kw">else</span> <span class="str">"v2"</span></code></pre>
+    </div>
+    <div>
+      <h3><code>flags.json</code> (the registry; today is 2026-12-12)</h3>
+      <pre><code>[
+  {"key": "new-checkout", "kind": "release", "owner": "payments", "expires": "2027-01-31"},
+  {"key": "old-search", "kind": "release", "owner": "search", "expires": "2026-10-01"},
+  {"key": "recs-kill-switch", "kind": "kill-switch", "owner": "home", "expires": null},
+  {"key": "promo-banner", "kind": "experiment", "owner": null, "expires": null}
+]</code></pre>
+      <p>Find four problems. For one of them, say what users see when the payments team turns <code>new-checkout</code> on.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Flags in arbiter's review">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+      <pre><code>$ python flagcheck.py flags.json app 2026-12-12
+<span class="hl">app/checkout.py:7: unknown flag 'new-chekout': not in the registry, so it always evaluates to the default</span>
+app/checkout.py:13: release flag 'old-search' expired 2026-10-01 and is still read
+flags.json: flag 'promo-banner' has no owner
+flags.json: experiment flag 'promo-banner' has no expiry date
+exit 1</code></pre>
+      <p>Fix: spell the key <code>new-checkout</code>, remove <code>old-search</code> and its dead branch (keep <code>"v2"</code>), give <code>promo-banner</code> an owner and expiry.</p>
+    </div>
+    <div>
+      <p>Turning the real flag on changes nothing; the SDK reports the miss only in the evaluation details, never as an error <code>[FF-2]</code> 1.4.10–1.4.11:</p>
+      <pre><code>$ python typo_demo.py
+<span class="bad">app: flag new-checkout is on, checkout_flow() -&gt; 'legacy'</span>
+app_fixed: flag new-checkout is on, checkout_flow() -&gt; 'new'
+evaluating 'new-chekout': value=False reason=ERROR error_code=FLAG_NOT_FOUND
+exit 0</code></pre>
+      <pre><code>$ python flagcheck.py flags_fixed.json app_fixed 2026-12-12
+ok
+exit 0</code></pre>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

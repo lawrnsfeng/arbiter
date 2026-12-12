@@ -4,7 +4,7 @@ Date: 2026-12-12. Keys: `[OB-n]`. Ledger: T-61. Issue: #16.
 
 Short answer. Yes, a TypeScript test run can feed `everystate conform` today if something records the model's
 variables around each method call. OpenTelemetry (OTel) can carry that record: a span is one call, its attributes hold
-the state, and its status marks a refused call. Example 1 shows arbiter's unchanged `statecheck.conform` catching an
+the state, and its status marks a refused call. Example 2 (run b) shows arbiter's unchanged `statecheck.conform` catching an
 unfaithful model from OTel spans. But OTel adds nothing the check needs. OTel's zero-code instrumentation does not
 instrument application code `[OB-2]`, so arbiter would have to inject the wrapper itself. Node's built-in
 `diagnostics_channel.tracingChannel` records the same trace with no dependency (example 4). The examples also exposed
@@ -30,7 +30,7 @@ two gaps in today's gate, for Python as well as TypeScript (§3.3).
 
 Arbiter code read: `arbiter/statecheck.py` (`conform`, `observe_spec`, `clean_traces`, `lcov_lines`, `render_tla`),
 `arbiter/covplugin.py`, `arbiter/pipeline.py` (`_conform`, `state`), agent briefs A2, A8, `skills/e2e-design`.
-Nothing was not read for lack of access.
+Every source was reachable.
 
 ## 2. What it is
 
@@ -51,14 +51,14 @@ same effect with the in-memory exporter (example 5).
 allows? arbiter already does this for Python (ledger T-46). The pytest plugin `covplugin.py` records, for each
 watched object, a list of observations `{"action"?: name, "state": {var: value}}`. Then `statecheck.conform` runs
 `everystate conform` on each list. everystate's exit codes are: 0 the trace conforms, 20 it does not, 12 "the
-recorded behaviour violates an invariant", 22 no verdict `[OB-16]`. TypeScript targets get "not observable" today,
+recorded behaviour violates an invariant", 22 no verdict `[OB-16]`. Only 20 and 12 appear in the examples; the meaning of 22 comes from `-h` alone. TypeScript targets get "not observable" today,
 because no TS recorder exists (T-48).
 
 **Progressive rollout** means you ship a change to a small slice of production first. You compare that slice, the
 **canary**, with the rest, the **control**. Then you proceed or roll back `[OB-10]`.
 
 **What traces cannot see.** They show only the paths that ran. A test suite that never calls `refund()` on a shipped
-order produces no trace of it (example 2a). Production traces are usually **sampled**: only some traces are kept and
+order produces no trace of it (example 2, run a). Production traces are usually **sampled**: only some traces are kept and
 exported `[OB-4]`. So a production trace may miss steps.
 
 **Smallest example** (`research/examples/observability-rollout-traces/ts-conform/`). `test/otel-trace.ts` wraps
@@ -96,8 +96,8 @@ metric that only that branch emits".
 
 The page is marked "Status: Development" `[OB-3]`. Treat it as a strong convention, not a stable standard.
 
-**The proof can be cheap and fits arbiter's rung.** arbiter accepts only E4 (fail-before, pass-after repro test) for
-the `observability` axis (`docs/methodology.md`). Example 5 is exactly such a test. A new `except GatewayError:
+**The proof can be cheap and fits arbiter's rung.** arbiter ranks proof by rungs E1-E9; for the `observability` axis it accepts only E4, a repro test that fails before the change and passes after
+(`docs/methodology.md`). Example 5 is exactly such a test. A new `except GatewayError:
 return None` branch leaves the `payments.charge` span `UNSET`. A pytest test with `InMemorySpanExporter` fails on the
 change (`assert <StatusCode.UNSET: 0> == <StatusCode.ERROR: 2>`) and passes after the fix (`2 passed`) (Python 3.13.15,
 opentelemetry-sdk 1.46.1). This catch has a limit. It works only where the repo already creates a span for the
@@ -117,9 +117,9 @@ new telemetry on every line [INFERENCE].
 - `state.after.*` attributes → `state`;
 - status `ERROR` → no action label, the same rule covplugin applies to a call that raised.
 
-Example 1 runs this mapping on the seeded case 08 class (`eval/seeded/ts/08-refund-after-ship`). Node v24.19.0, OTel
+Example 1 records the spans on the seeded case 08 class (`eval/seeded/ts/08-refund-after-ship`). Node v24.19.0, OTel
 API 1.9.1 and sdk-trace-base 2.12.1 record the spans. arbiter's unchanged `statecheck.clean_traces` and
-`statecheck.conform` (everystate 0.4.6) check them. Four runs, verbatim from `check.out`:
+`statecheck.conform` (everystate 0.4.6) check them in example 2. Example 2, runs a-d, verbatim from `check.out`:
 
 | Run | Code | Tests | Model | `conform` | `enumerate_` |
 |---|---|---|---|---|---|
@@ -147,7 +147,7 @@ with zero npm packages. The Node docs mark the `TracingChannel` class "Stability
 So arbiter should not use OTel as the transport for its own conformance check. It would add two npm packages into the
 reviewed project's sandbox and buy no information over a stdlib recorder [INFERENCE]. This matches arbiter's
 "stdlib-only" rule (A-02) and the cache-venv pattern of T-48. OTel spans remain useful as *input* when a repo already
-emits state as span attributes. The mapping above is about 15 lines (`dump()` in `otel-trace.ts`).
+emits state as span attributes. The mapping above is 16 lines (`dump()` in `otel-trace.ts`, counted with braces).
 
 **What a TS recorder must handle** [INFERENCE: design, from covplugin's existing cases]:
 - Map each observed object to one run. Example 1 uses a `WeakMap` id; covplugin uses `id()` plus `weakref.finalize`.
@@ -190,7 +190,7 @@ change in a service and its evaluation" `[OB-10]`. It reports that "a majority o
 configuration pushes" (Google's experience) `[OB-10]`. Its worked example: a candidate failing 20% of requests,
 canaried to 5% of traffic, raises the overall error rate to only 1%. So the comparison must split metrics by
 population, canary against control `[OB-10]`. The workbook further advises:
-- use SLIs as canary metrics, "perhaps no more than a dozen";
+- use SLIs (service-level indicators: measured numbers such as error rate or latency) as canary metrics, "perhaps no more than a dozen";
 - avoid before/after comparisons;
 - keep metric intervals no longer than the canary.
 
@@ -219,7 +219,7 @@ GitHub metadata fetched 2026-12-12.
 
 | Tool | Languages | What it does | Maturity (stars, last release, owner) | Key |
 |---|---|---|---|---|
-| opentelemetry-js (`@opentelemetry/api`, `sdk-trace-base`) | TS/JS | Tracing API and SDK; `InMemorySpanExporter` for tests | 3,552★; latest GitHub release tag v3.1.2 (2026-12-02); npm sdk-trace-base 2.12.1 used; OpenTelemetry/CNCF | `[OB-5]` |
+| opentelemetry-js (`@opentelemetry/api`, `sdk-trace-base`) | TS/JS | Tracing API and SDK; `InMemorySpanExporter` for tests | 3,552★; repo release tag v3.1.2 (2026-12-02) covers the whole monorepo; npm packages used: `@opentelemetry/api` 1.9.1, `@opentelemetry/sdk-trace-base` 2.12.1; OpenTelemetry/CNCF | `[OB-5]` |
 | opentelemetry-python | Python | API and SDK; `InMemorySpanExporter` in `sdk.trace.export.in_memory_span_exporter` | 2,742★; v1.46.1 (2026-12-04); OpenTelemetry | `[OB-6]` |
 | opentelemetry-go | Go | API and SDK | 6,632★; v1.48.0 (2026-12-03); OpenTelemetry | `[OB-20]` |
 | opentelemetry-rust | Rust | API and SDK | 2,788★; opentelemetry-0.33.1 (2026-10-09); OpenTelemetry | `[OB-21]` |
@@ -234,9 +234,9 @@ GitHub metadata fetched 2026-12-12.
 | Stage | What the technique does here | Carried by (arbiter / devrem part, or proposed) | Existing coverage (path) |
 |---|---|---|---|
 | Plan / spec | Each requirement names how its failure will be seen: the error signal (span status, `error.type`, a metric) and which SLI a rollout would watch `[OB-11]` `[OB-10]`. | planner, forge spec: one acceptance line "visible when failing via …" (proposed, P6) | none found in `skills/planner` or forge briefs |
-| Design review | Ask where traces will differ after the change and which new spans you expect `[OB-12]`. For stateful designs, decide which variables a run must record so conformance is possible. | EGM-style fresh review (T-49, T-50) | none |
+| Design review | Ask where traces will differ after the change and which new spans you expect `[OB-12]`. For stateful designs, decide which variables a run must record so conformance is possible. | fresh design review against agreed decisions and checked-in designs (T-49 decisions-aware review, T-50 spec drift check; both borrowed from the EGM review tool) | none |
 | Implement | Instrument as you go `[OB-11]`. Follow OTel's error rules: status unset on success, `Error` plus `error.type` on failure, no record for handled errors `[OB-3]`. | rulebook, go/rust engineers | `skills/arbiter-review/references/agents/A2.md` item 6, `A8.md` item 7 (review-time only) |
-| Code review | (1) Observability findings get an E4 recipe: an in-memory-exporter test that fails before and passes after (example 5). (2) The state gate checks TS models against recorded test runs (examples 1-4). (3) Exit 12 becomes evidence (gap 1). (4) Untested guards are reported (gap 2). | A2, A8 proof hints (P4); state gate `statecheck.conform`, `pipeline._conform`, new TS recorder (P1, P2, P3) | `arbiter/statecheck.py` `conform`; `arbiter/covplugin.py` (Python only); `pipeline.state` sets TS to `"not observable"` |
+| Code review | (1) Observability findings get an E4 recipe: an in-memory-exporter test that fails before and passes after (example 5). (2) The state gate checks TS models against recorded test runs (examples 1-4; example 2 runs a-d). (3) Exit 12 becomes evidence (gap 1). (4) Untested guards are reported (gap 2). | A2, A8 proof hints (P4); state gate `statecheck.conform`, `pipeline._conform`, new TS recorder (P1, P2, P3) | `arbiter/statecheck.py` `conform`; `arbiter/covplugin.py` (Python only); `pipeline.state` sets TS to `"not observable"` |
 | Test | Trace-based tests assert on spans, events and status, not only outputs `[OB-7]`. e2e reachability may use a span that only the unhappy branch emits. Conformance needs a test that drives each guarded action into its refused state (run a vs b). | e2e-design, e2e-judge, test-engineer | `skills/e2e-design/SKILL.md` step 9 ("a log line, span or metric that only that branch emits") |
 | Release | Canary to a small population and compare per-version SLIs with the control, then proceed or roll back `[OB-10]` `[OB-18]` `[OB-19]`. Pre-merge, arbiter only checks readiness: flags wired, failure visible, deploy order. | A8; forge release step; T-63/T-64 | `A8.md` items 2, 4, 7 |
 | Operate | Close the loop: watch the new code in production through the instrumentation you added `[OB-11]`. Production conformance is possible in principle: everystate's `-hidden N` tolerates unlogged steps `[OB-16]`, and CCF runs trace validation continuously in CI `[OB-14]`. Sampling means production traces are partial `[OB-4]`. | runtime traces, metrics, alerts; n/a for arbiter (pre-merge reviewer, no production access) | none; out of arbiter's scope |
@@ -262,11 +262,11 @@ GitHub metadata fetched 2026-12-12.
 
 | id (TBD) | title | status | evidence (keys, size) | where | next |
 |---|---|---|---|---|---|
-| P1 | Conformance exit 12 ("recorded run violates an invariant") becomes evidence: `conform` returns `violated: <inv> by test run N`, and the matching ST candidate cites the run | proposed | examples 1c and 3 (one class, measured: everystate exit 12, arbiter `error: exit 12`); `[OB-16]` | `statecheck.conform`, `pipeline._conform`, `statecheck.candidates` | Cheapest experiment: a unit test that feeds `es/faithful/trace4.jsonl` to `conform` with the faithful Order machine and expects the new string. Then run seeded Python case 08 plus a lifecycle test through the pipeline and check that the candidate cites the run. |
+| P1 | Conformance exit 12 ("recorded run violates an invariant") becomes evidence: `conform` returns `violated: <inv> by test run N`, and the matching ST candidate cites the run | proposed | example 2 run c and example 3 (one class, measured: everystate exit 12, arbiter `error: exit 12`); `[OB-16]` | `statecheck.conform`, `pipeline._conform`, `statecheck.candidates` | Cheapest experiment: a unit test that feeds `es/faithful/trace4.jsonl` to `conform` with the faithful Order machine and expects the new string. Then run seeded Python case 08 plus a lifecycle test through the pipeline and check that the candidate cites the run. |
 | P2 | TypeScript runtime recorder for conformance, closing T-48's "not observable": a dependency-free Node preload that wraps the observed class methods with `diagnostics_channel` and writes covplugin's JSON; TS `observe` grammar (`this.` chains, `.length`, `=== null`) evaluated by a small interpreter | proposed | examples 1, 2, 4 (one sync class, node:test only); `[OB-17]` `[OB-13]` | new `arbiter/tsobserve.mjs` (cache, like `tsparse`), `statecheck.observe_spec`, `validate_extraction`, `pipeline._trace_ts` | Cheapest experiment: `node --import ./tsobserve.mjs --test` on `eval/seeded/ts/08-refund-after-ship` with the lifecycle test, then the same under `vitest run` (worker threads) and `jest`. Decide on whether the module hook can wrap an ES class export without editing source. |
 | P3 | Do not adopt OpenTelemetry as the conformance transport. Accept OTel spans only as an optional input when the repo already puts model variables in span attributes | proposed | `[OB-2]` (zero-code does not instrument app code); example 4 (same trace, no dependency); size: one example | `docs/decisions.jsonl` note under T-46/T-48; no code | Cheapest experiment: none needed to decide. Revisit if a reviewed repo is found that records state attributes in its own spans. |
 | P4 | Observability findings get an E4 recipe: an in-memory-exporter test asserting status `ERROR` and `error.type` on the new failure branch and `UNSET` on success, per OTel's recording-errors rules | proposed | example 5 (Python, measured fail-before/pass-after); `[OB-3]` `[OB-11]` | `A2.md` and `A8.md` "Proof plan hints"; proof agent brief | Cheapest experiment: two seeded cases (Python, TS), each a swallowed error inside an existing span. Measure whether A2/A8 report it and the proof agent produces an E4 with the recipe. |
-| P5 | Guard coverage from traces: when traces exist, every action with a non-empty guard must be seen at least once in a state where its guard is false (a refused call); otherwise a `tests` finding names the untested guard | proposed | example 2a (one case: coverage satisfied, the wrong model conformed, no trace reached `shipped = true` before `refund`) | `statecheck` (new check over cleaned traces), `pipeline.state` next to the coverage findings | Cheapest experiment: run the check on run a's `traces-seeded.json`. It must name `refund`. On run b's traces it must stay silent. Then measure noise on the Python seeded cases. |
+| P5 | Guard coverage from traces: when traces exist, every action with a non-empty guard must be seen at least once in a state where its guard is false (a refused call); otherwise a `tests` finding names the untested guard | proposed | example 2 run a (one case: coverage satisfied, the wrong model conformed, no trace reached `shipped = true` before `refund`) | `statecheck` (new check over cleaned traces), `pipeline.state` next to the coverage findings | Cheapest experiment: run the check on run a's `traces-seeded.json`. It must name `refund`. On run b's traces it must stay silent. Then measure noise on the Python seeded cases. |
 | P6 | Plan/spec asks "how will I know when this isn't working?" for each new failure path: an acceptance line naming the signal | proposed | `[OB-11]` `[OB-12]` (practitioner essays, no measured result) | planner issue template; forge spec | Cheapest experiment: add the line to the next 5 planner issues. Count how many A2/A8 observability findings their PRs get compared with the previous 5. |
 
 ## 8. Risks and open questions
@@ -297,7 +297,7 @@ GitHub metadata fetched 2026-12-12.
 | OB-2 | Instrumentation; Zero-code (concepts) | OpenTelemetry | fetched 2026-12-12 | https://opentelemetry.io/docs/concepts/instrumentation/ and https://opentelemetry.io/docs/concepts/instrumentation/zero-code/ | docs page, full |
 | OB-3 | Recording errors (semantic conventions, Status: Development) | OpenTelemetry | fetched 2026-12-12 | https://opentelemetry.io/docs/specs/semconv/general/recording-errors/ | docs page, full |
 | OB-4 | Sampling (concepts) | OpenTelemetry | fetched 2026-12-12 | https://opentelemetry.io/docs/concepts/sampling/ | docs page, first ~80 lines |
-| OB-5 | opentelemetry-js (InMemorySpanExporter, Tracer, doc/tracing.md) | OpenTelemetry | release v3.1.2, 2026-12-02 | https://github.com/open-telemetry/opentelemetry-js | source snippets via Context7; metadata |
+| OB-5 | opentelemetry-js (InMemorySpanExporter, Tracer, doc/tracing.md) | OpenTelemetry | repo tag v3.1.2, 2026-12-02 (npm api 1.9.1, sdk-trace-base 2.12.1 used) | https://github.com/open-telemetry/opentelemetry-js | source snippets via Context7; metadata |
 | OB-6 | opentelemetry-python | OpenTelemetry | v1.46.1, 2026-12-04 | https://github.com/open-telemetry/opentelemetry-python | used in example 5; docs not read; metadata |
 | OB-7 | Tracetest docs: Welcome; What is Trace-Based Testing | Kubeshop | © 2025 | https://docs.tracetest.io/ and https://docs.tracetest.io/concepts/what-is-trace-based-testing | docs page, full |
 | OB-8 | kubeshop/tracetest repository | Kubeshop | v1.7.1, 2024-10-10; last push 2025-06-03 | https://github.com/kubeshop/tracetest | metadata |

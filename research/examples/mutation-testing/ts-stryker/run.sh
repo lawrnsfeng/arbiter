@@ -15,3 +15,7 @@ git apply -R "$here/weak-test.patch"
 # every mutant of refund() with its status, from the json reporter (case tests)
 npx stryker run --mutate src/order.ts:16-19 >/dev/null 2>&1
 node -e 'for (const f of Object.values(require("./reports/mutation/mutation.json").files)) for (const m of f.mutants) console.log(`${m.location.start.line}:${m.location.start.column} ${m.mutatorName} ${m.status} -> ${m.replacement}`)' > "$here/refund-range-mutants.out"
+# exercise answer: one more test kills the pay() guard survivor and the message survivors
+git apply "$here/exercise-test.patch"
+npx stryker run > "$here/full-exercise-test.out" 2>&1
+git apply -R "$here/exercise-test.patch"

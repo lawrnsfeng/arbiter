@@ -1,4 +1,4 @@
-$ oasdiff breaking users-v1.yaml users-v2.yaml --fail-on ERR
+$ oasdiff breaking users-v1.yaml users-v2.yaml --fail-on ERR --color never
 1 changes: 1 error, 0 warning, 0 info
 error	[response-required-property-removed] at users-v1.yaml
 	in API GET /users/{id}

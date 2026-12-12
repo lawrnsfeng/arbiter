@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deterministic simulation testing: seeded, replayable races</title>
+<style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
+  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
+    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
+body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.deck {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  font-size: min(1.55vw, 2.75vh);
+}
+section {
+  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
+  overflow: hidden;
+}
+section.on { display: flex; }
+h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
+h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
+h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
+p, li { line-height: 1.4; margin: .2em 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+.sub { color: var(--muted); font-size: 1.2em; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
+.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+pre {
+  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
+}
+code { font-family: var(--mono); font-size: .92em; }
+pre code { font-size: 1em; }
+.kw { color: var(--accent); font-weight: 600; }
+.str { color: var(--success); }
+.cm { color: var(--muted); font-style: italic; }
+.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
+.bad { color: var(--error); font-weight: 600; }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
+.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
+table { border-collapse: collapse; font-size: .9em; }
+td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
+.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
+footer {
+  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
+  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
+}
+.title { justify-content: center; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  body { overflow: auto; align-items: stretch; }
+  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
+  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
+  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
+  svg { flex: none; }
+  pre { max-height: none; }
+  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
+  h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+
+<!-- ======================= Lesson 1 ======================= -->
+<section class="title" data-lesson="Lesson 1 · Why a race needs a seed">
+  <h1>Deterministic simulation testing</h1>
+  <p class="sub">Seeded, replayable runs that find concurrency and fault bugs, and replay them on demand</p>
+  <p>Three lessons, twenty slides. Use ← → or Space to move, Home and End to jump.</p>
+  <ol>
+    <li>Why a race needs a seed</li>
+    <li>One bug, three languages</li>
+    <li>Where it fits in review and the SDLC</li>
+  </ol>
+</section>
+
+<section data-lesson="Lesson 1 · Why a race needs a seed">
+  <h2>The bug: check, wait, then act</h2>
+  <div class="cols">
+    <div>
+      <p>One seat is left. <code>book()</code> checks that a seat is free, waits for the payment, then takes the seat.</p>
+      <p>While the first payment is still pending, a second <code>book()</code> runs the same check. It also sees <code>left === 1</code>. Both buyers pay, and both take the seat.</p>
+      <p>Each call is correct on its own, and a unit test that books once passes. The bug only appears when two calls <b>interleave</b>, meaning their steps run in alternation.</p>
+      <p class="note">Contract: "a seat is never sold twice", so <code>left</code> never goes below 0.</p>
+    </div>
+    <div>
+      <h3>research/examples/deterministic-simulation/ts/seats.ts</h3>
+<pre><code><span class="kw">export class</span> Seats {
+  left = 1;
+  ...
+  <span class="kw">async</span> book(): Promise&lt;<span class="kw">void</span>&gt; {
+<span class="hl">    <span class="kw">if</span> (<span class="kw">this</span>.left === 0) <span class="kw">throw new</span> Error(<span class="str">"sold out"</span>);</span>
+<span class="hl">    <span class="kw">await this</span>.pay.charge();</span>
+<span class="hl">    <span class="kw">this</span>.left -= 1;</span>
+  }
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Why a race needs a seed">
+  <h2>Two buyers, one seat</h2>
+  <svg viewBox="0 0 900 360" role="img" aria-label="Timeline: buyer A checks left=1, buyer B checks left=1 while A's charge is pending, A takes the seat leaving 0, B takes it leaving minus one">
+    <defs>
+      <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+    </defs>
+    <g font-family="ui-monospace, monospace" font-size="16" fill="currentColor">
+      <text x="20" y="85">buyer A</text>
+      <text x="20" y="185">buyer B</text>
+      <text x="20" y="300" fill="var(--muted)">left</text>
+    </g>
+    <g stroke="var(--border)" stroke-width="1.5">
+      <line x1="120" y1="80" x2="880" y2="80"/>
+      <line x1="120" y1="180" x2="880" y2="180"/>
+      <line x1="120" y1="295" x2="880" y2="295"/>
+    </g>
+    <g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ar2)">
+      <path d="M670 104 L680 272"/>
+      <path d="M810 204 L820 272" stroke="var(--error)"/>
+    </g>
+    <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+      <rect x="140" y="58" width="150" height="44" rx="8" fill="var(--bg)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="215" y="85" text-anchor="middle">check: 1 ≠ 0</text>
+      <rect x="300" y="58" width="300" height="44" rx="8" fill="none" stroke="var(--muted)" stroke-dasharray="6 4"/>
+      <text x="450" y="85" text-anchor="middle" fill="var(--muted)">await charge() …</text>
+      <rect x="610" y="58" width="120" height="44" rx="8" fill="var(--bg)" stroke="var(--success)" stroke-width="2"/>
+      <text x="670" y="85" text-anchor="middle">left -= 1</text>
+
+      <rect x="330" y="158" width="150" height="44" rx="8" fill="var(--bg)" stroke="var(--error)" stroke-width="2.5"/>
+      <text x="405" y="185" text-anchor="middle" fill="var(--error)">check: 1 ≠ 0</text>
+      <rect x="490" y="158" width="250" height="44" rx="8" fill="var(--bg)" stroke="var(--muted)" stroke-dasharray="6 4"/>
+      <text x="615" y="185" text-anchor="middle" fill="var(--muted)">await charge() …</text>
+      <rect x="750" y="158" width="120" height="44" rx="8" fill="var(--bg)" stroke="var(--error)" stroke-width="2.5"/>
+      <text x="810" y="185" text-anchor="middle" fill="var(--error)">left -= 1</text>
+
+      <text x="160" y="290">1</text>
+      <text x="680" y="290">0</text>
+      <text x="820" y="290" fill="var(--error)" font-weight="700">-1</text>
+      <text x="405" y="240" text-anchor="middle" fill="var(--error)" font-size="14">B checks while A is still waiting</text>
+    </g>
+  </svg>
+  <p class="note">This is a <b>logic race</b>. No two threads touch memory at the same instant, so a data-race detector has nothing to report. Only the order of steps is wrong.</p>
+</section>
+
+<section data-lesson="Lesson 1 · Why a race needs a seed">
+  <h2>Why ordinary tests are flaky here</h2>
+  <div class="cols">
+    <div>
+      <p>Whether B checks during A's wait depends on things the test does not control. Joshi lists four sources [DS-17]:</p>
+      <ul>
+        <li><b>clock</b>: how long the charge takes;</li>
+        <li><b>thread scheduling</b>: which task runs next;</li>
+        <li><b>network timing</b>: when a reply arrives;</li>
+        <li><b>disk timing</b>: when a write becomes durable.</li>
+      </ul>
+      <p>So the same test fails one run and passes the next. A test that fails 5% of the time "is worse than a test that always fails": it "gets retried until green" [DS-15].</p>
+      <p>Even a bug you find once may never show up again (Will Wilson's packet "lost in a time warp" [DS-3]).</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 440 330" role="img" aria-label="Four sources of nondeterminism feeding into a run produce run 1 passing and run 2 failing">
+        <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+          <rect x="10" y="20" width="120" height="44" rx="8" fill="none" stroke="var(--muted)"/><text x="70" y="47" text-anchor="middle">clock</text>
+          <rect x="10" y="90" width="120" height="44" rx="8" fill="none" stroke="var(--muted)"/><text x="70" y="117" text-anchor="middle">scheduler</text>
+          <rect x="10" y="160" width="120" height="44" rx="8" fill="none" stroke="var(--muted)"/><text x="70" y="187" text-anchor="middle">network</text>
+          <rect x="10" y="230" width="120" height="44" rx="8" fill="none" stroke="var(--muted)"/><text x="70" y="257" text-anchor="middle">disk</text>
+          <rect x="180" y="115" width="100" height="64" rx="10" fill="none" stroke="currentColor" stroke-width="2"/><text x="230" y="152" text-anchor="middle">test</text>
+          <rect x="320" y="70" width="110" height="44" rx="8" fill="none" stroke="var(--success)" stroke-width="2"/><text x="375" y="97" text-anchor="middle" fill="var(--success)">run 1 ✓</text>
+          <rect x="320" y="180" width="110" height="44" rx="8" fill="none" stroke="var(--error)" stroke-width="2"/><text x="375" y="207" text-anchor="middle" fill="var(--error)">run 2 ✗</text>
+          <text x="220" y="310" text-anchor="middle" fill="var(--muted)" font-size="13">nothing in the test decides which</text>
+        </g>
+        <g stroke="currentColor" stroke-width="1.5" fill="none">
+          <path d="M130 42 L180 130"/><path d="M130 112 L180 140"/><path d="M130 182 L180 155"/><path d="M130 252 L180 170"/>
+          <path d="M280 135 L320 95"/><path d="M280 160 L320 200"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Why a race needs a seed">
+  <h2>The idea: the harness owns every choice</h2>
+  <div class="cols">
+    <div>
+      <p>Deterministic simulation testing (DST) runs the real code inside a <b>harness</b>, meaning test code that replaces the clock, the scheduler, the network and the disk [DS-2] [DS-4] [DS-17].</p>
+      <p>Every choice the harness makes comes from one pseudo-random generator, started from one number: the <b>seed</b>.</p>
+      <ul>
+        <li>Run thousands of seeds. Each one gives a different schedule and different faults.</li>
+        <li>After each run, check the contract, called an <b>invariant</b>.</li>
+        <li>A failing seed is the bug report. Run the seed again and you get the same run, bug included.</li>
+      </ul>
+      <p class="note">Wilson's three ingredients [DS-3]: all actors on one real thread, a simulated version of everything outside the program, and a program that is itself deterministic.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 520 340" role="img" aria-label="Seed feeds a random generator that picks arrival, settle and decline choices; the run is checked by the invariant; a failure is replayed from the same seed">
+        <defs>
+          <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+        </defs>
+        <g font-family="ui-monospace, monospace" font-size="15" fill="currentColor">
+          <rect x="150" y="10" width="140" height="40" rx="8" fill="none" stroke="var(--accent)" stroke-width="2.5"/><text x="220" y="36" text-anchor="middle">seed = 42</text>
+          <rect x="150" y="80" width="140" height="40" rx="8" fill="none" stroke="currentColor"/><text x="220" y="106" text-anchor="middle">random()</text>
+          <rect x="10" y="150" width="130" height="40" rx="8" fill="none" stroke="var(--muted)"/><text x="75" y="176" text-anchor="middle">who arrives</text>
+          <rect x="155" y="150" width="130" height="40" rx="8" fill="none" stroke="var(--muted)"/><text x="220" y="176" text-anchor="middle">what settles</text>
+          <rect x="300" y="150" width="130" height="40" rx="8" fill="none" stroke="var(--muted)"/><text x="365" y="176" text-anchor="middle">which fails</text>
+          <rect x="130" y="220" width="180" height="40" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="220" y="246" text-anchor="middle">run real code</text>
+          <rect x="130" y="290" width="180" height="40" rx="8" fill="none" stroke="var(--error)" stroke-width="2"/><text x="220" y="316" text-anchor="middle" fill="var(--error)">left &lt; 0 ?</text>
+          <text x="472" y="250" text-anchor="end" fill="var(--accent)" font-size="13">replay: same seed</text>
+        </g>
+        <g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ar3)">
+          <path d="M220 50 L220 78"/><path d="M200 120 L80 148"/><path d="M220 120 L220 148"/><path d="M240 120 L360 148"/>
+          <path d="M75 190 L170 218"/><path d="M220 190 L220 218"/><path d="M365 190 L270 218"/><path d="M220 260 L220 288"/>
+          <path d="M310 310 Q495 310 495 170 Q495 30 292 30" stroke="var(--accent)" stroke-dasharray="6 4"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · Why a race needs a seed">
+  <h2>Who relies on it</h2>
+  <div class="cols3">
+    <div class="card">
+      <h3>FoundationDB</h3>
+      <p>Simulates a whole cluster in one single-threaded process [DS-1].</p>
+      <p>"tens of thousands of simulations every night"; about "one trillion CPU-hours" in total [DS-1].</p>
+      <p>CloudKit: "more than 0.5M disk years without a single data corruption event" [DS-2].</p>
+    </div>
+    <div class="card">
+      <h3>TigerBeetle (VOPR)</h3>
+      <p>Stubs out "the clock, network, and disk operations" and injects faults from a seed [DS-4].</p>
+      <p>Replays any failure from "the seed and Git commit hash" [DS-4].</p>
+      <p>Keeps its assertions on in production, "a force multiplier" with simulation [DS-4].</p>
+    </div>
+    <div class="card">
+      <h3>Antithesis</h3>
+      <p>A deterministic hypervisor (a virtual machine that hides real time and real thread order) runs unmodified software [DS-6].</p>
+      <p>Explores many timelines with faults and checks stated properties [DS-5].</p>
+    </div>
+  </div>
+  <p class="note">These numbers are reports from the teams that built the simulators, not controlled comparisons. FoundationDB also makes rare states common on purpose ("buggification"), and counts how many runs reach a situation, such as <code>TEST(buffer.is_full())</code> [DS-2].</p>
+</section>
+
+<!-- ======================= Lesson 2 ======================= -->
+<section data-lesson="Lesson 2 · One bug, three languages">
+  <h2>TypeScript: fast-check's scheduler</h2>
+  <div class="cols">
+    <div>
+      <p>fast-check is a property-based testing library: it generates inputs and checks a property on each. Its <code>fc.scheduler()</code> input decides when each promise resolves [DS-14].</p>
+<pre><code><span class="kw">const</span> charges = Array.from({ length: buyers }, (_, i) =&gt;
+<span class="hl">  s.scheduleFunction(<span class="kw">async</span> () =&gt; {</span>
+    <span class="kw">if</span> (declined[i]) <span class="kw">throw new</span> Error(<span class="str">"card declined"</span>);
+  }),
+);
+...
+<span class="hl">  s.schedule(Promise.resolve(<span class="str">`buyer ${i} arrives`</span>))</span>
+   .then(() =&gt; seats.book())
+...
+<span class="kw">if</span> (seats.left &lt; 0 || seats.left + sold !== CAPACITY) {
+  <span class="kw">throw new</span> Error(<span class="str">`seat contract broken: ...`</span>);
+}</code></pre>
+    </div>
+    <div>
+      <h3>ts/01-find-seats.out (fast-check 4.11.0, Node 24.19.0)</h3>
+<pre><code>$ node sim.ts find Seats 42
+Seats find seed=42
+<span class="hl">failed=true runs=10 shrinks=1</span>
+<span class="hl">counterexamplePath=9:0</span>
+<span class="hl">error=seat contract broken: left=-1 sold=2</span>
+counterexample=[schedulerFor()`
+-&gt; [task${2}] promise resolved with value "buyer 1 arrives"
+-&gt; [task${1}] promise resolved with value "buyer 0 arrives"
+-&gt; [task${3}] function::() resolved
+-&gt; [task${4}] function::() resolved`,2,[false,false,false]]
+exit 1</code></pre>
+      <p>Both buyers arrive before either charge settles: the race from slide 3.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · One bug, three languages">
+  <h2>Replay: the seed is the bug report</h2>
+  <div class="cols">
+    <div>
+      <p>fast-check's <code>seed</code> plus <code>path</code> replays one counterexample directly; <code>endOnFailure</code> skips shrinking [DS-14].</p>
+      <p>Seed 42 with path <code>9:0</code> reproduces the same schedule in <b>one</b> run. No retries and no sleeps.</p>
+      <p>FoundationDB: adding logging "generally does not affect the deterministic ordering of events, so an exact reproduction is guaranteed" [DS-2]. You can add print statements and replay until you have cornered the bug.</p>
+    </div>
+    <div>
+      <h3>ts/02-replay-seats.out</h3>
+<pre><code>$ node sim.ts replay Seats 42 9:0
+Seats replay seed=42 path=9:0
+<span class="hl">failed=true runs=1 shrinks=0</span>
+counterexamplePath=9:0
+error=seat contract broken: left=-1 sold=2
+counterexample=[schedulerFor()`
+-&gt; [task${2}] promise resolved with value "buyer 1 arrives"
+-&gt; [task${1}] promise resolved with value "buyer 0 arrives"
+-&gt; [task${3}] function::() resolved
+-&gt; [task${4}] function::() resolved`,2,[false,false,false]]
+exit 1</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · One bug, three languages">
+  <h2>Python: a 119-line harness, standard library only</h2>
+  <div class="cols">
+    <div>
+      <p>The fake payment service leaves each charge pending. The driver picks, from one <code>random.Random(seed)</code>, who arrives next or which charge settles, and whether that charge is declined.</p>
+<pre><code><span class="kw">while True</span>:
+    ...
+    choices = [(<span class="str">"arrive"</span>, b) <span class="kw">for</span> b <span class="kw">in</span> waiting] + \
+              [(<span class="str">"settle"</span>, i) <span class="kw">for</span> i <span class="kw">in</span> range(len(self.pending))]
+    ...
+<span class="hl">    kind, x = self.rng.choice(choices)</span>
+    <span class="kw">if</span> kind == <span class="str">"arrive"</span>:
+        ...
+        tasks.append(asyncio.create_task(self.buyer(x)))
+    <span class="kw">else</span>:
+        b, fut = self.pending.pop(x)
+<span class="hl">        <span class="kw">if</span> self.rng.random() &lt; DECLINE:</span>
+            fut.set_exception(Declined())
+        <span class="kw">else</span>:
+            fut.set_result(<span class="kw">None</span>)</code></pre>
+    </div>
+    <div>
+      <h3>py/01-find-seats.out (CPython 3.14.4)</h3>
+<pre><code>$ python3 sim.py find Seats 1000
+<span class="hl">Seats: 483 of 1000 seeds break the seat contract</span>
+first failing seeds: [0, 2, 4, 5, 7, 10, 13, 18, 19, 21]
+seed=0 result=VIOLATION left=-2 sold=3
+   1. buyer 1 arrives
+   2. buyer 1 passed the check (left=1), charge pending
+   3. buyer 2 arrives
+   4. buyer 2 passed the check (left=1), charge pending
+   5. buyer 0 arrives
+   6. buyer 0 passed the check (left=1), charge pending
+   7. charge for buyer 2 ok
+   ...
+  12. buyer 1 booked (left=-2)
+  trace sha256=f2def3321d9927e8
+exit 1</code></pre>
+      <p><code>py/02</code>: replaying seed 0 twice gives "identical traces: True".</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · One bug, three languages">
+  <h2>Go: fake time, and a silent race detector</h2>
+  <div class="cols">
+    <div>
+      <p>Go has no <code>await</code>. Here <code>Book</code> checks under a mutex, <b>releases it</b> while charging, then locks again to decrement.</p>
+      <p><code>testing/synctest</code> (standard library since Go 1.25) runs the test in a "bubble" with a fake clock that jumps ahead when every goroutine is blocked [DS-7] [DS-9]. The seed picks arrival times, charge latency and declines.</p>
+      <p>Every access to <code>Left</code> holds the lock, so <code>go test -race</code> finds no data race. The invariant catches the bug anyway.</p>
+    </div>
+    <div>
+      <h3>go/03-race-detector.out (go1.26.5)</h3>
+<pre><code>$ go test -count=1 -v -race -run TestSeatsSimulation -seed 3
+=== RUN   TestSeatsSimulation
+<span class="hl">    seats_test.go:98: seed 3 breaks the seat contract: left=-1 sold=2; ...</span>
+    seats_test.go:100:   14ms buyer 0 passed the check, charging
+    seats_test.go:100:   35ms buyer 1 passed the check, charging
+    seats_test.go:100:   43ms buyer 2 passed the check, charging
+    seats_test.go:100:   60ms buyer 0 done: declined (left=1)
+    seats_test.go:100:   65ms buyer 1 done: &lt;nil&gt; (left=0)
+    seats_test.go:100:   77ms buyer 2 done: &lt;nil&gt; (left=-1)
+    seats_test.go:104: 1 of 1 seeds break the seat contract
+--- FAIL: TestSeatsSimulation (Ns)</code></pre>
+      <p class="note">No <code>WARNING: DATA RACE</code> appears: the failure is the invariant's alone.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · One bug, three languages">
+  <h2>When determinism leaks</h2>
+  <div class="cols">
+    <div>
+      <p>synctest fakes <b>time</b>. It does not choose the order of goroutines that wake at the same fake instant [DS-7].</p>
+      <p>Seed 86: at 40ms, buyer 0's check and buyer 1's decrement happen at the same moment. The same seed passed 3 times and failed 3 times.</p>
+      <p>Across 9 identical searches of 1,000 seeds, the failing count ranged from 577 to 584 (<code>go/01</code>, <code>go/05</code>).</p>
+      <p class="note">FoundationDB runs about 1% of its simulations twice and compares them, to catch exactly this [DS-3]. A seed only counts as evidence if two replays agree.</p>
+    </div>
+    <div>
+      <h3>go/06-tie-seed86.out (excerpt)</h3>
+<pre><code>$ for i in 1..6: go test -count=1 -v -run TestSeatsSimulation -seed 86
+<span class="hl">run 1: --- PASS: TestSeatsSimulation (0.00s)</span>
+<span class="hl">run 2: --- PASS: TestSeatsSimulation (0.00s)</span>
+<span class="hl">run 3: --- PASS: TestSeatsSimulation (0.00s)</span>
+<span class="hl">run 4: --- FAIL: TestSeatsSimulation (0.00s)</span>
+        seats_test.go:100:   18ms buyer 1 passed the check, charging
+        seats_test.go:100:   27ms buyer 2 passed the check, charging
+        seats_test.go:100:   40ms buyer 0 passed the check, charging
+        seats_test.go:100:   40ms buyer 1 done: &lt;nil&gt; (left=0)
+        seats_test.go:100:   63ms buyer 2 done: declined (left=0)
+        seats_test.go:100:   89ms buyer 0 done: &lt;nil&gt; (left=-1)
+run 5: --- FAIL: TestSeatsSimulation (0.00s)
+...
+run 6: --- FAIL: TestSeatsSimulation (0.00s)
+...</code></pre>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · One bug, three languages">
+  <h2>The fix passes every seed</h2>
+  <div class="cols">
+    <div>
+      <p>Take the seat <b>before</b> the await, so no other call can see it free. Give it back if the charge fails.</p>
+<pre><code><span class="kw">async</span> book(): Promise&lt;<span class="kw">void</span>&gt; {
+  <span class="kw">if</span> (<span class="kw">this</span>.left === 0) <span class="kw">throw new</span> Error(<span class="str">"sold out"</span>);
+<span class="hl">  <span class="kw">this</span>.left -= 1;</span>
+  <span class="kw">try</span> {
+    <span class="kw">await this</span>.pay.charge();
+  } <span class="kw">catch</span> (e) {
+<span class="hl">    <span class="kw">this</span>.left += 1;</span>
+    <span class="kw">throw</span> e;
+  }
+}</code></pre>
+    </div>
+    <div>
+      <h3>ts/04, py/03, go/04</h3>
+<pre><code>$ node sim.ts find SeatsFixed 42
+SeatsFixed find seed=42
+<span class="hl">failed=false runs=1000 shrinks=0</span>
+exit 0
+
+$ python3 sim.py find SeatsFixed 1000
+<span class="hl">SeatsFixed: 0 of 1000 seeds break the seat contract</span>
+exit 0
+
+$ go test -count=1 -v -run TestSeatsSimulation -fixed
+=== RUN   TestSeatsSimulation
+<span class="hl">    seats_test.go:104: 0 of 1000 seeds break the seat contract</span>
+--- PASS: TestSeatsSimulation (Ns)</code></pre>
+      <p class="note">A pass covers only the schedules and faults the harness can produce [DS-3].</p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Lesson 3 ======================= -->
+<section data-lesson="Lesson 3 · Where it fits in review and the SDLC">
+  <h2>The model predicts, the simulation confirms</h2>
+  <div class="cols">
+    <div>
+      <p>arbiter's <b>state gate</b> asks an agent to write the code's state machine, then lists every reachable state. Each <code>await</code> is a boundary where another call may interleave.</p>
+      <h3>model/01-enumerate.out (excerpt): arbiter <code>statecheck.enumerate_</code></h3>
+<pre><code>  "name": "NeverOversold",
+  ...
+    "action": "a_check",   ... "left": "1"
+    "action": "b_check",   ... "left": "1"
+    "action": "a_commit1", ... "left": "0"
+<span class="hl">    "action": "b_commit0", ... "left": "-1"</span></code></pre>
+      <p>A <b>forced schedule</b> replays exactly that order on the real code: <code>fc.schedulerFor([1, 2, 3, 4])</code> releases the tasks in the given order.</p>
+    </div>
+    <div>
+      <h3>ts/06-trace-test.out (node:test)</h3>
+<pre><code>$ node --test trace.test.ts
+<span class="hl">✖ Seats: a seat is never sold twice under a_check, b_check, a_commit1, b_commit0</span>
+...
+  AssertionError [ERR_ASSERTION]: left=-1, outcomes=a booked, b booked
+...
+exit 1
+$ IMPL=SeatsFixed node --test trace.test.ts
+<span class="hl">✔ SeatsFixed: a seat is never sold twice under a_check, b_check, a_commit1, b_commit0</span>
+...
+exit 0</code></pre>
+      <p class="note">It fails before the fix and passes after it, with no timing involved. arbiter calls this kind of proof an <b>E4</b> reproduction test.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Where it fits in review and the SDLC">
+  <h2>Model and simulation miss different bugs</h2>
+  <svg viewBox="0 0 900 440" role="img" aria-label="Venn diagram: the model enumerates every interleaving of its abstraction; the simulation samples schedules and injects faults; they overlap on the oversell">
+    <g font-family="ui-monospace, monospace" font-size="16" fill="currentColor">
+      <circle cx="320" cy="230" r="200" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      <circle cx="580" cy="230" r="200" fill="none" stroke="var(--success)" stroke-width="2.5"/>
+      <text x="220" y="18" text-anchor="middle" fill="var(--accent)">state-gate model</text>
+      <text x="680" y="18" text-anchor="middle" fill="var(--success)">seeded simulation</text>
+      <text x="225" y="215" text-anchor="middle">every interleaving</text>
+      <text x="225" y="237" text-anchor="middle">of the abstraction</text>
+      <text x="450" y="220" text-anchor="middle" fill="var(--error)" font-weight="700">oversell</text>
+      <text x="450" y="242" text-anchor="middle" fill="var(--error)" font-size="13">both find it</text>
+      <text x="675" y="215" text-anchor="middle">real code, faults</text>
+      <text x="675" y="237" text-anchor="middle">the model left out</text>
+      <text x="225" y="300" text-anchor="middle" fill="var(--muted)" font-size="13">misses: declined card</text>
+      <text x="675" y="300" text-anchor="middle" fill="var(--muted)" font-size="13">misses: unlucky seeds</text>
+    </g>
+  </svg>
+  <ul>
+    <li>The model has no "charge declined" action, so it cannot find a seat lost on a declined card. Fault injection can.</li>
+    <li>The simulation samples: 483 of 1,000 Python seeds hit the oversell, so one seed can miss it. The model enumerates every state of its abstraction.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 3 · Where it fits in review and the SDLC">
+  <h2>What it cannot see</h2>
+  <ul>
+    <li><b>Code outside the simulation</b>: third-party libraries and dependencies [DS-2].</li>
+    <li><b>Performance</b> problems such as imperfect load balancing [DS-2].</li>
+    <li><b>Misread OS contracts</b>: several FoundationDB bugs came from "the true operating system contract being weaker than it was believed to be" [DS-2].</li>
+    <li><b>Faults the simulator does not model.</b> Wilson's nightmare case is a simulation that is "not brutal enough". Developers can also learn to write the bugs that slip through it [DS-3].</li>
+    <li><b>Hidden nondeterminism</b>: a wall-clock read, an unseeded random number or a real socket breaks replay silently [DS-17] (and slide 11).</li>
+    <li><b>Cost for whole systems</b>: DST "cannot be added as an afterthought"; it needs a single-threaded core and replaceable I/O from the start [DS-17]. For one class with an <code>await</code>, each harness here is under 120 lines.</li>
+  </ul>
+</section>
+
+<section data-lesson="Lesson 3 · Where it fits in review and the SDLC">
+  <h2>Tools by language</h2>
+  <table>
+    <tr><th>Language</th><th>Tool</th><th>What it controls</th></tr>
+    <tr><td>TypeScript</td><td>fast-check <code>fc.scheduler</code>, <code>schedulerFor</code> [DS-14]</td><td>promise resolution order; seed and path replay</td></tr>
+    <tr><td>Python</td><td>stdlib harness (<code>py/sim.py</code>); frontrun 0.8.0 [DS-15]</td><td>asyncio task order and faults; frontrun explored 2 interleavings and found the race (<code>py/04</code>)</td></tr>
+    <tr><td>Go</td><td><code>testing/synctest</code> [DS-7]</td><td>fake time only, not goroutine order</td></tr>
+    <tr><td>Rust</td><td>loom [DS-12], shuttle [DS-13]</td><td>thread interleavings: exhaustive (loom) or randomized (shuttle)</td></tr>
+    <tr><td>Rust</td><td>turmoil [DS-10], madsim [DS-11]</td><td>simulated network, filesystem and async runtime from a seed</td></tr>
+    <tr><td>any</td><td>Antithesis [DS-5] [DS-6]</td><td>a whole system inside a deterministic hypervisor (commercial)</td></tr>
+  </table>
+  <p class="note">frontrun is young (6 stars, one personal repository), so the stdlib harness is the safer default for Python. Rust tools are described from their READMEs only.</p>
+</section>
+
+<section data-lesson="Lesson 3 · Where it fits in review and the SDLC">
+  <h2>Where it fits: the SDLC and arbiter's review</h2>
+  <p>Terms: <b>P</b> is arbiter's proof agent, <b>A4</b> its concurrency finder. <b>E4</b> is a reproduction test that fails before the fix and passes after it; <b>E5</b> is a run under a race detector or sanitizer.</p>
+  <table>
+    <tr><th>Stage</th><th>What DST does there</th><th>Carried by (proposed unless noted)</th></tr>
+    <tr><td>Plan / spec</td><td>name the invariant under interleaving and the faults ("never sold twice", declines)</td><td>planner, forge spec</td></tr>
+    <tr><td>Design review</td><td>ask whether clock, randomness and I/O sit behind replaceable interfaces</td><td>fresh design review (T-49, T-50)</td></tr>
+    <tr><td>Code review</td><td>turn a state-gate interleaving into a forced-schedule E4 proof; flag a check-then-act across <code>await</code> with no schedule-controlled test</td><td>state gate → V → P; A4; cookbooks</td></tr>
+    <tr><td>Test</td><td>seeded schedule and fault exploration; failures replay from the seed</td><td>e2e-design, e2e-judge</td></tr>
+    <tr><td>Release</td><td>run many more seeds before a release [DS-2]</td><td>forge release step (repos with a simulator)</td></tr>
+    <tr><td>Operate</td><td>reproduce an incident in simulation before debugging it [DS-2]</td><td>runtime traces (T-61)</td></tr>
+  </table>
+</section>
+
+<section data-lesson="Lesson 3 · Where it fits in review and the SDLC">
+  <h2>Proposals for arbiter</h2>
+  <ol>
+    <li><b>Forced-schedule proofs.</b> P confirms a state-gate violation on concurrent code by replaying the counterexample's order on the real code (measured on one case: <code>model/01</code> → <code>ts/06</code>).</li>
+    <li><b>An "interleaving replay" cookbook row</b>, separate from "Sanitizer / race": race detectors are silent on a lock-protected check-then-act (<code>go/03</code>).</li>
+    <li><b>Interleaved conformance runs</b>: Python runtime conformance also records seeded interleaved runs, not only sequential tests.</li>
+    <li><b>Concurrency obligations in e2e-design / e2e-judge</b> are met only by a test that controls the schedule and checks the invariant.</li>
+    <li><b>Double replay</b>: a seed counts as proof only if two replays agree (FoundationDB reruns about 1% [DS-3]; Go seed 86 did not, <code>go/06</code>).</li>
+  </ol>
+  <p class="note">Not proposed: whole-system simulators. That is an architecture choice for the team that owns the system [DS-17].</p>
+</section>
+
+<section data-lesson="Lesson 3 · Where it fits in review and the SDLC">
+  <h2>Exercise: a half fix</h2>
+  <div class="cols">
+    <div>
+      <p>This version takes the seat before the await, as the fix does. Run the seeded simulation with declined cards switched on.</p>
+      <ol>
+        <li>Does the oversell still happen?</li>
+        <li>Which contract can a declined card break, and what are <code>left</code> and <code>sold</code> afterwards?</li>
+        <li>What one change fixes it?</li>
+      </ol>
+    </div>
+    <div>
+      <h3>ts/seats.ts</h3>
+<pre><code><span class="kw">export class</span> SeatsNoRollback {
+  left = 1;
+  ...
+  <span class="kw">async</span> book(): Promise&lt;<span class="kw">void</span>&gt; {
+    <span class="kw">if</span> (<span class="kw">this</span>.left === 0) <span class="kw">throw new</span> Error(<span class="str">"sold out"</span>);
+    <span class="kw">this</span>.left -= 1;
+    <span class="kw">await this</span>.pay.charge();
+  }
+}</code></pre>
+      <p class="note">Contract: <code>left &gt;= 0</code> and <code>left + sold === 1</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Where it fits in review and the SDLC">
+  <h2>Answer</h2>
+  <div class="cols">
+    <div>
+      <h3>ts/03-find-norollback.out</h3>
+<pre><code>$ node sim.ts find SeatsNoRollback 42
+SeatsNoRollback find seed=42
+failed=true runs=2 shrinks=1
+counterexamplePath=1:1
+<span class="hl">error=seat contract broken: left=0 sold=0</span>
+counterexample=[schedulerFor()`
+-&gt; [task${2}] promise resolved with value "buyer 1 arrives"
+-&gt; [task${1}] promise resolved with value "buyer 0 arrives"
+<span class="hl">-&gt; [task${3}] function::() rejected with value new Error("card declined")`,2,[true,false,false]]</span>
+exit 1</code></pre>
+    </div>
+    <div>
+      <ol>
+        <li>No oversell: the seat is taken before the await.</li>
+        <li>"A seat is never lost" breaks. The first charge is declined, but the seat stays taken: <code>left=0 sold=0</code>. The other buyer was already turned away with "sold out".</li>
+        <li>Give the seat back when the charge fails:</li>
+      </ol>
+<pre><code>  } <span class="kw">catch</span> (e) {
+<span class="hl">    <span class="kw">this</span>.left += 1;</span>
+    <span class="kw">throw</span> e;
+  }</code></pre>
+      <p class="note">The schedule alone did not find this bug; the injected fault did. A state-gate model without a "declined" action would miss it too.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll("section")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("footer");
+    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
+    f.firstChild.textContent = s.dataset.lesson;
+    s.append(f);
+  });
+  let cur = 0;
+  const show = (n) => {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
+    slides[cur].scrollTop = 0;
+    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
+  };
+  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
+  addEventListener("hashchange", () => show(fromHash()));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
+    else if (e.key === "Home") { e.preventDefault(); show(0); }
+    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+  });
+  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
+  let touch = null;
+  addEventListener("touchstart", (e) => {
+    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
+      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
+    touch = e.touches.length !== 1 ? null : {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+    };
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
+    touch = null;
+    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+    if (dx < 0 && t.atEnd) show(cur + 1);
+    else if (dx > 0 && t.atStart) show(cur - 1);
+  }, { passive: true });
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

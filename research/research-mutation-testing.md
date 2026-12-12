@@ -58,7 +58,20 @@ What it cannot see:
 - **Equivalent mutants.** Some mutants behave exactly like the original, so no test can kill them; no tool can find
   them all `[MU-15]`.
 - **Missing code.** A mutant changes code that exists. A guard that was never written has nothing to mutate
-  (example 4 below).
+  (`research/examples/mutation-testing/py-08-missing-guard/`, §3).
+
+**Terms used below.**
+- *Guard*: the `if` test that refuses an action in a wrong state (`if self.shipped: raise`).
+- *Diff-scoped*: only lines the change adds or edits get mutants.
+- *Arid line*: Google's term for code where mutants are almost never worth a test (logging, timeouts, flags) `[MU-1]`.
+- *State gate*: arbiter's step that models the changed code as a state machine (variables, guarded actions,
+  invariants) and checks every reachable state (ledger T-38). Its rule T-41 asks only that tests *execute* every
+  changed branch and action (line coverage).
+- *Rung E1–E9*: arbiter's evidence levels (`docs/methodology.md` §3.4). E4 is a test that fails before the fix and
+  passes after it; E7 is a surviving mutant. A finding on the `tests` axis needs E4 or E7.
+- *A1c*: arbiter's review agent for weak or missing tests. *Proof agent* (P): the agent that runs the evidence
+  command for a finding. *SJ*: the state judge, which checks a model against the code.
+- *SWR PRs*: the 20 pull requests from the SWR-Bench review benchmark that arbiter was measured on (T-40, T-47).
 
 **One example** (`research/examples/mutation-testing/py-guard-mutants/`). The seeded case
 `eval/seeded/python/09-clean-refund-guarded` adds a guarded `refund()`:
@@ -102,13 +115,15 @@ made it work `[MU-1]`:
 1. Mutate only changed lines, during review.
 2. Suppress "arid" nodes: logging, time and deadline settings, configuration flags. More than a hundred
    hand-written rules came from developers' "Not useful" clicks.
-3. Pick at most one mutant per line, with operators chosen by their history.
+3. Pick at most one mutant per line, with operators chosen by their history, and report at most 7 × the number of
+   files in the change, picked at random from the survivors ("7 is a result of heuristics") `[MU-1]` §2.3.
 
 Measured results:
 - **Volume.** The median changelist went from 820 mutants (no suppression) to 77 (1-per-line) to 7 (arid plus
   1-per-line). The 25th–75th percentiles were 3 and 19 mutants `[MU-1]`.
-- **Usefulness.** At first, developers judged 85% of reported mutants unproductive `[MU-1]`. Suppression raised the
-  productive share from about 15% to 80%, and later refinements raised it to 89% `[MU-1]`. Over the whole dataset,
+- **Usefulness.** In early sampling, developers judged 85% of reported mutants unproductive `[MU-1]`. The paper
+  credits the first suppression rules with raising productivity "from about 15% to 80%", while noting it "is hard to
+  measure exactly". Later refinements raised it to 89% `[MU-1]`. Over the whole dataset,
   82% of surfaced mutants with feedback were labelled productive `[MU-1]`. The 2018 paper reports usefulness going
   from 20% to 80% over 70,000 diffs and 1.1 million mutants `[MU-3]`.
 - **Survival.** Of 16.9 million mutants across 10 languages, 87.5% were killed by the existing tests. Survival was
@@ -142,7 +157,7 @@ the same guarded `refund()` (one guard, one effect). Results:
 | cosmic-ray 8.9.0 | 2 | yes (`AddNot`) | 0 | not run (run the patch mutant instead) |
 | StrykerJS 10.1.1 | 5 | yes (`if (true)`, `if (false)`) | 1: empty message | `if (false)` SURVIVES |
 | cargo-mutants 27.1.0 | 1 (body → `Ok(())`) | no | 0 | no guard mutant generated |
-| hand-written patch | 2 (drop, negate) | yes | 0 | drop SURVIVES (Python, Rust) |
+| hand-written patch | Python 2 (drop, negate); Rust 1 (drop) | yes | 0 | drop SURVIVES (Python, Rust) |
 
 Sources: the `*.out` files in `research/examples/mutation-testing/`. These results come from one 20-line file per
 language. They show operator coverage, not tool quality. Two consequences follow `[INFERENCE]`:
@@ -153,6 +168,10 @@ language. They show operator coverage, not tool quality. Two consequences follow
    falsy. The three message-string survivors are the kind of noise Google suppressed as unproductive `[MU-1]`.
    mutmut documents turning them off (`disable_mutation_types`, `do_not_mutate_patterns`) `[MU-16]`.
 
+The whole-file Stryker run (`ts-stryker/full.out`) shows the same gap on code the change did not touch.
+`if (this.shipped)` → `if (false)` on line 7, the guard in the old `pay()` method, survives the case's own tests. No
+test calls `pay()` after `ship()`, so that guard runs but nothing ever checks it.
+
 **Measured here: mutation cannot see the missing guard.** On the buggy case
 `eval/seeded/python/08-refund-after-ship`, `refund()` is just `self.paid = False`. Diff-scoped cosmic-ray ran the one
 mutant on the changed lines and killed it: `surviving mutants: 0 (0.00%)` (`py-08-missing-guard/run.out`). The
@@ -160,7 +179,8 @@ refund-after-ship bug is still there. The state gate finds this one: its `enumer
 breaks `ShippedPaid` (T-48 evidence). This matches the "no such operator" class in `[MU-2]` and the 17% of
 uncoupled faults in `[MU-6]`.
 
-**Cost at this size.** mutmut ran 20 mutants at "122.43 mutations/second". StrykerJS reported "Done in 1 second"
+**Cost at this size.** mutmut ran 20 mutants at "167.00 mutations/second" (`py-mutmut/run.out`; a rerun, so the
+figure varies). StrykerJS reported "Done in 1 second"
 for 18 mutants. cosmic-ray and cargo-mutants finished in seconds (`*.out`). Real suites cost the suite time × the
 mutant count. This is why every source scopes by diff `[MU-1]` `[MU-12]` `[MU-18]` `[MU-20]` and selects tests per
 mutant `[MU-16]` `[MU-20]`.
@@ -191,8 +211,8 @@ Current practice, per the sources:
 |---|---|---|---|
 | Plan / spec | n/a for code mutants: there is no code yet. Spec mutants (mutate an acceptance clause, ask whether a test would notice) apply. | planner, forge spec; e2e-design obligations (`SM<n>`) | `skills/e2e-design/references/obligations.md` (`SM<n>`), `skills/e2e-judge/references/adequacy.md` §5 |
 | Design review | e2e-judge's design stage writes spec mutants statically before the change exists. Code mutation waits for code. | EGM-style fresh review (T-49, T-50); e2e-judge `design` | `skills/e2e-judge/SKILL.md` step 7 |
-| Implement | Author runs a diff-scoped mutation command on their own change before review: `npx stryker run --mutate src/a.ts:5-7`, `cargo mutants --in-diff`, `gremlins unleash --diff origin/main`, cosmic-ray plus `cr-filter-git`. | rulebook; go/rust engineers; forge's tests-first bundle (proposal P2) | Cookbook "Mutation" rows: `skills/ts-review/references/cookbook.md`, `skills/rust-review/references/cookbook.md`, `skills/go-review/references/cookbook.md`, `skills/python-review/references/cookbook.md` (mutmut, no diff scope) |
-| Code review | **(a)** A1c proves a weak-test finding with E7, a surviving mutant on a changed line. **(b)** Proposed: the state gate mutates each enforced guard of the model and runs the target's tests. A survivor is a `tests` finding even when coverage is complete. **(c)** The verifier and proof agent keep the E7 rule "non-zero exit = detector fired". | A1c, proof agent P, evidence rungs; state gate `pipeline.state` (proposal P1) | `skills/arbiter-review/references/agents/A1c.md` (E7 hint); `skills/arbiter-review/references/evidence.md` (E7 rows); `docs/methodology.md` §3.4 (tests accept E4, E7); line-coverage finding `arbiter-state-coverage` in `arbiter/pipeline.py` `state()` |
+| Implement | Author runs a diff-scoped mutation command on their own change before review: `npx stryker run --mutate src/a.ts:5-7`, `cargo mutants --in-diff`, `gremlins unleash --diff origin/main`, cosmic-ray plus `cr-filter-git`. | rulebook; go/rust engineers; forge's tests-first bundle (proposal T-55b) | Cookbook "Mutation" rows: `skills/ts-review/references/cookbook.md`, `skills/rust-review/references/cookbook.md`, `skills/go-review/references/cookbook.md`, `skills/python-review/references/cookbook.md` (mutmut, no diff scope) |
+| Code review | **(a)** A1c proves a weak-test finding with E7, a surviving mutant on a changed line. **(b)** Proposed: the state gate mutates each enforced guard of the model and runs the target's tests. A survivor is a `tests` finding even when coverage is complete. **(c)** Needs a change: the E7 rule "non-zero exit = detector fired" cannot pass for a surviving mutant, whose tests exit 0, until the recorded command is a wrapper that exits non-zero on survival (§8). | A1c, proof agent P, evidence rungs; state gate `pipeline.state` (proposal T-55a) | `skills/arbiter-review/references/agents/A1c.md` (E7 hint); `skills/arbiter-review/references/evidence.md` (E7 rows); `docs/methodology.md` §3.4 (tests accept E4, E7); line-coverage finding `arbiter-state-coverage` in `arbiter/pipeline.py` `state()` |
 | Test | e2e-judge runs targeted mutants against the e2e suite and grades kills as oracle or incidental. test-strength can use survivors to rank weak tests. | e2e-judge `evidence`; test-strength skill; e2e-design | `skills/e2e-judge/SKILL.md` step 6; `skills/e2e-judge/references/adequacy.md` §4 |
 | Release | n/a as a gate. A score over the whole codebase is a weak predictor once suite size is controlled `[MU-7]`, and equivalent mutants cap it `[MU-15]`. An incremental report can track a trend. | A8, forge release step: no change | none |
 | Operate | n/a. Mutation is a pre-merge, test-time technique. Production faults reach it only as new seeds: "no such operator" faults `[MU-2]` suggest concern mutants for ACH-style hardening `[MU-4]`. | runtime traces, metrics: no change | none |
@@ -200,9 +220,10 @@ Current practice, per the sources:
 ## 6. Relation to the other booked topics
 
 - **T-56 TLA+ / state gate (T-38–T-48).** These complement each other. The model finds missing guards and bad call
-  orders, which mutation cannot see (example 4). Mutation finds tests that run a guard without checking it, which
-  the gate's line-coverage rule (T-41) cannot see (examples 3, 5, 6). The model's actions already name each guard
-  and cite its line, so they give the mutation sites for free (proposal P1).
+  orders, which mutation cannot see (`py-08-missing-guard/`). Mutation finds tests that run a guard without checking
+  it, which the gate's line-coverage rule (T-41) cannot see (`py-guard-mutants/`, `ts-stryker/`,
+  `rust-cargo-mutants/`). The model's actions already name each guard and cite its line, so they give the mutation
+  sites for free (proposal T-55a).
 - **T-52 Property-based tests.** A property test is a strong oracle and kills many mutants. Mutation survivors show
   where a property is missing `[INFERENCE]`.
 - **T-59 Assertions and invariants.** A runtime assertion of `ShippedPaid` would kill the drop-guard mutant in any
@@ -239,7 +260,8 @@ Current practice, per the sources:
   with a one-line reason, as e2e-judge step 6 already does `[INFERENCE]`.
 - **Flaky suites** turn a survivor into noise. A mutant should count only if the unmutated baseline passed twice
   `[INFERENCE]`.
-- **Mutation is blind to missing code** (example 4). It must never replace the model check, only pair with it.
+- **Mutation is blind to missing code** (`py-08-missing-guard/`). It must never replace the model check, only pair
+  with it.
 - **Open.** Is "guard executed but its failure branch never asserted" common in real PRs, or rare? T-47 reported 0
   state findings on 20 SWR PRs, mostly because targets were stateless or tests did not run. T-55a's cheapest
   experiment answers this.

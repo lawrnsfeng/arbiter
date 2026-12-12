@@ -82,7 +82,7 @@ footer {
 <section class="title" data-lesson="Lesson 1 · Seeing the hidden state machine">
   <h1>Finding the state machines your code forgot to write down</h1>
   <p class="sub">TLA+ for code review, with Python and TypeScript examples</p>
-  <p>Three lessons, twenty slides. Use ← → or Space to move, Home and End to jump.</p>
+  <p>Three lessons, twenty-six slides. Use ← → or Space to move, Home and End to jump; swipe on a phone.</p>
   <ol>
     <li>Seeing the hidden state machine</li>
     <li>TLA+ in ten minutes</li>
@@ -298,7 +298,7 @@ shipped = <span class="kw">false</span>;  <span class="cm">// 4 combinations</sp
 }</code></pre>
     </div>
   </div>
-  <p class="note">"Shipped but unpaid" now has no value to be. The illegal state became unrepresentable.</p>
+  <p class="note">"Shipped but unpaid" now has no value to be. The illegal state became unrepresentable. But the table also <b>changes behaviour</b>: a second <code>pay()</code> used to be allowed and now throws (<code>paid → paid</code> is not in the table). Review such a refactor as a behaviour change that needs its own tests.</p>
 </section>
 
 <!-- ======================= Lesson 2 ======================= -->
@@ -405,7 +405,7 @@ TypeOK == paid \in {<span class="str">"false"</span>, <span class="str">"true"</
   </svg>
   <ul>
     <li>Start from every Init state. Apply every enabled action. Keep states not seen before. Check every invariant on every new state.</li>
-    <li>Breadth-first means the first violation found has the <b>shortest</b> trace. Here: 4 reachable states, depth 4.</li>
+    <li>Breadth-first means the first violation found has the <b>shortest</b> trace. Here: 4 reachable states, depth 4. <i>Depth counts states, not calls</i>: the trace is the initial state plus 3 calls.</li>
     <li>arbiter enumerates the states itself, and the Rust checker <code>everystate</code> must agree on the rendered module.</li>
   </ul>
 </section>
@@ -436,7 +436,58 @@ test(<span class="str">"a shipped order is always paid"</span>, () =&gt; {
 <span class="hl">  o.refund();</span>
   assert.ok(!o.shipped || o.paid); <span class="cm">// fails</span>
 });</code></pre>
-      <p class="note">One action per line, then assert the contract. That is the proof that the bug is real.</p>
+      <p class="note">One action per line, then assert the contract. This proves the class <b>allows</b> the sequence. Whether any caller really calls <code>refund</code> after <code>ship</code> is a separate question for the reviewer.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>What a pass means, and what it does not</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>A pass covers the model, not the code</b>: these variables, these domains, this <code>Init</code>, these actions. AWS, asked how they know the code implements the checked design: <i>"The answer is that we don't."</i></li>
+        <li><b>Two checkers agreeing checks arbiter, not the model.</b> The cross-check passes when everystate reports the same violation, or no violation in the same number of states. It cannot tell whether <code>paid</code> really behaves as modelled; the judge SJ (next lesson) does that.</li>
+        <li><b>Components.</b> Variables that no action, invariant or liveness property connects are checked separately; a trace shows the other variables at their initial values.</li>
+        <li><b>Bounds.</b> Above 200,000 states per component arbiter switches to everystate plus a z3 <i>bounded</i> check (all runs up to k steps), then <i>k-induction</i> (a proof for runs of any length). If neither settles it, the step is <b>incomplete</b>, never a pass.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>The fixed order (case 09), arbiter's own run</h3>
+<pre><code>=== fixed order (case 09)
+<span class="hl">crosscheck: agrees</span>
+states: 3 components: [('Order', 3, 3, 'enumerated')]
+<span class="hl">violations: []</span>
+dead_values: [] dead_actions: [] vacuous: []</code></pre>
+      <p class="cm">From <code>research/examples/tla-plus/06-gate/gate_outputs.out</code>.</p>
+      <p class="note">Read "0 violations" as: in these 3 model states, starting from this <code>Init</code>, no call order breaks <code>ShippedPaid</code>. Nothing more.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>What the checker assumes: Init and stuttering</h2>
+  <div class="cols">
+    <div>
+      <h3>Init is every state a call can start from</h3>
+      <p>For a new object that is the constructor's result. For an object <b>loaded from a database</b> it is every value older code may have written. Datadog found conflicting records that had been stored for about a year.</p>
+<pre style="font-size:.72em"><code>=== fixed order, init = every stored value
+crosscheck: agrees
+states: 4 components: [('Order', 4, 1, 'enumerated')]
+<span class="hl">violations: [{"kind": "invariant", "name": "ShippedPaid",</span>
+<span class="hl">  "trace": [[null, {"paid": "false", "shipped": "true"}]]}]</span></code></pre>
+      <p>The same fixed code fails at step 0: a stored "shipped but unpaid" row breaks the contract before any call.</p>
+    </div>
+    <div>
+      <h3>The <code>.cfg</code> arbiter writes</h3>
+<pre style="font-size:.72em"><code>SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Inv_ShippedPaid
+<span class="hl">CHECK_DEADLOCK FALSE</span></code></pre>
+      <ul>
+        <li><b>Stuttering.</b> <code>[][Next]_vars</code> means "every step is a <code>Next</code> step <i>or changes nothing</i>". A run may pause; nobody has to call anything.</li>
+        <li><b>Deadlock</b> is a state where no action is enabled. For a distributed protocol that is a hang. For an object it is normal: a shipped, paid order whose methods all refuse is finished, not stuck. So arbiter turns deadlock checking off.</li>
+      </ul>
     </div>
   </div>
 </section>
@@ -503,6 +554,63 @@ final {left: <span class="str">"-1"</span>, a: <span class="str">"done"</span>, 
           <path d="M180 70 L260 130"/><path d="M260 130 L180 190"/><path d="M180 190 L260 250"/>
         </g>
       </svg>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>Rules about steps: "never … again"</h2>
+  <div class="cols">
+    <div>
+      <p>An <b>invariant</b> looks at one state. Some contracts are about <b>change</b>. Plain TLA+ has two tools for them: an <b>action property</b> <code>[][P]_v</code> (P holds on every step that changes v) and a <b>temporal property</b> (<code>[]</code> = always, <code>&lt;&gt;</code> = eventually).</p>
+<pre style="font-size:.7em"><code>Resume   == status' = <span class="str">"active"</span>   <span class="cm">\* BUG: no guard</span>
+<span class="cm">\* one step: from cancelled the next value is never active</span>
+<span class="hl">NoDirectReactivation == [][status = "cancelled" =&gt; status' # "active"]_status</span>
+<span class="cm">\* any number of steps: once cancelled, always not active</span>
+<span class="hl">NeverActiveAgain == [](status = "cancelled" =&gt; [](status # "active"))</span></code></pre>
+      <p>Both catch <code>Cancel → Resume</code>. Then a later change adds <code>Reopen</code> (cancelled → trial):</p>
+<pre style="font-size:.7em"><code><span class="cm">// NoDirectReactivation, with Reopen</span>
+<span class="bad">Model checking completed. No error has been found.</span>
+<span class="cm">// NeverActiveAgain, with Reopen</span>
+State 2: &lt;Cancel ...&gt;    status = "cancelled"
+State 3: &lt;Reopen ...&gt;    status = "trial"
+<span class="hl">State 4: &lt;Activate ...&gt;  status = "active"</span></code></pre>
+    </div>
+    <div>
+      <h3>arbiter: only state invariants, so add a history variable</h3>
+      <p>arbiter's Machine contract has no action properties. To say "again", the model adds a variable the code does not have (<code>everCancelled</code>, set by <code>cancel</code>) and forbids <code>everCancelled = yes ∧ status = active</code>. It catches both orders:</p>
+<pre style="font-size:.7em"><code><span class="cm"># enumerate_, model with reopen</span>
+states: 5
+<span class="hl">violations: [{"name": "NoReactivation",</span>
+<span class="hl">  "trace": [null, "cancel", "reopen", "activate"]}]</span></code></pre>
+      <p class="cm">From <code>research/examples/tla-plus/04-action-property/</code> (everystate output trimmed with "...", arbiter output verbatim).</p>
+      <p class="note">A one-step rule misses multi-step histories. When you review a "never again" contract, ask which form the model used.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · TLA+ in ten minutes">
+  <h2>Liveness: something good eventually happens</h2>
+  <div class="cols">
+    <div>
+      <p><b>Safety</b>: nothing bad ever happens (the invariants so far). <b>Liveness</b>: something good eventually happens. arbiter accepts liveness only from a stated contract, with a <code>fair</code> list.</p>
+      <p><b>Weak fairness</b> <code>WF_vars(ship)</code>: if <code>ship</code> stays enabled <i>without a break</i>, it is eventually taken. Without fairness, "nobody ever calls ship" is a legal run and every liveness property fails.</p>
+<pre><code>Spec == Init /\ [][Next]_vars <span class="hl">/\ WF_vars(ship)</span>
+<span class="hl">Live_PaidShips == []((paid \in {"true"}) =&gt; &lt;&gt;(shipped \in {"true"}))</span></code></pre>
+      <p class="cm">Lines of <code>render_tla</code> for the case 08 machine with liveness "a paid order is eventually shipped".</p>
+    </div>
+    <div>
+<pre><code>=== liveness, refund unguarded
+crosscheck: agrees
+<span class="hl">violations: [{"kind": "liveness", "name": "PaidShips",</span>
+<span class="hl">  "trace": [[null, {"paid": "false", "shipped": "false"}],</span>
+<span class="hl">            ["pay", {"paid": "true", "shipped": "false"}],</span>
+<span class="hl">            ["refund", {"paid": "false", "shipped": "false"}]]}]</span>
+
+=== liveness, no refund
+violations: []</code></pre>
+      <p>The trace is a loop: <code>pay, refund, pay, refund, …</code> forever. <code>ship</code> is enabled only now and then, so weak fairness never forces it, and the paid order is never shipped.</p>
+      <p class="note">AWS: one lock-manager spec "Failed to find a liveness bug as we did not check liveness".</p>
     </div>
   </div>
 </section>
@@ -579,6 +687,70 @@ file:     src/order.ts:17
 trigger:  call sequence from the initial state:
           pay → ship → refund</code></pre>
       <p>Strings from <code>statecheck.candidates</code>. The proof agent then drives the same calls through the public methods and asserts the contract.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Finding missing state machines in review">
+  <h2>Is the model suspect? Read the side lists</h2>
+  <div class="cols">
+    <div>
+<pre><code>=== suspicious model
+crosscheck: agrees
+states: 3 components: [('Order', 3, 3, 'enumerated')]
+violations: []
+<span class="hl">dead_values: [{"var": "shipped", "value": "lost"}]</span>
+<span class="hl">dead_actions: ['recover'] vacuous: ['NeverLost']</span></code></pre>
+      <p class="cm">The fixed order plus a value <code>lost</code>, an action <code>recover</code> guarded on it and an invariant <code>NeverLost</code> (<code>06-gate/gate_outputs.out</code>).</p>
+      <ul>
+        <li><b>Dead value</b>: a domain value no reachable state holds.</li>
+        <li><b>Dead action</b>: an action whose guard never holds.</li>
+        <li><b>Vacuous invariant</b>: no state breaks it even with every guard removed. It checks nothing.</li>
+      </ul>
+      <p class="note">"0 violations" with any of these is not a clean result. If the code can plainly reach the value or run the method, the model is wrong.</p>
+    </div>
+    <div>
+      <h3>What the judge SJ can report</h3>
+      <table style="font-size:.78em">
+        <tr><th>defect</th><th>meaning</th></tr>
+        <tr><td><code>missing_variable</code></td><td>state the code tests later is not modelled</td></tr>
+        <tr><td><code>missing_action</code></td><td>a method or branch that changes state is not an action</td></tr>
+        <tr><td><code>wrong_guard</code></td><td>guard or <code>guard_enforced</code> does not match the cited line</td></tr>
+        <tr><td><code>wrong_effect</code></td><td>the effect does not match the code</td></tr>
+        <tr><td><code>wrong_invariant</code></td><td>the quoted contract does not say this</td></tr>
+        <tr><td><code>wrong_stateless</code></td><td>a branch marked stateless changes state</td></tr>
+        <tr><td><code>over_abstraction</code></td><td>a domain merges values the code tells apart</td></tr>
+        <tr><td><code>missing_interleaving</code></td><td>a read and a write another caller can split are one step</td></tr>
+      </table>
+      <p>A model SJ fails goes back to ST once; a second failure makes the step incomplete.</p>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 3 · Finding missing state machines in review">
+  <h2>Drift: when the code leaves the model</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>MongoDB</b> gave up checking server traces against its spec after 10 weeks of work by two engineers; the first mismatch came 4 steps into a 2,683-step trace.</li>
+        <li><b>MongoDB Realm Sync</b> went the other way: 4,913 tests generated from the model covered 86 of 86 branches, against 18 (21%) for handwritten tests.</li>
+        <li><b>Datadog</b> checks production logs against TLA+ at about 2% CPU (p90) and found records that had broken the spec for about a year.</li>
+        <li><b>Azure CCF</b> checks C++ traces against TLA+ in CI and found six subtle bugs.</li>
+      </ul>
+      <p class="note">Most published TLA+ wins are on distributed protocols written by experts. arbiter applies it to single changed classes from an LLM-written model; that setting has no published measurement yet.</p>
+    </div>
+    <div>
+      <h3>arbiter's answer for Python: <code>everystate conform</code></h3>
+<pre style="font-size:.62em"><code><span class="cm">// a recorded run of the drifted code (JSON Lines)</span>
+{"state": {"paid": false, "shipped": false}}
+{"action": "Pay", "state": {"paid": true, "shipped": false}}
+{"action": "Ship", "state": {"paid": true, "shipped": true}}
+<span class="hl">{"action": "Refund", "state": {"paid": false, "shipped": true}}</span></code></pre>
+<pre style="font-size:.62em"><code>Error: Trace does not conform to Order: line 4 (observation 4 of 4) cannot be matched.
+<span class="hl">Refund cannot happen here: the spec does not allow it in the state the trace has reached.</span>
+<span class="cm">// the fixed code's run:</span>
+Trace conforms: 3 observations matched; the recorded run is a behaviour of Order.</code></pre>
+      <p class="cm"><code>03-conform/conform-bug.out</code> (trimmed), <code>conform-fixed.out</code>. The test asserted nothing; the spec caught the step. TypeScript runs are not recorded yet, so for TS this is <code>not observable</code>.</p>
     </div>
   </div>
 </section>
@@ -672,7 +844,7 @@ resume(): <span class="kw">void</span> {
 <span class="hl">  <span class="kw">if</span> (<span class="kw">this</span>.status === <span class="str">"cancelled"</span>) <span class="kw">throw new</span> Error(<span class="str">"cancelled"</span>);</span>
   <span class="kw">this</span>.status = <span class="str">"active"</span>;
 }</code></pre>
-      <p class="note"><code>everCancelled</code> is a history variable: the model needs it, the code does not.</p>
+      <p class="note"><code>everCancelled</code> is a <b>history variable</b>: the model needs it, the code does not. It has no line of its own, so it cites the <code>cancel()</code> line that would set it. It is needed only because arbiter's contract has no action properties (slide 17).</p>
     </div>
   </div>
 </section>

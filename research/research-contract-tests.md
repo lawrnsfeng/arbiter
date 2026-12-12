@@ -85,9 +85,18 @@ development, the provider able to control its data, and few enough consumers tha
 - **CDC, event payload.** The same works for an event: the `order.paid` message pact fails when `amount_cents`
   becomes a decimal string `amount` (`py-pact/verify-event-v2.out`).
 - **Schema diffs.** The same rename seen by three diff tools, each with no server running: oasdiff reports
-  `response-required-property-removed` (`openapi-oasdiff/`); `buf breaking` reports the protobuf rename and a type
-  change (`proto-buf/`); graphql-inspector reports `Object field User.name was removed` (`graphql-inspector/`). Each
-  passes the v3 "expand, then contract" version.
+  `response-required-property-removed` (`openapi-oasdiff/`). `buf breaking` reports the rename of field 2 and, as a
+  second, separate change planted on purpose, `id` going from `int32` to `string` (`proto-buf/`). graphql-inspector
+  reports `Object field User.name was removed`, plus two planted extras: a required `region: String!` argument and a
+  new enum value `Status.BANNED` (`graphql-inspector/`). Each tool passes the v3 "expand, then contract" version.
+  JSON Schema has no example here; its compatibility rules are covered only through Confluent's docs `[CT-16]` (F5).
+
+**Words used below.** arbiter's review agents have ids. **A5** looks for broken contracts, data formats and
+portability, and **A8** for config and deploy-order problems. A finding must carry evidence, ranked in
+`skills/arbiter-review/references/evidence.md`. **E1** is the output of a static tool (compiler, type checker, linter,
+or a schema diff here) on the cited line. **E4** is a reproduction test that fails on the change and passes on a fix.
+**E9** is an integration or end-to-end run across a boundary. **`hier`** is arbiter's mode that splits a Python diff
+into small units and adds one PR-level "contract pass" over the callers of changed signatures (`README.md`).
 
 ## 3. Findings
 
@@ -121,7 +130,8 @@ compatibility (old code still gets what a reasonable developer expects) `[CT-15]
 into categories, from strictest to loosest: `FILE`, `PACKAGE`, `WIRE_JSON`, `WIRE` `[CT-10]`.
 
 The example shows why the category matters. Renaming field 2 from `name` to `full_name` with the same tag and type
-breaks under the default `FILE` category: the generated code changes, and so does `json_name`. Under `WIRE` it passes,
+breaks under `FILE`, which `buf breaking` uses when `buf.yaml` sets no `breaking.use` (as in the example) `[CT-10]`:
+the generated code changes, and so does `json_name`. Under `WIRE` it passes,
 and only the `int32→string` type change on tag 1 is reported (`proto-buf/breaking-v2.out`). That matches the protobuf
 guide: changing a field number is "not safe", while removing a field is "safe" as long as its number is never reused.
 Reuse "can lead to … Leaked PII/SPII [and] Data corruption" `[CT-11]`. The protobuf guide also warns that a wire-safe
@@ -188,7 +198,7 @@ consumer pact reads it `[CT-5]` `[CT-6]`. Removing it earlier is a guess `[INFER
 
 ## 4. Tools and current practice
 
-GitHub metadata was read with `gh api` on 2026-12-12.
+GitHub metadata (stars, last release, licence) was read with `gh api` on 2026-12-12, not from the docs pages in §1.
 
 | Tool | Languages | What it does | Maturity (stars, last release, owner) | Key |
 |---|---|---|---|---|

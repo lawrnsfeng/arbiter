@@ -1,0 +1,8 @@
+=== RUN   TestQuoteInsideQuotedFieldIsDoubled
+    csvline_contract_test.go:10: Line("said \"hi\"") = "\"said \"hi\"\"\n", want "\"said \"\"hi\"\"\"\n"
+--- FAIL: TestQuoteInsideQuotedFieldIsDoubled
+=== RUN   TestLineGolden
+--- PASS: TestLineGolden
+FAIL
+exit status 1
+FAIL	example.com/csvline
