@@ -1,0 +1,7 @@
+sat
+(
+  (define-fun s1 () Int
+    11)
+  (define-fun s0 () Int
+    10)
+)
