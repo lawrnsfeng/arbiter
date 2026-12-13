@@ -20,7 +20,8 @@ Any functional axis. Ladder and accepted rungs: research-decompose-verify.md §3
 7. **E5**: run the test or program under the dynamic checker from `cookbook.md` (`-race`, Miri, `-X dev`); the report must name the cited code.
 8. **E1**: a measured fact (compiler, linter, `wc -l`, `grep -c`) for code-judo, deps, ops and a11y findings.
 9. **E6/E8/E7/E9**: use the cookbook row; fuzz runs pass `-fuzztime=60s` / `-max_total_time=60`; benchmarks compare `--base` vs head.
-10. If the run does not show the claimed behaviour, set `result` to `not_reproduced`. If the tooling fails (build error unrelated to the claim, timeout), set `error`. Never fabricate output, exit codes or exec ids; arbiter checks them against its own log.
+10. arbiter accepts E5 only when the run's output holds the checker's report (`WARNING: DATA RACE`, a sanitizer name, `Undefined Behavior`, `ResourceWarning`), and E6 only when it holds the engine's counterexample line (`Falsifying example`, `Counterexample:`, `minimal failing input`, `Failing input written to`, `Test unit written to`, `failed on input`). A build or collection failure is `error`, never E5 or E6. A tool's "proved", "verified" or "no violations" is never evidence for or against the claim.
+11. If the run does not show the claimed behaviour, set `result` to `not_reproduced`. If the tooling fails (build error unrelated to the claim, timeout), set `error`. Never fabricate output, exit codes or exec ids; arbiter checks them against its own log.
 ## Do not report
 - New findings or opinions. Only this finding's proof.
 - A pass caused by your fix being broader than the claim, or a failure for a different reason than the claim: that is `not_reproduced`.

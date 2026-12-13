@@ -499,7 +499,7 @@ def test_gate_maintainability_blocks_only_with_measured_fact_or_block_rule() -> 
     assert f["severity"] == "block"
 
 
-def _exec(exec_id: str, exit_code: int) -> ExecRecord:
+def _exec(exec_id: str, exit_code: int, stdout_tail: str = "") -> ExecRecord:
     return {
         "exec_id": exec_id,
         "cmd": "pytest",
@@ -507,7 +507,7 @@ def _exec(exec_id: str, exit_code: int) -> ExecRecord:
         "cwd": ".",
         "base": False,
         "exit_code": exit_code,
-        "stdout_tail": "",
+        "stdout_tail": stdout_tail,
         "stderr_tail": "",
         "duration_s": 0.0,
         "timed_out": False,
@@ -532,6 +532,25 @@ def test_check_proof_uses_exec_records() -> None:
     assert F.check_proof(swapped, recs.get) == "E4 before run did not fail"
     err = F.check_proof({"rung": Rung.E3, "result": ProofResult.CONFIRMED, "before": {"exec_id": "zzz"}}, recs.get)
     assert err is not None and "unknown" in err
+
+
+def test_check_proof_requires_checker_output() -> None:
+    recs = {
+        "build": _exec("build", 2, "undefined: Splitt\nFAIL\texample.com/fields [build failed]"),
+        "fuzz": _exec("fuzz", 1, "Failing input written to testdata/fuzz/FuzzRoundTrip/abc"),
+        "prop": _exec("prop", 1, "Falsifying example: test_page(n=0)"),
+        "fail": _exec("fail", 1, "FAIL"),
+        "race": _exec("race", 66, "WARNING: DATA RACE"),
+    }
+
+    def check(rung: Rung, exec_id: str) -> str | None:
+        return F.check_proof({"rung": rung, "result": ProofResult.CONFIRMED, "before": {"exec_id": exec_id}}, recs.get)
+
+    assert check(Rung.E6, "build") == "E6 run output shows no counterexample"
+    assert check(Rung.E6, "fuzz") is None
+    assert check(Rung.E6, "prop") is None
+    assert check(Rung.E5, "fail") == "E5 run output shows no dynamic-checker report"
+    assert check(Rung.E5, "race") is None
 
 
 # ---------------------------------------------------------------- agents

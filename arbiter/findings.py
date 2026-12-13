@@ -63,6 +63,17 @@ LINT_ID = re.compile(r"^([A-Z]{1,4}\d{3,4}|clippy::\w+|(@[\w-]+/)?[\w-]+/[\w-]+|
 NIT_CAP = 10
 UNPROVABLE = "verified; no proof possible here"  # placement reason prefix: verified, proof blocked by environment
 NEAR = 3  # lines of slack for hunk membership and dedup
+# a non-zero exit is not a counterexample: a build or collection failure exits non-zero too (research T-53 TBD-2)
+RUNG_SIGNAL = {
+    Rung.E5: re.compile(
+        r"WARNING: DATA RACE|ThreadSanitizer|AddressSanitizer|LeakSanitizer|MemorySanitizer"
+        r"|UndefinedBehaviorSanitizer|runtime error:|Undefined Behavior|ResourceWarning"
+    ),
+    Rung.E6: re.compile(
+        r"Failing input written to|Test unit written to|Falsifying example|Counterexample:"
+        r"|minimal failing input|\[quickcheck\] TEST FAILED|failed on input"
+    ),
+}
 REQ_ID = re.compile(r"^[RB]\d+$")  # requirement ids: R (claims) and B ([block] repo rules)
 MAX_PATCHES = 2
 MAX_PATCH_LINES = 10
@@ -247,6 +258,9 @@ def check_proof(proof: Proof, exec_record: ExecLookup) -> str | None:
             return f"{proof['rung']} run exited 0: no detector/counterexample/surviving-mutant signal"
         case _ if before["timed_out"]:
             return "run timed out"
+    if (sig := RUNG_SIGNAL.get(proof["rung"])) and not sig.search(f"{before['stdout_tail']}\n{before['stderr_tail']}"):
+        what = "dynamic-checker report" if proof["rung"] == Rung.E5 else "counterexample"
+        return f"{proof['rung']} run output shows no {what}"
     # the agent's claimed commands and exit codes are replaced by arbiter's own record
     run_before["exit_code"], run_before["cmd"] = before["exit_code"], before["cmd"]
     if after:
