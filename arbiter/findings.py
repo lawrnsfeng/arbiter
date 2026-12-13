@@ -63,11 +63,13 @@ LINT_ID = re.compile(r"^([A-Z]{1,4}\d{3,4}|clippy::\w+|(@[\w-]+/)?[\w-]+/[\w-]+|
 NIT_CAP = 10
 UNPROVABLE = "verified; no proof possible here"  # placement reason prefix: verified, proof blocked by environment
 NEAR = 3  # lines of slack for hunk membership and dedup
-# a non-zero exit is not a counterexample: a build or collection failure exits non-zero too (research T-53 TBD-2)
+# a non-zero exit is not a counterexample: a build or collection failure exits non-zero too (research T-53 TBD-2).
+# E5 needs no failing exit: `python -X dev` reports ResourceWarning and asyncio debug findings and still exits 0
 RUNG_SIGNAL = {
     Rung.E5: re.compile(
         r"WARNING: DATA RACE|ThreadSanitizer|AddressSanitizer|LeakSanitizer|MemorySanitizer"
         r"|UndefinedBehaviorSanitizer|runtime error:|Undefined Behavior|ResourceWarning"
+        r"|Task exception was never retrieved|Task was destroyed but it is pending|was never awaited"
     ),
     Rung.E6: re.compile(
         r"Failing input written to|Test unit written to|Falsifying example|Counterexample:"
@@ -254,7 +256,7 @@ def check_proof(proof: Proof, exec_record: ExecLookup) -> str | None:
                 return "E4 before run did not fail"
             if after["exit_code"] != 0:
                 return "E4 after run did not pass"
-        case Rung.E5 | Rung.E6 | Rung.E7 if before["exit_code"] == 0 or before["timed_out"]:
+        case Rung.E6 | Rung.E7 if before["exit_code"] == 0 or before["timed_out"]:
             return f"{proof['rung']} run exited 0: no detector/counterexample/surviving-mutant signal"
         case _ if before["timed_out"]:
             return "run timed out"

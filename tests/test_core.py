@@ -558,6 +558,9 @@ def test_check_proof_requires_checker_output() -> None:
         "prop": _exec("prop", 1, "Falsifying example: test_page(n=0)"),
         "fail": _exec("fail", 1, "FAIL"),
         "race": _exec("race", 66, "WARNING: DATA RACE"),
+        # python -X dev reports the orphaned task and still exits 0 (seeded python-04)
+        "xdev": _exec("xdev", 0, "done\nTask exception was never retrieved\nfuture: <Task finished name='Task-3'>"),
+        "clean": _exec("clean", 0, "done"),
     }
 
     def check(rung: Rung, exec_id: str) -> str | None:
@@ -568,6 +571,9 @@ def test_check_proof_requires_checker_output() -> None:
     assert check(Rung.E6, "prop") is None
     assert check(Rung.E5, "fail") == "E5 run output shows no dynamic-checker report"
     assert check(Rung.E5, "race") is None
+    assert check(Rung.E5, "xdev") is None
+    assert check(Rung.E5, "clean") == "E5 run output shows no dynamic-checker report"
+    assert check(Rung.E6, "clean") == "E6 run exited 0: no detector/counterexample/surviving-mutant signal"
 
 
 # ---------------------------------------------------------------- agents
