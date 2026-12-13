@@ -182,6 +182,50 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
   h1 { font-size: 1.8em; }
   pre.code { font-size: .8em; }
 }
+
+/* JSON viewer: deck_build.py turns every parseable <pre data-lang="json"> into collapsible <details> */
+figure.codebox.json .jsonview {
+  background: var(--code-bg); color: var(--code-fg); font-size: .74em; line-height: 1.55; padding: .65em 1.3em .65em 2.6ch;
+  max-height: 22em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; overscroll-behavior: contain;
+}
+.jsonview details, .jsonview summary { margin: 0; }
+.jsonview summary { display: block; list-style: none; cursor: pointer; border-radius: 3px; }
+.jsonview summary::-webkit-details-marker { display: none; }
+.jsonview summary::before { content: "▾"; display: inline-block; width: 2ch; margin-left: -2ch; color: var(--code-muted); }
+.jsonview details:not([open]) > summary::before { content: "▸"; }
+.jsonview summary:hover { background: #ffffff0d; }
+.jsonview .jc { color: var(--code-muted); font-size: .85em; margin-left: 1ch; opacity: .8; }
+.jsonview details[open] > summary .jc { opacity: .45; }
+.jsonview details:not([open]) > summary::after { content: " … " attr(data-close); color: var(--code-muted); }
+.jsonview .jb { padding-left: 2.4ch; margin-left: .35ch; border-left: 1px dashed #ffffff22; }
+.jsonview .jl { display: block; }
+.jsonview .jk { color: var(--t-fn); }
+.jsonview .jp { color: var(--code-muted); }
+.jsonview .ell { color: var(--code-muted); font-style: italic; }
+.jsonview .mark { background: var(--hl); box-shadow: -3px 0 0 var(--hl-edge); }
+.jtools { display: inline-flex; gap: .4em; margin-left: .6em; }
+.jtools button {
+  font: inherit; font-size: .95em; color: var(--code-muted); background: transparent; border: 1px solid #ffffff2a;
+  border-radius: 4px; padding: .05em .5em; cursor: pointer;
+}
+.jtools button:hover { color: var(--code-fg); border-color: var(--code-muted); }
+
+/* home link, added by deck.js */
+a.home {
+  position: absolute; top: .75em; right: 1.1em; z-index: 3; font-size: .7em; color: var(--muted); text-decoration: none;
+  border: 1px solid var(--border); border-radius: 999px; padding: .15em .75em; background: var(--bg);
+}
+a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+
+/* per-deck accent: <html data-theme="gold"> */
+[data-theme="gold"] { --accent: #a8780a; }
+@media (prefers-color-scheme: dark) { [data-theme="gold"] { --accent: #e5b94a; } }
+.gold { color: #b8860b; }
+@media (prefers-color-scheme: dark) { .gold { color: #e5b94a; } }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  figure.codebox.json .jsonview { max-height: 60vh; font-size: .8em; }
+  a.home { top: .5em; right: .8em; }
+}
 </style></head>
 <body>
 <main aria-live="polite" class="deck">
@@ -343,27 +387,27 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
 <div class="callout" data-label="state gate">arbiter's agent ST writes a <b>Machine</b>: variables, actions with a <code>guard</code> and an <code>effect</code>, invariants as <code>forbid</code> lists. arbiter then visits every reachable model state.</div>
 </div>
 <div>
-<figure class="codebox"><figcaption><span class="file">py-order-stateful/machine-08.json</span><span>JSON</span></figcaption><pre class="code" data-bad="3" data-file="py-order-stateful/machine-08.json" data-hl="7-8,10,13,15,17,19" data-label="JSON" data-lang="json"><code><span class="ln">      <span class="kw">"name"</span>: <span class="str">"refund"</span>,</span>
-<span class="ln">...</span>
-<span class="ln hl-bad">      <span class="kw">"guard"</span>: [],</span>
-<span class="ln">      <span class="kw">"guard_enforced"</span>: <span class="kw">true</span>,</span>
-<span class="ln">      <span class="kw">"effect"</span>: [</span>
-<span class="ln">        {</span>
-<span class="ln hl">          <span class="kw">"var"</span>: <span class="str">"paid"</span>,</span>
-<span class="ln hl">          <span class="kw">"to"</span>: <span class="str">"false"</span></span>
-<span class="ln">...</span>
-<span class="ln hl">      <span class="kw">"name"</span>: <span class="str">"ShippedPaid"</span>,</span>
-<span class="ln">      <span class="kw">"forbid"</span>: [</span>
-<span class="ln">...</span>
-<span class="ln hl">          <span class="kw">"var"</span>: <span class="str">"shipped"</span>,</span>
-<span class="ln">          <span class="kw">"in"</span>: [</span>
-<span class="ln hl">            <span class="str">"true"</span></span>
-<span class="ln">...</span>
-<span class="ln hl">          <span class="kw">"var"</span>: <span class="str">"paid"</span>,</span>
-<span class="ln">          <span class="kw">"in"</span>: [</span>
-<span class="ln hl">            <span class="str">"false"</span></span>
-<span class="ln">...</span>
-<span class="ln">      <span class="kw">"source"</span>: <span class="str">"a shipped order is always paid"</span></span></code></pre></figure>
+<figure class="codebox json"><figcaption><span class="file">py-order-stateful/machine-08.json</span><span>JSON <span class="jtools"><button data-json="open" type="button">expand</button><button data-json="close" type="button">collapse</button></span></span></figcaption><div class="jsonview"><div class="jl"><span class="jk">"name"</span><span class="jp">: </span><span class="str">"refund"</span><span class="jp">,</span></div><div class="jl"><span class="ell">…</span></div><div class="jl"><span class="jk">"guard"</span><span class="jp">: </span><span class="jp">[]</span><span class="jp">,</span></div><div class="jl"><span class="jk">"guard_enforced"</span><span class="jp">: </span><span class="kw">true</span><span class="jp">,</span></div><details class="jn" open=""><summary class="jl" data-close="]"><span class="jk">"effect"</span><span class="jp">: </span><span class="jp">[</span><span class="jc">1 item</span></summary><div class="jb"><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">4 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"var"</span><span class="jp">: </span><span class="str">"paid"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"to"</span><span class="jp">: </span><span class="str">"false"</span><span class="jp">,</span></div><div class="jl"><span class="ell">…</span></div><div class="jl"><span class="jk">"name"</span><span class="jp">: </span><span class="str">"ShippedPaid"</span><span class="jp">,</span></div><details class="jn" open=""><summary class="jl" data-close="]"><span class="jk">"forbid"</span><span class="jp">: </span><span class="jp">[</span><span class="jc">2 items</span></summary><div class="jb"><div class="jl"><span class="ell">…</span></div><div class="jl"><span class="jk">"var"</span><span class="jp">: </span><span class="str">"shipped"</span><span class="jp">,</span></div><details class="jn"><summary class="jl" data-close="]"><span class="jk">"in"</span><span class="jp">: </span><span class="jp">[</span><span class="jc">3 items</span></summary><div class="jb"><div class="jl"><span class="str">"true"</span><span class="jp">,</span></div><div class="jl"><span class="ell">…</span></div><div class="jl"><span class="jk">"var"</span><span class="jp">: </span><span class="str">"paid"</span><span class="jp">,</span></div><details class="jn"><summary class="jl" data-close="]"><span class="jk">"in"</span><span class="jp">: </span><span class="jp">[</span><span class="jc">2 items</span></summary><div class="jb"><div class="jl"><span class="str">"false"</span><span class="jp">,</span></div><div class="jl"><span class="ell">…</span></div><div class="jl"><span class="jk">"source"</span><span class="jp">: </span><span class="str">"a shipped order is always paid"</span></div></div><div class="jl"><span class="jp">]</span></div></details></div><div class="jl"><span class="jp">]</span></div></details></div><div class="jl"><span class="jp">]</span></div></details></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">]</span></div></details></div><pre data-file="py-order-stateful/machine-08.json" data-lang="json" hidden="">      "name": "refund",
+...
+      "guard": [],
+      "guard_enforced": true,
+      "effect": [
+        {
+          "var": "paid",
+          "to": "false"
+...
+      "name": "ShippedPaid",
+      "forbid": [
+...
+          "var": "shipped",
+          "in": [
+            "true"
+...
+          "var": "paid",
+          "in": [
+            "false"
+...
+      "source": "a shipped order is always paid"</pre></figure>
 </div>
 </div>
 </section>
@@ -626,6 +670,19 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
     f.append(lesson, n);
     s.append(f);
   });
+  if (!/(^|\/)index\.html$/.test(location.pathname)) {
+    const home = document.createElement("a");
+    home.className = "home";
+    home.href = "index.html";
+    home.textContent = "⌂ all lessons";
+    home.title = "Back to the lessons index";
+    deck.append(home);
+  }
+  deck.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-json]");
+    if (!b) return;
+    b.closest("figure").querySelectorAll("details").forEach((d) => { d.open = b.dataset.json === "open"; });
+  });
   let cur = 0;
   const show = (n) => {
     cur = Math.max(0, Math.min(slides.length - 1, n));
@@ -638,6 +695,8 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
   addEventListener("hashchange", () => show(fromHash()));
   addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    // Space and Enter belong to a focused control (a JSON node, a button, the home link)
+    if ((e.key === " " || e.key === "Enter") && e.target.closest?.("summary, button, a")) return;
     const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
     if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
     else if (e.key === "Home") { e.preventDefault(); show(0); }

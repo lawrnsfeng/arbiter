@@ -182,6 +182,50 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
   h1 { font-size: 1.8em; }
   pre.code { font-size: .8em; }
 }
+
+/* JSON viewer: deck_build.py turns every parseable <pre data-lang="json"> into collapsible <details> */
+figure.codebox.json .jsonview {
+  background: var(--code-bg); color: var(--code-fg); font-size: .74em; line-height: 1.55; padding: .65em 1.3em .65em 2.6ch;
+  max-height: 22em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; overscroll-behavior: contain;
+}
+.jsonview details, .jsonview summary { margin: 0; }
+.jsonview summary { display: block; list-style: none; cursor: pointer; border-radius: 3px; }
+.jsonview summary::-webkit-details-marker { display: none; }
+.jsonview summary::before { content: "▾"; display: inline-block; width: 2ch; margin-left: -2ch; color: var(--code-muted); }
+.jsonview details:not([open]) > summary::before { content: "▸"; }
+.jsonview summary:hover { background: #ffffff0d; }
+.jsonview .jc { color: var(--code-muted); font-size: .85em; margin-left: 1ch; opacity: .8; }
+.jsonview details[open] > summary .jc { opacity: .45; }
+.jsonview details:not([open]) > summary::after { content: " … " attr(data-close); color: var(--code-muted); }
+.jsonview .jb { padding-left: 2.4ch; margin-left: .35ch; border-left: 1px dashed #ffffff22; }
+.jsonview .jl { display: block; }
+.jsonview .jk { color: var(--t-fn); }
+.jsonview .jp { color: var(--code-muted); }
+.jsonview .ell { color: var(--code-muted); font-style: italic; }
+.jsonview .mark { background: var(--hl); box-shadow: -3px 0 0 var(--hl-edge); }
+.jtools { display: inline-flex; gap: .4em; margin-left: .6em; }
+.jtools button {
+  font: inherit; font-size: .95em; color: var(--code-muted); background: transparent; border: 1px solid #ffffff2a;
+  border-radius: 4px; padding: .05em .5em; cursor: pointer;
+}
+.jtools button:hover { color: var(--code-fg); border-color: var(--code-muted); }
+
+/* home link, added by deck.js */
+a.home {
+  position: absolute; top: .75em; right: 1.1em; z-index: 3; font-size: .7em; color: var(--muted); text-decoration: none;
+  border: 1px solid var(--border); border-radius: 999px; padding: .15em .75em; background: var(--bg);
+}
+a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+
+/* per-deck accent: <html data-theme="gold"> */
+[data-theme="gold"] { --accent: #a8780a; }
+@media (prefers-color-scheme: dark) { [data-theme="gold"] { --accent: #e5b94a; } }
+.gold { color: #b8860b; }
+@media (prefers-color-scheme: dark) { .gold { color: #e5b94a; } }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  figure.codebox.json .jsonview { max-height: 60vh; font-size: .8em; }
+  a.home { top: .5em; right: .8em; }
+}
 </style></head>
 <body>
 <main aria-live="polite" class="deck">
@@ -585,6 +629,19 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
     f.append(lesson, n);
     s.append(f);
   });
+  if (!/(^|\/)index\.html$/.test(location.pathname)) {
+    const home = document.createElement("a");
+    home.className = "home";
+    home.href = "index.html";
+    home.textContent = "⌂ all lessons";
+    home.title = "Back to the lessons index";
+    deck.append(home);
+  }
+  deck.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-json]");
+    if (!b) return;
+    b.closest("figure").querySelectorAll("details").forEach((d) => { d.open = b.dataset.json === "open"; });
+  });
   let cur = 0;
   const show = (n) => {
     cur = Math.max(0, Math.min(slides.length - 1, n));
@@ -597,6 +654,8 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
   addEventListener("hashchange", () => show(fromHash()));
   addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    // Space and Enter belong to a focused control (a JSON node, a button, the home link)
+    if ((e.key === " " || e.key === "Enter") && e.target.closest?.("summary, button, a")) return;
     const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
     if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
     else if (e.key === "Home") { e.preventDefault(); show(0); }

@@ -10,6 +10,19 @@
     f.append(lesson, n);
     s.append(f);
   });
+  if (!/(^|\/)index\.html$/.test(location.pathname)) {
+    const home = document.createElement("a");
+    home.className = "home";
+    home.href = "index.html";
+    home.textContent = "⌂ all lessons";
+    home.title = "Back to the lessons index";
+    deck.append(home);
+  }
+  deck.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-json]");
+    if (!b) return;
+    b.closest("figure").querySelectorAll("details").forEach((d) => { d.open = b.dataset.json === "open"; });
+  });
   let cur = 0;
   const show = (n) => {
     cur = Math.max(0, Math.min(slides.length - 1, n));
@@ -22,6 +35,8 @@
   addEventListener("hashchange", () => show(fromHash()));
   addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    // Space and Enter belong to a focused control (a JSON node, a button, the home link)
+    if ((e.key === " " || e.key === "Enter") && e.target.closest?.("summary, button, a")) return;
     const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
     if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
     else if (e.key === "Home") { e.preventDefault(); show(0); }

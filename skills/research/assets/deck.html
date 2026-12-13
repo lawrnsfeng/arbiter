@@ -16,6 +16,9 @@ Code blocks: write plain escaped text, never hand-written spans. Attributes:
   data-lang  python | typescript | go | rust | smt2 | tla | lean | coq | json | yaml | console | text | ...
   data-file  caption name (file or command); data-exit adds an exit-code chip; data-term = terminal look
   data-hl / data-bad / data-ok / data-dim  1-based lines to mark ("3,5-7"); data-limit overrides the lint width
+  JSON (data-lang="json") becomes a collapsible, scrollable tree; excerpts with ... are fine.
+    data-open = levels open at start (default 3); data-keys = comma list of keys to highlight
+Deck colour: <html data-theme="gold"> for a gold accent; <span class="gold"> for a gold word.
 Line limits: 58 chars in .cols / .compare, 34 in .cols3 / .steps, 108 full width. Cut output with "..." lines.
 -->
 

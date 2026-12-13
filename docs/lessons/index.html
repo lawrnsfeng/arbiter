@@ -20,6 +20,10 @@ h2 + p { color: var(--muted); margin: 0 0 .8rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; }
 a.card { display: block; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; text-decoration: none; }
 a.card:hover, a.card:focus-visible { border-color: var(--accent); outline: none; }
+a.gold-card { border-left: 4px solid #c9971c; }
+a.gold-card:hover, a.gold-card:focus-visible { border-color: #c9971c; }
+.card .gold, .gold { color: #b8860b; }
+@media (prefers-color-scheme: dark) { .card .gold, .gold { color: #e5b94a; } }
 .card b { display: block; }
 .card span { color: var(--muted); font-size: .9rem; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
@@ -34,7 +38,7 @@ footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; border-top: 1
   <h2>Testing</h2>
   <p>What a test can prove, and how review tells a strong test from a weak one.</p>
   <div class="grid">
-    <a class="card" href="golden-tests.html"><b>Golden and snapshot tests</b><span>T-51 · when a recorded output is a valid oracle</span></a>
+    <a class="card gold-card" href="golden-tests.html"><b><span class="gold">Golden</span> and snapshot tests</b><span>T-51 · when a recorded output is a valid oracle</span></a>
     <a class="card" href="property-tests.html"><b>Property-based tests</b><span>T-52 · the input you did not think of</span></a>
     <a class="card" href="fuzzing.html"><b>Fuzzing</b><span>T-53 · the computer writes the nasty inputs</span></a>
     <a class="card" href="contract-tests.html"><b>Contract tests</b><span>T-54 · the change that breaks someone else</span></a>

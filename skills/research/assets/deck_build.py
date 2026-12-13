@@ -17,9 +17,11 @@ the old spans. `--check` exits 1 when any lint finding is an error.
 import argparse
 import base64
 import html
+import json
 import re
 import sys
 from pathlib import Path
+from typing import cast
 
 from bs4 import BeautifulSoup, Tag
 from pygments.lexer import Lexer, RegexLexer, words
@@ -189,6 +191,139 @@ def _old_marks(pre: Tag) -> set[int]:
     return marks
 
 
+# ---------------------------------------------------------------- JSON viewer
+
+JSON_TOKEN = re.compile(
+    r'\s+|(?P<str>"(?:\\.|[^"\\])*")|(?P<num>-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|(?P<lit>true|false|null)'
+    r"|(?P<punct>[{}\[\]:,])|(?P<ell>\.\.\.|…)"
+)
+type JsonNode = tuple[str, object]  # ("obj", [(key|None, node)]) | ("arr", [node]) | ("ell", None) | (kind, raw)
+
+
+def json_tokens(text: str) -> list[tuple[str, str]] | None:
+    """Tokens of a JSON excerpt; `...` stands for elided members or values. None when it is not JSON-like."""
+    out, pos = [], 0
+    while pos < len(text):
+        m = JSON_TOKEN.match(text, pos)
+        if not m:
+            return None
+        pos = m.end()
+        if m.lastgroup:
+            out.append((m.lastgroup, m.group()))
+    return out
+
+
+def json_parse(tokens: list[tuple[str, str]]) -> list[JsonNode] | None:
+    """Every top-level value (JSONL gives several). Tolerates elisions and an excerpt that ends unclosed."""
+    pos = 0
+
+    def peek() -> tuple[str, str] | None:
+        return tokens[pos] if pos < len(tokens) else None
+
+    def take() -> tuple[str, str]:
+        nonlocal pos
+        pos += 1
+        return tokens[pos - 1]
+
+    def value() -> JsonNode:
+        kind, raw = take()
+        if kind == "ell":
+            return ("ell", None)
+        if raw in "{[" and kind == "punct":
+            close = "}" if raw == "{" else "]"
+            items: list[tuple[str | None, JsonNode]] = []
+            # an excerpt may cut the closer off, or close an outer level first: stop at any closer
+            while (t := peek()) is not None and t[1] not in "}]":
+                if t[1] == ",":
+                    take()
+                    continue
+                key = None
+                # keys are allowed in arrays too: an excerpt that dropped "{" still shows "name": value
+                if t[0] == "str" and pos + 1 < len(tokens) and tokens[pos + 1][1] == ":":
+                    key = take()[1]
+                    take()
+                items.append((key, value() if peek() is not None else ("ell", None)))
+            if (t := peek()) is not None and t[1] == close:
+                take()
+            return ("obj" if raw == "{" else "arr", items)
+        if kind in ("str", "num", "lit"):
+            return (kind, raw)
+        raise ValueError(f"unexpected {raw}")
+
+    nodes = []
+    try:
+        while (t := peek()) is not None:
+            if t[1] in ",}]":  # separators, and closers left over from an excerpt
+                take()
+                continue
+            nodes.append(value())
+    except (ValueError, IndexError):
+        return None
+    return nodes or None
+
+
+def json_html(node: JsonNode, key: str | None, depth: int, *, open_depth: int, marks: set[str], last: bool) -> str:
+    comma = "" if last else '<span class="jp">,</span>'
+    mark = " mark" if key is not None and json.loads(key) in marks else ""
+    k = f'<span class="jk">{html.escape(key)}</span><span class="jp">: </span>' if key is not None else ""
+    kind, payload = node
+    if kind == "ell":
+        return f'<div class="jl{mark}">{k}<span class="ell">…</span></div>'
+    if kind in ("obj", "arr"):
+        items = cast(list[tuple[str | None, JsonNode]], payload)
+        o, c = ("{", "}") if kind == "obj" else ("[", "]")
+        if not items:
+            return f'<div class="jl{mark}">{k}<span class="jp">{o}{c}</span>{comma}</div>'
+        real = sum(n[0] != "ell" for _, n in items)
+        count = f"{real} {'key' if kind == 'obj' else 'item'}{'' if real == 1 else 's'}"
+        body = "".join(
+            json_html(n, kk, depth + 1, open_depth=open_depth, marks=marks, last=i == len(items) - 1)
+            for i, (kk, n) in enumerate(items)
+        )
+        op = " open" if depth < open_depth else ""
+        return (
+            f'<details class="jn"{op}><summary class="jl{mark}" data-close="{c}">{k}<span class="jp">{o}</span>'
+            f'<span class="jc">{count}</span></summary><div class="jb">{body}</div>'
+            f'<div class="jl"><span class="jp">{c}</span>{comma}</div></details>'
+        )
+    cls = {"str": "str", "num": "num", "lit": "kw"}[kind]
+    return f'<div class="jl{mark}">{k}<span class="{cls}">{html.escape(str(payload))}</span>{comma}</div>'
+
+
+def json_viewer(pre: Tag, text: str) -> str | None:
+    """A collapsible tree for a JSON (or JSONL, or elided excerpt) block; None when the text is not JSON-like."""
+    tokens = json_tokens(text)
+    if not tokens:
+        return None
+    open_depth = int(str(pre.get("data-open") or 3))
+    marks = {x.strip() for x in str(pre.get("data-keys") or "").split(",") if x.strip()}
+    top: list[tuple[str | None, JsonNode]]
+    if (nodes := json_parse(tokens)) is not None:
+        top = [(None, n) for n in nodes]
+    elif (wrapped := json_parse([("punct", "{"), *tokens])) is not None and wrapped[0][0] == "obj":
+        # the excerpt starts inside an object: show its members without inventing the outer brace
+        top = cast(list[tuple[str | None, JsonNode]], wrapped[0][1]) + [(None, n) for n in wrapped[1:]]
+    else:
+        return None
+    tree = "".join(
+        json_html(n, k, 0, open_depth=open_depth, marks=marks, last=i == len(top) - 1) for i, (k, n) in enumerate(top)
+    )
+    keep = {k: str(pre[k]) for k in ("data-file", "data-open", "data-keys", "data-exit") if pre.has_attr(k)}
+    src_attrs = " ".join(f'{k}="{html.escape(v)}"' for k, v in keep.items())
+    src = f'<pre data-lang="json" {src_attrs} hidden>{html.escape(text, quote=False)}</pre>'
+    name = html.escape(keep.get("data-file") or "JSON")
+    exit_code = keep.get("data-exit")
+    chip = ""
+    if exit_code is not None:
+        chip = f' <span class="chip {"ok" if exit_code == "0" else "bad"}">exit {html.escape(exit_code)}</span>'
+    tools = (
+        '<span class="jtools"><button type="button" data-json="open">expand</button>'
+        '<button type="button" data-json="close">collapse</button></span>'
+    )
+    cap = f'<figcaption><span class="file">{name}</span><span>JSON{chip} {tools}</span></figcaption>'
+    return f'<figure class="codebox json">{cap}<div class="jsonview">{tree}</div>{src}</figure>'
+
+
 def build_pre(soup: BeautifulSoup, pre: Tag, migrate: bool) -> None:
     text = pre.get_text()
     marks = {k: parse_lines(str(pre.get(f"data-{k}") or "")) for k in ("hl", "bad", "ok", "dim")}
@@ -203,6 +338,10 @@ def build_pre(soup: BeautifulSoup, pre: Tag, migrate: bool) -> None:
         lines.pop()
     marks = {k: {n - lead for n in v if 0 < n - lead <= len(lines)} for k, v in marks.items()}
     lang = ALIAS.get(str(pre["data-lang"]), str(pre["data-lang"]))
+    if lang == "json" and (viewer := json_viewer(pre, "\n".join(lines))) is not None:
+        target = pre.parent if isinstance(pre.parent, Tag) and "codebox" in (pre.parent.get("class") or []) else pre
+        target.replace_with(BeautifulSoup(viewer, "html.parser"))
+        return
     rendered = highlight("\n".join(lines), lang)
     body = []
     for i, line in enumerate(rendered, 1):
@@ -261,6 +400,8 @@ def lint(soup: BeautifulSoup) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     for si, sec in enumerate(soup.select("main.deck > section"), 1):
         for pre in sec.find_all("pre"):
+            if pre.has_attr("hidden"):  # a JSON viewer keeps its source here
+                continue
             where = f"slide {si} ({pre.get('data-file') or pre.get('data-lang') or 'pre'})"
             if not pre.get("data-lang"):
                 out.append(("error", f"{where}: no data-lang"))

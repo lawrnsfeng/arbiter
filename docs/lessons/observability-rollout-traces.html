@@ -182,6 +182,50 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
   h1 { font-size: 1.8em; }
   pre.code { font-size: .8em; }
 }
+
+/* JSON viewer: deck_build.py turns every parseable <pre data-lang="json"> into collapsible <details> */
+figure.codebox.json .jsonview {
+  background: var(--code-bg); color: var(--code-fg); font-size: .74em; line-height: 1.55; padding: .65em 1.3em .65em 2.6ch;
+  max-height: 22em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; overscroll-behavior: contain;
+}
+.jsonview details, .jsonview summary { margin: 0; }
+.jsonview summary { display: block; list-style: none; cursor: pointer; border-radius: 3px; }
+.jsonview summary::-webkit-details-marker { display: none; }
+.jsonview summary::before { content: "▾"; display: inline-block; width: 2ch; margin-left: -2ch; color: var(--code-muted); }
+.jsonview details:not([open]) > summary::before { content: "▸"; }
+.jsonview summary:hover { background: #ffffff0d; }
+.jsonview .jc { color: var(--code-muted); font-size: .85em; margin-left: 1ch; opacity: .8; }
+.jsonview details[open] > summary .jc { opacity: .45; }
+.jsonview details:not([open]) > summary::after { content: " … " attr(data-close); color: var(--code-muted); }
+.jsonview .jb { padding-left: 2.4ch; margin-left: .35ch; border-left: 1px dashed #ffffff22; }
+.jsonview .jl { display: block; }
+.jsonview .jk { color: var(--t-fn); }
+.jsonview .jp { color: var(--code-muted); }
+.jsonview .ell { color: var(--code-muted); font-style: italic; }
+.jsonview .mark { background: var(--hl); box-shadow: -3px 0 0 var(--hl-edge); }
+.jtools { display: inline-flex; gap: .4em; margin-left: .6em; }
+.jtools button {
+  font: inherit; font-size: .95em; color: var(--code-muted); background: transparent; border: 1px solid #ffffff2a;
+  border-radius: 4px; padding: .05em .5em; cursor: pointer;
+}
+.jtools button:hover { color: var(--code-fg); border-color: var(--code-muted); }
+
+/* home link, added by deck.js */
+a.home {
+  position: absolute; top: .75em; right: 1.1em; z-index: 3; font-size: .7em; color: var(--muted); text-decoration: none;
+  border: 1px solid var(--border); border-radius: 999px; padding: .15em .75em; background: var(--bg);
+}
+a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+
+/* per-deck accent: <html data-theme="gold"> */
+[data-theme="gold"] { --accent: #a8780a; }
+@media (prefers-color-scheme: dark) { [data-theme="gold"] { --accent: #e5b94a; } }
+.gold { color: #b8860b; }
+@media (prefers-color-scheme: dark) { .gold { color: #e5b94a; } }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  figure.codebox.json .jsonview { max-height: 60vh; font-size: .8em; }
+  a.home { top: .5em; right: .8em; }
+}
 </style></head>
 <body>
 <main aria-live="polite" class="deck">
@@ -248,24 +292,24 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
 <h2>One real span, recorded in a TypeScript test</h2>
 <div class="cols">
 <div>
-<figure class="codebox"><figcaption><span class="file">ts-conform/traces-buggy.spans.json</span><span>JSON</span></figcaption><pre class="code" data-bad="3-6" data-file="ts-conform/traces-buggy.spans.json" data-hl="10-13" data-label="JSON" data-lang="json"><code><span class="ln">{</span>
-<span class="ln"> <span class="kw">"name"</span>: <span class="str">"Order.ship"</span>,</span>
-<span class="ln hl-bad"> <span class="kw">"status"</span>: {</span>
-<span class="ln hl-bad">  <span class="kw">"code"</span>: <span class="num">2</span>,</span>
-<span class="ln hl-bad">  <span class="kw">"message"</span>: <span class="str">"unpaid"</span></span>
-<span class="ln hl-bad"> },</span>
-<span class="ln"> <span class="kw">"attributes"</span>: {</span>
-<span class="ln">  <span class="kw">"arbiter.object"</span>: <span class="num">2</span>,</span>
-<span class="ln">  <span class="kw">"arbiter.action"</span>: <span class="str">"ship"</span>,</span>
-<span class="ln hl">  <span class="kw">"state.before.paid"</span>: <span class="str">"false"</span>,</span>
-<span class="ln hl">  <span class="kw">"state.before.shipped"</span>: <span class="str">"false"</span>,</span>
-<span class="ln hl">  <span class="kw">"state.after.paid"</span>: <span class="str">"false"</span>,</span>
-<span class="ln hl">  <span class="kw">"state.after.shipped"</span>: <span class="str">"false"</span></span>
-<span class="ln"> },</span>
-<span class="ln"> <span class="kw">"events"</span>: [</span>
-<span class="ln">  <span class="str">"exception"</span></span>
-<span class="ln"> ]</span>
-<span class="ln">}</span></code></pre></figure>
+<figure class="codebox json"><figcaption><span class="file">ts-conform/traces-buggy.spans.json</span><span>JSON <span class="jtools"><button data-json="open" type="button">expand</button><button data-json="close" type="button">collapse</button></span></span></figcaption><div class="jsonview"><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">4 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"name"</span><span class="jp">: </span><span class="str">"Order.ship"</span><span class="jp">,</span></div><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"status"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"code"</span><span class="jp">: </span><span class="num">2</span><span class="jp">,</span></div><div class="jl"><span class="jk">"message"</span><span class="jp">: </span><span class="str">"unpaid"</span></div></div><div class="jl"><span class="jp">}</span><span class="jp">,</span></div></details><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"attributes"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">6 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"arbiter.object"</span><span class="jp">: </span><span class="num">2</span><span class="jp">,</span></div><div class="jl"><span class="jk">"arbiter.action"</span><span class="jp">: </span><span class="str">"ship"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"state.before.paid"</span><span class="jp">: </span><span class="str">"false"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"state.before.shipped"</span><span class="jp">: </span><span class="str">"false"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"state.after.paid"</span><span class="jp">: </span><span class="str">"false"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"state.after.shipped"</span><span class="jp">: </span><span class="str">"false"</span></div></div><div class="jl"><span class="jp">}</span><span class="jp">,</span></div></details><details class="jn" open=""><summary class="jl" data-close="]"><span class="jk">"events"</span><span class="jp">: </span><span class="jp">[</span><span class="jc">1 item</span></summary><div class="jb"><div class="jl"><span class="str">"exception"</span></div></div><div class="jl"><span class="jp">]</span></div></details></div><div class="jl"><span class="jp">}</span></div></details></div><pre data-file="ts-conform/traces-buggy.spans.json" data-lang="json" hidden="">{
+ "name": "Order.ship",
+ "status": {
+  "code": 2,
+  "message": "unpaid"
+ },
+ "attributes": {
+  "arbiter.object": 2,
+  "arbiter.action": "ship",
+  "state.before.paid": "false",
+  "state.before.shipped": "false",
+  "state.after.paid": "false",
+  "state.after.shipped": "false"
+ },
+ "events": [
+  "exception"
+ ]
+}</pre></figure>
 </div>
 <div>
 <ul>
@@ -485,13 +529,13 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
 </svg>
 </div>
 <div>
-<figure class="codebox"><figcaption><span class="file">ts-conform/traces-buggy.json, run 4</span><span>JSON</span></figcaption><pre class="code" data-bad="6-7" data-file="ts-conform/traces-buggy.json, run 4" data-label="JSON" data-lang="json"><code><span class="ln">[{<span class="kw">"state"</span>: {<span class="kw">"paid"</span>: <span class="str">"false"</span>, <span class="kw">"shipped"</span>: <span class="str">"false"</span>}},</span>
-<span class="ln"> {<span class="kw">"action"</span>: <span class="str">"pay"</span>,</span>
-<span class="ln">  <span class="kw">"state"</span>: {<span class="kw">"paid"</span>: <span class="str">"true"</span>, <span class="kw">"shipped"</span>: <span class="str">"false"</span>}},</span>
-<span class="ln"> {<span class="kw">"action"</span>: <span class="str">"ship"</span>,</span>
-<span class="ln">  <span class="kw">"state"</span>: {<span class="kw">"paid"</span>: <span class="str">"true"</span>, <span class="kw">"shipped"</span>: <span class="str">"true"</span>}},</span>
-<span class="ln hl-bad"> {<span class="kw">"action"</span>: <span class="str">"refund"</span>,</span>
-<span class="ln hl-bad">  <span class="kw">"state"</span>: {<span class="kw">"paid"</span>: <span class="str">"false"</span>, <span class="kw">"shipped"</span>: <span class="str">"true"</span>}}]</span></code></pre></figure>
+<figure class="codebox json"><figcaption><span class="file">ts-conform/traces-buggy.json, run 4</span><span>JSON <span class="jtools"><button data-json="open" type="button">expand</button><button data-json="close" type="button">collapse</button></span></span></figcaption><div class="jsonview"><details class="jn" open=""><summary class="jl" data-close="]"><span class="jp">[</span><span class="jc">4 items</span></summary><div class="jb"><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">1 key</span></summary><div class="jb"><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"state"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"paid"</span><span class="jp">: </span><span class="str">"false"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"shipped"</span><span class="jp">: </span><span class="str">"false"</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">}</span><span class="jp">,</span></div></details><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"action"</span><span class="jp">: </span><span class="str">"pay"</span><span class="jp">,</span></div><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"state"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"paid"</span><span class="jp">: </span><span class="str">"true"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"shipped"</span><span class="jp">: </span><span class="str">"false"</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">}</span><span class="jp">,</span></div></details><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"action"</span><span class="jp">: </span><span class="str">"ship"</span><span class="jp">,</span></div><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"state"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"paid"</span><span class="jp">: </span><span class="str">"true"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"shipped"</span><span class="jp">: </span><span class="str">"true"</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">}</span><span class="jp">,</span></div></details><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"action"</span><span class="jp">: </span><span class="str">"refund"</span><span class="jp">,</span></div><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"state"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"paid"</span><span class="jp">: </span><span class="str">"false"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"shipped"</span><span class="jp">: </span><span class="str">"true"</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">]</span></div></details></div><pre data-file="ts-conform/traces-buggy.json, run 4" data-lang="json" hidden="">[{"state": {"paid": "false", "shipped": "false"}},
+ {"action": "pay",
+  "state": {"paid": "true", "shipped": "false"}},
+ {"action": "ship",
+  "state": {"paid": "true", "shipped": "true"}},
+ {"action": "refund",
+  "state": {"paid": "false", "shipped": "true"}}]</pre></figure>
 <div class="callout key" data-label="same format">This is what arbiter's Python tracer (<code>covplugin.py</code>) writes. arbiter's unchanged <code>clean_traces</code> and <code>conform</code> read it. (re-indented for the slide)</div>
 </div>
 </div>
@@ -518,35 +562,35 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
 <h2>Example 3: what everystate said about run 4</h2>
 <div class="cols">
 <div>
-<figure class="codebox"><figcaption><span class="file">ts-conform/es-raw.out: optimistic</span><span>JSON <span class="chip bad">exit 20</span></span></figcaption><pre class="code" data-bad="11-13" data-exit="20" data-file="ts-conform/es-raw.out: optimistic" data-label="JSON" data-lang="json"><code><span class="ln">{</span>
-<span class="ln"> <span class="kw">"status"</span>: <span class="str">"mismatch"</span>,</span>
-<span class="ln"> <span class="kw">"message"</span>: <span class="str">"refund cannot happen here: the spec ..."</span>,</span>
-<span class="ln"> <span class="kw">"line"</span>: <span class="num">4</span>,</span>
-<span class="ln"> <span class="kw">"observations"</span>: <span class="num">4</span>,</span>
-<span class="ln"> <span class="kw">"matched"</span>: <span class="num">3</span>,</span>
-<span class="ln"> ...</span>
-<span class="ln"> <span class="kw">"failed"</span>: {</span>
-<span class="ln">  <span class="kw">"index"</span>: <span class="num">4</span>,</span>
-<span class="ln">  <span class="kw">"line"</span>: <span class="num">4</span>,</span>
-<span class="ln hl-bad">  <span class="kw">"observation"</span>: {</span>
-<span class="ln hl-bad">   <span class="kw">"action"</span>: <span class="str">"refund"</span>,</span>
-<span class="ln hl-bad">   <span class="kw">"state"</span>: {<span class="kw">"paid"</span>: <span class="str">"false"</span>, <span class="kw">"shipped"</span>: <span class="str">"true"</span>}</span>
-<span class="ln">  }</span>
-<span class="ln"> },</span>
-<span class="ln"> ...</span>
-<span class="ln">}</span></code></pre></figure>
+<figure class="codebox json"><figcaption><span class="file">ts-conform/es-raw.out: optimistic</span><span>JSON <span class="chip bad">exit 20</span> <span class="jtools"><button data-json="open" type="button">expand</button><button data-json="close" type="button">collapse</button></span></span></figcaption><div class="jsonview"><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">6 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"status"</span><span class="jp">: </span><span class="str">"mismatch"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"message"</span><span class="jp">: </span><span class="str">"refund cannot happen here: the spec ..."</span><span class="jp">,</span></div><div class="jl"><span class="jk">"line"</span><span class="jp">: </span><span class="num">4</span><span class="jp">,</span></div><div class="jl"><span class="jk">"observations"</span><span class="jp">: </span><span class="num">4</span><span class="jp">,</span></div><div class="jl"><span class="jk">"matched"</span><span class="jp">: </span><span class="num">3</span><span class="jp">,</span></div><div class="jl"><span class="ell">…</span></div><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"failed"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">3 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"index"</span><span class="jp">: </span><span class="num">4</span><span class="jp">,</span></div><div class="jl"><span class="jk">"line"</span><span class="jp">: </span><span class="num">4</span><span class="jp">,</span></div><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"observation"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"action"</span><span class="jp">: </span><span class="str">"refund"</span><span class="jp">,</span></div><details class="jn"><summary class="jl" data-close="}"><span class="jk">"state"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"paid"</span><span class="jp">: </span><span class="str">"false"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"shipped"</span><span class="jp">: </span><span class="str">"true"</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">}</span><span class="jp">,</span></div></details><div class="jl"><span class="ell">…</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><pre data-exit="20" data-file="ts-conform/es-raw.out: optimistic" data-lang="json" hidden="">{
+ "status": "mismatch",
+ "message": "refund cannot happen here: the spec ...",
+ "line": 4,
+ "observations": 4,
+ "matched": 3,
+ ...
+ "failed": {
+  "index": 4,
+  "line": 4,
+  "observation": {
+   "action": "refund",
+   "state": {"paid": "false", "shipped": "true"}
+  }
+ },
+ ...
+}</pre></figure>
 <p>The model says refund needs <code>shipped = false</code>; the real run refunded a shipped order. <b>The model is wrong.</b></p>
 </div>
 <div>
-<figure class="codebox"><figcaption><span class="file">ts-conform/es-raw.out: faithful</span><span>JSON <span class="chip bad">exit 12</span></span></figcaption><pre class="code" data-bad="2-4" data-exit="12" data-file="ts-conform/es-raw.out: faithful" data-label="JSON" data-lang="json"><code><span class="ln">{</span>
-<span class="ln hl-bad"> <span class="kw">"status"</span>: <span class="str">"invariant"</span>,</span>
-<span class="ln hl-bad"> <span class="kw">"name"</span>: <span class="str">"Inv_ShippedPaid"</span>,</span>
-<span class="ln hl-bad"> <span class="kw">"message"</span>: <span class="str">"Invariant Inv_ShippedPaid is violated ..."</span>,</span>
-<span class="ln"> <span class="kw">"line"</span>: <span class="num">4</span>,</span>
-<span class="ln"> <span class="kw">"observations"</span>: <span class="num">4</span>,</span>
-<span class="ln"> <span class="kw">"matched"</span>: <span class="num">4</span>,</span>
-<span class="ln"> ...</span>
-<span class="ln">}</span></code></pre></figure>
+<figure class="codebox json"><figcaption><span class="file">ts-conform/es-raw.out: faithful</span><span>JSON <span class="chip bad">exit 12</span> <span class="jtools"><button data-json="open" type="button">expand</button><button data-json="close" type="button">collapse</button></span></span></figcaption><div class="jsonview"><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">6 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"status"</span><span class="jp">: </span><span class="str">"invariant"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"name"</span><span class="jp">: </span><span class="str">"Inv_ShippedPaid"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"message"</span><span class="jp">: </span><span class="str">"Invariant Inv_ShippedPaid is violated ..."</span><span class="jp">,</span></div><div class="jl"><span class="jk">"line"</span><span class="jp">: </span><span class="num">4</span><span class="jp">,</span></div><div class="jl"><span class="jk">"observations"</span><span class="jp">: </span><span class="num">4</span><span class="jp">,</span></div><div class="jl"><span class="jk">"matched"</span><span class="jp">: </span><span class="num">4</span><span class="jp">,</span></div><div class="jl"><span class="ell">…</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><pre data-exit="12" data-file="ts-conform/es-raw.out: faithful" data-lang="json" hidden="">{
+ "status": "invariant",
+ "name": "Inv_ShippedPaid",
+ "message": "Invariant Inv_ShippedPaid is violated ...",
+ "line": 4,
+ "observations": 4,
+ "matched": 4,
+ ...
+}</pre></figure>
 <p>The model matches, and <b>the real test run reached the forbidden state</b>: stronger than a model search.</p>
 <div class="callout bad" data-label="gap 1">arbiter reports this as <code>error: exit 12</code> and repairs only on <code>fails:</code>. The evidence is lost, for Python too. (re-indented excerpt)</div>
 </div>
@@ -576,14 +620,14 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
 </div>
 <div>
 <p>Node's built-in <code>tracingChannel</code> fires start, end and error events around a call; the class is "Stable" in the v26.15.0 docs [OB-17].</p>
-<figure class="codebox"><figcaption><span class="file">node test/tracingchannel.ts</span><span>JSON</span></figcaption><pre class="code" data-bad="6-8" data-file="node test/tracingchannel.ts" data-label="JSON" data-lang="json" data-term=""><code><span class="ln">[{<span class="kw">"state"</span>:{<span class="kw">"paid"</span>:<span class="str">"false"</span>,<span class="kw">"shipped"</span>:<span class="str">"false"</span>}},</span>
-<span class="ln"> {<span class="kw">"action"</span>:<span class="str">"pay"</span>,</span>
-<span class="ln">  <span class="kw">"state"</span>:{<span class="kw">"paid"</span>:<span class="str">"true"</span>,<span class="kw">"shipped"</span>:<span class="str">"false"</span>}},</span>
-<span class="ln"> {<span class="kw">"action"</span>:<span class="str">"ship"</span>,</span>
-<span class="ln">  <span class="kw">"state"</span>:{<span class="kw">"paid"</span>:<span class="str">"true"</span>,<span class="kw">"shipped"</span>:<span class="str">"true"</span>}},</span>
-<span class="ln hl-bad"> {<span class="kw">"action"</span>:<span class="str">"refund"</span>,</span>
-<span class="ln hl-bad">  <span class="kw">"state"</span>:{<span class="kw">"paid"</span>:<span class="str">"false"</span>,</span>
-<span class="ln hl-bad">           <span class="kw">"shipped"</span>:<span class="str">"true"</span>}}]</span></code></pre></figure>
+<figure class="codebox json"><figcaption><span class="file">node test/tracingchannel.ts</span><span>JSON <span class="jtools"><button data-json="open" type="button">expand</button><button data-json="close" type="button">collapse</button></span></span></figcaption><div class="jsonview"><details class="jn" open=""><summary class="jl" data-close="]"><span class="jp">[</span><span class="jc">4 items</span></summary><div class="jb"><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">1 key</span></summary><div class="jb"><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"state"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"paid"</span><span class="jp">: </span><span class="str">"false"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"shipped"</span><span class="jp">: </span><span class="str">"false"</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">}</span><span class="jp">,</span></div></details><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"action"</span><span class="jp">: </span><span class="str">"pay"</span><span class="jp">,</span></div><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"state"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"paid"</span><span class="jp">: </span><span class="str">"true"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"shipped"</span><span class="jp">: </span><span class="str">"false"</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">}</span><span class="jp">,</span></div></details><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"action"</span><span class="jp">: </span><span class="str">"ship"</span><span class="jp">,</span></div><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"state"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"paid"</span><span class="jp">: </span><span class="str">"true"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"shipped"</span><span class="jp">: </span><span class="str">"true"</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">}</span><span class="jp">,</span></div></details><details class="jn" open=""><summary class="jl" data-close="}"><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"action"</span><span class="jp">: </span><span class="str">"refund"</span><span class="jp">,</span></div><details class="jn" open=""><summary class="jl" data-close="}"><span class="jk">"state"</span><span class="jp">: </span><span class="jp">{</span><span class="jc">2 keys</span></summary><div class="jb"><div class="jl"><span class="jk">"paid"</span><span class="jp">: </span><span class="str">"false"</span><span class="jp">,</span></div><div class="jl"><span class="jk">"shipped"</span><span class="jp">: </span><span class="str">"true"</span></div></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">}</span></div></details></div><div class="jl"><span class="jp">]</span></div></details></div><pre data-file="node test/tracingchannel.ts" data-lang="json" hidden="">[{"state":{"paid":"false","shipped":"false"}},
+ {"action":"pay",
+  "state":{"paid":"true","shipped":"false"}},
+ {"action":"ship",
+  "state":{"paid":"true","shipped":"true"}},
+ {"action":"refund",
+  "state":{"paid":"false",
+           "shipped":"true"}}]</pre></figure>
 <div class="callout key" data-label="key idea">Same observations, zero npm packages. The recorder is the work, not OTel (proposal P3).</div>
 </div>
 </div>
@@ -691,6 +735,19 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
     f.append(lesson, n);
     s.append(f);
   });
+  if (!/(^|\/)index\.html$/.test(location.pathname)) {
+    const home = document.createElement("a");
+    home.className = "home";
+    home.href = "index.html";
+    home.textContent = "⌂ all lessons";
+    home.title = "Back to the lessons index";
+    deck.append(home);
+  }
+  deck.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-json]");
+    if (!b) return;
+    b.closest("figure").querySelectorAll("details").forEach((d) => { d.open = b.dataset.json === "open"; });
+  });
   let cur = 0;
   const show = (n) => {
     cur = Math.max(0, Math.min(slides.length - 1, n));
@@ -703,6 +760,8 @@ footer span:last-child::before { content: "slide "; opacity: .7; }
   addEventListener("hashchange", () => show(fromHash()));
   addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    // Space and Enter belong to a focused control (a JSON node, a button, the home link)
+    if ((e.key === " " || e.key === "Enter") && e.target.closest?.("summary, button, a")) return;
     const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
     if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
     else if (e.key === "Home") { e.preventDefault(); show(0); }
