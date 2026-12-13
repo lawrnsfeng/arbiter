@@ -180,7 +180,7 @@ breaks `ShippedPaid` (T-48 evidence). This matches the "no such operator" class 
 uncoupled faults in `[MU-6]`.
 
 **Cost at this size.** mutmut ran 20 mutants at "167.00 mutations/second" (`py-mutmut/run.out`; a rerun, so the
-figure varies). StrykerJS reported "Done in 1 second"
+figure varies). StrykerJS reported "Done in 0 seconds" (`ts-stryker/full.out`, wave-2 rerun)
 for 18 mutants. cosmic-ray and cargo-mutants finished in seconds (`*.out`). Real suites cost the suite time × the
 mutant count. This is why every source scopes by diff `[MU-1]` `[MU-12]` `[MU-18]` `[MU-20]` and selects tests per
 mutant `[MU-16]` `[MU-20]`.

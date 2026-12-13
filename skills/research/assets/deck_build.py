@@ -56,6 +56,7 @@ LABEL = {
     "promql": "PromQL", "sql": "SQL", "diff": "diff", "text": "output", "ini": "INI", "http": "HTTP", "dot": "DOT",
 }  # fmt: skip
 TOKEN_CLASS: tuple[tuple[_TokenType, str], ...] = (
+    (Comment.Preproc, "dec"),  # Rust #[attr], C #include: code, not commentary
     (Comment, "cm"),
     (String, "str"),
     (Number, "num"),
