@@ -625,12 +625,12 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <p class="small"><b>E1</b> = compiler or measured fact, <b>E6</b> = property-test or fuzz counterexample (rungs of the proof agent's evidence ladder). <b>SPEC</b> checks a change's claims against the code.</p>
 <div class="tbl"><table>
 <tr><th>Stage</th><th>What the technique does</th><th>Carried by (proposed)</th></tr>
-<tr><td>Plan / spec</td><td>State a critical core's property as a theorem over a model before coding</td><td>planner, forge spec: "verified core" (P4)</td></tr>
+<tr><td>Plan / spec</td><td>State a critical core's property as a theorem over a model before coding</td><td>planning step, spec: "verified core" (P4)</td></tr>
 <tr><td>Design review</td><td>Read theorem statements and the definitions they use, not proofs</td><td>fresh review; SPEC on statement changes (P2)</td></tr>
 <tr><td>Implement</td><td>Rust only: translators (Aeneas, hax); none maintained for Python, TS, Go app code</td><td><span class="chip mute">n/a by default</span></td></tr>
 <tr><td>Code review</td><td>Proof must check, axioms allowlisted (E1); model-vs-code DRT disagreement as E6</td><td>new gate beside the state gate (P1); proof agent (P3)</td></tr>
 <tr><td>Test</td><td>DRT against an executable model</td><td>e2e-design technique (P3)</td></tr>
-<tr><td>Release</td><td>Ship only when proofs and DRT ran on the release commit</td><td>A8, forge release (P1)</td></tr>
+<tr><td>Release</td><td>Ship only when proofs and DRT ran on the release commit</td><td>A8, release step (P1)</td></tr>
 <tr><td>Operate</td><td>n/a: proofs are static; watch the proof's assumptions at run time</td><td>T-59 assertions, T-61 traces</td></tr>
 </table></div>
 </section>

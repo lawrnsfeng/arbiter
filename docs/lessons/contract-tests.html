@@ -631,12 +631,12 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <p class="small"><b>A5</b>: arbiter's agent for contracts, data formats, portability. <b>A8</b>: config and deploy order. Evidence: <b>E1</b> static tool output on the cited line, <b>E4</b> a repro test that fails on the change and passes on a fix, <b>E9</b> an integration run.</p>
 <div class="tbl"><table>
 <tr><th>Stage</th><th>What contract checks do</th><th>Carried by (today, or proposed)</th></tr>
-<tr><td>Plan / spec</td><td>Write the contract, its layer and deprecation window</td><td>devrem planner <code>## Contract</code>; forge architect</td></tr>
+<tr><td>Plan / spec</td><td>Write the contract, its layer and deprecation window</td><td>planning step <code>## Contract</code>; spec author</td></tr>
 <tr><td>Design review</td><td>Frozen contract vs generated schema</td><td>T-49 / T-50 drift checks <span class="chip info">proposed</span></td></tr>
-<tr><td>Implement</td><td>Consumer tests against an honest mock</td><td>devrem test-engineer; e2e-design contract layer</td></tr>
+<tr><td>Implement</td><td>Consumer tests against an honest mock</td><td>test author; e2e-design contract layer</td></tr>
 <tr><td>Code review</td><td>Schema diff base vs head (E1); replay repo pacts (E4/E9)</td><td>A5, fired by <code>triggers.A5_PATH</code>; schema-diff tools <span class="chip info">proposed</span></td></tr>
 <tr><td>Test</td><td>A layer between unit and e2e: format, not behaviour</td><td>e2e-design / e2e-judge</td></tr>
-<tr><td>Release</td><td><code>can-i-deploy</code>, major bump, event upgrade order</td><td>A5 item 6, A8 item 4; forge integration train</td></tr>
+<tr><td>Release</td><td><code>can-i-deploy</code>, major bump, event upgrade order</td><td>A5 item 6, A8 item 4; integration step</td></tr>
 <tr><td>Operate</td><td>Schema registry; Schemathesis on staging</td><td><span class="chip mute">n/a</span> arbiter has no runtime inputs</td></tr>
 </table></div>
 </section>
@@ -647,7 +647,7 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <tr><td>T‑54a</td><td>A5 gets <code>oasdiff</code>, <code>buf breaking</code>, <code>graphql-inspector diff</code> as E1 when a schema changes</td><td>Seeded rename + clean "expand" twin per language; recall and false positives with vs without</td></tr>
 <tr><td>T‑54b</td><td>Schema diff as an analyzer in <code>gates.py</code>; breaks on added lines become verifier candidates</td><td>Ablation on T-54a's cases with the A5 finder skipped</td></tr>
 <tr><td>T‑54c</td><td>Changed wire contract needs a passing diff, a contract test, or a declared break; else A5 <code>api</code> at <code>warn</code></td><td>Replay 20 past reviews touching schema files; count fires and owner agreement</td></tr>
-<tr><td>T‑54d</td><td>devrem: diff remembrance's generated OpenAPI in the integration train</td><td>Spec at two tags with one known change; oasdiff must report exactly it</td></tr>
+<tr><td>T‑54d</td><td>diff a service's generated OpenAPI in the integration train</td><td>Spec at two tags with one known change; oasdiff must report exactly it</td></tr>
 <tr><td>T‑54e</td><td>e2e-judge: a contract test covers a boundary's format half, never its behaviour half</td><td>Re-grade one suite that has mock-server client tests</td></tr>
 </table></div>
 </section>

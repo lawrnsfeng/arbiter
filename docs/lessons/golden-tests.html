@@ -626,7 +626,7 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <h2>Where golden tests sit in the SDLC and in arbiter</h2>
 <div class="tbl"><table>
 <tr><th>Stage</th><th>What to do</th><th>Carried by</th></tr>
-<tr><td>Plan / spec</td><td>Acceptance criteria state the new expected output</td><td>planner, forge spec (P5)</td></tr>
+<tr><td>Plan / spec</td><td>Acceptance criteria state the new expected output</td><td>planning step, spec (P5)</td></tr>
 <tr><td>Design review</td><td>Golden only stable outputs you own: formatters, CLI text, error messages</td><td>fresh review (T-49, T-50)</td></tr>
 <tr><td>Implement</td><td>Normalise ids and times; under ~50 lines; record only code believed right</td><td>idioms.md Testing rows (P4)</td></tr>
 <tr><td><b>Code review</b></td><td>Unchanged golden: valid oracle. Changed golden + code: replay, then a contract test</td><td>unit planning (P1), A1c (P2), proof agent P (P3)</td></tr>

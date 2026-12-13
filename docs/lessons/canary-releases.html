@@ -469,10 +469,10 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <h2>Where it fits: the SDLC and arbiter's review</h2>
 <div class="tbl"><table>
 <tr><th>Stage</th><th>What happens</th><th>Who carries it (proposals)</th></tr>
-<tr><td>Plan</td><td>Needs a staged rollout? Which rollback signal? Split into prepare/activate?</td><td>devrem planner: optional Rollout section (P4)</td></tr>
+<tr><td>Plan</td><td>Needs a staged rollout? Which rollback signal? Split into prepare/activate?</td><td>planning step: optional Rollout section (P4)</td></tr>
 <tr><td>Code review</td><td>Rollback-unsafe format change; dormant path with no default-off flag; new failure with no signal split by version</td><td>A5 contracts (P1); A8 ops and config (P2, P3); A1b blank input</td></tr>
 <tr><td>Test</td><td>Upgrade-downgrade test; a test with the input that triggers the new path</td><td>e2e-design "mixed-version" obligation (P1)</td></tr>
-<tr><td>Release</td><td>The canary itself: weights, judge, bake time, auto-rollback</td><td>project's deploy system; forge PR body (P4)</td></tr>
+<tr><td>Release</td><td>The canary itself: weights, judge, bake time, auto-rollback</td><td>project's deploy system; PR body (P4)</td></tr>
 <tr><td>Operate</td><td>Health checks, false-positive tuning</td><td>n/a for arbiter; T-61, T-62</td></tr>
 </table></div>
 <div class="callout" data-label="E4">An E4 proof in arbiter is a repro test that fails before the fix and passes after. P1 extends A5's E4 so the "old caller" is the previous release reading what the new one wrote, exactly example 02.</div>

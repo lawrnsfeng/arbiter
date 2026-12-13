@@ -507,7 +507,7 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 </ol>
 <div class="tbl"><table>
 <tr><th>Stage</th><th>Carried by</th></tr>
-<tr><td>Plan</td><td>devrem planner: "Signals" line <span class="chip warn">proposed</span></td></tr>
+<tr><td>Plan</td><td>planning step: "Signals" line <span class="chip warn">proposed</span></td></tr>
 <tr><td>Design</td><td>fresh design review (T-49, T-50)</td></tr>
 <tr><td>Review</td><td>A2, A8, proof agent (E1/E4)</td></tr>
 <tr><td>Test</td><td>e2e-design oracle, e2e-judge</td></tr>
@@ -531,7 +531,7 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <tr><td>1</td><td>A8 flags a removed or renamed metric that a rule, dashboard or SLO file still queries</td><td>Seeded case from <code>py-renamed-metric</code>, 3 runs; adopt if flagged in ≥ 2</td></tr>
 <tr><td>2</td><td><code>observability</code> also accepts E1 (pint, promtool, promlint, name diff)</td><td>Run the four examples through the proof sandbox</td></tr>
 <tr><td>3</td><td>Flag a label value taken from unbounded input</td><td>Grep 20 SWR-Bench PRs for such labels</td></tr>
-<tr><td>4</td><td>e2e-design oracle: the failure counter moves by exactly 1</td><td>One remembrance issue, with a removed-<code>inc()</code> mutant</td></tr>
+<tr><td>4</td><td>e2e-design oracle: the failure counter moves by exactly 1</td><td>One service issue, with a removed-<code>inc()</code> mutant</td></tr>
 <tr><td>5</td><td>Issue template "Signals" line</td><td>Fill it by hand on the next three issues</td></tr>
 <tr><td>6</td><td>Run <code>promtool</code> when rule files change</td><td>Count eval repos with rule files; park if fewer than 2</td></tr>
 </table></div>

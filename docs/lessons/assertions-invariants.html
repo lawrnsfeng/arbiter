@@ -541,10 +541,10 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <section data-lesson="Lesson 3 · Assertions in review and the SDLC">
 <h2>Where it fits: SDLC × arbiter</h2>
 <div class="tbl"><table>
-<tr><th>Stage</th><th>What assertions do</th><th>arbiter / devrem part</th><th>Covered today</th></tr>
-<tr><td>Plan / spec</td><td>"always/never" lines become contracts</td><td>planner, forge spec <span class="tag">TBD-4</span></td><td>ST.md item 5</td></tr>
+<tr><th>Stage</th><th>What assertions do</th><th>arbiter / workflow part</th><th>Covered today</th></tr>
+<tr><td>Plan / spec</td><td>"always/never" lines become contracts</td><td>planning step, spec <span class="tag">TBD-4</span></td><td>ST.md item 5</td></tr>
 <tr><td>Design review</td><td>pick the failure policy</td><td>fresh review T-49/T-50</td><td><span class="chip mute">n/a</span> owned by TBD-4</td></tr>
-<tr><td>Implement</td><td>invariant at the end of mutating methods; <code>raise</code> for input</td><td>rulebook, forge</td><td>python/ts/go-review idioms</td></tr>
+<tr><td>Implement</td><td>invariant at the end of mutating methods; <code>raise</code> for input</td><td>rulebook, implementer</td><td>python/ts/go-review idioms</td></tr>
 <tr><td>Code review</td><td>removed or weakened asserts; model invariant as a suggested check</td><td>A2 <span class="tag">TBD-1</span>, state gate <span class="tag">TBD-2</span>, B101 <span class="tag">TBD-5</span></td><td><code>tools.py</code> bandit; A1c (tests only)</td></tr>
 <tr><td>Test</td><td>run with checks on; check traced states</td><td><code>conform</code> <span class="tag">TBD-3</span>, e2e-judge</td><td><code>_conform</code>: behaviour only</td></tr>
 <tr><td>Release</td><td>which checks survive the build flags</td><td>A8</td><td><span class="chip mute">none</span></td></tr>

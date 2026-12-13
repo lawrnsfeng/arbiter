@@ -507,7 +507,7 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <span class="ln">...</span>
 <span class="ln">Explanation:</span>
 <span class="ln hl">    These lines were always and only run by failing ...</span>
-<span class="ln hl">        /home/lawrence/relic/arbiter-ts/research/ex ...</span></code></pre></figure>
+<span class="ln hl">        &lt;repo&gt;/research/ex ...</span></code></pre></figure>
 </div>
 </div>
 </section>
@@ -561,7 +561,7 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <div class="callout" data-label="evidence ladder">In <code>evidence.md</code>, <b>E4</b> = a repro test that fails before the fix and passes after; <b>E6</b> = a property or fuzz counterexample, minimized. A blocking logic/edge finding needs E3, E4 or E6.</div>
 <div class="tbl"><table>
 <tr><th>Stage</th><th>What properties do</th><th>Carried by / exists today</th></tr>
-<tr><td>Plan / spec</td><td>Turn "a shipped order is always paid" into a named invariant before coding</td><td>planner, forge; e2e-design asks "one stateful property test per stateful feature"</td></tr>
+<tr><td>Plan / spec</td><td>Turn "a shipped order is always paid" into a named invariant before coding</td><td>planning step; e2e-design asks "one stateful property test per stateful feature"</td></tr>
 <tr><td>Implement</td><td>Properties next to unit tests, seconds each, fixed seed in CI</td><td>all four <code>*-review</code> cookbooks have a property row; none stateful</td></tr>
 <tr><td>Code review</td><td>E6 proof; "which invariant must this change keep?"; Machine → runnable stateful test</td><td>A1a/A1b and proof agent P name E6; state gate</td></tr>
 <tr><td>Test</td><td>Judge a property's strength with code and property mutants</td><td>e2e-judge <code>property</code> obligations</td></tr>

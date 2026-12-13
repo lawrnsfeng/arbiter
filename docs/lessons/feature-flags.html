@@ -532,12 +532,12 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <h2>Flags across the SDLC and arbiter</h2>
 <div class="tbl"><table>
 <tr><th>Stage</th><th>What to check</th><th>Who carries it</th></tr>
-<tr><td>Plan / spec</td><td>Flag name, kind, safe default, owner, expiry, removal issue</td><td>devrem planner, forge spec (T-63d)</td></tr>
+<tr><td>Plan / spec</td><td>Flag name, kind, safe default, owner, expiry, removal issue</td><td>planning step, spec (T-63d)</td></tr>
 <tr><td>Design review</td><td>Toggle point placement; one decision object; strategy objects for long-lived flags</td><td>fresh design review (T-49, T-50)</td></tr>
 <tr><td>Implement</td><td>Legacy on "off"; safe default; never reuse a flag name</td><td>rulebook, language engineers</td></tr>
 <tr><td>Code review</td><td>Key defined, default safe, both sides tested; on removal, references, dead branch and flag tests gone</td><td>A8 (T-63a, T-63c), state gate (T-63b), registry gate (T-63e)</td></tr>
 <tr><td>Test</td><td>Live config, flags-to-release on, fall-back off; missing or disabled flag</td><td>e2e-design, e2e-judge</td></tr>
-<tr><td>Release</td><td>Cohort rollout with metric gates and automatic rollback</td><td>A8 deploy order, forge release, T-64</td></tr>
+<tr><td>Release</td><td>Cohort rollout with metric gates and automatic rollback</td><td>A8 deploy order, release step, T-64</td></tr>
 <tr><td>Operate</td><td>Stale-flag inventory and clean-up</td><td>flag service, scheduled clean-up; <span class="chip mute">not arbiter</span> (it sees only diffs)</td></tr>
 </table></div>
 </section>
@@ -548,7 +548,7 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <tr><td>T‑63a</td><td>A8 fires on flag-evaluation calls; checks the default, the key and the metadata</td><td><span class="chip ok">measured</span> 4 of 4 flag lines silent; 2 runnable defects</td><td>Seeded TS case with a <code>true</code> default; A8 before and after</td></tr>
 <tr><td>T‑63b</td><td>State gate requires both sides of a flag branch</td><td><span class="chip ok">measured</span> line 14 not required</td><td>Unit test on <code>pricing.py</code>; count new false positives on the seeded suite</td></tr>
 <tr><td>T‑63c</td><td>Review rule for flag removal and flag-name reuse</td><td><span class="chip warn">anecdote</span> Knight <code>[FF-8]</code>; Go clean-up example</td><td>Two seeded cases: leftover flag test, reused key</td></tr>
-<tr><td>T‑63d</td><td>Rollout field in planner and forge issues</td><td><span class="chip mute">practice</span> <code>[FF-1]</code> <code>[FF-3]</code></td><td>Next 5 flagged issues; removal closed within 8 weeks?</td></tr>
+<tr><td>T‑63d</td><td>Rollout field in planner and issues</td><td><span class="chip mute">practice</span> <code>[FF-1]</code> <code>[FF-3]</code></td><td>Next 5 flagged issues; removal closed within 8 weeks?</td></tr>
 <tr><td>T‑63e</td><td>Flag-registry check as a tool gate (low priority)</td><td><span class="chip mute">toy repo</span></td><td>Count eval repos that check in a registry</td></tr>
 </table></div>
 </section>

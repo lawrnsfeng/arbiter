@@ -553,12 +553,12 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <h2>Where fuzzing fits in the SDLC</h2>
 <div class="tbl"><table>
 <tr><th>Stage</th><th>What fuzzing does</th><th>Carried by</th><th>Today</th></tr>
-<tr><td>Plan</td><td>Name each untrusted input and its contract (future oracles)</td><td>planner, forge spec</td><td><span class="chip mute">A0 entry points</span></td></tr>
+<tr><td>Plan</td><td>Name each untrusted input and its contract (future oracles)</td><td>planning step, spec</td><td><span class="chip mute">A0 entry points</span></td></tr>
 <tr><td>Design</td><td>Pick bytes, typed or grammar input; prefer a reference</td><td>fresh design review (T-49, T-50)</td><td><span class="chip mute">n/a</span></td></tr>
-<tr><td>Implement</td><td>Fuzz test beside the parser; commit seeds</td><td>devrem test-engineer</td><td><span class="chip warn">Go only</span></td></tr>
+<tr><td>Implement</td><td>Fuzz test beside the parser; commit seeds</td><td>test author</td><td><span class="chip warn">Go only</span></td></tr>
 <tr><td>Review</td><td>Ask for a target; ≤60 s fuzz as proof; fuzz to find (deep)</td><td>A1b, A3, P, <code>check_proof</code></td><td><span class="chip warn">E6, 3 gaps</span></td></tr>
 <tr><td>Test</td><td>Seeds and saved crashes as regression tests</td><td>e2e-design, e2e-judge</td><td><span class="chip ok">go test replays seeds</span></td></tr>
-<tr><td>Release</td><td>PR fuzzing, ClusterFuzzLite <code>code-change</code> (sample 600 s) [FZ-9]</td><td>A8, forge release</td><td><span class="chip bad">none</span></td></tr>
+<tr><td>Release</td><td>PR fuzzing, ClusterFuzzLite <code>code-change</code> (sample 600 s) [FZ-9]</td><td>A8, release step</td><td><span class="chip bad">none</span></td></tr>
 <tr><td>Operate</td><td>Batch fuzzing grows the corpus [FZ-8] [FZ-9]</td><td>T-61, T-62</td><td><span class="chip bad">none</span></td></tr>
 </table></div>
 </section>

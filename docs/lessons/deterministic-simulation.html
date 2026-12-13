@@ -650,11 +650,11 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <h2>Where it fits: the SDLC and arbiter's review</h2>
 <div class="tbl"><table>
 <tr><th>Stage</th><th>What DST does there</th><th>Carried by (proposed)</th></tr>
-<tr><td>Plan / spec</td><td>name the invariant under interleaving and the faults</td><td>planner, forge spec</td></tr>
+<tr><td>Plan / spec</td><td>name the invariant under interleaving and the faults</td><td>planning step, spec</td></tr>
 <tr><td>Design review</td><td>are clock, randomness and I/O replaceable?</td><td>fresh design review (T-49, T-50)</td></tr>
 <tr><td>Code review</td><td>state-gate interleaving → forced-schedule E4 proof</td><td>state gate → V → P; A4; cookbooks</td></tr>
 <tr><td>Test</td><td>seeded schedule and fault exploration, replay by seed</td><td>e2e-design, e2e-judge</td></tr>
-<tr><td>Release</td><td>many more seeds before a release [DS-2]</td><td>forge release (repos with a simulator)</td></tr>
+<tr><td>Release</td><td>many more seeds before a release [DS-2]</td><td>release step (repos with a simulator)</td></tr>
 <tr><td>Operate</td><td>reproduce an incident in simulation first [DS-2]</td><td>runtime traces (T-61)</td></tr>
 </table></div>
 <dl class="kv">
