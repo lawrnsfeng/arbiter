@@ -142,7 +142,8 @@ export function paintGraph(layout, g, design) {
   const H = Math.ceil(layout.height) + legendH;
   const parts = [];
   parts.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" class="vr-graph${changing ? ' changing' : ''}" role="img" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-labelledby="${esc(gid)}-t ${esc(gid)}-d">`,
+    // role=group, not img: page.js makes the nodes buttons, and an img hides its children from screen readers
+    `<svg xmlns="http://www.w3.org/2000/svg" class="vr-graph${changing ? ' changing' : ''}" role="group" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-labelledby="${esc(gid)}-t ${esc(gid)}-d">`,
     `<title id="${esc(gid)}-t">${esc(g.title || gid)}</title><desc id="${esc(gid)}-d">${esc(twin(g).join('; '))}</desc>`,
     `<defs><marker id="${esc(gid)}-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0 L10 5 L0 10 Z"/></marker>` +
       `<marker id="${esc(gid)}-ahe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow em" d="M0 0 L10 5 L0 10 Z"/></marker></defs>`,

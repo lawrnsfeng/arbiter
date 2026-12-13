@@ -160,11 +160,19 @@
       }
       setTimeout(() => (b.textContent = 'Ask about this'), 2500);
     });
-    figs.push({ gid, select, has: (id) => nodes.some((n) => n.dataset.node === id) });
+    figs.push({ fig, select });
   }
+  // the hash is the node's element id, so getElementById finds exactly one node in exactly one graph
   const fromHash = () => {
-    const h = decodeURIComponent(location.hash.slice(1));
-    for (const f of figs) if (h.startsWith(`${f.gid}-`) && f.has(h.slice(f.gid.length + 1))) f.select(h.slice(f.gid.length + 1));
+    let h;
+    try {
+      h = decodeURIComponent(location.hash.slice(1));
+    } catch {
+      return;
+    }
+    const node = h && document.getElementById(h);
+    const f = node?.matches('svg.vr-graph g[data-node]') && figs.find((x) => x.fig.contains(node));
+    if (f) f.select(node.dataset.node);
   };
   fromHash();
   window.addEventListener('hashchange', fromHash);
