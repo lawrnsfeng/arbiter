@@ -10,6 +10,8 @@ export const format = (d) => `${d.file}:${d.line}: ${d.severity}: ${d.component}
 const VERDICT = /(?<![\w-])(safe to merge|safe|low risk|mergeable|no impact|verified pr)(?![\w-])/i;
 const ID = /^[a-z][a-z0-9-]*$/;
 // diagram rows are plain text (escaped when painted), not Markdown
+// arguments rendered as Markdown; every other argument is plain text and escaped where it is printed
+const MARKDOWN_ARGS = { status: ['label', 'next'], options: ['noreply'] };
 const PLAIN = new Set(['graph', 'sequence', 'bars']);
 const CITE = /\]\(source:([^)\s]*)\)/g;
 
@@ -84,7 +86,7 @@ export function validate(doc, design, ctx = {}) {
       }
       if (a.values && !a.values.includes(v)) err(d.line, comp, `${k}="${v}" is not allowed`, `use one of ${a.values.join(', ')}`);
       if (a.pattern && !a.pattern.test(v)) err(d.line, comp, `${k}="${v}" is not valid`, `write ${a.hint}`);
-      else if (hasHtml(v)) err(d.line, comp, `${k}= holds raw HTML`, 'write plain text; arguments are not Markdown');
+      else if (MARKDOWN_ARGS[d.name]?.includes(k) && hasHtml(v)) err(d.line, comp, `${k}= holds raw HTML`, 'write Markdown; use `code` for literal tags');
     }
     for (const [k, a] of Object.entries(spec.args)) if (a.required && !(k in d.args)) err(d.line, comp, `argument "${k}" is required`, `add ${k}=${a.values ? a.values[0] : '…'}`);
     if (!spec.rows) {

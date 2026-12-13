@@ -153,10 +153,17 @@ test('diagram labels are plain text: angle brackets are allowed there but not in
 });
 
 test('raw HTML (including a twin end marker) in an argument, a title or a reason is an error', () => {
-  const arg = `${MINIMAL.status}\n@callout level=note title="<!-- visual-report:end --> tail"\n| x |\n`;
-  assert.match(check(arg).errors.map((e) => e.message).join(), /title= holds raw HTML/);
+  const arg = MINIMAL.status.replace('@status state=running', '@status state=running label="<!-- visual-report:end --> tail"');
+  assert.match(check(arg).errors.map((e) => e.message).join(), /label= holds raw HTML/);
   const title = MINIMAL.explainer.replace('# How a review runs', '# How a <b>review</b> runs');
   assert.equal(check(title).errors[0].component, 'title');
   const reason = MINIMAL.research.replace('aesthetic [](source:p97).\n', 'aesthetic [](source:p97).\n\n- a <i>reason</i>\n');
   assert.ok(check(reason).errors.some((e) => e.component === 'reasons'));
+});
+
+test('plain-text arguments may hold angle brackets; Markdown arguments may not hold raw HTML', () => {
+  const plain = MINIMAL.explainer.replace('@graph id=parts title="Parts"', '@graph id=parts title="Option<T> handling"');
+  assert.deepEqual(check(plain).errors, []);
+  const md = MINIMAL.status.replace('@status state=running', '@status state=running next="Restart <b>now</b>"');
+  assert.match(check(md).errors.map((e) => e.message).join(), /next= holds raw HTML/);
 });

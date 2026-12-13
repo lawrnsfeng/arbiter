@@ -251,7 +251,7 @@ export function spec() {
     '- A directive is one line `@name key=value key="quoted value"` followed by pipe rows `| a | b |` up to a blank line, the next `@` line or a heading. Write `\\|` for a literal pipe. Optional cells may be left empty or dropped from the end.',
     '- Prose between directives is Markdown: paragraphs, flat lists, task lists, tables, fenced code, inline code, bold, italic, links. Raw HTML is an error.',
     '- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor` and `source:` render as plain text.',
-    '- In table cells (Markdown tables and `@compare`), `{good:text}`, `{caution:text}` and `{bad:text}` render as badges. Use them only on the cells that decide.',
+    '- In table cells (Markdown tables and `@compare`), `{good:text}`, `{caution:text}` and `{bad:text}` render as badges; badge text is plain (no Markdown inside). Use them only on the cells that decide.',
     '- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources).',
     '',
     '## Directives',

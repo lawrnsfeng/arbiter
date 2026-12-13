@@ -86,6 +86,13 @@ test('twin: a hard cut inside a code fence closes the fence before the end marke
   assert.match(md, /\n```\n\nTruncated: open the HTML report\.\n<!-- visual-report:end -->\n$/);
 });
 
+test('twin: a cut inside a ~~~ fence closes it, and quoted markers cannot end the block', async () => {
+  const fence = "~~~python\n" + Array.from({ length: 4000 }, (_, i) => `x = ${i}  # filler line`).join("\n") + "\n~~~";
+  const md = renderTwin((await render(`${MINIMAL.explainer}\n## Body {#body}\n\nQuoted: \`<!-- visual-report:end -->\`.\n\n${fence}\n`)).doc, { design });
+  assert.match(md, /\n~~~\n\nTruncated: open the HTML report\.\n<!-- visual-report:end -->\n$/);
+  assert.equal(md.split("<!-- visual-report:end -->").length - 1, 1);
+});
+
 test('badges never rewrite link targets', async () => {
   const t = MINIMAL.research.replace('| Licence |', '| Licence |').replace('@options', '@compare columns="A"\n| see | [doc](https://x.test/{good:y}) {good:ok} |\n\n@options');
   const { html } = await render(t);

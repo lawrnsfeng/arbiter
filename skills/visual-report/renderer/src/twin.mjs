@@ -37,7 +37,7 @@ export function renderTwin(doc, ctx = {}) {
       case 'facts':
         return tbl(['', ''], r.map(([l, v]) => [txt(l), txt(v)]));
       case 'callout':
-        return `> **${b.args.title || b.args.level}**\n${r.map(([p]) => `> ${txt(p)}`).join('\n>\n')}`;
+        return `> **${esc(b.args.title || b.args.level)}**\n${r.map(([p]) => `> ${txt(p)}`).join('\n>\n')}`;
       case 'steps':
         return r.map(([t, d], i) => `${i + 1}. **${txt(t)}**: ${txt(d)}`).join('\n');
       case 'changes': {
@@ -67,14 +67,14 @@ export function renderTwin(doc, ctx = {}) {
       case 'diff':
         return b.evidence ? `\`${b.evidence.path}\` base → head\n\n\`\`\`diff\n${b.evidence.hunks.map((h) => `@@ line ${h.newStart} @@\n${h.lines.map((l) => `${l.t}${l.text}`).join('\n')}`).join('\n')}\n\`\`\`` : '';
       case 'graph':
-        return fold(`Diagram: ${b.args.title}`, graphTwin(b.graph).map((l) => `- ${esc(l)}`).join('\n'));
+        return fold(`Diagram: ${esc(b.args.title)}`, graphTwin(b.graph).map((l) => `- ${esc(l)}`).join('\n'));
       case 'sequence':
-        return fold(`Diagram: ${b.args.title}`, sequenceTwin(b.sequence).map((l) => `- ${esc(l)}`).join('\n'));
+        return fold(`Diagram: ${esc(b.args.title)}`, sequenceTwin(b.sequence).map((l) => `- ${esc(l)}`).join('\n'));
       case 'bars': {
         const series = (b.args.series || '').split(',').map((s) => s.trim()).filter(Boolean);
         const head = ['', ...(series.length ? series : ['Value'])];
         const origin = b.args.origin.startsWith('source:') ? `source [${cite(b.args.origin.slice(7))}]` : b.args.origin;
-        return `**${b.args.title}**${b.args.unit ? ` (${b.args.unit})` : ''}\n\n${tbl(head, r.map((c) => c.filter((x) => x !== '').map(esc)))}\n\nOrigin: ${origin}`;
+        return `**${esc(b.args.title)}**${b.args.unit ? ` (${esc(b.args.unit)})` : ''}\n\n${tbl(head, r.map((c) => c.filter((x) => x !== '').map(esc)))}\n\nOrigin: ${origin}`;
       }
       default:
         return '';
@@ -111,14 +111,16 @@ export function renderTwin(doc, ctx = {}) {
   const byId = new Map(sources.map((s) => [s.args.id, s]));
   const src = order.length
     ? `#### Sources\n\n${order
-        .map((id, i) => byId.get(id) && `${i + 1}. ${byId.get(id).args.title}: ${byId.get(id).args.url ?? `\`${byId.get(id).evidence?.label ?? byId.get(id).args.path}${byId.get(id).args.lines ? `:${byId.get(id).args.lines}` : ''}\``}`)
+        .map((id, i) => byId.get(id) && `${i + 1}. ${esc(byId.get(id).args.title)}: ${byId.get(id).args.url ?? `\`${byId.get(id).evidence?.label ?? byId.get(id).args.path}${byId.get(id).args.lines ? `:${byId.get(id).args.lines}` : ''}\``}`)
         .filter(Boolean)
         .join('\n')}`
     : '';
 
   const assemble = (withFolded) => {
     const panels = [...open, ...(withFolded ? folded : [])].sort((a, b) => a.i - b.i).map((x) => x.text);
-    return `${START}\n${[...parts, ...panels, src].filter(Boolean).join('\n\n')}\n${END}\n`;
+    // a quoted marker inside the content would end the block early for pr-attach
+    const body = [...parts, ...panels, src].filter(Boolean).join('\n\n').replaceAll('<!-- visual-report:', '<!-- visual-report :');
+    return `${START}\n${body}\n${END}\n`;
   };
   let md = assemble(true);
   if (md.length > LIMIT) md = assemble(false);
@@ -128,9 +130,14 @@ export function renderTwin(doc, ctx = {}) {
     let body = md.slice(0, LIMIT - note.length - END.length - 200);
     const para = body.lastIndexOf('\n\n');
     body = body.slice(0, Math.max(para > body.length - 2000 ? para : body.lastIndexOf('\n'), START.length));
-    const fences = (body.match(/^```/gm) || []).length;
+    let fence = null; // the open fence string (``` or ~~~, any length), as the parser accepts both
+    for (const line of body.split('\n')) {
+      const f = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
+      if (f && !fence) fence = f[1];
+      else if (fence && line.trim().startsWith(fence)) fence = null;
+    }
     const details = (body.match(/<details>/g) || []).length - (body.match(/<\/details>/g) || []).length;
-    body += (fences % 2 ? '\n```' : '') + '\n\n</details>'.repeat(Math.max(0, details));
+    body += (fence ? `\n${fence}` : '') + '\n\n</details>'.repeat(Math.max(0, details));
     md = `${body}${note}${END}\n`;
   } else if (folded.length && md !== assemble(true)) md = md.replace(`\n${END}`, `\n\nTruncated: open the HTML report.\n${END}`);
   return md;
