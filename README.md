@@ -79,7 +79,7 @@ Claude Code can load the same skills and agents as a plugin instead of `make ins
 ```bash
 arbiter run [--repo .] [--base REF] [--effort quick|standard|deep] \
   [--lang python,go,rust,typescript] [--harness omp|claude] [--model M] [--verify-model M] [--out RUN] [--jobs N] [--max-agents N] \
-  [--decompose ocr|hier|hier-split] [--decide] [--finder-passes 1|2] [--state enforce|report|off]
+  [--decompose ocr|hier|hier-split] [--decide] [--finder-passes 1|2] [--state enforce|report|off] [--gates enforce|report]
 ```
 
 The report is `RUN/report.md` (human) and `RUN/report.json` (machine). `report.md` opens with the verdict, the
@@ -116,6 +116,11 @@ changed branch or modelled transition no test executes is a should-fix finding (
 `enforce`, a target that could not be modelled, checked and judged, or tests that could not run, withhold a passing
 verdict (exit 5); `report` records the gap and keeps the verdict; `off` skips the step. The `State machines` section
 of `report.md` and `RUN/state.json` list each target; the `state-check` skill and `state-judge` agent explain them.
+
+A build, type or test gate that gave no result (its tool is not installed or not found, npx or python cannot start
+it, or the sandbox is unavailable, including after a failed dependency fetch on HEAD) is listed as `no result` in
+`gates.json` and the report. Under `--gates enforce` (or `ARBITER_GATES`; default `enforce`) it withholds a passing
+verdict (exit 5); `report` keeps the verdict. Evals default to `report`.
 
 Three recall techniques measured in wave 2a are off by default ([benchmarks §3.9](docs/benchmarks.md)):
 `ARBITER_BASE_READS=1` gives finders and the verifier the base checkout path, `ARBITER_COCHANGE=1` lists files
@@ -159,7 +164,7 @@ The decision ledger is `docs/decisions.jsonl`; `docs/decisions.md` is rendered f
 | 2 | usage/config error |
 | 3 | empty diff |
 | 4 | diff too large (cap 500 files / 8000 lines) |
-| 5 | internal failure, or a passing verdict withheld (too many failed agent calls, or an incomplete `--state enforce` step) |
+| 5 | internal failure, or a passing verdict withheld (too many failed agent calls, an incomplete `--state enforce` step, or a build/type/test gate with no result under `--gates enforce`) |
 
 | | quick | standard (default) | deep |
 |---|---|---|---|

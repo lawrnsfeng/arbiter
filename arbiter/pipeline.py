@@ -1217,8 +1217,8 @@ def decide(run: RunDir, p: Plan, it: dict[str, Any], allf: list[Finding]) -> lis
 
 
 def _withhold(run: RunDir) -> str | None:
-    """A gate must not pass on silence: too many failed agent calls, or an incomplete enforced state step (A-20),
-    withhold a passing verdict."""
+    """A gate must not pass on silence: too many failed agent calls, an incomplete enforced state step (A-20), or a
+    build/type/test gate that gave no result under enforced gates (A-18), withhold a passing verdict."""
     c = run.load("coverage.json", {})
     failed = len(c.get("agent_failures", []))
     ran = len(c.get("agents_run", [])) + c.get("verifier_calls", 0)
@@ -1227,6 +1227,9 @@ def _withhold(run: RunDir) -> str | None:
     s = c.get("state", {})
     if s.get("mode") == "enforce" and s.get("incomplete"):
         return f"state step incomplete: {'; '.join(s['incomplete'][:3])}"
+    g = c.get("gates", {})
+    if g.get("mode") == "enforce" and g.get("no_result"):
+        return f"{len(g['no_result'])} gate(s) gave no result: {'; '.join(g['no_result'][:3])}"
     return None
 
 

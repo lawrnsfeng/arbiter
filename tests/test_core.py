@@ -7,7 +7,7 @@ from typing import Any, Unpack
 
 import pytest
 
-from arbiter import SKILLS, ArbiterExit, agents, cli, diff, harness, triggers, units
+from arbiter import SKILLS, ArbiterExit, agents, cli, diff, gates, harness, pipeline, sandbox, triggers, units
 from arbiter import findings as F
 from arbiter import plan as plan_mod
 from arbiter.harness import Tools
@@ -31,6 +31,7 @@ from arbiter.model import (
     Verdict,
     VoteRecord,
 )
+from arbiter.rundir import RunDir
 
 # ---------------------------------------------------------------- helpers
 
@@ -789,3 +790,48 @@ def test_bad_jobs_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as e:
         cli.main(["run", "--jobs", "zero"])
     assert e.value.code == 2
+
+
+# ---------------------------------------------------------------- gates
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "npm ERR! npx canceled due to missing packages and no YES option",
+        "npm ERR! code ENOTCACHED",
+        "sh: 1: jest: not found",
+        "/usr/bin/python3: No module named pytest",
+    ],
+)
+def test_no_result_classifies_missing_tools(tail: str) -> None:
+    assert gates.no_result(_exec("a", 127)) == "no result: command not found (exit 127)"
+    r = _exec("a", 1) | {"stderr_tail": tail}
+    assert (gates.no_result(r) or "").startswith("no result: tool missing (")
+    assert gates.no_result(_exec("a", 1) | {"stderr_tail": "AssertionError: user: not found"}) is None
+    assert gates.no_result(_exec("a", 0) | {"stderr_tail": tail}) is None
+
+
+@pytest.mark.parametrize(("wt", "status"), [("wt", "unavailable"), ("wt-base", "ready")])
+def test_selftest_not_ready_after_head_fetch_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wt: str, status: str
+) -> None:
+    fetch = [{"wt": wt, "root": "", "cmd": "npm ci", "exit_code": 1}]
+    (tmp_path / "sandbox.json").write_text(json.dumps({"status": "prepared", "notes": [], "fetch": fetch}))
+    (tmp_path / "wt").mkdir()
+    monkeypatch.setattr(sandbox, "exec_", lambda *a, **k: _exec("x", 0))
+    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    ok, _ = sandbox.selftest(tmp_path)
+    st = json.loads((tmp_path / "sandbox.json").read_text())
+    assert ok and st["status"] == status
+    assert any("npm ci" in n for n in st["notes"]) is (status == "unavailable")
+
+
+def test_withhold_on_gate_without_result(tmp_path: Path) -> None:
+    run = RunDir(tmp_path)
+    g = {"mode": "enforce", "no_result": ["jest: no result: tool missing (sh: 1: jest: not found)"]}
+    run.save("coverage.json", {"agents_run": ["A0"], "gates": g})
+    msg = pipeline._withhold(run)
+    assert msg is not None and msg.startswith("1 gate(s) gave no result")
+    run.save("coverage.json", {"agents_run": ["A0"], "gates": {**g, "mode": "report"}})
+    assert pipeline._withhold(run) is None
