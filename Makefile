@@ -10,7 +10,7 @@ AGENTS := $(notdir $(wildcard agents/*.md))
 # the `arbiter` command on PATH (editable: it runs this checkout) plus the skills for omp
 install:
 	uv tool install --force --editable "$(CURDIR)"
-	npm ci --prefix skills/visual-report/renderer --omit=dev --silent
+	@if command -v npm >/dev/null; then npm ci --prefix skills/visual-report/renderer --omit=dev --silent; else echo "visual-report: npm not found, renderer dependencies skipped (needs Node 22+)"; fi
 	@$(MAKE) --no-print-directory link DIR="$(OMP_SKILLS)"
 	@$(MAKE) --no-print-directory link-agents DIR="$(OMP_AGENTS)"
 
@@ -68,4 +68,4 @@ check:
 
 # the visual-report renderer (Node)
 check-visual:
-	cd skills/visual-report/renderer && npm ci --silent && node --test "test/*.test.mjs"
+	@if command -v npm >/dev/null; then cd skills/visual-report/renderer && npm ci --silent && node --test "test/*.test.mjs"; else echo "visual-report: npm not found, renderer tests skipped (needs Node 22+)"; fi

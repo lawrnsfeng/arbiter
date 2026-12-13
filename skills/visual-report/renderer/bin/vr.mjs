@@ -57,6 +57,8 @@ async function render(file, opts) {
     console.error(`vr: ${errors.length} error${errors.length > 1 ? 's' : ''}; nothing written`);
     return 1;
   }
+  const copyTo = opts['copy-to'] && resolve(opts['copy-to']);
+  if (copyTo && !existsSync(copyTo)) die(`no such directory: ${copyTo}`);
   const slug = slugOf(file);
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   const base = process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share');
@@ -72,10 +74,8 @@ async function render(file, opts) {
   if (resolve(file) !== draftCopy) copyFileSync(file, draftCopy);
   console.log(htmlPath);
   console.log(mdPath);
-  if (opts['copy-to']) {
-    const dest = resolve(opts['copy-to']);
-    if (!existsSync(dest)) die(`no such directory: ${dest}`);
-    const target = join(dest, `${slug}.html`);
+  if (copyTo) {
+    const target = join(copyTo, `${slug}.html`);
     atomicWrite(target, html);
     console.log(target);
   }
@@ -89,13 +89,17 @@ function checkCmd(file, opts) {
   return errors.length ? 1 : 0;
 }
 
-/** Replace the marked block in a PR body, or append it; idempotent. */
+const count = (s, m) => s.split(m).length - 1;
+
+/** Replace the one marked block in a PR body, or append it; idempotent. null when the body's markers are not one clean pair. */
 export function attach(body, block) {
   const b = block.trim();
+  const [starts, ends] = [count(body, START), count(body, END)];
+  if (!starts && !ends) return body.trimEnd() ? `${body.trimEnd()}\n\n${b}\n` : `${b}\n`;
   const i = body.indexOf(START);
-  const j = body.indexOf(END, i);
-  if (i >= 0 && j > i) return body.slice(0, i) + b + body.slice(j + END.length);
-  return body.trimEnd() ? `${body.trimEnd()}\n\n${b}\n` : `${b}\n`;
+  const j = body.indexOf(END);
+  if (starts !== 1 || ends !== 1 || j < i) return null;
+  return body.slice(0, i) + b + body.slice(j + END.length);
 }
 
 function gh(args) {
@@ -114,10 +118,11 @@ function prAttach(n, opts) {
   const block = readFileSync(opts.md, 'utf8');
   const s = block.indexOf(START);
   const e = block.indexOf(END);
-  if (s < 0 || e < s) die(`${opts.md} has no ${START} … ${END} block; pass the .md that vr render wrote`);
+  if (s < 0 || e < s || count(block, START) !== 1 || count(block, END) !== 1) die(`${opts.md} needs exactly one ${START} … ${END} block; pass the .md that vr render wrote`);
   const repo = opts.repo ? ['--repo', opts.repo] : [];
   const body = gh(['pr', 'view', n, ...repo, '--json', 'body', '-q', '.body']).replace(/\n$/, '');
   const next = attach(body, block.slice(s, e + END.length));
+  if (next === null) die(`PR #${n}'s body has unpaired or repeated visual-report markers; fix the body by hand first`);
   if (opts['dry-run']) {
     process.stdout.write(next.endsWith('\n') ? next : `${next}\n`);
     return 0;

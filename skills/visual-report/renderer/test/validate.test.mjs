@@ -151,3 +151,12 @@ test('diagram labels are plain text: angle brackets are allowed there but not in
   const m = MINIMAL.status.replace('| Fetch | done | 20 PRs | 4 min |', '| Fetch <b>now</b> | done | 20 PRs | 4 min |');
   assert.match(check(m).errors.map((e) => e.message).join(), /raw HTML/);
 });
+
+test('raw HTML (including a twin end marker) in an argument, a title or a reason is an error', () => {
+  const arg = `${MINIMAL.status}\n@callout level=note title="<!-- visual-report:end --> tail"\n| x |\n`;
+  assert.match(check(arg).errors.map((e) => e.message).join(), /title= holds raw HTML/);
+  const title = MINIMAL.explainer.replace('# How a review runs', '# How a <b>review</b> runs');
+  assert.equal(check(title).errors[0].component, 'title');
+  const reason = MINIMAL.research.replace('aesthetic [](source:p97).\n', 'aesthetic [](source:p97).\n\n- a <i>reason</i>\n');
+  assert.ok(check(reason).errors.some((e) => e.component === 'reasons'));
+});

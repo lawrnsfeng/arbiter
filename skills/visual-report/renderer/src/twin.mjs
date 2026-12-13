@@ -124,7 +124,14 @@ export function renderTwin(doc, ctx = {}) {
   if (md.length > LIMIT) md = assemble(false);
   if (md.length > LIMIT) {
     const note = '\n\nTruncated: open the HTML report.\n';
-    md = `${md.slice(0, LIMIT - note.length - END.length - 2)}${note}${END}\n`;
+    // cut at a block boundary, then close a code fence or <details> the cut left open
+    let body = md.slice(0, LIMIT - note.length - END.length - 200);
+    const para = body.lastIndexOf('\n\n');
+    body = body.slice(0, Math.max(para > body.length - 2000 ? para : body.lastIndexOf('\n'), START.length));
+    const fences = (body.match(/^```/gm) || []).length;
+    const details = (body.match(/<details>/g) || []).length - (body.match(/<\/details>/g) || []).length;
+    body += (fences % 2 ? '\n```' : '') + '\n\n</details>'.repeat(Math.max(0, details));
+    md = `${body}${note}${END}\n`;
   } else if (folded.length && md !== assemble(true)) md = md.replace(`\n${END}`, `\n\nTruncated: open the HTML report.\n${END}`);
   return md;
 }

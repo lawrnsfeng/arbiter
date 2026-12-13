@@ -78,6 +78,21 @@ test('twin: markers, IMPORTANT alert for needs, no glyph on a PR title', async (
   assert.match(pr, /\| `src\/cart\.js` \| ~ modified \| \+7 −3 \| Rounds per line\. \|/);
 });
 
+test('twin: a hard cut inside a code fence closes the fence before the end marker', async () => {
+  const fence = "```\n" + Array.from({ length: 4000 }, (_, i) => `x = ${i}  # filler line`).join("\n") + "\n```";
+  const md = renderTwin((await render(`${MINIMAL.explainer}\n## Body {#body}\n\n${fence}\n`)).doc, { design });
+  assert.ok(md.length <= LIMIT);
+  assert.equal((md.match(/^```/gm) || []).length % 2, 0);
+  assert.match(md, /\n```\n\nTruncated: open the HTML report\.\n<!-- visual-report:end -->\n$/);
+});
+
+test('badges never rewrite link targets', async () => {
+  const t = MINIMAL.research.replace('| Licence |', '| Licence |').replace('@options', '@compare columns="A"\n| see | [doc](https://x.test/{good:y}) {good:ok} |\n\n@options');
+  const { html } = await render(t);
+  assert.match(html, /href="https:\/\/x\.test\/\{good:y\}"/);
+  assert.match(html, /<span class="badge b-good"><span aria-hidden="true">✔<\/span> ok<\/span>/);
+});
+
 test('twin: over the size limit, folded panels go first, then a hard cut with a pointer to the HTML', async () => {
   const big = (n) => Array.from({ length: n }, (_, i) => `Paragraph ${i} ${'word '.repeat(20)}.`).join('\n\n');
   const t1 = `${MINIMAL.explainer}\n## Appendix {#appendix fold}\n\n${big(700)}\n`;

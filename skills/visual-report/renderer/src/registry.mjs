@@ -96,7 +96,7 @@ export const DIRECTIVES = [
     args: {
       id: { required: true, ...ID },
       title: { required: true },
-      url: { pattern: /^https?:\/\/\S+$/, hint: 'http(s) URL' },
+      url: { pattern: /^https?:\/\/[^\s<>"`]+$/, hint: 'http(s) URL without spaces, < > " or backticks' },
       path: {},
       lines: LINES,
       strength: { values: STRENGTH },

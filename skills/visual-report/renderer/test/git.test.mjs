@@ -64,3 +64,16 @@ test('@changes lists unlisted changed files as others', () => {
   assert.deepEqual(ev.rows.map((r) => [r.path, r.kind]), [['src/cart.js', 'modified']]);
   assert.equal(ev.others.length, 4);
 });
+
+test('a working-tree @source path outside --repo-root is refused', async () => {
+  const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'vr-trav-'));
+  mkdirSync(join(dir, 'repo'));
+  writeFileSync(join(dir, 'secret.txt'), 'TOPSECRET\n');
+  const t = `${MINIMAL.explainer}\n@source id=s title=S path=../secret.txt lines=1:1\n\n@code source=s\n`;
+  const { doc, errors } = check(t, { repoRoot: join(dir, 'repo') });
+  assert.ok(errors.some((e) => /\.\.\/secret\.txt is outside --repo-root/.test(e.message)));
+  assert.equal(doc.directives.find((d) => d.name === 'code').evidence, undefined);
+});

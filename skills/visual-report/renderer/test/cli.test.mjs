@@ -40,3 +40,18 @@ test('usage errors exit 2', () => {
   assert.equal(run('frobnicate').status, 2);
   assert.equal(run('pr-attach', '7').status, 2);
 });
+
+test('attach refuses a body whose markers are unpaired or repeated, instead of eating text', () => {
+  const block = '<!-- visual-report:start -->\nv2\n<!-- visual-report:end -->';
+  assert.equal(attach('Intro\n<!-- visual-report:start --> stray\nIMPORTANT USER TEXT', block), null);
+  assert.equal(attach(`${block}\n${block}`, block), null);
+});
+
+test('render with a missing --copy-to directory writes nothing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vr-cli-'));
+  const good = join(dir, 'good.vr.md');
+  writeFileSync(good, MINIMAL.explainer);
+  const r = run('render', good, '--out-dir', join(dir, 'out'), '--copy-to', join(dir, 'nope'));
+  assert.equal(r.status, 2);
+  assert.equal(existsSync(join(dir, 'out')), false);
+});

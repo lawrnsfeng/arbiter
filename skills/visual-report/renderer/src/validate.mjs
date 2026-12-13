@@ -1,6 +1,6 @@
 // The validate gate: located diagnostics, each with a fix. Errors block rendering; warnings do not.
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, existsSync, realpathSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
 import { Lexer } from 'marked';
 import { BY_NAME, KIND_RULES } from './registry.mjs';
 import * as G from './git.mjs';
@@ -84,6 +84,7 @@ export function validate(doc, design, ctx = {}) {
       }
       if (a.values && !a.values.includes(v)) err(d.line, comp, `${k}="${v}" is not allowed`, `use one of ${a.values.join(', ')}`);
       if (a.pattern && !a.pattern.test(v)) err(d.line, comp, `${k}="${v}" is not valid`, `write ${a.hint}`);
+      else if (hasHtml(v)) err(d.line, comp, `${k}= holds raw HTML`, 'write plain text; arguments are not Markdown');
     }
     for (const [k, a] of Object.entries(spec.args)) if (a.required && !(k in d.args)) err(d.line, comp, `argument "${k}" is required`, `add ${k}=${a.values ? a.values[0] : '…'}`);
     if (!spec.rows) {
@@ -217,6 +218,14 @@ export function validate(doc, design, ctx = {}) {
     citeCheck(doc.conclusion.text, doc.conclusion.line, 'conclusion');
   }
   if (doc.reasons.length > 4) warn(doc.reasonsLine, 'reasons', `${doc.reasons.length} reasons; at most 4`, 'keep the four that carry the conclusion');
+  for (const [text, line, comp] of [
+    [doc.title?.text, doc.title?.line, 'title'],
+    ...doc.panels.map((p) => [p.title, p.line, 'panel']),
+    ...doc.reasons.map((r) => [r.text, r.line, 'reasons']),
+  ]) {
+    if (text && hasHtml(text)) err(line, comp, 'raw HTML is not allowed', 'write Markdown; use `code` for literal tags');
+    if (text) citeCheck(text, line, comp);
+  }
 
   // kind rules
   const rules = KIND_RULES[kind];
@@ -285,9 +294,12 @@ function gitChecks(doc, design, ctx, err) {
       if (!G.existsAt(root, head, path)) return { error: `${path} does not exist at head ${head.slice(0, 8)}` };
       return { text: G.showFile(root, head, path), label: `${path} @ ${head.slice(0, 8)}` };
     }
-    const p = join(root, path);
+    const p = resolve(root, path);
     if (!existsSync(p)) return { error: `${path} does not exist in the working tree` };
-    return { text: readFileSync(p, 'utf8'), label: `${path} (working tree)` };
+    // the draft names the path: never read outside the checkout, symlinks included
+    const real = realpathSync(p);
+    if (!real.startsWith(realpathSync(root) + sep)) return { error: `${path} is outside --repo-root` };
+    return { text: readFileSync(real, 'utf8'), label: `${path} (working tree)` };
   };
   for (const d of ev) {
     const comp = `@${d.name}`;
@@ -337,7 +349,7 @@ function gitChecks(doc, design, ctx, err) {
         const mark = d.args.mark ? Number(d.args.mark) : null;
         if (mark && (mark < a || mark > b)) err(d.line, comp, `mark=${mark} is outside lines ${a}:${b}`, 'mark a line inside the range');
         d.evidence = { path: s.args.path, label: got.label, start: a, lines: all.slice(a - 1, b), mark };
-      } else if (d.name === 'diff') {
+      } else if (d.name === 'diff' && d.args.lines && d.args.path) {
         if (!needRange(d)) continue;
         const [a, b] = d.args.lines.split(':').map(Number);
         const hunks = G.diffHunks(root, mb, head, d.args.path).filter((h) => h.newStart <= b && Math.max(h.newEnd, h.newStart) >= a);
