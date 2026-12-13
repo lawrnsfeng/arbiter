@@ -53,7 +53,7 @@ export function renderTwin(doc, ctx = {}) {
       case 'trace':
         return capRows(['ID', 'Requirement', 'Status', 'Code', 'Test'], r.map(([id, q, s, c, t]) => [id, txt(q), `${TRACE[s][0]} ${TRACE[s][1]}`, txt(c), txt(t)]));
       case 'compare':
-        return capRows(['', ...b.args.columns.split(',').map((s) => s.trim())], r.map((c) => c.map(txt)));
+        return capRows(['', ...b.args.columns.split(',').map((s) => esc(s.trim()))], r.map((c) => c.map(txt)));
       case 'claims':
         return tbl(['Claim', 'Sources', 'Strength'], r.map(([c, ids, s]) => [txt(c), ids.split(',').map((x) => `[${cite(x.trim())}]`).join(' '), s ?? '']));
       case 'options': {
@@ -72,7 +72,7 @@ export function renderTwin(doc, ctx = {}) {
         return fold(`Diagram: ${esc(b.args.title)}`, sequenceTwin(b.sequence).map((l) => `- ${esc(l)}`).join('\n'));
       case 'bars': {
         const series = (b.args.series || '').split(',').map((s) => s.trim()).filter(Boolean);
-        const head = ['', ...(series.length ? series : ['Value'])];
+        const head = ['', ...(series.length ? series.map(esc) : ['Value'])];
         const origin = b.args.origin.startsWith('source:') ? `source [${cite(b.args.origin.slice(7))}]` : b.args.origin;
         return `**${esc(b.args.title)}**${b.args.unit ? ` (${esc(b.args.unit)})` : ''}\n\n${tbl(head, r.map((c) => c.filter((x) => x !== '').map(esc)))}\n\nOrigin: ${origin}`;
       }
@@ -86,7 +86,7 @@ export function renderTwin(doc, ctx = {}) {
   const glyph = status && kind !== 'pr' ? `${STATUS[status.args.state][0]} ${STATUS[status.args.state][1]}: ` : '';
   parts.push(`### ${glyph}${txt(doc.title.text)}`);
   const g = doc.git;
-  const meta = [doc.meta.args.repo, g?.base && g?.head ? `\`${g.base.slice(0, 8)}..${g.head.slice(0, 8)}\`` : '', doc.meta.args.date, kind].filter(Boolean);
+  const meta = [doc.meta.args.repo && esc(doc.meta.args.repo), g?.base && g?.head ? `\`${g.base.slice(0, 8)}..${g.head.slice(0, 8)}\`` : '', doc.meta.args.date, kind].filter(Boolean);
   parts.push(`<sub>${meta.join(' · ')}${doc.meta.args.sample === 'true' ? ' · sample data' : ''}</sub>`);
   parts.push(txt(doc.conclusion.text));
   if (doc.reasons.length) parts.push(doc.reasons.map((r) => `- ${txt(r.text)}`).join('\n'));

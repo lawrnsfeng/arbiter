@@ -112,3 +112,10 @@ test('twin: over the size limit, folded panels go first, then a hard cut with a 
   assert.ok(md2.length <= LIMIT);
   assert.match(md2, /Truncated: open the HTML report\.\n<!-- visual-report:end -->\n$/);
 });
+
+test('twin escapes plain-text arguments printed in its tables and meta line', async () => {
+  const t = MINIMAL.research.replace('@meta kind=research', '@meta kind=research repo="</sub><b>x</b>"').replace('@options', '@compare columns="A,<b>B</b>"\n| c | 1 | 2 |\n\n@options');
+  const md = renderTwin((await render(t)).doc, { design });
+  assert.doesNotMatch(md, /<b>|<\/sub><b>/);
+  assert.match(md, /&lt;b&gt;B&lt;\/b&gt;/);
+});
