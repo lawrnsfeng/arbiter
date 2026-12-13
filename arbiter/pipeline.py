@@ -21,7 +21,7 @@ from typing import Any, NamedTuple, cast
 from . import ArbiterExit, agents, decompose, harness, maintain, report, sandbox, statecheck, tools, triggers
 from . import findings as F
 from . import lang as langmod
-from .gates import gate_finding, gates
+from .gates import AnalyzerHit, gate_finding, gates
 from .harness import Tools
 from .model import (
     Axis,
@@ -1065,6 +1065,14 @@ def _env_gap(run: RunDir, f: Finding) -> str | None:
     return None
 
 
+def _e2_support(f: Finding, hits: list[AnalyzerHit]) -> list[AnalyzerHit]:
+    """Analyzer hits near a finding that support it at E2. B101 flags every assert, correct invariants included
+    (T-59 TBD-5)."""
+    return [
+        h for h in hits if h["path"] == f["file"] and abs(h["line"] - f["line"]) <= F.NEAR and h.get("rule") != "B101"
+    ]
+
+
 def final_gate(run: RunDir, p: Plan) -> list[Finding]:
     cands: list[Finding] = run.load("proved.json") or run.load("tallied.json", [])
     g = run.load("gates.json", {"findings": [], "analyzer_hits": []})
@@ -1080,9 +1088,7 @@ def final_gate(run: RunDir, p: Plan) -> list[Finding]:
             facts=facts,
             blocking_rules=blocking,
         )
-        if sup := [
-            h for h in g.get("analyzer_hits", []) if h["path"] == f["file"] and abs(h["line"] - f["line"]) <= F.NEAR
-        ]:
+        if sup := _e2_support(f, g.get("analyzer_hits", [])):
             f["support"] = [*f.get("support", []), *({"rung": Rung.E2, **h} for h in sup)]
     # an agent finding in main absorbs an overlapping non-blocking gate hit (one finding per issue)
     main = [f for f in cands if f.get("placement") == Placement.MAIN]
