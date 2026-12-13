@@ -33,11 +33,16 @@ Run them in order; each ends with its output on disk.
 4. **Propose.** Draft ledger rows (`proposed`) in the research file's Proposals section, each citing source keys,
    with the evidence size stated (a measured result, an anecdote, or none). The integrator moves them into
    `docs/decisions.jsonl` and flips the booking row from `open` to `proposed`.
-5. **Teach.** `docs/lessons/<slug>.html` from `assets/deck.html`: one self-contained file, no network, inline SVG,
-   keyboard and swipe navigation, 12-20 slides in 2-3 lessons for a reader who has never used the technique. Every
-   listing and output on a slide comes from stage 2's files. Check it in a browser at 1440x900 and 390x844 (no
-   horizontal overflow, SVGs render, no console errors), then copy it to
-   `/mnt/c/Users/ThinkPad/Downloads/<slug>.html`.
+5. **Teach.** `docs/lessons/<slug>.html`, started from `assets/deck.html` (its comment lists the components:
+   captioned code boxes, terminal output with exit chips, stats, steps, compare panels, callouts, term lists, chips,
+   tables). 12-20 slides in 2-3 lessons for a reader who has never used the technique. Every listing and output
+   comes from stage 2's files, written as plain text in `<pre data-lang>` with line marks (`data-hl`, `data-bad`,
+   `data-ok`); never hand-highlight. Build and lint with
+   `uv run --with pygments --with beautifulsoup4 python skills/research/assets/deck_build.py docs/lessons/<slug>.html`
+   (inlines the shared CSS, JetBrains Mono and navigation; highlights with Pygments) until it reports no errors:
+   no code line wider than its column, so nothing scrolls sideways; trim long output with `...` lines, never edit it.
+   Then look at every slide in a browser at 1440x900 and 390x844 (no overflow, no clipped or empty-looking slides,
+   SVG labels inside their boxes, no console errors) and copy the deck to `/mnt/c/Users/ThinkPad/Downloads/`.
 6. **Review.** One fresh reviewer (a subagent given only the research file, the examples and the deck, not the
    conversation) reports: claims without a key, examples whose output does not match the file, stages of the matrix
    left vague, and anything a newcomer could not follow. Then a decisions check against the topic card and the owner's

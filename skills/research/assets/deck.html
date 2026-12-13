@@ -4,141 +4,89 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TITLE</title>
-<style>
-:root {
-  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3;
-  --accent: #2958c7; --error: #c4302b; --success: #23845a; --warning: #a86500;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a;
-    --accent: #7aa2ff; --error: #ff6b63; --success: #4cc38a; --warning: #f0b35a;
-  }
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--sans); }
-body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.deck {
-  position: relative;
-  width: min(100vw, calc(100vh * 16 / 9));
-  height: min(100vh, calc(100vw * 9 / 16));
-  font-size: min(1.55vw, 2.75vh);
-}
-section {
-  display: none; position: absolute; inset: 0; padding: 3.2em 4em 3.4em; flex-direction: column; gap: .8em;
-  overflow: hidden;
-}
-section.on { display: flex; }
-h1 { font-size: 2.6em; margin: 0; line-height: 1.15; }
-h2 { font-size: 1.75em; margin: 0 0 .2em; color: var(--accent); }
-h3 { font-size: 1.05em; margin: 0 0 .3em; color: var(--muted); font-weight: 600; }
-p, li { line-height: 1.4; margin: .2em 0; }
-ul, ol { margin: 0; padding-left: 1.3em; }
-.sub { color: var(--muted); font-size: 1.2em; }
-.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em; min-height: 0; flex: 1; }
-.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9em; }
-.cols > div, .cols3 > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-pre {
-  margin: 0; padding: .7em .9em; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
-  font-family: var(--mono); font-size: .8em; line-height: 1.4; overflow: auto; min-height: 0; max-height: 100%;
-}
-code { font-family: var(--mono); font-size: .92em; }
-pre code { font-size: 1em; }
-.kw { color: var(--accent); font-weight: 600; }
-.str { color: var(--success); }
-.cm { color: var(--muted); font-style: italic; }
-.hl { background: color-mix(in srgb, var(--warning) 22%, transparent); display: inline-block; width: 100%; }
-.bad { color: var(--error); font-weight: 600; }
-.card { border: 1px solid var(--border); border-radius: 6px; padding: .5em .7em; background: var(--surface); }
-.card pre { background: var(--bg); font-size: .75em; padding: .4em .6em; }
-table { border-collapse: collapse; font-size: .9em; }
-td, th { border-bottom: 1px solid var(--border); padding: .3em .6em; text-align: left; vertical-align: top; }
-th { color: var(--muted); font-weight: 600; }
-svg { width: 100%; height: auto; max-height: 100%; min-height: 0; flex: 1; }
-.note { border-left: 3px solid var(--accent); padding-left: .7em; color: var(--muted); }
-footer {
-  position: absolute; left: 4em; right: 4em; bottom: 1.1em; display: flex; justify-content: space-between;
-  color: var(--muted); font-size: .75em; border-top: 1px solid var(--border); padding-top: .4em;
-}
-.title { justify-content: center; }
-@media (max-width: 760px), (max-aspect-ratio: 1/1) {
-  body { overflow: auto; align-items: stretch; }
-  .deck { width: 100vw; height: 100vh; font-size: 3.6vw; }
-  section { padding: 1.4em 1.1em 3.4em; overflow: auto; }
-  .cols, .cols3 { grid-template-columns: 1fr; flex: none; }
-  svg { flex: none; }
-  pre { max-height: none; }
-  footer { left: 1.1em; right: 1.1em; background: var(--bg); }
-  h1 { font-size: 2em; }
-}
-</style>
+<style></style>
 </head>
 <body>
 <main class="deck" aria-live="polite">
+<!--
+Template and component catalogue. Copy it, replace the slides, then build:
+  uv run --with pygments --with beautifulsoup4 python skills/research/assets/deck_build.py docs/lessons/<slug>.html
+The build inlines deck.css, the fonts and deck.js, highlights every <pre data-lang>, and lints line lengths.
+Code blocks: write plain escaped text, never hand-written spans. Attributes:
+  data-lang  python | typescript | go | rust | smt2 | tla | lean | coq | json | yaml | console | text | ...
+  data-file  caption name (file or command); data-exit adds an exit-code chip; data-term = terminal look
+  data-hl / data-bad / data-ok / data-dim  1-based lines to mark ("3,5-7"); data-limit overrides the lint width
+Line limits: 58 chars in .cols / .compare, 34 in .cols3 / .steps, 108 full width. Cut output with "..." lines.
+-->
 
-<!-- One <section> per slide. data-lesson names the lesson in the footer. Classes: title, cols, cols3, card, note,
-     pre>code with spans kw|str|cm|hl, svg with viewBox and currentColor / var(--accent|--error|--success|--muted). -->
 <section class="title" data-lesson="Lesson 1 · LESSON NAME">
+  <p class="small">arbiter lessons · topic T-NN</p>
   <h1>TITLE</h1>
-  <p class="sub">SUBTITLE</p>
+  <p class="sub">SUBTITLE: the one question this deck answers</p>
+  <p><span class="chip info">3 lessons</span> <span class="chip mute">18 slides</span> <span class="chip ok">every output is real</span></p>
 </section>
 
 <section data-lesson="Lesson 1 · LESSON NAME">
-  <h2>SLIDE HEADING</h2>
+  <h2>Code next to its result</h2>
   <div class="cols">
-    <div><p>Prose.</p></div>
-    <div><pre><code>verbatim output from research/examples/&lt;slug&gt;/</code></pre></div>
+    <div>
+      <h3>the bug</h3>
+<pre data-lang="typescript" data-file="src/order.ts" data-bad="6" data-hl="2-3">export class Order {
+  paid = false;
+  shipped = false;
+
+  refund(): void {
+    this.paid = false;
+  }
+}</pre>
+    </div>
+    <div>
+      <h3>the run</h3>
+<pre data-lang="console" data-file="node --test" data-exit="1" data-term data-bad="3">$ node --test test/order.test.ts
+✖ a shipped order is always paid
+AssertionError: false == true</pre>
+      <div class="callout key" data-label="key idea">Each method is fine alone; the <b>order</b> of calls breaks the contract.</div>
+    </div>
   </div>
 </section>
 
+<section data-lesson="Lesson 1 · LESSON NAME">
+  <h2>Numbers, steps and comparisons</h2>
+  <div class="stats">
+    <div class="stat"><b>94.8%</b><span>omitted decisions found with the drafting context</span></div>
+    <div class="stat bad"><b>62.4%</b><span>found with the document alone</span></div>
+    <div class="stat ok"><b>1.81 min</b><span>one reviewer, vs 9.03 min for five stages</span></div>
+  </div>
+  <ol class="steps">
+    <li>Find state that outlives a call</li>
+    <li>Name its values</li>
+    <li>List the methods that touch it</li>
+    <li>Ask which call orders are legal</li>
+  </ol>
+  <div class="compare">
+    <div class="bad"><h3>before</h3><p>Two booleans, four states, one illegal.</p></div>
+    <div class="ok"><h3>after</h3><p>One status and a transition table.</p></div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · LESSON NAME">
+  <h2>Terms and tables</h2>
+  <div class="cols">
+    <dl class="kv">
+      <dt>sat</dt><dd>some assignment makes the formula true</dd>
+      <dt>unsat</dt><dd>no assignment can</dd>
+      <dt>model</dt><dd>the assignment the solver returns</dd>
+    </dl>
+    <div class="tbl"><table>
+      <tr><th>Tool</th><th>Verdict</th></tr>
+      <tr><td>CrossHair</td><td><span class="chip bad">counterexample</span></td></tr>
+      <tr><td>deal-solver</td><td><span class="chip warn">false "proved"</span></td></tr>
+    </table></div>
+  </div>
+  <div class="callout warn" data-label="limit">A model is only as good as its invariants.</div>
+</section>
+
 </main>
-<script>
-(() => {
-  const slides = [...document.querySelectorAll("section")];
-  slides.forEach((s, i) => {
-    const f = document.createElement("footer");
-    f.innerHTML = `<span></span><span>${i + 1} / ${slides.length}</span>`;
-    f.firstChild.textContent = s.dataset.lesson;
-    s.append(f);
-  });
-  let cur = 0;
-  const show = (n) => {
-    cur = Math.max(0, Math.min(slides.length - 1, n));
-    slides.forEach((s, i) => s.classList.toggle("on", i === cur));
-    slides[cur].scrollTop = 0;
-    if (location.hash !== `#${cur + 1}`) history.replaceState(null, "", `#${cur + 1}`);
-  };
-  const fromHash = () => parseInt(location.hash.slice(1), 10) - 1 || 0;
-  addEventListener("hashchange", () => show(fromHash()));
-  addEventListener("keydown", (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
-    if (step) { e.preventDefault(); show(cur + (e.shiftKey && e.key === " " ? -1 : step)); }
-    else if (e.key === "Home") { e.preventDefault(); show(0); }
-    else if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
-  });
-  // swipe left = next, right = previous; inside a sideways-scrollable code block, only once it is scrolled to that edge
-  let touch = null;
-  addEventListener("touchstart", (e) => {
-    const box = [...e.composedPath()].find((el) => el instanceof Element && el.scrollWidth > el.clientWidth + 1
-      && ["auto", "scroll"].includes(getComputedStyle(el).overflowX));
-    touch = e.touches.length !== 1 ? null : {
-      x: e.touches[0].clientX, y: e.touches[0].clientY,
-      atStart: !box || box.scrollLeft <= 0, atEnd: !box || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
-    };
-  }, { passive: true });
-  addEventListener("touchend", (e) => {
-    if (!touch) return;
-    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, t = touch;
-    touch = null;
-    if (Math.abs(dx) <= 50 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
-    if (dx < 0 && t.atEnd) show(cur + 1);
-    else if (dx > 0 && t.atStart) show(cur - 1);
-  }, { passive: true });
-  show(fromHash());
-})();
-</script>
+<script></script>
 </body>
 </html>
