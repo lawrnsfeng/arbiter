@@ -7,7 +7,7 @@ from typing import Any, Unpack
 
 import pytest
 
-from arbiter import SKILLS, ArbiterExit, agents, cli, diff, harness, triggers, units
+from arbiter import SKILLS, ArbiterExit, agents, cli, diff, gates, harness, pipeline, sandbox, triggers, units
 from arbiter import findings as F
 from arbiter import plan as plan_mod
 from arbiter.harness import Tools
@@ -31,6 +31,7 @@ from arbiter.model import (
     Verdict,
     VoteRecord,
 )
+from arbiter.rundir import RunDir
 
 # ---------------------------------------------------------------- helpers
 
@@ -124,6 +125,21 @@ def test_twelve_files_three_modules_merged() -> None:
 def test_plan_required_thresholds(churns: list[int], expected: bool) -> None:
     us = units.build([ffile(f"f{i}.py", [c]) for i, c in enumerate(churns)], set())
     assert len(us) == 1 and us[0]["plan_required"] is expected
+
+
+def test_unit_language_ignores_golden_files() -> None:
+    golden, code = hunk(1, ["x"] * 4), hunk(1, ["x"] * 4)
+    golden["churn"] = code["churn"] = 4
+    [u] = units.build(
+        [
+            dfile("__snapshots__/test_receipt.ambr", Lang.OTHER, [golden], 4),
+            dfile("receipt.py", Lang.PYTHON, [code], 4),
+        ],
+        set(),
+    )
+    assert u["lang"] == Lang.PYTHON and set(u["langs"]) == {Lang.OTHER, Lang.PYTHON}
+    [d] = units.build([dfile("data.json", Lang.OTHER, [golden], 4)], set())
+    assert d["lang"] == Lang.OTHER
 
 
 def _one_unit() -> list[Unit]:
@@ -226,6 +242,8 @@ POS_NEG = [
     ("A8", "x.py", "python", "port = os.environ['PORT']", "port = 8080"),
     ("A8", "x.go", "go", 'p := os.Getenv("PORT")', "p := 8080"),
     ("A8", "x.rs", "rust", 'let p = env::var("PORT");', "let p = 8080;"),
+    ("A8", "x.py", "python", 'if client.get_boolean_value("new-coupon-rules", False):', "if coupon:"),
+    ("A8", "x.ts", "typescript", "const on = await client.getBooleanValue(FLAG, true)", "const on = true"),
     ("A8", "x.ts", "typescript", "const p = process.env.PORT", "const p = 8080"),
 ]
 
@@ -498,7 +516,7 @@ def test_gate_maintainability_blocks_only_with_measured_fact_or_block_rule() -> 
     assert f["severity"] == "block"
 
 
-def _exec(exec_id: str, exit_code: int) -> ExecRecord:
+def _exec(exec_id: str, exit_code: int, stdout_tail: str = "") -> ExecRecord:
     return {
         "exec_id": exec_id,
         "cmd": "pytest",
@@ -506,7 +524,7 @@ def _exec(exec_id: str, exit_code: int) -> ExecRecord:
         "cwd": ".",
         "base": False,
         "exit_code": exit_code,
-        "stdout_tail": "",
+        "stdout_tail": stdout_tail,
         "stderr_tail": "",
         "duration_s": 0.0,
         "timed_out": False,
@@ -531,6 +549,31 @@ def test_check_proof_uses_exec_records() -> None:
     assert F.check_proof(swapped, recs.get) == "E4 before run did not fail"
     err = F.check_proof({"rung": Rung.E3, "result": ProofResult.CONFIRMED, "before": {"exec_id": "zzz"}}, recs.get)
     assert err is not None and "unknown" in err
+
+
+def test_check_proof_requires_checker_output() -> None:
+    recs = {
+        "build": _exec("build", 2, "undefined: Splitt\nFAIL\texample.com/fields [build failed]"),
+        "fuzz": _exec("fuzz", 1, "Failing input written to testdata/fuzz/FuzzRoundTrip/abc"),
+        "prop": _exec("prop", 1, "Falsifying example: test_page(n=0)"),
+        "fail": _exec("fail", 1, "FAIL"),
+        "race": _exec("race", 66, "WARNING: DATA RACE"),
+        # python -X dev reports the orphaned task and still exits 0 (seeded python-04)
+        "xdev": _exec("xdev", 0, "done\nTask exception was never retrieved\nfuture: <Task finished name='Task-3'>"),
+        "clean": _exec("clean", 0, "done"),
+    }
+
+    def check(rung: Rung, exec_id: str) -> str | None:
+        return F.check_proof({"rung": rung, "result": ProofResult.CONFIRMED, "before": {"exec_id": exec_id}}, recs.get)
+
+    assert check(Rung.E6, "build") == "E6 run output shows no counterexample"
+    assert check(Rung.E6, "fuzz") is None
+    assert check(Rung.E6, "prop") is None
+    assert check(Rung.E5, "fail") == "E5 run output shows no dynamic-checker report"
+    assert check(Rung.E5, "race") is None
+    assert check(Rung.E5, "xdev") is None
+    assert check(Rung.E5, "clean") == "E5 run output shows no dynamic-checker report"
+    assert check(Rung.E6, "clean") == "E6 run exited 0: no detector/counterexample/surviving-mutant signal"
 
 
 # ---------------------------------------------------------------- agents
@@ -789,3 +832,48 @@ def test_bad_jobs_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as e:
         cli.main(["run", "--jobs", "zero"])
     assert e.value.code == 2
+
+
+# ---------------------------------------------------------------- gates
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "npm ERR! npx canceled due to missing packages and no YES option",
+        "npm ERR! code ENOTCACHED",
+        "sh: 1: jest: not found",
+        "/usr/bin/python3: No module named pytest",
+    ],
+)
+def test_no_result_classifies_missing_tools(tail: str) -> None:
+    assert gates.no_result(_exec("a", 127)) == "no result: command not found (exit 127)"
+    r = _exec("a", 1) | {"stderr_tail": tail}
+    assert (gates.no_result(r) or "").startswith("no result: tool missing (")
+    assert gates.no_result(_exec("a", 1) | {"stderr_tail": "AssertionError: user: not found"}) is None
+    assert gates.no_result(_exec("a", 0) | {"stderr_tail": tail}) is None
+
+
+@pytest.mark.parametrize(("wt", "status"), [("wt", "unavailable"), ("wt-base", "ready")])
+def test_selftest_not_ready_after_head_fetch_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wt: str, status: str
+) -> None:
+    fetch = [{"wt": wt, "root": "", "cmd": "npm ci", "exit_code": 1}]
+    (tmp_path / "sandbox.json").write_text(json.dumps({"status": "prepared", "notes": [], "fetch": fetch}))
+    (tmp_path / "wt").mkdir()
+    monkeypatch.setattr(sandbox, "exec_", lambda *a, **k: _exec("x", 0))
+    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    ok, _ = sandbox.selftest(tmp_path)
+    st = json.loads((tmp_path / "sandbox.json").read_text())
+    assert ok and st["status"] == status
+    assert any("npm ci" in n for n in st["notes"]) is (status == "unavailable")
+
+
+def test_withhold_on_gate_without_result(tmp_path: Path) -> None:
+    run = RunDir(tmp_path)
+    g = {"mode": "enforce", "no_result": ["jest: no result: tool missing (sh: 1: jest: not found)"]}
+    run.save("coverage.json", {"agents_run": ["A0"], "gates": g})
+    msg = pipeline._withhold(run)
+    assert msg is not None and msg.startswith("1 gate(s) gave no result")
+    run.save("coverage.json", {"agents_run": ["A0"], "gates": {**g, "mode": "report"}})
+    assert pipeline._withhold(run) is None

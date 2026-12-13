@@ -53,9 +53,11 @@ def _unit(pieces: Group) -> Unit:
     for p in pieces:
         by_lang[p["lang"]] += p["churn"]
     churn = sum(p["churn"] for p in pieces)
+    # data files (goldens, snapshots, JSON) never pick the language: the agents follow the code (T-51 P1)
+    code: Counter[Lang] = Counter({k: v for k, v in by_lang.items() if k != Lang.OTHER})
     return Unit(
         id="",
-        lang=by_lang.most_common(1)[0][0],
+        lang=(code or by_lang).most_common(1)[0][0],
         langs=sorted(by_lang),
         files=pieces,
         churn=churn,

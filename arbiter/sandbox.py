@@ -304,7 +304,15 @@ def selftest(run: Path) -> tuple[bool, list[tuple[str, str]]]:
         st["status"] = State.UNAVAILABLE
         st["notes"].append("selftest failed: " + "; ".join(f"{n}: {s}" for n, s in rows if s.startswith("FAIL")))
     elif (run / "wt").exists():
-        st["status"] = State.READY
+        # HEAD without its dependencies runs no build, type or test gate: not ready (A-18)
+        if head_failed := [f for f in st.get("fetch", []) if f["wt"] == WORKTREES[0] and f["exit_code"]]:
+            st["status"] = State.UNAVAILABLE
+            st["notes"].append(
+                "dependency fetch failed on HEAD: "
+                + "; ".join(f"{f['root'] or '.'}: {f['cmd']} -> exit {f['exit_code']}" for f in head_failed)
+            )
+        else:
+            st["status"] = State.READY
     else:
         st["status"] = State.SELFTEST_ONLY
     _save_state(run, st)

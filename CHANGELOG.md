@@ -225,6 +225,19 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
     (TP 8). The rule alone, with the claims kept: TP 10 on the 20-PR sample (23 Nov 10; runs before it 9, 9),
     FP 13 (11, 12), Haiku finders and Sonnet verify.
 
+### Fixed
+
+- Wrong verdicts found by the 2026-12-12 research program (ledger A-18, T-65..T-69). A build, type or test gate whose
+  tool never started is `no result`, not `ran`, a failed HEAD dependency fetch makes the sandbox unavailable, and such
+  gates withhold a pass (`--gates enforce|report`, `ARBITER_GATES`). E5 and E6 proofs need the checker's own report or
+  counterexample line in the run's output. Golden and snapshot files no longer set a unit's language. A traced test
+  run that breaks an invariant (`everystate conform` exit 12) marks its candidate instead of reading as an error. A8
+  fires on feature-flag reads, and the state gate requires the flag-off side of a changed flag branch. Bandit B101 is
+  no longer E2 support.
+  - **Approach:** each fix replays a measured case from `research/examples/` as a test that failed before the fix:
+    a build failure accepted as an E6 counterexample, a golden file planning a Python bug as `other`, everystate's
+    exit 12 read as `error: exit 12`, and the flag-off line 14 of `pricing.py` left unrequired.
+
 ## [0.2.0] - 2026-11-23
 
 Cheap-model defaults, SWR-Bench, and a modern Python structure (PR #2, squash commit `8f04917`).

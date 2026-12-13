@@ -5,13 +5,14 @@ Analyzer output is never shown to finders (SAST in prompts cut precision to 2.8%
 it is attached later as E2 supporting evidence.
 """
 
+import os
 import re
 import subprocess
 import time
 from pathlib import Path
 from typing import Any, TypedDict
 
-from . import sandbox, tools
+from . import ArbiterExit, sandbox, tools
 from .model import (
     Axis,
     ExecRecord,
@@ -34,6 +35,12 @@ from .rundir import RunDir
 STATIC_OK = frozenset({"ruff", "bandit", "gosec"})
 FAILING_KINDS = frozenset({ToolKind.BUILD, ToolKind.TYPE, ToolKind.TEST})
 PYTEST_NO_TESTS = 5
+# a tool that never started: the shell cannot find it, npx refuses to fetch it offline, python has no such module
+NO_TOOL = re.compile(
+    r"npx canceled due to missing packages|ENOTCACHED|(?m:^\S*sh: (?:\d+: )?[\w./@+-]+: not found$)"
+    r"|(?m:^\S*python[\d.]*: No module named \S+$)"
+)
+GATES_MODES = ("enforce", "report")
 ERROR_WORD = re.compile(r"\berror\b", re.IGNORECASE)
 UNSAFE_NAME = re.compile(r"\W+")
 EXCERPT_LINES = 15
@@ -47,6 +54,7 @@ class GateResult(TypedDict, total=False):
     cmd: str
     timed_out: bool
     exec_id: str
+    kind: str
 
 
 class PreExisting(TypedDict):
@@ -65,6 +73,15 @@ class Gates(TypedDict):
     preexisting: list[PreExisting]
     results: list[GateResult]
     analyzer_hits: list[AnalyzerHit]
+
+
+def no_result(r: ExecRecord | dict[str, Any]) -> str | None:
+    """Why a run gave no result about the code (the tool never started), or None when it did."""
+    if r["exit_code"] == 127:
+        return "no result: command not found (exit 127)"
+    if r["exit_code"] != 0 and (m := NO_TOOL.search(f"{r['stdout_tail']}\n{r['stderr_tail']}")):
+        return f"no result: tool missing ({m.group(0).strip()[:80]})"
+    return None
 
 
 def _host_run(s: ToolSpec, cwd: Path) -> dict[str, Any]:
@@ -154,6 +171,9 @@ def gate_finding(
 
 
 def gates(run: RunDir, p: Plan) -> Gates:
+    mode = os.environ.get("ARBITER_GATES", "enforce")
+    if mode not in GATES_MODES:
+        raise ArbiterExit(2, "arbiter: ARBITER_GATES must be enforce or report")
     added = {f["path"]: {n for h in f["hunks"] for n, _ in h["added"]} for f in p["files"] if not f["excluded"]}
     first_line = next(((f, min(ls)) for f, ls in added.items() if ls), ("", 1))
     out = Gates(findings=[], preexisting=[], results=[], analyzer_hits=[])
@@ -194,25 +214,29 @@ def gates(run: RunDir, p: Plan) -> Gates:
     for s in p["tools"]:
         name, kind = s["name"], ToolKind(s["kind"])
         if not s.get("available"):
-            out["results"].append(GateResult(name=name, status="missing"))
+            out["results"].append(GateResult(name=name, status="no result: not installed", kind=str(kind)))
             continue
         if (r := exec_tool(run, s)) is None:
-            out["results"].append(GateResult(name=name, status="skipped (sandbox unavailable)"))
+            out["results"].append(GateResult(name=name, status="no result: sandbox unavailable", kind=str(kind)))
             continue
         stdout = str(r.get("stdout", r["stdout_tail"]))
         (run / "tools" / f"{UNSAFE_NAME.sub('_', name)}.out").write_text(
             f"{stdout}\n--- stderr ---\n{r['stderr_tail']}"
         )
+        missing = no_result(r)
         out["results"].append(
             GateResult(
                 name=name,
-                status="ran",
+                status=missing or "ran",
                 exit_code=r["exit_code"],
                 cmd=r["cmd"],
                 timed_out=r["timed_out"],
                 exec_id=r["exec_id"],
+                kind=str(kind),
             )
         )
+        if missing:
+            continue
         match kind:
             case ToolKind.ANALYZER:
                 out["analyzer_hits"] += [AnalyzerHit(**h, tool=name) for h in tools.analyzer_hits(s, stdout, wt)]
@@ -270,4 +294,11 @@ def gates(run: RunDir, p: Plan) -> Gates:
                 PreExisting(name=name, cmd=r["cmd"], exit_code=r["exit_code"], base_exit_code=rb["exit_code"])
             )
     run.save("gates.json", out)
+    # a build/type/test gate that gave no result withholds a pass under enforce (A-18)
+    no_res = [
+        f"{g['name']}: {g['status']}"
+        for g in out["results"]
+        if g["status"].startswith("no result") and g.get("kind") in FAILING_KINDS
+    ]
+    run.cov(gates={"mode": mode, "no_result": no_res})
     return out

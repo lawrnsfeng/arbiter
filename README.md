@@ -79,7 +79,7 @@ Claude Code can load the same skills and agents as a plugin instead of `make ins
 ```bash
 arbiter run [--repo .] [--base REF] [--effort quick|standard|deep] \
   [--lang python,go,rust,typescript] [--harness omp|claude] [--model M] [--verify-model M] [--out RUN] [--jobs N] [--max-agents N] \
-  [--decompose ocr|hier|hier-split] [--decide] [--finder-passes 1|2] [--state enforce|report|off]
+  [--decompose ocr|hier|hier-split] [--decide] [--finder-passes 1|2] [--state enforce|report|off] [--gates enforce|report]
 ```
 
 The report is `RUN/report.md` (human) and `RUN/report.json` (machine). `report.md` opens with the verdict, the
@@ -116,6 +116,11 @@ changed branch or modelled transition no test executes is a should-fix finding (
 `enforce`, a target that could not be modelled, checked and judged, or tests that could not run, withhold a passing
 verdict (exit 5); `report` records the gap and keeps the verdict; `off` skips the step. The `State machines` section
 of `report.md` and `RUN/state.json` list each target; the `state-check` skill and `state-judge` agent explain them.
+
+A build, type or test gate that gave no result (its tool is not installed or not found, npx or python cannot start
+it, or the sandbox is unavailable, including after a failed dependency fetch on HEAD) is listed as `no result` in
+`gates.json` and the report. Under `--gates enforce` (or `ARBITER_GATES`; default `enforce`) it withholds a passing
+verdict (exit 5); `report` keeps the verdict. Evals default to `report`.
 
 Three recall techniques measured in wave 2a are off by default ([benchmarks §3.9](docs/benchmarks.md)):
 `ARBITER_BASE_READS=1` gives finders and the verifier the base checkout path, `ARBITER_COCHANGE=1` lists files
@@ -159,7 +164,7 @@ The decision ledger is `docs/decisions.jsonl`; `docs/decisions.md` is rendered f
 | 2 | usage/config error |
 | 3 | empty diff |
 | 4 | diff too large (cap 500 files / 8000 lines) |
-| 5 | internal failure, or a passing verdict withheld (too many failed agent calls, or an incomplete `--state enforce` step) |
+| 5 | internal failure, or a passing verdict withheld (too many failed agent calls, an incomplete `--state enforce` step, or a build/type/test gate with no result under `--gates enforce`) |
 
 | | quick | standard (default) | deep |
 |---|---|---|---|
@@ -189,6 +194,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | A-11 | Proofs run one at a time | adopted |
 | A-12 | bubblewrap sandbox: network off, `$HOME` hidden, env cleared | adopted: open concern |
 | A-16 | omp advisor forced off on every arbiter call; one strictly capped Opus decision call per review (`--decide`) | adopted: opt-in, wave 2a |
+| A-18 | A gate whose tool never ran is reported as `ran`, and a failed dependency install still marks the sandbox `ready` | adopted: fixed 2026-12-13: gates report no result, HEAD fetch failure makes the sandbox unavailable, no-result build/type/test gates withhold a pass under ARBITER_GATES=enforce |
 | A-20 | An incomplete state step withholds a passing verdict (exit 5); a violation blocks only after the proof agent replays it | adopted |
 | M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24; enforced 2026-12-03: a Sonnet-class finder model is refused (owner rule, after a Sonnet-finder SWR run used most of the usage window) |
 | M-03 | Resolve models from omp roles (`arbiter-finder` or `smol`; `arbiter-verify`) | adopted |
@@ -217,6 +223,11 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-46 | Variables carry observe maps checked against the code's own comparisons; test runs are recorded and checked with `everystate conform` | adopted |
 | A-21 | The author's intent is not the spec (preamble rule 12) | adopted |
 | T-48 | State gate reads TypeScript and JavaScript through tree-sitter in a cache venv | adopted: every effort, Python and TypeScript/JavaScript |
+| T-65 | E5 and E6 proofs count only with the checker's own output (sanitizer report, counterexample line); a tool's "proved" never clears a finding | adopted |
+| T-66 | Golden, snapshot and other data files never decide a unit's language or agent set | adopted |
+| T-67 | A traced test run that breaks an invariant (everystate conform exit 12) marks the matching candidate | adopted |
+| T-68 | A8 fires on flag-evaluation calls; the state gate needs the flag-off side of a changed flag branch executed | adopted |
+| T-69 | Bandit B101 hits are not E2 support for agent findings | adopted |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |

@@ -70,6 +70,11 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--state", choices=("enforce", "report", "off"), help="state-machine gate (ARBITER_STATE, default enforce)"
     )
+    r.add_argument(
+        "--gates",
+        choices=("enforce", "report"),
+        help="build/type/test gates that gave no result withhold a pass (ARBITER_GATES, default enforce)",
+    )
     r.add_argument("--out", type=Path)
     r.add_argument("--jobs", type=_positive, default=os.environ.get("ARBITER_JOBS", "8"), help="agent calls at once")
     r.add_argument("--max-agents", type=int, default=300)
@@ -139,6 +144,7 @@ def _dispatch(a: argparse.Namespace) -> int:
                 ("model", "ARBITER_MODEL"),
                 ("verify_model", "ARBITER_VERIFY_MODEL"),
                 ("decide", "ARBITER_DECIDE"),
+                ("gates", "ARBITER_GATES"),
                 ("finder_passes", "ARBITER_FINDER_PASSES"),
                 ("state", "ARBITER_STATE"),
             ):

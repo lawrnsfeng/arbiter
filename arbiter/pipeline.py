@@ -21,7 +21,7 @@ from typing import Any, NamedTuple, cast
 from . import ArbiterExit, agents, decompose, harness, maintain, report, sandbox, statecheck, tools, triggers
 from . import findings as F
 from . import lang as langmod
-from .gates import gate_finding, gates
+from .gates import AnalyzerHit, gate_finding, gates
 from .harness import Tools
 from .model import (
     Axis,
@@ -720,6 +720,9 @@ def _conform(
     m = r["ext"]["machine"]
     td = run / "state" / t["id"]
     res = statecheck.conform(td, m, tr)
+    if res.startswith("violated:"):
+        raw = statecheck.observed(r.get("raw", []), m, res, tr[int(res.rpartition(" ")[2]) - 1])
+        return {**r, "raw": raw, "conformance": res, "seconds": r.get("seconds", 0.0) + time.monotonic() - start}
     if not res.startswith("fails:"):
         return {**r, "conformance": res, "seconds": r.get("seconds", 0.0) + time.monotonic() - start}
     n = int(mt[1]) if (mt := re.search(r" trace (\d+):", res)) else 1
@@ -731,6 +734,10 @@ def _conform(
         res = statecheck.conform(td, r2["ext"]["machine"], tr)
         if res.startswith("fails:"):
             r2["status"] = "model does not match the test run"
+        elif res.startswith("violated:"):
+            r2["raw"] = statecheck.observed(
+                r2.get("raw", []), r2["ext"]["machine"], res, tr[int(res.rpartition(" ")[2]) - 1]
+            )
     # the repair's own time is inside this span, so it replaces r2's seconds rather than adding to them
     return {**r2, "conformance": res, "seconds": r.get("seconds", 0.0) + time.monotonic() - start}
 
@@ -1058,6 +1065,14 @@ def _env_gap(run: RunDir, f: Finding) -> str | None:
     return None
 
 
+def _e2_support(f: Finding, hits: list[AnalyzerHit]) -> list[AnalyzerHit]:
+    """Analyzer hits near a finding that support it at E2. B101 flags every assert, correct invariants included
+    (T-59 TBD-5)."""
+    return [
+        h for h in hits if h["path"] == f["file"] and abs(h["line"] - f["line"]) <= F.NEAR and h.get("rule") != "B101"
+    ]
+
+
 def final_gate(run: RunDir, p: Plan) -> list[Finding]:
     cands: list[Finding] = run.load("proved.json") or run.load("tallied.json", [])
     g = run.load("gates.json", {"findings": [], "analyzer_hits": []})
@@ -1073,9 +1088,7 @@ def final_gate(run: RunDir, p: Plan) -> list[Finding]:
             facts=facts,
             blocking_rules=blocking,
         )
-        if sup := [
-            h for h in g.get("analyzer_hits", []) if h["path"] == f["file"] and abs(h["line"] - f["line"]) <= F.NEAR
-        ]:
+        if sup := _e2_support(f, g.get("analyzer_hits", [])):
             f["support"] = [*f.get("support", []), *({"rung": Rung.E2, **h} for h in sup)]
     # an agent finding in main absorbs an overlapping non-blocking gate hit (one finding per issue)
     main = [f for f in cands if f.get("placement") == Placement.MAIN]
@@ -1217,8 +1230,8 @@ def decide(run: RunDir, p: Plan, it: dict[str, Any], allf: list[Finding]) -> lis
 
 
 def _withhold(run: RunDir) -> str | None:
-    """A gate must not pass on silence: too many failed agent calls, or an incomplete enforced state step (A-20),
-    withhold a passing verdict."""
+    """A gate must not pass on silence: too many failed agent calls, an incomplete enforced state step (A-20), or a
+    build/type/test gate that gave no result under enforced gates (A-18), withhold a passing verdict."""
     c = run.load("coverage.json", {})
     failed = len(c.get("agent_failures", []))
     ran = len(c.get("agents_run", [])) + c.get("verifier_calls", 0)
@@ -1227,6 +1240,9 @@ def _withhold(run: RunDir) -> str | None:
     s = c.get("state", {})
     if s.get("mode") == "enforce" and s.get("incomplete"):
         return f"state step incomplete: {'; '.join(s['incomplete'][:3])}"
+    g = c.get("gates", {})
+    if g.get("mode") == "enforce" and g.get("no_result"):
+        return f"{len(g['no_result'])} gate(s) gave no result: {'; '.join(g['no_result'][:3])}"
     return None
 
 

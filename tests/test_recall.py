@@ -90,3 +90,10 @@ def test_sast_hit_covered_by_agent_finding_adds_none(tmp_path: Path, monkeypatch
     monkeypatch.setenv("ARBITER_SAST_CANDIDATES", "1")
     cands = _merge(tmp_path, [AGENT])
     assert [c["agents"] for c in cands] == [["A1a"]]
+
+
+def test_b101_hit_is_not_e2_support() -> None:
+    f = cast(Finding, {"file": "a.py", "line": 10})
+    b101 = AnalyzerHit(tool="bandit", msg="Use of assert detected", path="a.py", line=10, rule="B101")
+    b602 = AnalyzerHit(tool="bandit", msg="subprocess call with shell=True", path="a.py", line=11, rule="B602")
+    assert P._e2_support(f, [b101, b602]) == [b602]

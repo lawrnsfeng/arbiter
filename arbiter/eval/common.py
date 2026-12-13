@@ -90,6 +90,7 @@ def apply_models(a: argparse.Namespace) -> harness.Settings:
             os.environ[var] = value
     # benchmarks must always reach a verdict; the state step still runs and its findings are scored (E-17)
     os.environ.setdefault("ARBITER_STATE", "report")
+    os.environ.setdefault("ARBITER_GATES", "report")
     if (home := _review_home()) != HOME and not (home / ".venv/bin/python").exists():
         raise SystemExit(f"arbiter: --review-from {home}: no .venv/bin/python (run uv sync there)")
     s = harness.settings()
@@ -110,6 +111,7 @@ def models(s: harness.Settings) -> dict[str, Any]:
         "finder_passes": os.environ.get("ARBITER_FINDER_PASSES", "2"),
         "judge": os.environ.get("ARBITER_JUDGE", "auto"),
         "state": os.environ.get("ARBITER_STATE", "report"),
+        "gates": os.environ.get("ARBITER_GATES", "report"),
         **({"judge_clef": clef.stats()} if clef.STATS else {}),
     }
 
