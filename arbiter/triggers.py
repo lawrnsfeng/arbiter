@@ -53,6 +53,13 @@ A7_IO = re.compile(r"\b(query|execute|exec|fetch|request|get|find|select|load|re
 A7_SUBJECT = re.compile(r"perf|optimi|latency|slow|fast|cache", re.IGNORECASE)
 A8_PATH = re.compile(r"Dockerfile|docker-compose|helm|k8s|\.tf$|\.env|(^|/)config/|\.github/workflows/|Makefile")
 A8_LINE = re.compile(r"os\.environ|getenv|os\.Getenv|env::var|process\.env")
+# flag reads: OpenFeature get_*_value / get*Value(Details), LaunchDarkly variation, isEnabled helpers (T-63a)
+FLAG_CALL = re.compile(
+    r"\b(?:get_(?:boolean|string|integer|float|object)_value(?:_details)?"
+    r"|get(?:Boolean|String|Number|Integer|Float|Object)Value(?:Details)?"
+    r"|is_enabled|isEnabled|IsEnabled|is_feature_enabled|isFeatureEnabled"
+    r"|bool_variation|boolVariation|BoolVariation|variation)\s*\("
+)
 A9_PATH = re.compile(r"\.(tsx|jsx|html|vue|svelte|css)$")
 PRIORITY = ("A4", "A5b", "A5", "A8", "A7", "A9")  # skip order under the agent budget is the reverse
 
@@ -90,7 +97,7 @@ def for_unit(unit: Unit, files: dict[str, DiffFile], commits: list[str]) -> list
         loop_io = any(A7_LOOP.search(text) and A7_IO.search(text) for text in map("\n".join, by_hunk))
         if perf_subject or loop_io:
             fired.add("A7")
-        if A8_PATH.search(path) or _any(A8_LINE, added):
+        if A8_PATH.search(path) or _any(A8_LINE, added) or _any(FLAG_CALL, added):
             fired.add("A8")
         if A9_PATH.search(path) or (lang == Lang.RUST and any("rsx!" in t for t in added)):
             fired.add("A9")

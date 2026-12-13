@@ -242,6 +242,8 @@ POS_NEG = [
     ("A8", "x.py", "python", "port = os.environ['PORT']", "port = 8080"),
     ("A8", "x.go", "go", 'p := os.Getenv("PORT")', "p := 8080"),
     ("A8", "x.rs", "rust", 'let p = env::var("PORT");', "let p = 8080;"),
+    ("A8", "x.py", "python", 'if client.get_boolean_value("new-coupon-rules", False):', "if coupon:"),
+    ("A8", "x.ts", "typescript", "const on = await client.getBooleanValue(FLAG, true)", "const on = true"),
     ("A8", "x.ts", "typescript", "const p = process.env.PORT", "const p = 8080"),
 ]
 
