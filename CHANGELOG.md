@@ -21,6 +21,18 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Added
 
+- visual-report skill (ledger A-22..A-25, E-22, X-24..X-28). An agent writes a `*.vr.md` draft (Markdown plus 19
+  directives: needs-you list, stat tiles, change map, requirement trace, claims with sources, options, stages, graphs,
+  sequences, bars, code and diff excerpts). `vr render` validates it and writes one offline HTML report with its own
+  ELK-laid SVG diagrams, light and dark themes and a hash-pinned CSP, plus a GitHub-markdown twin that `vr pr-attach`
+  puts into a PR body between markers. The gate reports each problem at its line with a fix: unknown ids and
+  references, raw HTML, budget overruns, missing content per kind (implementation, pr, research, explainer, status),
+  verdict words in PR recaps, and git evidence that does not hold (`@changes` checked against `git diff`, `@code` and
+  `@diff` read at head). Every look-and-feel value is in `skills/visual-report/DESIGN.md`. `make check` runs the
+  renderer's tests; `make install` installs its two npm dependencies.
+  **Approach:** archify's draft format and OpenUI's registry-generated reference, on arbiter's own report research
+  (RM, RA); a five-engine bake-off chose ELK under a crossings-first rule (research/research-visual-report.md §4).
+
 - State gate at scale (ledger T-42..T-46, E-19). Each changed class's state machine is split into independent
   components, and each is enumerated and cross-checked with `everystate` (now built with its SQLite store). A component
   over 200,000 states goes to everystate plus a z3 bounded check to its depth, else z3 k-induction, else one model

@@ -1,0 +1,479 @@
+{
+  "benchmark": "AACR-Bench",
+  "effort": "standard",
+  "prs": 20,
+  "ok": 20,
+  "precision": 0.239,
+  "recall": 0.183,
+  "f1": 0.207,
+  "f2": 0.192,
+  "recall_by_category": {
+    "Code Defect": 0.191,
+    "Maintainability and Readability": 0.162,
+    "Performance": 0.182,
+    "Security Vulnerability": 0.0
+  },
+  "maintainability_recall": 0.162,
+  "functional_recall": 0.188,
+  "evolvability_findings": 34,
+  "harness": "omp",
+  "model": "anthropic/claude-haiku-5-5",
+  "verify_model": "anthropic/claude-sonnet-5-5",
+  "decompose": "ocr",
+  "review_from": "",
+  "decide": "",
+  "finder_passes": "2",
+  "judge": "auto",
+  "state": "off",
+  "judge_clef": {
+    "model": "clef",
+    "min_confidence": 0.8,
+    "answered": 388,
+    "low_confidence": 40,
+    "last_errors": []
+  },
+  "source": {
+    "repo": "alibaba/aacr-bench",
+    "sha": "07ba1b35102110404f6a931bf05dea33e6d89389",
+    "license": "Apache-2.0",
+    "snapshots": {
+      "repo": "Alibaba-Aone/aacr-bench-repos",
+      "revision": "6f0a49005a246a3df5369731c7445968052801e2"
+    },
+    "fetched": "2026-11-25T03:26:50Z"
+  },
+  "rows": [
+    {
+      "url": "https://github.com/microsoft/typescript-go/pull/831",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 337,
+      "findings": 1,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 15,
+      "covered": 1,
+      "by_category": {
+        "Code Defect": [
+          1,
+          11
+        ],
+        "Maintainability and Readability": [
+          0,
+          4
+        ]
+      },
+      "evolvability_findings": 0
+    },
+    {
+      "url": "https://github.com/microsoft/typescript-go/pull/698",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 416,
+      "findings": 0,
+      "matched_new": 0,
+      "unjudged": 0,
+      "refs": 3,
+      "covered": 0,
+      "by_category": {
+        "Code Defect": [
+          0,
+          3
+        ]
+      },
+      "evolvability_findings": 0
+    },
+    {
+      "url": "https://github.com/gofr-dev/gofr/pull/1617",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 596,
+      "findings": 3,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 5,
+      "covered": 2,
+      "by_category": {
+        "Code Defect": [
+          2,
+          4
+        ],
+        "Maintainability and Readability": [
+          0,
+          1
+        ]
+      },
+      "evolvability_findings": 0
+    },
+    {
+      "url": "https://github.com/gofr-dev/gofr/pull/1395",
+      "status": "ok",
+      "verdict": "block",
+      "wall_s": 415,
+      "findings": 4,
+      "matched_new": 0,
+      "unjudged": 0,
+      "refs": 6,
+      "covered": 0,
+      "by_category": {
+        "Code Defect": [
+          0,
+          2
+        ],
+        "Maintainability and Readability": [
+          0,
+          4
+        ]
+      },
+      "evolvability_findings": 2
+    },
+    {
+      "url": "https://github.com/gofr-dev/gofr/pull/1696",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 595,
+      "findings": 8,
+      "matched_new": 2,
+      "unjudged": 0,
+      "refs": 4,
+      "covered": 2,
+      "by_category": {
+        "Code Defect": [
+          2,
+          4
+        ]
+      },
+      "evolvability_findings": 2
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/pull/7952",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 429,
+      "findings": 8,
+      "matched_new": 3,
+      "unjudged": 0,
+      "refs": 5,
+      "covered": 3,
+      "by_category": {
+        "Code Defect": [
+          2,
+          4
+        ],
+        "Maintainability and Readability": [
+          1,
+          1
+        ]
+      },
+      "evolvability_findings": 2
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/pull/8446",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 1047,
+      "findings": 14,
+      "matched_new": 5,
+      "unjudged": 0,
+      "refs": 18,
+      "covered": 5,
+      "by_category": {
+        "Code Defect": [
+          5,
+          13
+        ],
+        "Performance": [
+          0,
+          1
+        ],
+        "Maintainability and Readability": [
+          0,
+          4
+        ]
+      },
+      "evolvability_findings": 6
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/pull/9560",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 583,
+      "findings": 5,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 6,
+      "covered": 2,
+      "by_category": {
+        "Code Defect": [
+          0,
+          3
+        ],
+        "Maintainability and Readability": [
+          2,
+          3
+        ]
+      },
+      "evolvability_findings": 2
+    },
+    {
+      "url": "https://github.com/cline/cline/pull/5524",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 252,
+      "findings": 0,
+      "matched_new": 0,
+      "unjudged": 0,
+      "refs": 5,
+      "covered": 0,
+      "by_category": {
+        "Code Defect": [
+          0,
+          5
+        ]
+      },
+      "evolvability_findings": 0
+    },
+    {
+      "url": "https://github.com/browser-use/browser-use/pull/3172",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 1319,
+      "findings": 5,
+      "matched_new": 2,
+      "unjudged": 0,
+      "refs": 2,
+      "covered": 2,
+      "by_category": {
+        "Code Defect": [
+          2,
+          2
+        ]
+      },
+      "evolvability_findings": 1
+    },
+    {
+      "url": "https://github.com/sveltejs/svelte/pull/16232",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 352,
+      "findings": 0,
+      "matched_new": 0,
+      "unjudged": 0,
+      "refs": 4,
+      "covered": 0,
+      "by_category": {
+        "Code Defect": [
+          0,
+          3
+        ],
+        "Maintainability and Readability": [
+          0,
+          1
+        ]
+      },
+      "evolvability_findings": 0
+    },
+    {
+      "url": "https://github.com/google-gemini/gemini-cli/pull/4828",
+      "status": "ok",
+      "verdict": "block",
+      "wall_s": 910,
+      "findings": 15,
+      "matched_new": 5,
+      "unjudged": 0,
+      "refs": 19,
+      "covered": 5,
+      "by_category": {
+        "Code Defect": [
+          4,
+          13
+        ],
+        "Performance": [
+          1,
+          2
+        ],
+        "Maintainability and Readability": [
+          0,
+          4
+        ]
+      },
+      "evolvability_findings": 2
+    },
+    {
+      "url": "https://github.com/google-gemini/gemini-cli/pull/8797",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 754,
+      "findings": 7,
+      "matched_new": 0,
+      "unjudged": 0,
+      "refs": 3,
+      "covered": 0,
+      "by_category": {
+        "Code Defect": [
+          0,
+          1
+        ],
+        "Maintainability and Readability": [
+          0,
+          2
+        ]
+      },
+      "evolvability_findings": 1
+    },
+    {
+      "url": "https://github.com/google-gemini/gemini-cli/pull/8154",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 637,
+      "findings": 6,
+      "matched_new": 0,
+      "unjudged": 0,
+      "refs": 11,
+      "covered": 0,
+      "by_category": {
+        "Security Vulnerability": [
+          0,
+          2
+        ],
+        "Code Defect": [
+          0,
+          9
+        ]
+      },
+      "evolvability_findings": 1
+    },
+    {
+      "url": "https://github.com/facebook/react/pull/32499",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 256,
+      "findings": 1,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 11,
+      "covered": 1,
+      "by_category": {
+        "Code Defect": [
+          0,
+          7
+        ],
+        "Maintainability and Readability": [
+          1,
+          4
+        ]
+      },
+      "evolvability_findings": 1
+    },
+    {
+      "url": "https://github.com/immich-app/immich/pull/17535",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 1377,
+      "findings": 4,
+      "matched_new": 2,
+      "unjudged": 0,
+      "refs": 20,
+      "covered": 2,
+      "by_category": {
+        "Code Defect": [
+          0,
+          11
+        ],
+        "Performance": [
+          1,
+          3
+        ],
+        "Maintainability and Readability": [
+          1,
+          6
+        ]
+      },
+      "evolvability_findings": 2
+    },
+    {
+      "url": "https://github.com/ollama/ollama/pull/9746",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 1372,
+      "findings": 14,
+      "matched_new": 2,
+      "unjudged": 0,
+      "refs": 15,
+      "covered": 2,
+      "by_category": {
+        "Code Defect": [
+          2,
+          13
+        ],
+        "Performance": [
+          0,
+          2
+        ]
+      },
+      "evolvability_findings": 2
+    },
+    {
+      "url": "https://github.com/bluewave-labs/Checkmate/pull/2883",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 867,
+      "findings": 20,
+      "matched_new": 4,
+      "unjudged": 0,
+      "refs": 25,
+      "covered": 4,
+      "by_category": {
+        "Performance": [
+          0,
+          3
+        ],
+        "Code Defect": [
+          3,
+          19
+        ],
+        "Maintainability and Readability": [
+          1,
+          3
+        ]
+      },
+      "evolvability_findings": 7
+    },
+    {
+      "url": "https://github.com/langflow-ai/langflow/pull/6044",
+      "status": "ok",
+      "verdict": "block",
+      "wall_s": 1347,
+      "findings": 19,
+      "matched_new": 2,
+      "unjudged": 0,
+      "refs": 9,
+      "covered": 2,
+      "by_category": {
+        "Code Defect": [
+          2,
+          9
+        ]
+      },
+      "evolvability_findings": 2
+    },
+    {
+      "url": "https://github.com/langflow-ai/langflow/pull/6652",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 416,
+      "findings": 4,
+      "matched_new": 2,
+      "unjudged": 0,
+      "refs": 5,
+      "covered": 2,
+      "by_category": {
+        "Code Defect": [
+          2,
+          5
+        ]
+      },
+      "evolvability_findings": 1
+    }
+  ]
+}
