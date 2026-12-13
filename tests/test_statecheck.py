@@ -279,6 +279,34 @@ def test_needed_lines() -> None:
     assert lines == {P: {11, 16, 12, 17, 20}}
 
 
+PRICING = '''"""Order pricing. Contract: a total is never negative."""
+
+from openfeature import api
+
+FLAG = "new-coupon-rules"  # release flag: off = legacy rules, on = new rules
+
+
+def total_cents(subtotal: int, coupon: int, member: bool) -> int:
+    client = api.get_client()
+    if client.get_boolean_value(FLAG, False):
+        # new rules: coupon first, then a 10% member discount
+        net = subtotal - coupon
+        return net * 9 // 10 if member else net
+    return max(subtotal - coupon, 0)
+'''
+
+
+def test_needed_lines_includes_flag_off_side(tmp_path: Path) -> None:
+    ts = statecheck.targets(tmp_path, _files(tmp_path, {"pricing.py": PRICING}))
+    assert statecheck.needed_lines(ts, {}) == {"pricing.py": {12, 13, 14}}
+
+
+def test_needed_lines_ignores_plain_if_off_side(tmp_path: Path) -> None:
+    src = PRICING.replace("client.get_boolean_value(FLAG, False)", "coupon > 0")
+    ts = statecheck.targets(tmp_path, _files(tmp_path, {"pricing.py": src}))
+    assert statecheck.needed_lines(ts, {}) == {"pricing.py": {12, 13}}
+
+
 ORDER_SRC = """class Order:
     def __init__(self):
         self.paid = False
@@ -685,6 +713,19 @@ def test_ts_module_arrow_functions_and_await_boundaries(tmp_path: Path) -> None:
     [t] = statecheck.targets(tmp_path, files, parsed)
     assert (t["scope"], t["methods"], t["concurrent"], t["awaits"]) == ("<module>", ["book"], True, ["m.ts:4"])
     assert t["distinctions"] == [{"expr": "left", "key": "0", "line": 3, "path": "m.ts"}]
+
+
+def test_ts_flag_branch_off_line(tmp_path: Path) -> None:
+    src = (
+        "export async function total(subtotal: number, coupon: number): Promise<number> {\n"
+        '  if (await client.getBooleanValue("new-coupon-rules", false)) {\n'
+        "    return subtotal - coupon;\n"
+        "  }\n"
+        "  return Math.max(subtotal - coupon, 0);\n"
+        "}\n"
+    )
+    files, parsed = _ts(tmp_path, {"total.ts": src})
+    assert statecheck.needed_lines(statecheck.targets(tmp_path, files, parsed), {}) == {"total.ts": {3, 5}}
 
 
 def test_tsx_and_js_parse(tmp_path: Path) -> None:

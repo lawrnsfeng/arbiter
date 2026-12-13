@@ -134,20 +134,36 @@ def _function(qualname: str, span: Node, fn: Node) -> dict[str, Any]:
     }
 
 
+def _off_line(n: Node) -> int | None:
+    """The line that runs only when an if's condition is false: its else, or the statement after it."""
+    alt = n.child_by_field_name("alternative")
+    if alt is not None:
+        stmt = alt.named_children[0] if alt.named_children else alt
+        return _first(stmt)
+    nxt = n.next_named_sibling
+    return _line(nxt) if nxt is not None and nxt.type != "comment" else None
+
+
 def _branches(qualname: str, span: Node) -> list[dict[str, Any]]:
-    return [
-        {
-            "fn": qualname,
-            "line": _line(n),
-            "col": n.start_point.column,
-            "lo": _line(n),
-            "hi": n.end_point.row + 1,
-            "body_line": _body_line(n),
-            "kind": n.type,
-        }
-        for n in _walk(span)
-        if n.type in BRANCHES
-    ]
+    out = []
+    for n in _walk(span):
+        if n.type not in BRANCHES:
+            continue
+        cond = n.child_by_field_name("condition") if n.type == "if_statement" else None
+        out.append(
+            {
+                "fn": qualname,
+                "line": _line(n),
+                "col": n.start_point.column,
+                "lo": _line(n),
+                "hi": n.end_point.row + 1,
+                "body_line": _body_line(n),
+                "kind": n.type,
+                "cond": _text(cond)[:300] if cond is not None else "",
+                "off_line": _off_line(n) if n.type == "if_statement" else None,
+            }
+        )
+    return out
 
 
 def _subject(n: Node, globals_: set[str]) -> bool:

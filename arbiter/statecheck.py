@@ -25,6 +25,7 @@ from .findings import LOC, Invalid
 from .maintain import BRANCHES
 from .model import DiffFile, Effort, Lang
 from .tools import BIN, PY_TEST_FILE, TS_TEST_FILE
+from .triggers import FLAG_CALL
 
 MAX_TARGETS = 20
 MAX_GROUP = 3  # collaborating classes merged into one target
@@ -81,6 +82,7 @@ class Branch(TypedDict):
     line: int
     body_line: int
     kind: str
+    off_line: NotRequired[int]  # the line that runs only when a flag branch's condition is false (T-63b)
 
 
 class Fn(TypedDict):
@@ -222,6 +224,18 @@ def _span(node: BranchNode) -> tuple[int, int]:
     return node.lineno, node.end_lineno or node.lineno
 
 
+def _off_line(fn: ast.AST, b: ast.If) -> int | None:
+    """The line that runs only when b's condition is false: its else, or the statement after it."""
+    if b.orelse:
+        return b.orelse[0].lineno
+    for node in ast.walk(fn):
+        for field in ("body", "orelse", "finalbody"):
+            lst = getattr(node, field, None)
+            if isinstance(lst, list) and (i := next((i for i, x in enumerate(lst) if x is b), None)) is not None:
+                return lst[i + 1].lineno if i + 1 < len(lst) else None
+    return None
+
+
 def _defs(body: list[ast.stmt], prefix: str) -> list[tuple[str, FnNode]]:
     """Outermost functions of a module or class body, with qualnames; nested classes are walked, functions not."""
     out: list[tuple[str, FnNode]] = []
@@ -311,7 +325,7 @@ def _distinctions(fns: list[FnNode], path: str, globals_: set[str]) -> list[Dist
 class _Group(TypedDict):
     fns: list[Fn]
     nodes: list[FnNode]
-    brs: list[tuple[str, int, int, int, str]]
+    brs: list[tuple[str, int, int, int, str, int | None]]
 
 
 class _Scope(TypedDict):
@@ -322,7 +336,8 @@ class _Scope(TypedDict):
     fns: list[Fn]  # changed functions only
     defined: set[str]  # last qualname part of every function of the scope, minus dunder (Python) names
     called: set[str]  # receiver-not-self method names the changed functions call, minus COMMON_METHODS
-    brs: list[tuple[str, int, int, int, str]]  # path, line, col, body_line, kind of the changed branches
+    # path, line, col, body_line, kind, off_line (flag branches only) of the changed branches
+    brs: list[tuple[str, int, int, int, str, int | None]]
     distinctions: list[Distinction]  # over every function of the scope
     concurrent: bool  # a changed function is async
     awaits: list[str]  # path:line boundaries in the changed functions
@@ -399,7 +414,16 @@ def _ts_file(path: str, added: set[int], entry: dict[str, Any]) -> tuple[list[_S
                 defined={str(f["qualname"]).rpartition(".")[2] for f in fns},
                 called={str(c) for f in changed for c in f["calls"]} - COMMON_METHODS,
                 brs=[
-                    (path, int(b["line"]), int(b["col"]), int(b["body_line"]), str(b["kind"]))
+                    (
+                        path,
+                        int(b["line"]),
+                        int(b["col"]),
+                        int(b["body_line"]),
+                        str(b["kind"]),
+                        int(b["off_line"])
+                        if isinstance(b.get("off_line"), int) and FLAG_CALL.search(str(b.get("cond", "")))
+                        else None,
+                    )
                     for b in sc["branches"]
                     if b["fn"] in names and any(int(b["lo"]) <= n <= int(b["hi"]) for n in added)
                 ],
@@ -492,7 +516,12 @@ def _py_scopes(wt: Path, files: list[DiffFile]) -> _Scopes:
                         line = b.pattern.lineno if isinstance(b, ast.match_case) else b.lineno
                         col = b.pattern.col_offset if isinstance(b, ast.match_case) else b.col_offset
                         body_line = b.body.lineno if isinstance(b, ast.IfExp) else b.body[0].lineno
-                        g["brs"].append((path, line, col, body_line, type(b).__name__))
+                        off = (
+                            _off_line(fn, b)
+                            if isinstance(b, ast.If) and FLAG_CALL.search(ast.unparse(b.test))
+                            else None
+                        )
+                        g["brs"].append((path, line, col, body_line, type(b).__name__, off))
     scopes: list[_Scope] = []
     for path, scope in sorted(found):
         g, tree = found[path, scope], trees[path]
@@ -567,6 +596,11 @@ def _build(scopes: list[_Scope], file_methods: dict[str, list[str]], file_concur
     for n, members in enumerate(sorted(groups.values()), 1):
         paths = sorted({p for p, _ in members})
         brs = sorted((b for k in members for b in found[k]["brs"]), key=lambda x: (x[0], x[1], x[2]))
+        branches: list[Branch] = []
+        for i, (path, line, _, body_line, kind, off) in enumerate(brs, 1):
+            branches.append(Branch(id=f"b{i}", path=path, line=line, body_line=body_line, kind=kind))
+            if off is not None:
+                branches[-1]["off_line"] = off
         out.append(
             Target(
                 id=f"s{n:02d}",
@@ -574,10 +608,7 @@ def _build(scopes: list[_Scope], file_methods: dict[str, list[str]], file_concur
                 paths=paths,
                 scope="+".join(s for _, s in members),
                 functions=[fn for k in members for fn in found[k]["fns"]],
-                branches=[
-                    Branch(id=f"b{i}", path=path, line=line, body_line=body_line, kind=kind)
-                    for i, (path, line, _, body_line, kind) in enumerate(brs, 1)
-                ],
+                branches=branches,
                 # every function of the target's files: a worker thread or collaborator in the same file performs
                 # actions too (martian sentry: queue workers in FixedQueuePool's module)
                 methods=list(dict.fromkeys(q for p in paths for q in file_methods[p])),
@@ -1695,11 +1726,14 @@ def observed(raw: list[dict[str, Any]], m: Machine, res: str, trace: list[dict[s
 
 
 def needed_lines(ts: list[Target], exts: dict[str, Extraction]) -> dict[str, set[int]]:
-    """Lines a test must execute: every changed branch body and every model action's cited line, per path."""
+    """Lines a test must execute: every changed branch body, the off side of a flag branch, and every model action's
+    cited line, per path."""
     out: dict[str, set[int]] = {}
     for t in ts:
         for b in t["branches"]:
             out.setdefault(b["path"], set()).add(b["body_line"])
+            if (off := b.get("off_line")) is not None:
+                out[b["path"]].add(off)
         if (x := exts.get(t["id"])) and (m := x.get("machine")):
             for a in m["actions"]:
                 out.setdefault(a["code"].rpartition(":")[0], set()).add(_line(a["code"]))
