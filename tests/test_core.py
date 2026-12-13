@@ -127,6 +127,21 @@ def test_plan_required_thresholds(churns: list[int], expected: bool) -> None:
     assert len(us) == 1 and us[0]["plan_required"] is expected
 
 
+def test_unit_language_ignores_golden_files() -> None:
+    golden, code = hunk(1, ["x"] * 4), hunk(1, ["x"] * 4)
+    golden["churn"] = code["churn"] = 4
+    [u] = units.build(
+        [
+            dfile("__snapshots__/test_receipt.ambr", Lang.OTHER, [golden], 4),
+            dfile("receipt.py", Lang.PYTHON, [code], 4),
+        ],
+        set(),
+    )
+    assert u["lang"] == Lang.PYTHON and set(u["langs"]) == {Lang.OTHER, Lang.PYTHON}
+    [d] = units.build([dfile("data.json", Lang.OTHER, [golden], 4)], set())
+    assert d["lang"] == Lang.OTHER
+
+
 def _one_unit() -> list[Unit]:
     us = units.build([ffile("a.py", [10])], set())
     us[0]["triggers"] = []
