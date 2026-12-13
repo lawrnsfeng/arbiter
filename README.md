@@ -194,6 +194,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | A-11 | Proofs run one at a time | adopted |
 | A-12 | bubblewrap sandbox: network off, `$HOME` hidden, env cleared | adopted: open concern |
 | A-16 | omp advisor forced off on every arbiter call; one strictly capped Opus decision call per review (`--decide`) | adopted: opt-in, wave 2a |
+| A-18 | A gate whose tool never ran is reported as `ran`, and a failed dependency install still marks the sandbox `ready` | adopted: fixed 2026-12-13: gates report no result, HEAD fetch failure makes the sandbox unavailable, no-result build/type/test gates withhold a pass under ARBITER_GATES=enforce |
 | A-20 | An incomplete state step withholds a passing verdict (exit 5); a violation blocks only after the proof agent replays it | adopted |
 | M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24; enforced 2026-12-03: a Sonnet-class finder model is refused (owner rule, after a Sonnet-finder SWR run used most of the usage window) |
 | M-03 | Resolve models from omp roles (`arbiter-finder` or `smol`; `arbiter-verify`) | adopted |
@@ -222,6 +223,11 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-46 | Variables carry observe maps checked against the code's own comparisons; test runs are recorded and checked with `everystate conform` | adopted |
 | A-21 | The author's intent is not the spec (preamble rule 12) | adopted |
 | T-48 | State gate reads TypeScript and JavaScript through tree-sitter in a cache venv | adopted: every effort, Python and TypeScript/JavaScript |
+| T-65 | E5 and E6 proofs count only with the checker's own output (sanitizer report, counterexample line); a tool's "proved" never clears a finding | adopted |
+| T-66 | Golden, snapshot and other data files never decide a unit's language or agent set | adopted |
+| T-67 | A traced test run that breaks an invariant (everystate conform exit 12) marks the matching candidate | adopted |
+| T-68 | A8 fires on flag-evaluation calls; the state gate needs the flag-off side of a changed flag branch executed | adopted |
+| T-69 | Bandit B101 hits are not E2 support for agent findings | adopted |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |
