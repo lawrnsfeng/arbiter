@@ -1,0 +1,7 @@
+$ uv run python research/examples/property-tests/py-order-stateful/gate_enumerate.py research/examples/property-tests/py-order-stateful/machine-08.json research/examples/property-tests/py-order-stateful/machine-09.json
+machine-08.json: invariant ShippedPaid
+  init    {"paid": "false", "shipped": "false"}
+  pay     {"paid": "true", "shipped": "false"}
+  ship    {"paid": "true", "shipped": "true"}
+  refund  {"paid": "false", "shipped": "true"}
+machine-09.json: no violations

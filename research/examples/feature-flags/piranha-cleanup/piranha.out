@@ -1,0 +1,14 @@
+$ python piranha_go.py /tmp/ff-go && diff -u before/checkout.go /tmp/ff-go/checkout.go
+after/checkout.go: rewrite by stale_flag_treated
+after/checkout.go: rewrite by simplify_true_and_something
+--- before/checkout.go	2026-12-12 11:31:35.742491357 +0700
++++ after/checkout.go	2026-12-12 11:31:36.215281264 +0700
+@@ -5,7 +5,7 @@
+ 
+ // CheckoutFlow picks the checkout flow; "new-checkout" is a release flag.
+ func CheckoutFlow(flags Flags, cart []string) string {
+-	if flags.IsEnabled("new-checkout") && len(cart) > 0 {
++	if len(cart) > 0 {
+ 		return "new"
+ 	} else {
+ 		return "legacy"

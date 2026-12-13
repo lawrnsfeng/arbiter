@@ -1,0 +1,9 @@
+sat
+(
+  (define-fun coupon () Int
+    51)
+  (define-fun total () Int
+    50)
+  (define-fun member () Bool
+    false)
+)

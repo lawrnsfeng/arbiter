@@ -1,0 +1,9 @@
+--- a/shop/order.py
++++ b/shop/order.py
+@@ -18,5 +18,5 @@ class Order:
+ 
+     def refund(self) -> None:
+-        if self.shipped:
++        if not self.shipped:
+             raise ValueError("already shipped")
+         self.paid = False

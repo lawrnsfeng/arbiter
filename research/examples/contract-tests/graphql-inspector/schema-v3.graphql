@@ -1,0 +1,15 @@
+type Query {
+  user(id: ID!, region: String): User
+}
+
+enum Status {
+  ACTIVE
+  SUSPENDED
+}
+
+type User {
+  id: ID!
+  name: String! @deprecated(reason: "Use fullName.")
+  fullName: String!
+  status: Status!
+}

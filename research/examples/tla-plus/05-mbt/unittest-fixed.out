@@ -1,0 +1,15 @@
+test_from_init_then_pay (test_generated.GeneratedFromModel.test_from_init_then_pay) ... ok
+test_from_init_then_refund (test_generated.GeneratedFromModel.test_from_init_then_refund) ... ok
+test_from_init_then_ship (test_generated.GeneratedFromModel.test_from_init_then_ship) ... ok
+test_from_pay_ship_then_pay (test_generated.GeneratedFromModel.test_from_pay_ship_then_pay) ... ok
+test_from_pay_ship_then_refund (test_generated.GeneratedFromModel.test_from_pay_ship_then_refund) ... ok
+test_from_pay_ship_then_ship (test_generated.GeneratedFromModel.test_from_pay_ship_then_ship) ... ok
+test_from_pay_then_pay (test_generated.GeneratedFromModel.test_from_pay_then_pay) ... ok
+test_from_pay_then_refund (test_generated.GeneratedFromModel.test_from_pay_then_refund) ... ok
+test_from_pay_then_ship (test_generated.GeneratedFromModel.test_from_pay_then_ship) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.000s
+
+OK
+exit 0

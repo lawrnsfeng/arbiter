@@ -1,0 +1,15 @@
+$ node --test client.pact.test.ts
+[11:32:27.867] INFO (3132481): 0.5.8: pact native library successfully found, and the correct version
+
+2026-12-12T04:32:27.893912Z  INFO tokio-rt-worker pact_mock_server::hyper_server: Received request GET /users/7
+2026-12-12T04:32:27.894196Z  INFO tokio-rt-worker pact_mock_server::hyper_server: Request matched, sending response
+✔ display name comes from the user's name (37.119329ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 382.070522
+exit 0

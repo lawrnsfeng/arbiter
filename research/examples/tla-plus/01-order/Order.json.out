@@ -1,0 +1,2 @@
+{"status":"invariant","name":"ShippedPaid","generated":8,"distinct":4,"queue":0,"depth":4,"trace":[{"action":null,"state":{"shipped":"FALSE","paid":"FALSE"}},{"action":"Pay","state":{"shipped":"FALSE","paid":"TRUE"}},{"action":"Ship","state":{"shipped":"TRUE","paid":"TRUE"}},{"action":"Refund","state":{"shipped":"TRUE","paid":"FALSE"}}]}
+exit 12

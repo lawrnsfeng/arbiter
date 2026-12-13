@@ -1,0 +1,10 @@
+OrderFixed.lean inv_reachable: PASS axioms ['propext']
+exit 0
+OrderBug.lean inv_reachable: FAIL lean exit 1 (proof does not check)
+exit 1
+Cheat1Sorry.lean inv_reachable: FAIL non-standard axioms ['sorryAx']
+exit 1
+Cheat2Axiom.lean inv_reachable: FAIL non-standard axioms ['trust_me']
+exit 1
+Cheat3Vacuous.lean inv_reachable: PASS axioms ['propext']
+exit 0

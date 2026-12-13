@@ -1,0 +1,9 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`slugs of sample titles 1`] = `
+[
+  "hello-world-",
+  "rbol-2026-",
+  "a-b",
+]
+`;

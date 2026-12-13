@@ -1,0 +1,4 @@
+$ pytest -q -p no:cacheprovider -k off test_pricing.py   # a suite that only knows the default (off) state
+...                                                                      [100%]
+3 passed, 3 deselected in 0.06s
+exit 0

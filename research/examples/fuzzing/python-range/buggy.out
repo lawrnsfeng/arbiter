@@ -1,0 +1,45 @@
+INFO: Instrumenting rangeparse
+INFO: Using built-in libfuzzer
+WARNING: Failed to find function "__sanitizer_acquire_crash_state".
+WARNING: Failed to find function "__sanitizer_print_stack_trace".
+WARNING: Failed to find function "__sanitizer_set_death_callback".
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: A corpus is not provided, starting from an empty corpus
+#2	INITED cov: 2 ft: 2 corp: 1/1b exec/s: 0 rss: 742Mb
+#40172	NEW    cov: 5 ft: 5 corp: 2/9b lim: 397 exec/s: 0 rss: 742Mb L: 8/8 MS: 5 InsertByte-ChangeByte-InsertByte-CopyPart-CMP- DE: "bytes"-
+#262144	pulse  cov: 5 ft: 5 corp: 2/9b lim: 2600 exec/s: 131072 rss: 742Mb
+#524288	pulse  cov: 5 ft: 5 corp: 2/9b lim: 4096 exec/s: 174762 rss: 742Mb
+#1048576	pulse  cov: 5 ft: 5 corp: 2/9b lim: 4096 exec/s: 209715 rss: 742Mb
+#1158419	NEW    cov: 7 ft: 7 corp: 3/26b lim: 4096 exec/s: 231683 rss: 742Mb L: 17/17 MS: 2 CopyPart-InsertByte-
+#1158495	REDUCE cov: 7 ft: 7 corp: 3/23b lim: 4096 exec/s: 231699 rss: 742Mb L: 14/14 MS: 1 EraseBytes-
+#1158587	REDUCE cov: 8 ft: 8 corp: 4/37b lim: 4096 exec/s: 231717 rss: 742Mb L: 14/14 MS: 2 ShuffleBytes-ChangeByte-
+#1158826	NEW    cov: 9 ft: 9 corp: 5/54b lim: 4096 exec/s: 231765 rss: 742Mb L: 17/17 MS: 4 CMP-ChangeBit-InsertByte-CrossOver- DE: "\001\000"-
+#1158828	REDUCE cov: 9 ft: 9 corp: 5/53b lim: 4096 exec/s: 231765 rss: 742Mb L: 16/16 MS: 2 CopyPart-EraseBytes-
+#1159024	REDUCE cov: 9 ft: 9 corp: 5/52b lim: 4096 exec/s: 231804 rss: 742Mb L: 13/16 MS: 1 EraseBytes-
+#1159062	REDUCE cov: 9 ft: 9 corp: 5/49b lim: 4096 exec/s: 231812 rss: 742Mb L: 13/14 MS: 3 CMP-InsertByte-EraseBytes- DE: "\001\000"-
+#1159099	REDUCE cov: 9 ft: 9 corp: 5/46b lim: 4096 exec/s: 231819 rss: 742Mb L: 10/14 MS: 2 ShuffleBytes-EraseBytes-
+#1162895	REDUCE cov: 9 ft: 9 corp: 5/45b lim: 4096 exec/s: 232579 rss: 742Mb L: 13/13 MS: 1 EraseBytes-
+#1163996	REDUCE cov: 9 ft: 9 corp: 5/44b lim: 4096 exec/s: 232799 rss: 742Mb L: 12/13 MS: 1 EraseBytes-
+#1166377	REDUCE cov: 13 ft: 13 corp: 6/55b lim: 4096 exec/s: 233275 rss: 742Mb L: 11/13 MS: 1 EraseBytes-
+#1166933	REDUCE cov: 13 ft: 13 corp: 6/54b lim: 4096 exec/s: 233386 rss: 742Mb L: 12/12 MS: 1 EraseBytes-
+#1171819	REDUCE cov: 13 ft: 13 corp: 6/53b lim: 4096 exec/s: 234363 rss: 742Mb L: 11/12 MS: 1 EraseBytes-
+#1179935	NEW    cov: 14 ft: 14 corp: 7/65b lim: 4096 exec/s: 235987 rss: 742Mb L: 12/12 MS: 1 InsertByte-
+
+ === Uncaught Python exception: ===
+AssertionError: 'bytes=-5555555555555555555555555' size=332 -> (-5555555555555555555555223, 331)
+Traceback (most recent call last):
+  File "/home/lawrence/relic/arbiter-ts/research/examples/fuzzing/python-range/fuzz_range.py", line 21, in test_one_input
+    assert 0 <= start <= end < size, f"{header!r} size={size} -> ({start}, {end})"
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'bytes=-5555555555555555555555555' size=332 -> (-5555555555555555555555223, 331)
+
+==3054343== ERROR: libFuzzer: fuzz target exited
+SUMMARY: libFuzzer: fuzz target exited
+MS: 1 InsertRepeatedBytes-; base unit: 72ab3815f01f0f9b00fd7bcc5cf47d4f0c02336e
+0x2d,0x62,0x79,0xf4,0x65,0x73,0xbd,0x2d,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x35,0x4b,0x1,
+-by\364es\275-555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555K\001
+artifact_prefix='/tmp/fz-py-art/'; Test unit written to /tmp/fz-py-art/crash-b44fc737e5cc18c724156ce680ecd37ee37c589c
+Base64: LWJ59GVzvS01NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTVLAQ==
+exit 77

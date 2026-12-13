@@ -27,6 +27,10 @@ Keys used in [methodology.md](methodology.md) and [benchmarks.md](benchmarks.md)
 | `RM` | `research/research-report-components.md` (2026-11-26) | its source table; synthesis in `research/research-report-ux.md`, session log in `research/research-report-log.md` |
 | `RA` | `research/research-report-situations.md` (2026-11-26) | its source table (RA1–RA57); how an agent reports per situation S1–S8 |
 | own keys per file | `research/research-e2e-{design,adequacy,unhappy,current,prior-art}.md` (2026-11-25), synthesised in `research/research-e2e-best-practices.md` | each file's source table; cited from `skills/e2e-design/references/` and `skills/e2e-judge/references/` |
+| `GT` `PB` `FZ` `CT` `MU` | `research/research-{golden-tests,property-tests,fuzzing,contract-tests,mutation-testing}.md` (2026-12-12, ledger T-51..T-55) | §9 of each file; examples in `research/examples/<slug>/` |
+| `TL` `ZC` `PA` | `research/research-{tla-plus,z3-contracts,proof-assistants}.md` (2026-12-12, ledger T-56..T-58) | §9 of each file; examples in `research/examples/<slug>/` |
+| `AS` `DS` | `research/research-{assertions-invariants,deterministic-simulation}.md` (2026-12-12, ledger T-59, T-60) | §9 of each file; examples in `research/examples/<slug>/` |
+| `OB` `MT` `FF` `CN` | `research/research-{observability-rollout-traces,metrics-slo,feature-flags,canary-releases}.md` (2026-12-12, ledger T-61..T-64) | §9 of each file; examples in `research/examples/<slug>/` |
 
 Claims tagged `[from memory]` or `[secondary]` in the research files were not checked against a primary
 page. They are marked the same way here.

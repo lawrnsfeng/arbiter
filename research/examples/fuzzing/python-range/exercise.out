@@ -1,0 +1,3 @@
+rangeparse bytes=-0, size 10 -> (10, 9)
+rangeparse_fixed bytes=-0, size 10 -> ValueError: unsatisfiable
+exit 0

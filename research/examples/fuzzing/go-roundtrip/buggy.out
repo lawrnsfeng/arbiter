@@ -1,0 +1,15 @@
+fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 2/2 completed, now fuzzing with 20 workers
+fuzz: minimizing 97-byte failing input file
+fuzz: elapsed: 0s, minimizing
+--- FAIL: FuzzRoundTrip (0.12s)
+    --- FAIL: FuzzRoundTrip (0.00s)
+        fields_test.go:15: Split(Join(["\\" "0"])) = [",0"]
+    
+    Failing input written to testdata/fuzz/FuzzRoundTrip/69f11b65b065570c
+    To re-run:
+    go test -run=FuzzRoundTrip/69f11b65b065570c
+FAIL
+exit status 1
+FAIL	example.com/fields	0.133s
+exit 1

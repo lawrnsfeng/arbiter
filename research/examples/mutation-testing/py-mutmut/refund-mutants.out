@@ -1,0 +1,45 @@
+# shop.order.xǁOrderǁrefund__mutmut_1: survived
+--- shop/order.py
++++ shop/order.py
+@@ -1,4 +1,4 @@
+ def refund(self) -> None:
+     if self.shipped:
+-        raise ValueError("already shipped")
++        raise ValueError(None)
+     self.paid = False
+# shop.order.xǁOrderǁrefund__mutmut_2: survived
+--- shop/order.py
++++ shop/order.py
+@@ -1,4 +1,4 @@
+ def refund(self) -> None:
+     if self.shipped:
+-        raise ValueError("already shipped")
++        raise ValueError("XXalready shippedXX")
+     self.paid = False
+# shop.order.xǁOrderǁrefund__mutmut_3: survived
+--- shop/order.py
++++ shop/order.py
+@@ -1,4 +1,4 @@
+ def refund(self) -> None:
+     if self.shipped:
+-        raise ValueError("already shipped")
++        raise ValueError("ALREADY SHIPPED")
+     self.paid = False
+# shop.order.xǁOrderǁrefund__mutmut_4: survived
+--- shop/order.py
++++ shop/order.py
+@@ -1,4 +1,4 @@
+ def refund(self) -> None:
+     if self.shipped:
+         raise ValueError("already shipped")
+-    self.paid = False
++    self.paid = None
+# shop.order.xǁOrderǁrefund__mutmut_5: killed
+--- shop/order.py
++++ shop/order.py
+@@ -1,4 +1,4 @@
+ def refund(self) -> None:
+     if self.shipped:
+         raise ValueError("already shipped")
+-    self.paid = False
++    self.paid = True

@@ -1,0 +1,6 @@
+$ go test -count=1 -v -run TestSeatsSimulation -fixed   # go1.26.5
+=== RUN   TestSeatsSimulation
+    seats_test.go:104: 0 of 1000 seeds break the seat contract
+--- PASS: TestSeatsSimulation (Ns)
+PASS
+ok  	seats	Ns

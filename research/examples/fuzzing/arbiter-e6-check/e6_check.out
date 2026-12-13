@@ -1,0 +1,4 @@
+found        exit=1  check_proof -> accepted
+build-error  exit=2  check_proof -> accepted
+clean        exit=0  check_proof -> E6 run exited 0: no detector/counterexample/surviving-mutant signal
+exit 0

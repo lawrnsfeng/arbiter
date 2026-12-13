@@ -1,0 +1,5 @@
+$ /tmp/assertions-invariants-venv/bin/python bench.py
+bare                       22 ns per pay()
+inline assert              38 ns per pay()
+icontract invariant       508 ns per pay()
+exit=0

@@ -1,0 +1,25 @@
+$ for i in 1..6: go test -count=1 -v -run TestSeatsSimulation -seed 86   # go1.26.5; one line per run
+run 1: --- PASS: TestSeatsSimulation (0.00s)
+run 2: --- PASS: TestSeatsSimulation (0.00s)
+run 3: --- PASS: TestSeatsSimulation (0.00s)
+run 4: --- FAIL: TestSeatsSimulation (0.00s)
+        seats_test.go:100:   18ms buyer 1 passed the check, charging
+        seats_test.go:100:   27ms buyer 2 passed the check, charging
+        seats_test.go:100:   40ms buyer 0 passed the check, charging
+        seats_test.go:100:   40ms buyer 1 done: <nil> (left=0)
+        seats_test.go:100:   63ms buyer 2 done: declined (left=0)
+        seats_test.go:100:   89ms buyer 0 done: <nil> (left=-1)
+run 5: --- FAIL: TestSeatsSimulation (0.00s)
+        seats_test.go:100:   18ms buyer 1 passed the check, charging
+        seats_test.go:100:   27ms buyer 2 passed the check, charging
+        seats_test.go:100:   40ms buyer 0 passed the check, charging
+        seats_test.go:100:   40ms buyer 1 done: <nil> (left=0)
+        seats_test.go:100:   63ms buyer 2 done: declined (left=0)
+        seats_test.go:100:   89ms buyer 0 done: <nil> (left=-1)
+run 6: --- FAIL: TestSeatsSimulation (0.00s)
+        seats_test.go:100:   18ms buyer 1 passed the check, charging
+        seats_test.go:100:   27ms buyer 2 passed the check, charging
+        seats_test.go:100:   40ms buyer 0 passed the check, charging
+        seats_test.go:100:   40ms buyer 1 done: <nil> (left=0)
+        seats_test.go:100:   63ms buyer 2 done: declined (left=0)
+        seats_test.go:100:   89ms buyer 0 done: <nil> (left=-1)

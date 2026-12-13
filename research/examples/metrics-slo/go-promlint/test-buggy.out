@@ -1,0 +1,7 @@
+--- FAIL: TestMetricNamesLint (0.00s)
+    metrics_test.go:15: checkout_latency_milliseconds: use base unit "seconds" instead of "milliseconds"
+    metrics_test.go:15: checkout_orders: counter metrics should have "_total" suffix
+FAIL
+FAIL	example.com/checkout	0.004s
+FAIL
+exit=1

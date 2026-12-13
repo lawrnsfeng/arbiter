@@ -1,0 +1,7 @@
+0a1,2
+> checkout_failures_created
+> checkout_failures_total
+2,3d3
+< checkout_orders_failed_created
+< checkout_orders_failed_total
+diff exit=1

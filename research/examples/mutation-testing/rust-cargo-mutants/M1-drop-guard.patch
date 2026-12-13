@@ -1,0 +1,14 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index 4649c62..8ce0fd6 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -24,9 +24,6 @@ impl Order {
+     }
+ 
+     pub fn refund(&mut self) -> Result<(), &'static str> {
+-        if self.shipped {
+-            return Err("already shipped");
+-        }
+         self.paid = false;
+         Ok(())
+     }

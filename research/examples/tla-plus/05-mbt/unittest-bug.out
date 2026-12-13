@@ -1,0 +1,24 @@
+test_from_init_then_pay (test_generated.GeneratedFromModel.test_from_init_then_pay) ... ok
+test_from_init_then_refund (test_generated.GeneratedFromModel.test_from_init_then_refund) ... ok
+test_from_init_then_ship (test_generated.GeneratedFromModel.test_from_init_then_ship) ... ok
+test_from_pay_ship_then_pay (test_generated.GeneratedFromModel.test_from_pay_ship_then_pay) ... ok
+test_from_pay_ship_then_refund (test_generated.GeneratedFromModel.test_from_pay_ship_then_refund) ... FAIL
+test_from_pay_ship_then_ship (test_generated.GeneratedFromModel.test_from_pay_ship_then_ship) ... ok
+test_from_pay_then_pay (test_generated.GeneratedFromModel.test_from_pay_then_pay) ... ok
+test_from_pay_then_refund (test_generated.GeneratedFromModel.test_from_pay_then_refund) ... ok
+test_from_pay_then_ship (test_generated.GeneratedFromModel.test_from_pay_then_ship) ... ok
+
+======================================================================
+FAIL: test_from_pay_ship_then_refund (test_generated.GeneratedFromModel.test_from_pay_ship_then_refund)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/lawrence/relic/arbiter-ts/research/examples/tla-plus/05-mbt/test_generated.py", line 59, in test_from_pay_ship_then_refund
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.001s
+
+FAILED (failures=1)
+exit 1

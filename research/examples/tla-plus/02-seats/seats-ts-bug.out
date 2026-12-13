@@ -1,0 +1,4 @@
+results: [ 'ok', 'ok' ]
+left: -1
+NeverOversold violated
+exit 1

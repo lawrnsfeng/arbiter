@@ -1,0 +1,2 @@
+{"status":"mismatch","message":"Refund cannot happen here: the spec does not allow it in the state the trace has reached.","line":4,"observations":4,"ignored":0,"matched":3,"candidates":1,"failed":{"index":4,"line":4,"observation":{"action":"Refund","state":{"paid":false,"shipped":true}}},"lastMatched":{"index":3,"line":3,"candidates":1},"before":[{"paid":true,"shipped":true}],"nearest":[{"action":"Ship","differs":[{"var":"paid","observed":false,"expected":true}]}],"enabled":[{"action":"Ship","produces":{"paid":true,"shipped":true},"matchesState":false}]}
+exit 20

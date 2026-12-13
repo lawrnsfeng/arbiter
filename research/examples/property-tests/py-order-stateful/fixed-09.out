@@ -1,0 +1,3 @@
+$ MACHINE=machine-09.json CODE=shop_09 pytest -q -p no:cacheprovider machine_test.py
+.                                                                        [100%]
+1 passed in 0.92s

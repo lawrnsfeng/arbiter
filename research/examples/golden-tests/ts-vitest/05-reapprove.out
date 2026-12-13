@@ -1,0 +1,32 @@
+
+ RUN  v5.1.2 <scratch>
+
+
+  Snapshots  1 updated 
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+
+
+
+--- slug.snap.before
++++ __snapshots__/slug.snap.test.ts.snap
+@@ -2,8 +2,8 @@
+ 
+ exports[`slugs of sample titles 1`] = `
+ [
+-  "hello-world-",
+-  "rbol-2026-",
++  "hello-world",
++  "rbol-2026",
+   "a-b",
+ ]
+ `;
+
+ RUN  v5.1.2 <scratch>
+
+
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+
+
+

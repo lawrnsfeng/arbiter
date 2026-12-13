@@ -1,0 +1,5 @@
+v1: 2000 cases, 318 disagree with the Lean model
+  a=[1,2) b=[0,1): model False, code True
+  a=[-3,0) b=[0,2): model False, code True
+  a=[0,4) b=[-1,0): model False, code True
+exit 1

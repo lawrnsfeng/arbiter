@@ -1,0 +1,41 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index d3995da..4649c62 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -22,6 +22,14 @@ impl Order {
+         self.shipped = true;
+         Ok(())
+     }
++
++    pub fn refund(&mut self) -> Result<(), &'static str> {
++        if self.shipped {
++            return Err("already shipped");
++        }
++        self.paid = false;
++        Ok(())
++    }
+ }
+ 
+ #[cfg(test)]
+@@ -40,4 +48,21 @@ mod tests {
+     fn ship_unpaid_fails() {
+         assert!(Order::default().ship().is_err());
+     }
++
++    #[test]
++    fn refund_after_pay() {
++        let mut o = Order::default();
++        o.pay().unwrap();
++        o.refund().unwrap();
++        assert!(!o.paid);
++    }
++
++    #[test]
++    fn refund_after_ship_keeps_shipped() {
++        let mut o = Order::default();
++        o.pay().unwrap();
++        o.ship().unwrap();
++        let _ = o.refund();
++        assert!(o.shipped);
++    }
+ }

@@ -1,0 +1,45 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________________________________ test_receipt _________________________________
+
+snapshot = dict({
+  'id': UUID,
+  'issued_at': datetime,
+  'lines': list([
+    'tea 3 x 0.335 = 1.01',
+    'cake 1 x 2.50 = 2.50',
+  ]),
+  'total': '3.51',
+})
+
+    def test_receipt(snapshot: SnapshotAssertion) -> None:
+        # id and issued_at change every run: the matcher checks their type and writes the type name instead of the value
+>       assert build(ITEMS) == snapshot(matcher=path_type({"id": (UUID,), "issued_at": (datetime,)}))
+E       AssertionError: assert [+ received] == [- snapshot]
+E           dict({
+E            ...
+E             'lines': list([
+E         -     'tea 3 x 0.335 = 1.01',
+E         +     'tea 3 x 0.335 = 1.00',
+E               'cake 1 x 2.50 = 2.50',
+E             ]),
+E         -   'total': '3.51',
+E         +   'total': '3.50',
+E           })
+
+test_receipt.py:13: AssertionError
+--------------------------- snapshot report summary ----------------------------
+1 snapshot failed.
+=========================== short test summary info ============================
+FAILED test_receipt.py::test_receipt - AssertionError: assert [+ received] == [- snapshot]
+    dict({
+     ...
+      'lines': list([
+  -     'tea 3 x 0.335 = 1.01',
+  +     'tea 3 x 0.335 = 1.00',
+        'cake 1 x 2.50 = 2.50',
+      ]),
+  -   'total': '3.51',
+  +   'total': '3.50',
+    })
+1 failed in 0.01s

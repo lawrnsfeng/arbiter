@@ -1,0 +1,27 @@
+api_http_requests_total series after 1000 users: 1001
+✖ request counter stays bounded as distinct users grow (19.212572ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 315.046116
+
+✖ failing tests:
+
+test at cardinality_buggy.test.ts:8:1
+✖ request counter stays bounded as distinct users grow (19.212572ms)
+  AssertionError [ERR_ASSERTION]: 1001 series > 10
+      at TestContext.<anonymous> (file:///tmp/metrics-slo-ts/cardinality_buggy.test.ts:14:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+exit=1

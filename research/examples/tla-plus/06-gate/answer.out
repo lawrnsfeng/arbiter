@@ -1,0 +1,21 @@
+=== resume unguarded
+---- MODULE Subscription ----
+VARIABLES status, everCancelled
+vars == <<status, everCancelled>>
+Init == status \in {"trial"} /\ everCancelled \in {"no"}
+activate == status \in {"trial"} /\ status' = "active" /\ UNCHANGED <<everCancelled>>
+cancel == TRUE /\ status' = "cancelled" /\ everCancelled' = "yes"
+resume == TRUE /\ status' = "active" /\ UNCHANGED <<everCancelled>>
+Next == activate \/ cancel \/ resume
+Spec == Init /\ [][Next]_vars
+TypeOK == status \in {"trial", "active", "cancelled"} /\ everCancelled \in {"no", "yes"}
+Inv_NoReactivation == ~(everCancelled \in {"yes"} /\ status \in {"active"})
+====
+states: 4
+violation: NoReactivation
+  None {"status": "trial", "everCancelled": "no"}
+  cancel {"status": "cancelled", "everCancelled": "yes"}
+  resume {"status": "active", "everCancelled": "yes"}
+=== resume guarded
+states: 3
+exit 0

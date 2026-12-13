@@ -1,0 +1,7 @@
+; strengthened invariant: x is even (and so never 3)
+(declare-const x0 Int)
+(declare-const x1 Int)
+(assert (= (mod x0 2) 0))
+(assert (= x1 (+ x0 2)))
+(assert (not (= (mod x1 2) 0)))
+(check-sat)

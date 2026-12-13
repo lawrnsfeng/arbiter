@@ -1,0 +1,12 @@
+--- a/fields.go	2026-12-12 11:28:32.434288736 +0700
++++ b/fields.go	2026-12-12 11:28:52.749153805 +0700
+@@ -10,7 +10,8 @@
+ func Join(fs []string) string {
+ 	out := make([]string, len(fs))
+ 	for i, f := range fs {
+-		out[i] = strings.ReplaceAll(f, ",", `\,`)
++		// escape the escape character first, or a field ending in `\` swallows the separator
++		out[i] = strings.ReplaceAll(strings.ReplaceAll(f, `\`, `\\`), ",", `\,`)
+ 	}
+ 	return strings.Join(out, ",")
+ }

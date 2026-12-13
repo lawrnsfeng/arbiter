@@ -1,0 +1,12 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.2.0, pluggy-1.7.0 -- /tmp/contract-tests-venv/bin/python
+rootdir: /home/lawrence/relic/arbiter-ts/research/examples/contract-tests/py-pact
+configfile: ../../../../../../../../dev/null
+plugins: pact-python-4.2.0
+collecting ... collected 2 items
+
+test_consumer.py::test_greeting_reads_user_name PASSED                   [ 50%]
+test_consumer_event.py::test_order_paid_event_has_amount_in_cents PASSED [100%]
+
+============================== 2 passed in 0.34s ===============================
+exit 0

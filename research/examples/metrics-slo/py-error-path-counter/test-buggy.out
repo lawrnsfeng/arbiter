@@ -1,0 +1,17 @@
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+_______________________ test_gateway_failure_is_counted ________________________
+
+    def test_gateway_failure_is_counted() -> None:
+        before = value("refund_failures_total", {"reason": "gateway"})
+        assert mod.refund(gateway_ok=False) is False
+>       assert value("refund_failures_total", {"reason": "gateway"}) == before + 1
+E       AssertionError: assert 0.0 == (0.0 + 1)
+E        +  where 0.0 = value('refund_failures_total', {'reason': 'gateway'})
+
+test_refund_metric.py:18: AssertionError
+=========================== short test summary info ============================
+FAILED test_refund_metric.py::test_gateway_failure_is_counted - AssertionError: assert 0.0 == (0.0 + 1)
+ +  where 0.0 = value('refund_failures_total', {'reason': 'gateway'})
+1 failed, 1 passed in 0.04s
+exit=1

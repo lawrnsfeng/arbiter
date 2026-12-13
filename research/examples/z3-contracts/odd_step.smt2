@@ -1,0 +1,8 @@
+; x starts at 0, each step adds 2. Invariant: x != 3 (true, but not inductive)
+(declare-const x0 Int)
+(declare-const x1 Int)
+(assert (not (= x0 3)))
+(assert (= x1 (+ x0 2)))
+(assert (= x1 3))
+(check-sat)
+(get-model)

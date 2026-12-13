@@ -1,0 +1,42 @@
+$ MACHINE=08 IMPL=./order_buggy.ts node --test order.test.ts
+✖ no sequence of pay/ship/refund breaks ShippedPaid (15.72269ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 325.7495
+
+✖ failing tests:
+
+test at order.test.ts:64:1
+✖ no sequence of pay/ship/refund breaks ShippedPaid (15.72269ms)
+  Error: Property failed after 1 tests
+  { seed: 42, path: "0:2", endOnFailure: true }
+  Counterexample: [pay,ship,refund /*replayPath="DBC:F"*/]
+  Shrunk 1 time(s)
+  
+  Hint: Enable verbose mode in order to have the list of all failing values encountered during the run
+      at buildError (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2497:16)
+      at throwIfFailed (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2504:8)
+      at reportRunDetails (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2520:14)
+      at Module.assert (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:2711:53)
+      at TestContext.<anonymous> (file:///tmp/property-tests-npm/order.test.ts:66:6)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    [cause]: Error: ShippedPaid broken: paid=false shipped=true
+        at checkInvariant (file:///tmp/property-tests-npm/order.test.ts:15:35)
+        at Refund.run (file:///tmp/property-tests-npm/order.test.ts:43:5)
+        at CommandWrapper.run (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:9414:19)
+        at runSync (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:9674:25)
+        at file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:9662:11
+        at then (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:9669:26)
+        at file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:9661:33
+        at Object.then (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:9671:3)
+        at genericModelRun (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:9658:11)
+        at internalModelRun (file:///tmp/property-tests-npm/node_modules/fast-check/lib/fast-check.js:9676:9)
+  }

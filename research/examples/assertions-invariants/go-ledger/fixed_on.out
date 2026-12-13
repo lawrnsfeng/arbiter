@@ -1,0 +1,8 @@
+$ go test -count=1 -v -tags invariants ./fixed
+=== RUN   TestTransfers
+    ledger_test.go:14: bob -> bob 10: cannot transfer to the same account
+    ledger_test.go:17: balances map[alice:75 bob:75], total 150
+--- PASS: TestTransfers (<time>)
+PASS
+ok  	example.com/ledger/fixed	<time>
+exit=0

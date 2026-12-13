@@ -1,0 +1,10 @@
+groups:
+  - name: checkout
+    rules:
+      - alert: CheckoutFailuresHigh
+        expr: |
+          sum(rate(checkout_orders_failed_total[5m]))
+            /
+          sum(rate(checkout_orders_total[5m])) > 0.05
+        labels:
+          severity: page

@@ -1,0 +1,14 @@
+type Query {
+  user(id: ID!): User
+}
+
+enum Status {
+  ACTIVE
+  SUSPENDED
+}
+
+type User {
+  id: ID!
+  name: String!
+  status: Status!
+}

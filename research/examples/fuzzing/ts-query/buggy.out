@@ -1,0 +1,74 @@
+Dictionary: 4 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1
+(node:3102974) Warning: Accessing non-existent property 'default' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+INFO: Loaded 1 modules   (512 inline 8-bit counters): 512 [0x7174a052e010, 0x7174a052e210), 
+INFO: Loaded 1 PC tables (512 PCs): 512 [0x3feeb390,0x3feed390), 
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: A corpus is not provided, starting from an empty corpus
+#2	INITED cov: 6 ft: 6 corp: 1/1b exec/s: 0 rss: 176Mb
+#28	NEW    cov: 7 ft: 7 corp: 2/2b lim: 4 exec/s: 0 rss: 176Mb L: 1/1 MS: 1 ChangeByte-
+#265	NEW    cov: 9 ft: 9 corp: 3/8b lim: 6 exec/s: 0 rss: 176Mb L: 6/6 MS: 2 InsertByte-InsertRepeatedBytes-
+#292	REDUCE cov: 9 ft: 9 corp: 3/7b lim: 6 exec/s: 0 rss: 176Mb L: 5/5 MS: 2 ChangeASCIIInt-EraseBytes-
+#323	REDUCE cov: 9 ft: 9 corp: 3/5b lim: 6 exec/s: 0 rss: 176Mb L: 3/3 MS: 1 EraseBytes-
+#402	NEW    cov: 9 ft: 11 corp: 4/11b lim: 6 exec/s: 0 rss: 176Mb L: 6/6 MS: 4 InsertRepeatedBytes-ChangeByte-CrossOver-CrossOver-
+#463	REDUCE cov: 9 ft: 12 corp: 5/14b lim: 6 exec/s: 0 rss: 176Mb L: 3/6 MS: 1 ChangeByte-
+#574	NEW    cov: 9 ft: 14 corp: 6/20b lim: 6 exec/s: 0 rss: 176Mb L: 6/6 MS: 1 CopyPart-
+#590	NEW    cov: 9 ft: 16 corp: 7/26b lim: 6 exec/s: 0 rss: 176Mb L: 6/6 MS: 1 ChangeBinInt-
+#621	NEW    cov: 9 ft: 17 corp: 8/32b lim: 6 exec/s: 0 rss: 176Mb L: 6/6 MS: 1 CrossOver-
+#675	NEW    cov: 9 ft: 18 corp: 9/35b lim: 6 exec/s: 0 rss: 176Mb L: 3/6 MS: 4 ChangeBit-CrossOver-ShuffleBytes-CopyPart-
+#710	NEW    cov: 9 ft: 20 corp: 10/40b lim: 6 exec/s: 0 rss: 176Mb L: 5/6 MS: 5 CrossOver-CrossOver-CrossOver-EraseBytes-InsertByte-
+#828	REDUCE cov: 9 ft: 20 corp: 10/39b lim: 6 exec/s: 0 rss: 179Mb L: 2/6 MS: 3 InsertByte-ShuffleBytes-EraseBytes-
+#869	REDUCE cov: 9 ft: 20 corp: 10/38b lim: 6 exec/s: 0 rss: 179Mb L: 5/6 MS: 1 EraseBytes-
+#921	REDUCE cov: 9 ft: 20 corp: 10/37b lim: 6 exec/s: 0 rss: 179Mb L: 5/6 MS: 2 CrossOver-InsertByte-
+#953	REDUCE cov: 9 ft: 20 corp: 10/36b lim: 6 exec/s: 0 rss: 179Mb L: 5/6 MS: 2 ChangeASCIIInt-EraseBytes-
+#971	REDUCE cov: 9 ft: 20 corp: 10/35b lim: 6 exec/s: 0 rss: 179Mb L: 5/5 MS: 3 CrossOver-ChangeASCIIInt-EraseBytes-
+#1128	REDUCE cov: 9 ft: 20 corp: 10/34b lim: 6 exec/s: 0 rss: 179Mb L: 4/5 MS: 2 CopyPart-EraseBytes-
+#1338	NEW    cov: 10 ft: 21 corp: 11/42b lim: 8 exec/s: 0 rss: 179Mb L: 8/8 MS: 5 InsertByte-CopyPart-InsertByte-ChangeBit-CopyPart-
+#1359	NEW    cov: 10 ft: 23 corp: 12/50b lim: 8 exec/s: 0 rss: 179Mb L: 8/8 MS: 1 CopyPart-
+#1510	REDUCE cov: 10 ft: 23 corp: 12/49b lim: 8 exec/s: 0 rss: 179Mb L: 7/8 MS: 1 EraseBytes-
+#1513	REDUCE cov: 10 ft: 24 corp: 13/56b lim: 8 exec/s: 0 rss: 179Mb L: 7/8 MS: 3 ChangeBit-ChangeByte-CrossOver-
+#1723	REDUCE cov: 10 ft: 24 corp: 13/55b lim: 8 exec/s: 0 rss: 179Mb L: 4/8 MS: 5 ShuffleBytes-ChangeBit-ChangeByte-EraseBytes-InsertByte-
+#1739	REDUCE cov: 10 ft: 26 corp: 14/63b lim: 8 exec/s: 0 rss: 179Mb L: 8/8 MS: 1 CopyPart-
+#1881	REDUCE cov: 10 ft: 26 corp: 14/62b lim: 8 exec/s: 0 rss: 179Mb L: 1/8 MS: 2 ShuffleBytes-CrossOver-
+#2028	REDUCE cov: 10 ft: 26 corp: 14/61b lim: 8 exec/s: 0 rss: 179Mb L: 2/8 MS: 2 ShuffleBytes-EraseBytes-
+#2159	REDUCE cov: 10 ft: 26 corp: 14/60b lim: 8 exec/s: 0 rss: 179Mb L: 4/8 MS: 1 EraseBytes-
+#2335	REDUCE cov: 10 ft: 26 corp: 14/59b lim: 8 exec/s: 0 rss: 179Mb L: 6/8 MS: 1 EraseBytes-
+#2533	REDUCE cov: 10 ft: 26 corp: 14/58b lim: 8 exec/s: 0 rss: 179Mb L: 7/8 MS: 3 ChangeASCIIInt-ChangeASCIIInt-EraseBytes-
+#2599	REDUCE cov: 10 ft: 26 corp: 14/57b lim: 8 exec/s: 0 rss: 179Mb L: 5/8 MS: 1 EraseBytes-
+#2824	REDUCE cov: 10 ft: 27 corp: 15/65b lim: 8 exec/s: 0 rss: 179Mb L: 8/8 MS: 5 InsertByte-CopyPart-ChangeByte-ChangeByte-CrossOver-
+#3155	REDUCE cov: 10 ft: 27 corp: 15/63b lim: 11 exec/s: 0 rss: 179Mb L: 3/8 MS: 1 EraseBytes-
+#3254	NEW    cov: 10 ft: 28 corp: 16/72b lim: 11 exec/s: 0 rss: 179Mb L: 9/9 MS: 4 InsertByte-InsertRepeatedBytes-ChangeBinInt-CopyPart-
+#3320	REDUCE cov: 10 ft: 28 corp: 16/71b lim: 11 exec/s: 0 rss: 179Mb L: 3/9 MS: 1 EraseBytes-
+#3461	REDUCE cov: 10 ft: 30 corp: 17/82b lim: 11 exec/s: 0 rss: 180Mb L: 11/11 MS: 1 CopyPart-
+#4183	NEW    cov: 10 ft: 31 corp: 18/99b lim: 17 exec/s: 0 rss: 180Mb L: 17/17 MS: 2 CopyPart-CrossOver-
+#4195	REDUCE cov: 10 ft: 31 corp: 18/98b lim: 17 exec/s: 0 rss: 180Mb L: 16/16 MS: 2 EraseBytes-CrossOver-
+#4583	REDUCE cov: 10 ft: 31 corp: 18/96b lim: 17 exec/s: 0 rss: 180Mb L: 9/16 MS: 3 ShuffleBytes-InsertByte-EraseBytes-
+#4724	REDUCE cov: 10 ft: 32 corp: 19/113b lim: 17 exec/s: 0 rss: 180Mb L: 17/17 MS: 1 CopyPart-
+#5076	REDUCE cov: 10 ft: 32 corp: 19/112b lim: 17 exec/s: 0 rss: 180Mb L: 3/17 MS: 2 ChangeASCIIInt-EraseBytes-
+#5952	REDUCE cov: 10 ft: 32 corp: 19/111b lim: 25 exec/s: 0 rss: 180Mb L: 3/17 MS: 1 EraseBytes-
+#5978	REDUCE cov: 10 ft: 34 corp: 20/128b lim: 25 exec/s: 0 rss: 180Mb L: 17/17 MS: 1 CopyPart-
+#6952	REDUCE cov: 10 ft: 35 corp: 21/157b lim: 33 exec/s: 6952 rss: 180Mb L: 29/29 MS: 4 InsertRepeatedBytes-ShuffleBytes-ManualDict-CopyPart- DE: "constructor"-
+#8034	REDUCE cov: 10 ft: 35 corp: 21/148b lim: 43 exec/s: 8034 rss: 181Mb L: 20/20 MS: 2 ChangeByte-EraseBytes-
+#9051	REDUCE cov: 10 ft: 35 corp: 21/147b lim: 53 exec/s: 9051 rss: 181Mb L: 7/20 MS: 2 EraseBytes-InsertByte-
+#9584	REDUCE cov: 10 ft: 35 corp: 21/140b lim: 58 exec/s: 9584 rss: 181Mb L: 13/17 MS: 3 ChangeBit-CopyPart-EraseBytes-
+#9663	REDUCE cov: 10 ft: 36 corp: 22/178b lim: 58 exec/s: 9663 rss: 181Mb L: 38/38 MS: 4 ChangeBit-InsertRepeatedBytes-CopyPart-CopyPart-
+#9667	REDUCE cov: 10 ft: 37 corp: 23/196b lim: 58 exec/s: 9667 rss: 181Mb L: 18/38 MS: 4 CopyPart-CopyPart-ChangeBit-EraseBytes-
+#9959	REDUCE cov: 10 ft: 37 corp: 23/195b lim: 58 exec/s: 9959 rss: 181Mb L: 15/38 MS: 2 CrossOver-EraseBytes-
+#10612	NEW    cov: 10 ft: 39 corp: 24/245b lim: 63 exec/s: 10612 rss: 182Mb L: 50/50 MS: 3 CrossOver-CopyPart-CopyPart-
+#10628	NEW    cov: 10 ft: 41 corp: 25/279b lim: 63 exec/s: 10628 rss: 182Mb L: 34/50 MS: 1 CrossOver-
+#11436	REDUCE cov: 10 ft: 41 corp: 25/273b lim: 68 exec/s: 11436 rss: 182Mb L: 44/44 MS: 3 EraseBytes-CopyPart-CopyPart-
+==3102974== Prototype Pollution
+    Prototype of Object changed. Additional properties in object1: { '�': [object Object] }
+MS: 2 CopyPart-ManualDict- DE: "__proto__"-; base unit: f61f989f0b570b8a45d6148cea96348704ba763b
+0x8f,0x5b,0x8f,0x5b,0x39,0x5b,0xf5,0x5b,0x39,0x5b,0x39,0x5b,0xf5,0x5b,0x8f,0x5b,0x8f,0x5b,0x39,0x5b,0xf5,0x5b,0x39,0x5b,0x39,0x5b,0x5f,0x5f,0x70,0x72,0x6f,0x74,0x6f,0x5f,0x5f,0x5b,0x8f,0x5b,0x8f,0x5b,0x39,0x5b,0xf5,0x5b,0x39,0x5b,0x37,0x5b,0x37,
+\217[\217[9[\365[9[9[\365[\217[\217[9[\365[9[9[__proto__[\217[\217[9[\365[9[7[7
+artifact_prefix='./'; Test unit written to ./crash-1fd29d42a4916a95dd75b20d75615451b74a4230
+Base64: j1uPWzlb9Vs5Wzlb9VuPW49bOVv1WzlbOVtfX3Byb3RvX19bj1uPWzlb9Vs5WzdbNw==
+Done 11533 runs in 1 second(s)
+
+== Jazzer.js:
+  Exclusively observed synchronous return values from fuzzed function. Fuzzing in synchronous mode seems beneficial!
+  To enable it, append a `--sync` to your Jazzer.js invocation.
+exit 77

@@ -1,0 +1,8 @@
+$ python research/examples/feature-flags/a8-trigger/a8_trigger.py   # arbiter-ts @ 22a7ed1
+A8 silent: src/pricing.py: if client.get_boolean_value("new-coupon-rules", False):
+A8 silent: src/payments.ts: return (await client.getBooleanValue(FLAG, true)) ? "new" : "legacy";
+A8 silent: src/checkout.go: if flags.IsEnabled("new-checkout") && len(cart) > 0 {
+A8 silent: src/invoiceEmailer.js: if( featureDecisions.includeOrderCancellationInEmail() ){
+A8 fires: src/settings.py: NEW_CHECKOUT = os.environ.get("NEW_CHECKOUT", "0") == "1"
+A8 fires: config/flags.yaml: new-checkout: {kind: release, expires: 2027-01-31}
+exit 0

@@ -1,0 +1,13 @@
+package checkout
+
+import "github.com/prometheus/client_golang/prometheus"
+
+// NewRegistry registers the checkout metrics with base units and the counter suffix.
+func NewRegistry() *prometheus.Registry {
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(
+		prometheus.NewHistogram(prometheus.HistogramOpts{Name: "checkout_latency_seconds", Help: "Checkout latency."}),
+		prometheus.NewCounter(prometheus.CounterOpts{Name: "checkout_orders_total", Help: "Orders placed."}),
+	)
+	return reg
+}

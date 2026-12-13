@@ -1,0 +1,40 @@
+$ IMPL=pager_buggy pytest -q -p no:cacheprovider test_paginate.py
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+________________________ test_pages_partition_the_list _________________________
+
+    @ci
+>   @given(st.lists(st.integers()), st.integers(1, 10))
+                   ^^^
+
+test_paginate.py:15: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+items = [0, 0], per_page = 1
+
+    @ci
+    @given(st.lists(st.integers()), st.integers(1, 10))
+    def test_pages_partition_the_list(items: list[int], per_page: int) -> None:
+        """Round trip: the pages, concatenated in order, give back the list, and no page is over-full."""
+        pages = [paginate(items, p, per_page) for p in range(1, len(items) // per_page + 2)]
+>       assert all(len(pg) <= per_page for pg in pages)
+E       assert False
+E        +  where False = all(<generator object test_pages_partition_the_list.<locals>.<genexpr> at 0x7c1a38e5adc0>)
+E       Failing test case: test_pages_partition_the_list(
+E           items=[0, 0],
+E           per_page=1,
+E       )
+E       
+E       You can reproduce this test case by temporarily adding @reproduce_failure('6.173.2', b'AAFBAAFBAABBAQ==') as a decorator on your test function
+
+test_paginate.py:19: AssertionError
+=========================== short test summary info ============================
+FAILED test_paginate.py::test_pages_partition_the_list - assert False
+ +  where False = all(<generator object test_pages_partition_the_list.<locals>.<genexpr> at 0x7c1a38e5adc0>)
+Failing test case: test_pages_partition_the_list(
+    items=[0, 0],
+    per_page=1,
+)
+
+You can reproduce this test case by temporarily adding @reproduce_failure('6.173.2', b'AAFBAAFBAABBAQ==') as a decorator on your test function
+1 failed, 1 passed in 0.33s

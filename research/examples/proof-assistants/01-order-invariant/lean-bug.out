@@ -1,0 +1,7 @@
+OrderBug.lean:33:33: error: unsolved goals
+case step.true.true.refund
+o : Order
+a✝ : Reachable { paid := true, shipped := true }
+⊢ False
+'refund_breaks_contract' depends on axioms: [propext]
+exit 1

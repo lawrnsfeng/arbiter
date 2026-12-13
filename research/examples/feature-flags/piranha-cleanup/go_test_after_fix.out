@@ -1,0 +1,3 @@
+$ go test ./...   # after cleanup, flag-off test deleted (Piranha paper: obsolete flag tests go too)
+ok  	example.com/checkout	0.003s
+exit 0

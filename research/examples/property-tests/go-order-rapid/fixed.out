@@ -1,0 +1,6 @@
+$ go test -tags=fixed -count=1 -v . -rapid.seed=1 -rapid.nofailfile
+=== RUN   TestOrderMachine
+    order_test.go:13: [rapid] OK, passed 100 tests (3.872498ms)
+--- PASS: TestOrderMachine (0.00s)
+PASS
+ok  	example.com/order	0.015s

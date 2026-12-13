@@ -1,0 +1,40 @@
+INFO: Instrumenting rangeparse_fixed
+INFO: Using built-in libfuzzer
+WARNING: Failed to find function "__sanitizer_acquire_crash_state".
+WARNING: Failed to find function "__sanitizer_print_stack_trace".
+WARNING: Failed to find function "__sanitizer_set_death_callback".
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: A corpus is not provided, starting from an empty corpus
+#2	INITED cov: 2 ft: 2 corp: 1/1b exec/s: 0 rss: 701Mb
+#40232	NEW    cov: 5 ft: 5 corp: 2/9b lim: 397 exec/s: 0 rss: 701Mb L: 8/8 MS: 5 InsertByte-ChangeByte-InsertByte-CopyPart-CMP- DE: "bytes"-
+#1048576	pulse  cov: 5 ft: 5 corp: 2/9b lim: 4096 exec/s: 349525 rss: 701Mb
+#1158499	NEW    cov: 7 ft: 7 corp: 3/26b lim: 4096 exec/s: 386166 rss: 701Mb L: 17/17 MS: 2 CopyPart-InsertByte-
+#1158575	REDUCE cov: 7 ft: 7 corp: 3/23b lim: 4096 exec/s: 386191 rss: 701Mb L: 14/14 MS: 1 EraseBytes-
+#1158667	REDUCE cov: 8 ft: 8 corp: 4/37b lim: 4096 exec/s: 386222 rss: 701Mb L: 14/14 MS: 2 ShuffleBytes-ChangeByte-
+#1158906	NEW    cov: 9 ft: 9 corp: 5/54b lim: 4096 exec/s: 386302 rss: 701Mb L: 17/17 MS: 4 CMP-ChangeBit-InsertByte-CrossOver- DE: "\001\000"-
+#1158908	REDUCE cov: 9 ft: 9 corp: 5/53b lim: 4096 exec/s: 386302 rss: 701Mb L: 16/16 MS: 2 CopyPart-EraseBytes-
+#1159104	REDUCE cov: 9 ft: 9 corp: 5/52b lim: 4096 exec/s: 386368 rss: 701Mb L: 13/16 MS: 1 EraseBytes-
+#1159142	REDUCE cov: 9 ft: 9 corp: 5/49b lim: 4096 exec/s: 386380 rss: 701Mb L: 13/14 MS: 3 CMP-InsertByte-EraseBytes- DE: "\001\000"-
+#1159179	REDUCE cov: 9 ft: 9 corp: 5/46b lim: 4096 exec/s: 386393 rss: 701Mb L: 10/14 MS: 2 ShuffleBytes-EraseBytes-
+#1160160	REDUCE cov: 10 ft: 10 corp: 6/57b lim: 4096 exec/s: 386720 rss: 701Mb L: 11/14 MS: 1 InsertByte-
+#1160841	REDUCE cov: 14 ft: 14 corp: 7/68b lim: 4096 exec/s: 386947 rss: 701Mb L: 11/14 MS: 1 EraseBytes-
+#1161521	REDUCE cov: 14 ft: 14 corp: 7/66b lim: 4096 exec/s: 387173 rss: 701Mb L: 12/13 MS: 5 CopyPart-ChangeBinInt-ChangeBinInt-EraseBytes-CrossOver-
+#1162562	REDUCE cov: 14 ft: 14 corp: 7/65b lim: 4096 exec/s: 387520 rss: 701Mb L: 11/13 MS: 1 EraseBytes-
+#1162743	REDUCE cov: 14 ft: 14 corp: 7/64b lim: 4096 exec/s: 387581 rss: 701Mb L: 12/12 MS: 1 EraseBytes-
+#1164139	NEW    cov: 15 ft: 15 corp: 8/76b lim: 4096 exec/s: 388046 rss: 701Mb L: 12/12 MS: 1 InsertByte-
+#1174585	REDUCE cov: 16 ft: 16 corp: 9/88b lim: 4096 exec/s: 391528 rss: 701Mb L: 12/12 MS: 1 InsertByte-
+#1190447	REDUCE cov: 16 ft: 16 corp: 9/87b lim: 4096 exec/s: 396815 rss: 701Mb L: 11/12 MS: 2 EraseBytes-PersAutoDict- DE: "\001\000"-
+#2041954	REDUCE cov: 16 ft: 16 corp: 9/86b lim: 4096 exec/s: 291707 rss: 701Mb L: 11/12 MS: 2 ChangeByte-EraseBytes-
+#2097152	pulse  cov: 16 ft: 16 corp: 9/86b lim: 4096 exec/s: 299593 rss: 701Mb
+#4194304	pulse  cov: 16 ft: 16 corp: 9/86b lim: 4096 exec/s: 299593 rss: 701Mb
+#8388608	pulse  cov: 16 ft: 16 corp: 9/86b lim: 4096 exec/s: 299593 rss: 701Mb
+#16777216	pulse  cov: 16 ft: 16 corp: 9/86b lim: 4096 exec/s: 284359 rss: 701Mb
+#17088944	DONE   cov: 16 ft: 16 corp: 9/86b lim: 4096 exec/s: 280146 rss: 701Mb
+###### Recommended dictionary. ######
+"bytes" # Uses: 793191
+"\001\000" # Uses: 708118
+###### End of recommended dictionary. ######
+Done 17088944 runs in 61 second(s)
+exit 0

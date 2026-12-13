@@ -1,0 +1,125 @@
+[
+ {
+  "name": "Order.pay",
+  "status": {
+   "code": 0
+  },
+  "attributes": {
+   "arbiter.object": 1,
+   "arbiter.action": "pay",
+   "state.before.paid": "false",
+   "state.before.shipped": "false",
+   "state.after.paid": "true",
+   "state.after.shipped": "false"
+  },
+  "events": []
+ },
+ {
+  "name": "Order.ship",
+  "status": {
+   "code": 0
+  },
+  "attributes": {
+   "arbiter.object": 1,
+   "arbiter.action": "ship",
+   "state.before.paid": "true",
+   "state.before.shipped": "false",
+   "state.after.paid": "true",
+   "state.after.shipped": "true"
+  },
+  "events": []
+ },
+ {
+  "name": "Order.ship",
+  "status": {
+   "code": 2,
+   "message": "unpaid"
+  },
+  "attributes": {
+   "arbiter.object": 2,
+   "arbiter.action": "ship",
+   "state.before.paid": "false",
+   "state.before.shipped": "false",
+   "state.after.paid": "false",
+   "state.after.shipped": "false"
+  },
+  "events": [
+   "exception"
+  ]
+ },
+ {
+  "name": "Order.pay",
+  "status": {
+   "code": 0
+  },
+  "attributes": {
+   "arbiter.object": 3,
+   "arbiter.action": "pay",
+   "state.before.paid": "false",
+   "state.before.shipped": "false",
+   "state.after.paid": "true",
+   "state.after.shipped": "false"
+  },
+  "events": []
+ },
+ {
+  "name": "Order.refund",
+  "status": {
+   "code": 0
+  },
+  "attributes": {
+   "arbiter.object": 3,
+   "arbiter.action": "refund",
+   "state.before.paid": "true",
+   "state.before.shipped": "false",
+   "state.after.paid": "false",
+   "state.after.shipped": "false"
+  },
+  "events": []
+ },
+ {
+  "name": "Order.pay",
+  "status": {
+   "code": 0
+  },
+  "attributes": {
+   "arbiter.object": 4,
+   "arbiter.action": "pay",
+   "state.before.paid": "false",
+   "state.before.shipped": "false",
+   "state.after.paid": "true",
+   "state.after.shipped": "false"
+  },
+  "events": []
+ },
+ {
+  "name": "Order.ship",
+  "status": {
+   "code": 0
+  },
+  "attributes": {
+   "arbiter.object": 4,
+   "arbiter.action": "ship",
+   "state.before.paid": "true",
+   "state.before.shipped": "false",
+   "state.after.paid": "true",
+   "state.after.shipped": "true"
+  },
+  "events": []
+ },
+ {
+  "name": "Order.refund",
+  "status": {
+   "code": 0
+  },
+  "attributes": {
+   "arbiter.object": 4,
+   "arbiter.action": "refund",
+   "state.before.paid": "true",
+   "state.before.shipped": "true",
+   "state.after.paid": "false",
+   "state.after.shipped": "true"
+  },
+  "events": []
+ }
+]

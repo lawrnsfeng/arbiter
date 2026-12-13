@@ -1,0 +1,17 @@
+$ python3 sim.py replay Seats 0
+seed=0 result=VIOLATION left=-2 sold=3
+   1. buyer 1 arrives
+   2. buyer 1 passed the check (left=1), charge pending
+   3. buyer 2 arrives
+   4. buyer 2 passed the check (left=1), charge pending
+   5. buyer 0 arrives
+   6. buyer 0 passed the check (left=1), charge pending
+   7. charge for buyer 2 ok
+   8. buyer 2 booked (left=0)
+   9. charge for buyer 0 ok
+  10. buyer 0 booked (left=-1)
+  11. charge for buyer 1 ok
+  12. buyer 1 booked (left=-2)
+  trace sha256=f2def3321d9927e8
+replayed twice, identical traces: True
+exit 1

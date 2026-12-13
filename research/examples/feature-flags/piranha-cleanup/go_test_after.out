@@ -1,0 +1,7 @@
+$ go test ./...   # after cleanup, tests unchanged
+--- FAIL: TestCheckoutFlowFlagOff (0.00s)
+    checkout_test.go:17: flag off, cart with items: got "new", want "legacy"
+FAIL
+FAIL	example.com/checkout	0.003s
+FAIL
+exit 1

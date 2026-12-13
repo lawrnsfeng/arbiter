@@ -1,0 +1,18 @@
+.                                                                        [100%]
+--------------------------- snapshot report summary ----------------------------
+1 snapshot updated.
+1 passed in 0.01s
+--- before.ambr
++++ __snapshots__/test_receipt.ambr
+@@ -4,9 +4,9 @@
+     'id': UUID,
+     'issued_at': datetime,
+     'lines': list([
+-      'tea 3 x 0.335 = 1.01',
++      'tea 3 x 0.335 = 1.00',
+       'cake 1 x 2.50 = 2.50',
+     ]),
+-    'total': '3.51',
++    'total': '3.50',
+   })
+ # ---

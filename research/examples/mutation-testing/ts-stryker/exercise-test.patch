@@ -1,0 +1,15 @@
+diff --git a/test/order.test.ts b/test/order.test.ts
+index dd6a7f5..30670f7 100644
+--- a/test/order.test.ts
++++ b/test/order.test.ts
+@@ -26,3 +26,10 @@ test("refund after ship throws", () => {
+   o.ship();
+   assert.throws(() => o.refund());
+ });
++
++test("pay after ship throws", () => {
++  const o = new Order();
++  o.pay();
++  o.ship();
++  assert.throws(() => o.pay(), /already shipped/);
++});

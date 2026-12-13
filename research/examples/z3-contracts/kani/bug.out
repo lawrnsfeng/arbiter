@@ -1,0 +1,28 @@
+Kani Rust Verifier 0.68.0 (cargo plugin)
+CBMC 6.11.0
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.00s
+Checking harness check_page_bounds...
+
+VERIFICATION RESULT:
+ ** 3 of 121 failed (3 unreachable)
+Failed Checks: attempt to multiply with overflow
+ File: "src/lib.rs", line 6, in page_bounds::{closure#2}::{closure#1}
+Failed Checks: attempt to add with overflow
+ File: "src/lib.rs", line 7, in page_bounds::{closure#2}::{closure#1}
+Failed Checks: |r: &(u32, u32)| r.0 <= r.1 && r.1 <= total && r.1 - r.0 <= size
+ File: "src/lib.rs", line 4, in page_bounds::{closure#2}
+
+VERIFICATION:- FAILED
+Verification Time: 0.17018437s
+
+Manual Harness Summary:
+Verification failed for - check_page_bounds
+Complete - 0 successfully verified harnesses, 1 failures, 1 total.

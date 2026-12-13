@@ -1,0 +1,51 @@
+$ node --test payments.test.ts
+details: errorCode=FLAG_NOT_FOUND reason=ERROR
+✔ flag off: legacy path (3.608071ms)
+✔ flag on: new path (2.923197ms)
+✖ flag missing (archived, renamed or not yet created): legacy path (4.118968ms)
+✖ flag disabled in the flag service: legacy path (1.021807ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 2
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 152.657691
+
+✖ failing tests:
+
+test at payments.test.ts:24:1
+✖ flag missing (archived, renamed or not yet created): legacy path (4.118968ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'new' !== 'legacy'
+  
+      at TestContext.<anonymous> (file:///tmp/ff-ts/payments.test.ts:28:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'new',
+    expected: 'legacy',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at payments.test.ts:31:1
+✖ flag disabled in the flag service: legacy path (1.021807ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'new' !== 'legacy'
+  
+      at TestContext.<anonymous> (file:///tmp/ff-ts/payments.test.ts:33:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'new',
+    expected: 'legacy',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+exit 1

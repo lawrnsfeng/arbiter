@@ -1,0 +1,66 @@
+$ MACHINE=machine-08.json CODE=shop_09 pytest -q -p no:cacheprovider machine_test.py
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________________________ TestMachine.runTest ______________________________
+
+self = <hypothesis.stateful.MachineTest.TestCase testMethod=runTest>
+
+    def runTest(self):
+>       run_state_machine_as_test(cls, settings=self.settings)
+
+/tmp/property-tests-venv/lib/python3.13/site-packages/hypothesis/stateful.py:565: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/property-tests-venv/lib/python3.13/site-packages/hypothesis/stateful.py:308: in run_state_machine_as_test
+    state_machine_test()
+/tmp/property-tests-venv/lib/python3.13/site-packages/hypothesis/stateful.py:154: in run_state_machine
+    @given(st.data())
+               ^^^
+machine_test.py:40: in step
+    method()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <shop.order.Order object at 0x778ba5d83cb0>
+
+    def refund(self) -> None:
+        if self.shipped:
+>           raise ValueError("already shipped")
+E           ValueError: already shipped
+E           Failing test case: <state machine>
+E           state = MachineTest()
+E           state.code_matches_model()
+E           state.machine_invariants()
+E           state.pay()
+E           state.code_matches_model()
+E           state.machine_invariants()
+E           state.ship()
+E           state.code_matches_model()
+E           state.machine_invariants()
+E           state.refund()
+E           state.teardown()
+E           Explanation:
+E               These lines were always and only run by failing test cases:
+E                   /home/lawrence/relic/arbiter-ts/research/examples/property-tests/py-order-stateful/shop_09/shop/order.py:21
+E           
+E           You can reproduce this test case by temporarily adding @reproduce_failure('6.173.2', b'AABBAEEAAABBAgAAQQEA') as a decorator on your test function
+
+shop_09/shop/order.py:21: ValueError
+=========================== short test summary info ============================
+FAILED machine_test.py::TestMachine::runTest - ValueError: already shipped
+Failing test case: <state machine>
+state = MachineTest()
+state.code_matches_model()
+state.machine_invariants()
+state.pay()
+state.code_matches_model()
+state.machine_invariants()
+state.ship()
+state.code_matches_model()
+state.machine_invariants()
+state.refund()
+state.teardown()
+Explanation:
+    These lines were always and only run by failing test cases:
+        /home/lawrence/relic/arbiter-ts/research/examples/property-tests/py-order-stateful/shop_09/shop/order.py:21
+
+You can reproduce this test case by temporarily adding @reproduce_failure('6.173.2', b'AABBAEEAAABBAgAAQQEA') as a decorator on your test function
+1 failed in 0.62s

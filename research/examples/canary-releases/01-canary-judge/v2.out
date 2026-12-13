@@ -1,0 +1,7 @@
+candidate v2: setWeight 5% canary + 5% baseline, 20 intervals x 400 requests
+  fleet-wide error rate (what a whole-service alert sees): 0.0112
+  error_rate             baseline=0.0000 canary=0.2246 ratio=nan -> High (critical)
+  db_calls_per_request   baseline=1.0000 canary=2.8589 ratio=2.86 -> High
+  score=0 -> FAIL
+  action: abort, set canary weight to 0 (rollback)
+exit=1

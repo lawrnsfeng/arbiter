@@ -1,0 +1,15 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.35s
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.01s
+     Running `fuzz/target/x86_64-unknown-linux-gnu/release/ops -artifact_prefix=/tmp/fz-rust/fuzz/artifacts/ops/ fuzz/artifacts/ops/crash-835f04ae7f26defc1cf09fdaa58dcf85d0ce44bd`
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 4109053834
+INFO: Loaded 1 modules   (644 inline 8-bit counters): 644 [0x5c60879dc2a0, 0x5c60879dc524), 
+INFO: Loaded 1 PC tables (644 PCs): 644 [0x5c60879dc528,0x5c60879ded68), 
+fuzz/target/x86_64-unknown-linux-gnu/release/ops: Running 1 inputs 1 time(s) each.
+Running: fuzz/artifacts/ops/crash-835f04ae7f26defc1cf09fdaa58dcf85d0ce44bd
+Executed fuzz/artifacts/ops/crash-835f04ae7f26defc1cf09fdaa58dcf85d0ce44bd in 0 ms
+***
+*** NOTE: fuzzing was not performed, you have only
+***       executed the target code on a fixed set of inputs.
+***
+exit 0

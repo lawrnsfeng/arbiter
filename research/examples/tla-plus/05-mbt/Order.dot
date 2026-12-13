@@ -1,0 +1,18 @@
+strict digraph DiskGraph {
+nodesep=0.35;
+subgraph cluster_graph {
+color="white";
+-2158952672176489905 [label="/\\ shipped = FALSE\n/\\ paid = FALSE",style = filled]
+-2158952672176489905 -> -6525788581108808487 [label="Pay",color="black",fontcolor="black"];
+-6525788581108808487 [label="/\\ shipped = FALSE\n/\\ paid = TRUE"];
+-2158952672176489905 -> -2158952672176489905 [label="Refund",color="black",fontcolor="black"];
+-6525788581108808487 -> -6525788581108808487 [label="Pay",color="black",fontcolor="black"];
+-6525788581108808487 -> 5132676988734006164 [label="Ship",color="black",fontcolor="black"];
+5132676988734006164 [label="/\\ shipped = TRUE\n/\\ paid = TRUE"];
+-6525788581108808487 -> -2158952672176489905 [label="Refund",color="black",fontcolor="black"];
+5132676988734006164 -> 5132676988734006164 [label="Ship",color="black",fontcolor="black"];
+{rank = same; -2158952672176489905;}
+{rank = same; -6525788581108808487;}
+{rank = same; 5132676988734006164;}
+}
+}

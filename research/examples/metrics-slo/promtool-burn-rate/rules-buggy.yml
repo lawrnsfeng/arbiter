@@ -1,0 +1,20 @@
+groups:
+  - name: checkout-slo
+    rules:
+      # SLO: 99.9% of checkout requests succeed over 30 days (error budget 0.1%).
+      # Page when 2% of the budget burns in 1h: burn rate 14.4, checked over 1h and 5m (SRE workbook ch. 5, approach 6).
+      - alert: CheckoutErrorBudgetBurn
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{job="checkout", code=~"5.."}[1h]))
+              /
+            sum (rate(http_requests_total{job="checkout"}[1h]))
+          ) > (14.4 * 0.001)
+          and
+          (
+            sum by (job) (rate(http_requests_total{job="checkout", code=~"5.."}[5m]))
+              /
+            sum (rate(http_requests_total{job="checkout"}[5m]))
+          ) > (14.4 * 0.001)
+        labels:
+          severity: page

@@ -1,0 +1,25 @@
+$ go test -count=1 -v -tags invariants ./buggy
+=== RUN   TestTransfers
+--- FAIL: TestTransfers (<time>)
+panic: invariant MoneyConserved broken: sum of balances 160 != total 150 [recovered, repanicked]
+
+goroutine 7 [running]:
+testing.tRunner.func1.2({0x5520a0, 0x224075ce2240})
+	/usr/local/go/src/testing/testing.go:1974 +0x232
+testing.tRunner.func1()
+	/usr/local/go/src/testing/testing.go:1977 +0x349
+panic({0x5520a0?, 0x224075ce2240?})
+	/usr/local/go/src/runtime/panic.go:860 +0x13a
+example.com/ledger/buggy.checkInvariants(0x224075d44e90)
+	buggy/invariants_on.go:14 +0x119
+example.com/ledger/buggy.(*Ledger).Transfer(0x224075d44e90, {0x58602d, 0x3}, {0x58602d, 0x3}, 0xa)
+	buggy/ledger.go:32 +0x116
+example.com/ledger/buggy.TestTransfers(0x224075e26248)
+	buggy/ledger_test.go:13 +0x21b
+testing.tRunner(0x224075e26248, 0x594180)
+	/usr/local/go/src/testing/testing.go:2036 +0xea
+created by testing.(*T).Run in goroutine 1
+	/usr/local/go/src/testing/testing.go:2101 +0x4c5
+FAIL	example.com/ledger/buggy	<time>
+FAIL
+exit=1

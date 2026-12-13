@@ -1,0 +1,3 @@
+Given: (page=2, size=1, total=0),
+  refactor.base_in_domain : returns (0, 0)
+  refactor.head_in_domain : returns (1, 0)

@@ -1,0 +1,4 @@
+$ node sim.ts find SeatsFixed 42
+SeatsFixed find seed=42
+failed=false runs=1000 shrinks=0
+exit 0

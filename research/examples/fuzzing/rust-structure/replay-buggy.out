@@ -1,0 +1,53 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.40s
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.01s
+     Running `fuzz/target/x86_64-unknown-linux-gnu/release/ops -artifact_prefix=/tmp/fz-rust/fuzz/artifacts/ops/ fuzz/artifacts/ops/crash-835f04ae7f26defc1cf09fdaa58dcf85d0ce44bd`
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1965105182
+INFO: Loaded 1 modules   (641 inline 8-bit counters): 641 [0x616eccf28000, 0x616eccf28281), 
+INFO: Loaded 1 PC tables (641 PCs): 641 [0x616eccf28288,0x616eccf2aa98), 
+fuzz/target/x86_64-unknown-linux-gnu/release/ops: Running 1 inputs 1 time(s) each.
+Running: fuzz/artifacts/ops/crash-835f04ae7f26defc1cf09fdaa58dcf85d0ce44bd
+
+thread '<unnamed>' (3154239) panicked at fuzz_targets/ops.rs:23:17:
+assertion `left == right` failed: push(0) after [Push(3), Push(71), Push(103), Push(3), Push(0)]
+  left: true
+ right: false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+==3154239== ERROR: libFuzzer: deadly signal
+    #0 0x616eccd6a341  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x12a341) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #1 0x616eccec9d5b  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x289d5b) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #2 0x616ecce89295  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x249295) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #3 0x704e56445caf  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x45caf) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #4 0x704e564a628b  (/usr/lib/x86_64-linux-gnu/libc.so.6+0xa628b) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #5 0x704e56445b7d  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x45b7d) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #6 0x704e564288eb  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x288eb) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #7 0x616eccefb149  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2bb149) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #8 0x616eccef9dc8  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2b9dc8) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #9 0x616eccd97644  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x157644) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #10 0x616eccefa051  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2ba051) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #11 0x616eccee7fb1  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2a7fb1) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #12 0x616eccee21c8  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2a21c8) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #13 0x616eccee868c  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2a868c) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #14 0x616eccf0cabb  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2ccabb) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #15 0x616eccf0ca32  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x2cca32) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #16 0x616eccd91ca9  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x151ca9) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #17 0x616eccd93117  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x153117) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #18 0x616eccd960da  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x1560da) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #19 0x616eccd971d4  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x1571d4) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #20 0x616eccd97e18  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x157e18) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #21 0x616eccd968cd  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x1568cd) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #22 0x616ecce8a192  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x24a192) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #23 0x616eccda4b07  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x164b07) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #24 0x616eccdd07ae  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x1907ae) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #25 0x616eccd97ec2  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x157ec2) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+    #26 0x704e5642a600  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a600) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #27 0x704e5642a717  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a717) (BuildId: bafde70e5a4c09180547ce14c4440421e46a7a5c)
+    #28 0x616eccccb024  (/tmp/fz-rust/fuzz/target/x86_64-unknown-linux-gnu/release/ops+0x8b024) (BuildId: b243928b06926a14651346972c8f4e3882f889c9)
+
+NOTE: libFuzzer has rudimentary signal handlers.
+      Combine libFuzzer with AddressSanitizer or similar for better crash reports.
+SUMMARY: libFuzzer: deadly signal
+────────────────────────────────────────────────────────────────────────────────
+
+Error: Fuzz target exited with exit status: 77
+exit 1

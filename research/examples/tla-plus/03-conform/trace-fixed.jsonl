@@ -1,0 +1,3 @@
+{"state": {"paid": false, "shipped": false}}
+{"action": "Pay", "state": {"paid": true, "shipped": false}}
+{"action": "Ship", "state": {"paid": true, "shipped": true}}

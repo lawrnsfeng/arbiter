@@ -1,0 +1,3 @@
+$ python flagcheck.py flags_fixed.json app_fixed 2026-12-12
+ok
+exit 0

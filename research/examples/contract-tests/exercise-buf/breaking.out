@@ -1,0 +1,13 @@
+$ buf breaking v2 --against v1
+v2/order.proto:6:3:Field "2" with name "amount" on message "OrderPaid" changed option "json_name" from "amountCents" to "amount".
+v2/order.proto:6:3:Field "2" with name "amount" on message "OrderPaid" changed type from "int64" to "string".
+v2/order.proto:6:10:Field "2" on message "OrderPaid" changed name from "amount_cents" to "amount".
+exit 100
+
+# same v2 schema, buf.yaml breaking.use: [WIRE]
+$ buf breaking v2-wire --against v1
+v2-wire/order.proto:6:3:Field "2" with name "amount" on message "OrderPaid" changed type from "int64" to "string". See https://developers.google.com/protocol-buffers/docs/proto3#updating for wire compatibility rules.
+exit 100
+
+$ buf breaking v3 --against v1
+exit 0

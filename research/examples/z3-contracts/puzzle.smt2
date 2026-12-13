@@ -1,0 +1,5 @@
+(declare-const x Int)
+(assert (> x 10))
+(assert (= (* 3 x) 42))
+(check-sat)
+(get-model)

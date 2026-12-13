@@ -1,0 +1,5 @@
+$ python typo_demo.py
+app: flag new-checkout is on, checkout_flow() -> 'legacy'
+app_fixed: flag new-checkout is on, checkout_flow() -> 'new'
+evaluating 'new-chekout': value=False reason=ERROR error_code=FLAG_NOT_FOUND
+exit 0

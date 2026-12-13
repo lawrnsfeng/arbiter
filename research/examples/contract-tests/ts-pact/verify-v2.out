@@ -1,0 +1,31 @@
+$ python ../py-pact/verify_provider.py v2 pacts/web-users.json
+
+Verifying a pact between [1mweb[0m and [1musers[0m
+
+  a request for user 7 from the web front end (0s loading, 11ms verification)
+     Given user 7 exists
+    returns a response which
+      has status code [1m200[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json[0m" ([32mOK[0m)
+      has a matching body ([31mFAILED[0m)
+
+
+Failures:
+
+1) Verifying a pact between web and users Given user 7 exists - a request for user 7 from the web front end
+    1.1) has a matching body
+           [1m$[0m -> Actual map is missing the following keys: name
+    {
+[31m    -  "id": 7,
+  "name": "Ada"
+[0m[32m    +  "full_name": "Ada",
+  "id": 7
+[0m    }
+
+
+There were 1 pact failures
+
+provider v2: VERIFICATION FAILED
+Failed to execute verifier for VerifierHandle(0x74ba8ced2490).
+exit 1

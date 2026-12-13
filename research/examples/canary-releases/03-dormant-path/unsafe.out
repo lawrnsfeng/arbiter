@@ -1,0 +1,4 @@
+[unsafe] canary: 0/1000 errors -> PASS (promote to 100%)
+[unsafe] new function limits_check: 0/1 body lines executed during canary
+[unsafe] after 100%: policy push with blank `limits` -> crash on every server: 'NoneType' object is not subscriptable
+exit=1

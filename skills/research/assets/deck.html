@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TITLE</title>
+<style></style>
+</head>
+<body>
+<main class="deck" aria-live="polite">
+<!--
+Template and component catalogue. Copy it, replace the slides, then build:
+  uv run --with pygments --with beautifulsoup4 python skills/research/assets/deck_build.py docs/lessons/<slug>.html
+The build inlines deck.css, the fonts and deck.js, highlights every <pre data-lang>, and lints line lengths.
+Code blocks: write plain escaped text, never hand-written spans. Attributes:
+  data-lang  python | typescript | go | rust | smt2 | tla | lean | coq | json | yaml | console | text | ...
+  data-file  caption name (file or command); data-exit adds an exit-code chip; data-term = terminal look
+  data-hl / data-bad / data-ok / data-dim  1-based lines to mark ("3,5-7"); data-limit overrides the lint width
+  JSON (data-lang="json") becomes a collapsible, scrollable tree; excerpts with ... are fine.
+    data-open = levels open at start (default 3); data-keys = comma list of keys to highlight
+Deck colour: <html data-theme="gold"> for a gold accent; <span class="gold"> for a gold word.
+Line limits: 58 chars in .cols / .compare, 34 in .cols3 / .steps, 108 full width. Cut output with "..." lines.
+-->
+
+<section class="title" data-lesson="Lesson 1 · LESSON NAME">
+  <p class="small">arbiter lessons · topic T-NN</p>
+  <h1>TITLE</h1>
+  <p class="sub">SUBTITLE: the one question this deck answers</p>
+  <p><span class="chip info">3 lessons</span> <span class="chip mute">18 slides</span> <span class="chip ok">every output is real</span></p>
+</section>
+
+<section data-lesson="Lesson 1 · LESSON NAME">
+  <h2>Code next to its result</h2>
+  <div class="cols">
+    <div>
+      <h3>the bug</h3>
+<pre data-lang="typescript" data-file="src/order.ts" data-bad="6" data-hl="2-3">export class Order {
+  paid = false;
+  shipped = false;
+
+  refund(): void {
+    this.paid = false;
+  }
+}</pre>
+    </div>
+    <div>
+      <h3>the run</h3>
+<pre data-lang="console" data-file="node --test" data-exit="1" data-term data-bad="3">$ node --test test/order.test.ts
+✖ a shipped order is always paid
+AssertionError: false == true</pre>
+      <div class="callout key" data-label="key idea">Each method is fine alone; the <b>order</b> of calls breaks the contract.</div>
+    </div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 1 · LESSON NAME">
+  <h2>Numbers, steps and comparisons</h2>
+  <div class="stats">
+    <div class="stat"><b>94.8%</b><span>omitted decisions found with the drafting context</span></div>
+    <div class="stat bad"><b>62.4%</b><span>found with the document alone</span></div>
+    <div class="stat ok"><b>1.81 min</b><span>one reviewer, vs 9.03 min for five stages</span></div>
+  </div>
+  <ol class="steps">
+    <li>Find state that outlives a call</li>
+    <li>Name its values</li>
+    <li>List the methods that touch it</li>
+    <li>Ask which call orders are legal</li>
+  </ol>
+  <div class="compare">
+    <div class="bad"><h3>before</h3><p>Two booleans, four states, one illegal.</p></div>
+    <div class="ok"><h3>after</h3><p>One status and a transition table.</p></div>
+  </div>
+</section>
+
+<section data-lesson="Lesson 2 · LESSON NAME">
+  <h2>Terms and tables</h2>
+  <div class="cols">
+    <dl class="kv">
+      <dt>sat</dt><dd>some assignment makes the formula true</dd>
+      <dt>unsat</dt><dd>no assignment can</dd>
+      <dt>model</dt><dd>the assignment the solver returns</dd>
+    </dl>
+    <div class="tbl"><table>
+      <tr><th>Tool</th><th>Verdict</th></tr>
+      <tr><td>CrossHair</td><td><span class="chip bad">counterexample</span></td></tr>
+      <tr><td>deal-solver</td><td><span class="chip warn">false "proved"</span></td></tr>
+    </table></div>
+  </div>
+  <div class="callout warn" data-label="limit">A model is only as good as its invariants.</div>
+</section>
+
+</main>
+<script></script>
+</body>
+</html>

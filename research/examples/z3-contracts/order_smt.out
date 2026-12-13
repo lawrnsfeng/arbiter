@@ -1,0 +1,18 @@
+=== z3 order3.smt2
+sat
+((|paid@0| 0)
+ (|shipped@0| 0)
+ (|paid@1| 1)
+ (|shipped@1| 0)
+ (|paid@2| 1)
+ (|shipped@2| 1)
+ (|paid@3| 0)
+ (|shipped@3| 1))
+
+=== bmc trace [(None, {'paid': 'false', 'shipped': 'false'}), ('pay', {'paid': 'true', 'shipped': 'false'}), ('ship', {'paid': 'true', 'shipped': 'true'}), ('refund', {'paid': 'false', 'shipped': 'true'})]
+=== bmc k=2 (too short) []
+=== guarded induct k = 1
+=== unguarded induct k = None
+=== z3 gstep.smt2
+unsat
+

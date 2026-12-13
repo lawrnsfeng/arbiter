@@ -1,0 +1,7 @@
+{
+  "name": "property-tests-ts-examples",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "devDependencies": { "fast-check": "4.11.0" }
+}

@@ -1,0 +1,4 @@
+## arbiter plan, branch bug
+{"units":[{"id":"u01","lang":"other","files":[{"path":"__snapshots__/test_receipt.ambr","churn":4},{"path":"receipt.py","churn":4}]}],"agents":["A1a","A1b","A2","A3"],"notes":["no arbiter language skill for .ambr"]}
+## arbiter plan, branch bug-nogolden
+{"units":[{"id":"u01","lang":"python","files":[{"path":"receipt.py","churn":4}]}],"agents":["A1a","A1b","A1c","A2","A3","A6a","A6b","A6c","A6d"],"notes":[]}

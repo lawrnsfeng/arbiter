@@ -1,0 +1,16 @@
+## code+tests=seeded
+model=optimistic traces=3
+conform: conforms (3 traces)
+violations: none
+## code+tests=buggy
+model=optimistic traces=4
+conform: fails: Order trace 4: {"action": "refund", "state": {"paid": "false", "shipped": "true"}}
+violations: none
+## code+tests=buggy
+model=faithful traces=4
+conform: error: exit 12
+violation ShippedPaid: pay -> ship -> refund; final {'paid': 'false', 'shipped': 'true'}
+## code+tests=fixed
+model=guarded traces=4
+conform: conforms (4 traces)
+violations: none
