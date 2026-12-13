@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>arbiter review pipeline · Connection explorer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      color-scheme: light;
+      --color-paper: #f5f5f5;
+      --color-paper-2: #ececec;
+      --color-card: #ffffff;
+      --color-ink: #2d3142;
+      --color-muted: #4f5d75;
+      --color-rule-solid: #bfc0c0;
+      --color-accent: #bf4520;
+      --color-link: #2e5aa8;
+      --font-sans: 'Geist', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    @media screen {
+      :root:has(#map-theme option[value="dark"]:checked) {
+        color-scheme: dark;
+        --color-paper: #2d3142;
+        --color-paper-2: #393e53;
+        --color-card: #393e53;
+        --color-ink: #f5f5f5;
+        --color-muted: #bfc0c0;
+        --color-rule-solid: rgba(191,192,192,0.25);
+        --color-accent: #f08a59;
+        --color-link: #739fdf;
+      }
+    }
+    .page-heading { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:.5rem 1.5rem; }
+    .theme-picker { gap:.5rem; padding-right:0; }
+    select { color:var(--color-ink); background:var(--color-card); border:1px solid var(--color-muted); border-radius:.4rem; padding:.4rem; font:inherit; }
+    body { margin: 0; background: var(--color-paper); color: var(--color-ink); font: 1rem/1.55 var(--font-sans); }
+    main { max-width: 80rem; margin: auto; padding: clamp(1rem, 3.75vw, 4rem); }
+    .eyebrow { margin: 0 0 .5rem; font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); }
+    h1, h2 { margin: 0; line-height: 1.1; }
+    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; }
+    h2 { margin: 2.5rem 0 .75rem; font-size: 1.35rem; letter-spacing: -.025em; }
+    .intro { max-width: 60ch; margin: .75rem 0 2rem; color: var(--color-muted); }
+    .map { background: var(--color-paper-2); border: 1px solid var(--color-rule-solid); border-radius: 8px; overflow: hidden; }
+    .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; justify-content: space-between; padding: .8rem 1.2rem; border-bottom: 1px solid var(--color-rule-solid); }
+    [hidden] { display: none !important; }
+    fieldset { margin: 0; padding: 0; min-width: 0; border: 0; }
+    legend { color: var(--color-muted); font: .7rem/1.5 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+    label { display: inline-flex; align-items: center; gap: .4rem; padding-right: .8rem; min-height: 2rem; cursor: pointer; font: .82rem var(--font-mono); }
+    label:has([data-filter='call']), [data-kind="call"] { --connection: var(--color-link); }
+    label:has([data-filter='record']), [data-kind="record"] { --connection: var(--color-accent); }
+    label:has([data-filter='proof']), [data-kind="proof"] { --connection: var(--color-muted); }
+    label:has([data-filter])::after { content: ''; width: 1.25rem; border-top: 2px solid var(--connection); }
+    label:has([data-filter='record'])::after { border-top-style: dashed; }
+    label:has([data-filter='proof'])::after { border-top-style: dotted; }
+    input { margin: 0; accent-color: var(--connection); }
+    button { padding: .55rem .85rem; border: 1px solid var(--color-muted); border-radius: .4rem; background: var(--color-card); color: var(--color-ink); cursor: pointer; font: .8rem var(--font-sans); }
+    :focus-visible { outline: 2px solid var(--color-link); outline-offset: 3px; }
+    .diagram-container { overflow-x: auto; background-color: var(--color-paper); background-image: radial-gradient(var(--color-rule-solid) .7px, transparent .8px); background-size: 16px 16px; }
+    svg { display: block; width: 100%; min-width: 720px; }
+    .node-box { fill: var(--color-card); stroke: var(--color-ink); stroke-width: 1.5; }
+    [data-role="entry"], [data-role="service"] { --node-color: var(--color-link); }
+    [data-role="broker"], [data-role="worker"] { --node-color: var(--color-accent); }
+    [data-role="store"] { --node-color: var(--color-muted); }
+    .glyph { fill: none; stroke: var(--node-color); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+    .name { fill: var(--color-ink); font: 600 16px var(--font-sans); }
+    .purpose, .edge-label { fill: var(--color-muted); font: 12px var(--font-mono); }
+    .edge-label { fill: var(--connection); paint-order: stroke; stroke: var(--color-paper); stroke-width: 4px; stroke-linejoin: round; }
+    [data-from] path { fill: none; stroke: var(--connection); stroke-width: 1.75; }
+    [data-kind="record"] path { stroke-dasharray: 7 3; }
+    [data-kind="proof"] path { stroke-dasharray: 2 3; }
+    .instructions { color: var(--color-muted); font-size: .9rem; }
+    [data-status] { margin: 0; border-top: 1px solid var(--color-rule-solid); padding: .8rem 1.2rem; color: var(--color-muted); font-size: .85rem; }
+    dl { margin: 0; }
+    [data-detail] { display: grid; grid-template-columns: minmax(6rem, 1fr) 4fr; gap: 1rem; padding: .85rem 1rem; border-top: 1px solid var(--color-rule-solid); }
+    dt { font-weight: 600; }
+    dd { margin: 0; color: var(--color-muted); overflow-wrap: anywhere; }
+    @media screen {
+      [data-node][role="button"] { cursor: pointer; }
+      .is-dimmed { opacity: .3; }
+      .is-filtered { display: none; }
+      [data-node][aria-pressed="true"] .node-box { stroke: var(--node-color); stroke-width: 3; }
+      [data-node]:focus { outline: none; }
+      [data-node]:focus-visible .node-box { stroke: var(--color-ink); stroke-width: 3; stroke-dasharray: 6 3; }
+      [data-node]:focus-visible { opacity: 1; }
+      [data-detail].is-selected { background: var(--color-paper-2); box-shadow: inset 3px 0 var(--color-link); }
+    }
+    @media (max-width: 38rem) {
+      main { padding-inline: 1rem; }
+      .controls { gap: .5rem; padding: .65rem .8rem; }
+      [data-detail] { grid-template-columns: minmax(0, 1fr); gap: .2rem; padding-inline: .5rem; }
+    }
+    @media print {
+      :root { color-scheme: light; --color-paper: #f5f5f5; --color-paper-2: #ececec; --color-card: #ffffff; --color-ink: #2d3142; --color-muted: #4f5d75; --color-rule-solid: #bfc0c0; --color-accent: #bf4520; --color-link: #2e5aa8; }
+      main { padding: 0; width: 100%; }
+      [data-explore-ui], .theme-picker { display: none !important; }
+      .map, .diagram-container { overflow: visible; background: var(--color-paper); }
+      svg { min-width: 0; }
+      [data-detail] { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main data-explore-root>
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">Architecture · Interactive (bake-off fixture)</p>
+        <h1>arbiter review pipeline</h1>
+      </div>
+      <label class="theme-picker">Theme
+        <select id="map-theme">
+          <option value="light" selected>Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </header>
+    <p class="intro">Fixture architecture.json placed into diagram-design's exploration template. The full map and every module description stay readable without the script.</p>
+    <p class="instructions" data-explore-ui hidden>Hover or focus a module to trace its connections. Click, tap or press Enter to pin it. Press Escape to restore the map.</p>
+    <div class="map">
+      <div class="controls" data-explore-ui hidden>
+        <fieldset>
+          <legend>Connection types</legend>
+          <label><input type="checkbox" data-filter="call" checked> Call</label>
+          <label><input type="checkbox" data-filter="record" checked> Record</label>
+          <label><input type="checkbox" data-filter="proof" checked> Proof</label>
+        </fieldset>
+        <button type="button" data-reset>Reset map</button>
+      </div>
+    <div class="diagram-container">
+      <svg viewBox="0 0 720 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diagram-design-architecture-explore-title diagram-design-architecture-explore-desc">
+        <title id="diagram-design-architecture-explore-title">arbiter review pipeline topology</title>
+        <desc id="diagram-design-architecture-explore-desc">The CLI hands a diff range to the pipeline, which sends review tasks to agents, findings to the gates for proof in the sandbox with tools, and proven findings to the report; records land in the run directory.</desc>
+        <defs>
+          <marker id="arbiter-arrow" markerWidth="7" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0,7 3,0 6" fill="context-stroke"/>
+          </marker>
+        </defs>
+        <g data-from="cli" data-to="pipeline" data-kind="call">
+          <path d="M 136 136 V 216" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="148" y="182" text-anchor="start">diff range</text>
+        </g>
+        <g data-from="cli" data-to="rundir" data-kind="record">
+          <path d="M 208 92 H 544" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="376" y="84" text-anchor="middle">run dir</text>
+        </g>
+        <g data-from="pipeline" data-to="report" data-kind="call">
+          <path d="M 208 236 H 304" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="256" y="228" text-anchor="middle">proven</text>
+        </g>
+        <g data-from="pipeline" data-to="agents" data-kind="call">
+          <path d="M 208 260 H 248 Q 256 260 256 268 V 336 Q 256 344 264 344 H 304" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="248" y="306" text-anchor="end">review tasks</text>
+        </g>
+        <g data-from="agents" data-to="findings" data-kind="record">
+          <path d="M 448 344 H 608 Q 616 344 616 336 V 280" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="528" y="336" text-anchor="middle">raw findings</text>
+        </g>
+        <g data-from="pipeline" data-to="gates" data-kind="call">
+          <path d="M 136 280 V 440" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="148" y="364" text-anchor="start">to prove</text>
+        </g>
+        <g data-from="gates" data-to="sandbox" data-kind="proof">
+          <path d="M 208 460 H 304" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="256" y="452" text-anchor="middle">commands</text>
+        </g>
+        <g data-from="gates" data-to="tools" data-kind="proof">
+          <path d="M 136 504 V 528 Q 136 536 144 536 H 608 Q 616 536 616 528 V 504" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="376" y="528" text-anchor="middle">tool specs</text>
+        </g>
+        <g data-from="sandbox" data-to="tools" data-kind="proof">
+          <path d="M 448 472 H 544" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="496" y="464" text-anchor="middle">cache</text>
+        </g>
+        <g data-from="report" data-to="findings" data-kind="record">
+          <path d="M 448 248 H 544" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="496" y="240" text-anchor="middle">rules</text>
+        </g>
+        <g data-from="report" data-to="rundir" data-kind="record">
+          <path d="M 376 216 V 124 Q 376 116 384 116 H 544" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="368" y="172" text-anchor="end">report files</text>
+        </g>
+        <g data-from="gates" data-to="rundir" data-kind="record">
+          <path d="M 64 472 H 28 Q 20 472 20 464 V 36 Q 20 28 28 28 H 608 Q 616 28 616 36 V 72" marker-end="url(#arbiter-arrow)"/>
+          <text class="edge-label" x="320" y="20" text-anchor="middle">exec records</text>
+        </g>
+        <g data-node="cli" data-role="entry" aria-label="cli">
+          <rect class="node-box" x="64" y="72" width="144" height="64" rx="6"/>
+          <path class="glyph" transform="translate(76 84)" d="M2 10 H16 M10 4 L16 10 L10 16"/>
+          <text class="name" x="104" y="100">cli</text>
+          <text class="purpose" x="76" y="121">actor</text>
+        </g>
+        <g data-node="rundir" data-role="store" aria-label="rundir">
+          <rect class="node-box" x="544" y="72" width="144" height="64" rx="6"/>
+          <path class="glyph" transform="translate(556 84)" d="M2 5 C2 1 18 1 18 5 S2 9 2 5 Z M2 5 V15 C2 19 18 19 18 15 V5"/>
+          <text class="name" x="584" y="100">rundir</text>
+          <text class="purpose" x="556" y="121">store</text>
+        </g>
+        <g data-node="report" data-role="service" aria-label="report">
+          <rect class="node-box" x="304" y="216" width="144" height="64" rx="6"/>
+          <path class="glyph" transform="translate(316 228)" d="M7 4 L2 10 L7 16 M13 4 L18 10 L13 16"/>
+          <text class="name" x="344" y="244">report</text>
+          <text class="purpose" x="316" y="265">module</text>
+        </g>
+        <g data-node="pipeline" data-role="service" aria-label="pipeline">
+          <rect class="node-box" x="64" y="216" width="144" height="64" rx="6"/>
+          <path class="glyph" transform="translate(76 228)" d="M7 4 L2 10 L7 16 M13 4 L18 10 L13 16"/>
+          <text class="name" x="104" y="244">pipeline</text>
+          <text class="purpose" x="76" y="265">module</text>
+        </g>
+        <g data-node="agents" data-role="worker" aria-label="agents">
+          <rect class="node-box" x="304" y="312" width="144" height="64" rx="6"/>
+          <path class="glyph" transform="translate(316 324)" d="M11 1 L3 12 H9 L8 19 L17 8 H11 Z"/>
+          <text class="name" x="344" y="340">agents</text>
+          <text class="purpose" x="316" y="361">service</text>
+        </g>
+        <g data-node="findings" data-role="store" aria-label="findings">
+          <rect class="node-box" x="544" y="216" width="144" height="64" rx="6"/>
+          <path class="glyph" transform="translate(556 228)" d="M2 5 C2 1 18 1 18 5 S2 9 2 5 Z M2 5 V15 C2 19 18 19 18 15 V5"/>
+          <text class="name" x="584" y="244">findings</text>
+          <text class="purpose" x="556" y="265">module</text>
+        </g>
+        <g data-node="gates" data-role="service" aria-label="gates">
+          <rect class="node-box" x="64" y="440" width="144" height="64" rx="6"/>
+          <path class="glyph" transform="translate(76 452)" d="M7 4 L2 10 L7 16 M13 4 L18 10 L13 16"/>
+          <text class="name" x="104" y="468">gates</text>
+          <text class="purpose" x="76" y="489">module</text>
+        </g>
+        <g data-node="sandbox" data-role="worker" aria-label="sandbox">
+          <rect class="node-box" x="304" y="440" width="144" height="64" rx="6"/>
+          <path class="glyph" transform="translate(316 452)" d="M11 1 L3 12 H9 L8 19 L17 8 H11 Z"/>
+          <text class="name" x="344" y="468">sandbox</text>
+          <text class="purpose" x="316" y="489">service</text>
+        </g>
+        <g data-node="tools" data-role="service" aria-label="tools">
+          <rect class="node-box" x="544" y="440" width="144" height="64" rx="6"/>
+          <path class="glyph" transform="translate(556 452)" d="M7 4 L2 10 L7 16 M13 4 L18 10 L13 16"/>
+          <text class="name" x="584" y="468">tools</text>
+          <text class="purpose" x="556" y="489">module</text>
+        </g>
+      </svg>
+    </div>
+    <p role="status" data-status data-explore-ui hidden data-overview="All connection types enabled." data-none="No connection types selected.">All connection types enabled.</p>
+    </div>
+    <h2>Module directory</h2>
+    <dl>
+      <div data-detail="cli"><dt>cli</dt><dd>Sends diff range to pipeline; sends run dir to rundir.</dd></div>
+      <div data-detail="rundir"><dt>rundir</dt><dd>Receives run dir from cli; receives report files from report; receives exec records from gates.</dd></div>
+      <div data-detail="report"><dt>report</dt><dd>Sends rules to findings; sends report files to rundir; receives proven from pipeline.</dd></div>
+      <div data-detail="pipeline"><dt>pipeline</dt><dd>Sends proven to report; sends review tasks to agents; sends to prove to gates; receives diff range from cli.</dd></div>
+      <div data-detail="agents"><dt>agents</dt><dd>Sends raw findings to findings; receives review tasks from pipeline.</dd></div>
+      <div data-detail="findings"><dt>findings</dt><dd>Receives raw findings from agents; receives rules from report.</dd></div>
+      <div data-detail="gates"><dt>gates</dt><dd>Sends commands to sandbox; sends tool specs to tools; sends exec records to rundir; receives to prove from pipeline.</dd></div>
+      <div data-detail="sandbox"><dt>sandbox</dt><dd>Sends cache to tools; receives commands from gates.</dd></div>
+      <div data-detail="tools"><dt>tools</dt><dd>Receives tool specs from gates; receives cache from sandbox.</dd></div>
+    </dl>
+  </main>
+  <script data-diagram-explore>
+    (() => {
+      if (new URLSearchParams(location.search).get('motion') === 'static' || document.documentElement.dataset.motion === 'static') return;
+
+      for (const root of document.querySelectorAll('[data-explore-root]')) {
+        const diagram = root.querySelector('svg');
+        const nodes = [...diagram.querySelectorAll('g[data-node]')];
+        const edges = [...diagram.querySelectorAll('g[data-from][data-to][data-kind]')];
+        const filters = [...root.querySelectorAll('input[data-filter]')];
+        const details = new Map([...root.querySelectorAll('[data-detail]')].map(detail => [detail.dataset.detail, detail]));
+        const status = root.querySelector('[data-status]');
+        let pinned = null;
+        let hovered = null;
+        let focused = null;
+
+        function render() {
+          const active = pinned || hovered || focused;
+          const kindEnabled = new Map(filters.map(filter => [filter.dataset.filter, filter.checked]));
+          const neighbors = new Set([active]);
+          for (const edge of edges) {
+            const { from, to, kind } = edge.dataset;
+            const visible = kindEnabled.get(kind) !== false;
+            const connected = from === active || to === active;
+            edge.classList.toggle('is-filtered', !visible);
+            edge.classList.toggle('is-dimmed', Boolean(active) && !connected);
+            if (visible && connected) {
+              neighbors.add(from);
+              neighbors.add(to);
+            }
+          }
+          for (const node of nodes) {
+            node.classList.toggle('is-dimmed', Boolean(active) && !neighbors.has(node.dataset.node));
+            node.setAttribute('aria-pressed', String(node.dataset.node === pinned));
+          }
+          for (const [id, detail] of details) detail.classList.toggle('is-selected', id === pinned);
+          if (status) {
+            const detail = details.get(pinned);
+            const selected = nodes.find(node => node.dataset.node === pinned);
+            const names = filters.filter(filter => filter.checked).map(filter => filter.labels[0]?.textContent.trim() || filter.dataset.filter);
+            const summary = names.length === filters.length ? status.dataset.overview : names.join(' · ') || status.dataset.none;
+            const message = [selected?.getAttribute('aria-label'), detail?.querySelector('dd')?.textContent, summary].filter(Boolean).join(' · ');
+            if (status.textContent !== message) status.textContent = message;
+          }
+        }
+
+        function reset() {
+          pinned = hovered = focused = null;
+          for (const filter of filters) filter.checked = true;
+          render();
+        }
+
+        diagram.setAttribute('role', 'group');
+        for (const node of nodes) {
+          const id = node.dataset.node;
+          node.setAttribute('role', 'button');
+          node.setAttribute('tabindex', '0');
+          node.addEventListener('pointerenter', event => {
+            if (event.pointerType === 'touch') return;
+            hovered = id;
+            render();
+          });
+          node.addEventListener('pointerleave', () => {
+            hovered = null;
+            render();
+          });
+          node.addEventListener('focus', () => {
+            hovered = null;
+            focused = id;
+            render();
+          });
+          node.addEventListener('blur', () => {
+            focused = null;
+            render();
+          });
+          function pin() {
+            pinned = id;
+            render();
+          }
+          node.addEventListener('click', pin);
+          node.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              pin();
+            }
+          });
+        }
+        diagram.addEventListener('click', event => {
+          if (!event.target.closest('[data-node]')) reset();
+        });
+        root.addEventListener('keydown', event => {
+          if (event.key === 'Escape') reset();
+        });
+        root.querySelector('[data-reset]')?.addEventListener('click', reset);
+        for (const filter of filters) filter.addEventListener('change', render);
+        for (const control of root.querySelectorAll('[data-explore-ui]')) control.hidden = false;
+        render();
+      }
+    })();
+  </script>
+</body>
+</html>

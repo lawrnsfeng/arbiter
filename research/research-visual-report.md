@@ -57,6 +57,9 @@ Read on 2026-12-13 unless the row says otherwise. Licences checked via the GitHu
 | VR31 | D2 blog: TALA is open source | https://d2lang.com/blog/tala-is-open-source | named by the plan; not opened `[unverified]` (for §4) |
 | VR32 | beautiful-mermaid 1.1.3 README (MIT) | https://github.com/lukilabs/beautiful-mermaid | installed copy `node_modules/beautiful-mermaid/README.md`, intro and Quick Start |
 | VR33 | D2.js README, `@terrastruct/d2` 0.3.0 (MPL-2.0) | https://www.npmjs.com/package/@terrastruct/d2 | installed copy, Installation, Usage and API Reference (`layout` option) |
+| VR40 | archify renderer, viewer and explainer reader, clone of `tt-a1i/archify` HEAD 2026-12-13 (Apache-2.0) | https://github.com/tt-a1i/archify | code read; both fixtures rendered offline with its CLI; notes and citations in `research/visual-report/prior/prior-archify.md` |
+| VR41 | diagram-design skill, ADRs 0001, 0005, 0012, 0019, 0021, clone of `cathrynlavery/diagram-design` HEAD 2026-12-13 (MIT) | https://github.com/cathrynlavery/diagram-design | code and ADRs read; both fixtures hand-placed per its SKILL.md and run through its checkers; `research/visual-report/prior/prior-diagram-design.md` |
+| VR42 | Understand-Anything dashboard and explain builder, clone HEAD 2026-12-13 (MIT) | https://github.com/Egonex-AI/Understand-Anything | code read, not run; `research/visual-report/prior/prior-understand.md` |
 
 ## 3. The four projects
 
@@ -357,6 +360,79 @@ What this means for the painter `[INFERENCE]` from D1–D5:
 - Keep arrowheads on directed edges (D5).
 - These studies used small abstract graphs (D2); arbiter's budgets of ≤ 15 nodes and ≤ 20 edges
   (research-report-ux.md §3.8) keep diagrams in that range.
+
+## 4b. How archify, diagram-design and Understand-Anything draw, select and explain components
+
+Question (owner, 2026-12-13): how do the leading diagram skills draw, can a reader select a component and see its
+links, and how does a reader get answers about one component? Full notes with `path:line` citations are in
+`research/visual-report/prior/prior-{archify,diagram-design,understand}.md`; renders and screenshots of our two
+bake-off fixtures in each style are beside them.
+
+### 4b.1 Drawing
+
+| | archify [VR40] | diagram-design [VR41] | visual-report today |
+|---|---|---|---|
+| Who places nodes | own placement and routing code (~300 KB); the model may place nodes | the model writes every coordinate; stdlib checkers report overlaps with move-by-N fixes | ELK layered |
+| Node | fixed 128×60 card, type icon, mono name that shrinks | type tag + name + mono sublabel (path); kind by fill/stroke | one wrapped label; kind by shape |
+| Edge label | 10 px pill on the line | small mono capitals on a flat plate beside the line | bordered pill on the line |
+| Groups | tinted boxes, stacked rows ≤ 1000 px wide | stacked horizontal bands | ELK compound boxes, often one long row |
+| Architecture fixture | 728×798, 0 crossings, 8 bends | 720×560, 9 bends (hand) | 2072×284 (559×1198 top-down), 0 crossings, 26 bends |
+| PR fixture | tinted changed nodes; elements > 1 hop from a change at 0.48 opacity | before / numbered change ledger / after triptych; over its own budget (10/11/11 vs 8/10/8) | merged superset, coloured borders, unchanged nodes faded |
+
+Both draw orthogonal edges with rounded corners and arrowheads, as we do (§4.5). The visible gap to ours is node
+anatomy, label plates, banded groups and about 3× fewer bends at the same area and crossings. That gap comes from
+placement, not from the engine family `[INFERENCE]`: archify reaches it with a grid placer, diagram-design with hand
+placement.
+
+### 4b.2 Selection and links
+
+- archify: hover or focus previews one hop (incident edges and their endpoints, rest at 0.2); click or Enter commits
+  it (`aria-pressed`, rest at 0.13, `#focus=<id>` deep link, Escape clears); Upstream / Downstream buttons show the
+  whole reachable subgraph with counts. Direction on the canvas is colour only (out cyan, in violet); words appear
+  in the side panel [VR40].
+- diagram-design: an optional, reviewed controller script (ADR 0021): hover, focus, click or Enter shows direct
+  links both ways, rest at 0.3, a screen-reader status line, Escape resets; with JS off or in print the full graph
+  shows. It does not tell upstream from downstream [VR41].
+- Understand-Anything: click rings the node and its one-hop neighbours, fades the rest to 0.2 and edges to 0.08;
+  nodes are not keyboard-reachable and there is no per-node link [VR42].
+- None of the three shows direction on the canvas without colour. visual-report can: incident edges get `.in` /
+  `.out` with different dash or weight, and a status line says "N outgoing (…), M incoming (…)" in words.
+
+### 4b.3 Details and questions on a component
+
+- archify: a floating "passport" (kind, group, authored explanation ≤ 1200 chars, sources pinned to a commit,
+  incoming / outgoing lists, copy link) that covers about half the diagram at 1365 px; its explainer page links node
+  names in prose to nodes both ways; an "Ask" button copies a prompt (page, panel id, quote, question chip) for the
+  reader's own agent, with no network [VR40].
+- diagram-design: no hidden disclosure (ADR 0019): every fact sits in the default frame because PNG export, print
+  and embeds capture only that frame. So details live in an always-visible directory under the map, one plain line
+  per node, highlighted when the node is pinned; the delta view adds a numbered change ledger [VR41].
+- Understand-Anything: a side panel with summary, file and lines, child symbols and "calls / called by"; questions
+  need a live model in the terminal or MCP server, built from the node, its neighbours and layer plus five fixed
+  "explain" questions; answers are not checked [VR42].
+- What fits a static offline report: authored per-node notes and sources, "calls / called by" derived from the
+  edges, deep links, steps that light several nodes, and an "Ask about this" button that copies a grounded prompt.
+  Live chat does not fit.
+
+### 4b.4 What to change in visual-report (ranked)
+
+1. Select a component: click, Enter or focus on a node lights it, its incident edges (incoming and outgoing styled
+   apart, not by colour alone) and its neighbours, dims the rest, writes a status line in words, sets `#<graph>-<node>`;
+   Escape clears; without JS the graph stays whole [VR40] [VR41] [VR42].
+2. A component directory under each graph: one entry per node with an optional authored note and source, plus
+   "sends … to / receives … from" derived from the edges; selection highlights its entry; it doubles as the text
+   twin [VR41] [VR42].
+3. Questions on a component: an "Ask about this" button that copies a prompt grounded in the node, its links, note,
+   sources and the report path [VR40] [VR42]; optionally author-written questions and answers per node.
+4. Look: node anatomy (type tag, name, mono sublabel), edge labels on flat plates beside the line, groups stacked as
+   bands with an aspect budget, an ELK option search that keeps the layout with fewest crossings + bends [VR40]
+   [VR41].
+5. PR views: tint changed nodes, subdue elements more than one hop from a change, print `+ ADDED` / `~ CHANGED` /
+   `− REMOVED` in the node, and a numbered change ledger beside the diagram [VR40] [VR41].
+
+Avoid: a panel floating over the diagram [VR40], hover-only facts [VR41], animated edges and 0.08 fades [VR42],
+hand-placed coordinates written by the model (diagram-design's checkers missed text overflow on CSS-styled nodes,
+[VR41] §4), and ~900 KB per-diagram viewers [VR40].
 
 ## 5. Readable components
 

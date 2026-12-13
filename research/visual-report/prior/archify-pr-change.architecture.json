@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "PR: rate-limited webhook delivery",
+    "output": "archify-pr-change.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "webhooks API"
+    },
+    {
+      "id": "queue",
+      "type": "messagebus",
+      "label": "delivery queue",
+      "change": "added"
+    },
+    {
+      "id": "limiter",
+      "type": "backend",
+      "label": "rate limiter",
+      "change": "added"
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "delivery worker",
+      "change": "modified"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "subscriptions table",
+      "change": "modified"
+    },
+    {
+      "id": "retry",
+      "type": "backend",
+      "label": "inline retry loop",
+      "change": "removed"
+    },
+    {
+      "id": "http",
+      "type": "backend",
+      "label": "HTTP client"
+    },
+    {
+      "id": "partner",
+      "type": "external",
+      "label": "partner endpoint"
+    },
+    {
+      "id": "metrics",
+      "type": "backend",
+      "label": "metrics"
+    },
+    {
+      "id": "admin",
+      "type": "frontend",
+      "label": "admin UI"
+    }
+  ],
+  "connections": [
+    {
+      "id": "e0",
+      "from": "api",
+      "to": "queue",
+      "label": "enqueue event",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e1",
+      "from": "queue",
+      "to": "worker",
+      "label": "dequeue"
+    },
+    {
+      "id": "e2",
+      "from": "worker",
+      "to": "limiter",
+      "label": "acquire token",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "worker",
+      "to": "store",
+      "label": "read limits"
+    },
+    {
+      "id": "e4",
+      "from": "worker",
+      "to": "retry",
+      "label": "old path",
+      "variant": "dashed"
+    },
+    {
+      "id": "e5",
+      "from": "retry",
+      "to": "http"
+    },
+    {
+      "id": "e6",
+      "from": "worker",
+      "to": "http",
+      "label": "POST payload"
+    },
+    {
+      "id": "e7",
+      "from": "http",
+      "to": "partner",
+      "label": "HTTPS"
+    },
+    {
+      "id": "e8",
+      "from": "limiter",
+      "to": "metrics",
+      "label": "throttle count"
+    },
+    {
+      "id": "e9",
+      "from": "admin",
+      "to": "store",
+      "label": "edit limits"
+    },
+    {
+      "id": "e10",
+      "from": "api",
+      "to": "store",
+      "label": "lookup subscription"
+    }
+  ]
+}
