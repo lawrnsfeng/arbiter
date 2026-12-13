@@ -70,6 +70,13 @@ export function renderTwin(doc, ctx = {}) {
         return fold(`Diagram: ${esc(b.args.title)}`, graphTwin(b.graph).map((l) => `- ${esc(l)}`).join('\n'));
       case 'sequence':
         return fold(`Diagram: ${esc(b.args.title)}`, sequenceTwin(b.sequence).map((l) => `- ${esc(l)}`).join('\n'));
+      case 'about': {
+        const g = doc.directives.find((x) => x.graph && x.args.id === b.args.diagram)?.graph;
+        const name = (id) => g?.nodes.find((n) => n.id === id)?.label ?? id;
+        const line = ([, s, a, ans]) => (s === 'note' ? `  - ${txt(a)}` : s === 'ask' ? `  - Q: ${txt(a)} A: ${txt(ans)}` : `  - Open question: ${txt(a)}`);
+        const list = [...new Set(r.map((c) => c[0]))].map((id) => [`- **${esc(name(id))}**`, ...r.filter((c) => c[0] === id).map(line)].join('\n'));
+        return fold(`Components: ${esc(g?.title ?? b.args.diagram)}`, list.join('\n'));
+      }
       case 'bars': {
         const series = (b.args.series || '').split(',').map((s) => s.trim()).filter(Boolean);
         const head = ['', ...(series.length ? series.map(esc) : ['Value'])];

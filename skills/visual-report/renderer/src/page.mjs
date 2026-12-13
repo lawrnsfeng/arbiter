@@ -27,10 +27,14 @@ export function citer() {
   return { order, cite };
 }
 
-/** Layout and paint every diagram once; attaches d.svg and d.twinLines. */
+/** Layout and paint every diagram once; attaches d.svg and d.twinLines, and to graphs their @about rows and node paths. */
 export async function prepareDiagrams(doc, design) {
+  const sources = new Map(doc.directives.filter((d) => d.name === 'source').map((d) => [d.args.id, d]));
+  const about = doc.directives.filter((d) => d.name === 'about');
   for (const d of doc.directives) {
     if (d.graph) {
+      for (const n of d.graph.nodes) n.sub = sources.get(n.source)?.args.path;
+      d.graph.about = about.filter((a) => a.args.diagram === d.args.id).flatMap((a) => a.rows);
       d.svg = paintGraph(await layoutGraph(d.graph, design), d.graph, design);
       d.twinLines = twin(d.graph);
     } else if (d.sequence) {
@@ -70,7 +74,7 @@ const LEGEND = () => {
   const s = Object.entries(STATUS).map(([k, [g, w]]) => `<li>${statusChip(k)}</li>`).join('');
   const t = Object.values(TRACE).map(([g, w, tone]) => `<li><span class="st st-${tone}"><span class="g" aria-hidden="true">${g}</span> ${w}</span></li>`).join('');
   const c = Object.entries(CHANGE).map(([k, [g, w]]) => `<li class="chg-${k}"><span class="k"><span class="g" aria-hidden="true">${g}</span> ${w}</span></li>`).join('');
-  return `<details class="legend-fold"><summary>How to read this</summary><p>Status is always a glyph and a word; colour only repeats it.</p><h3>Work status</h3><ul class="legend">${s}</ul><h3>Requirement status</h3><ul class="legend">${t}</ul><h3>File changes</h3><ul class="legend">${c}</ul><p>Diagrams: once any box carries a change mark (+ ~ −), colour means change and unchanged boxes fade. Every diagram has a text version under it.</p></details>`;
+  return `<details class="legend-fold"><summary>How to read this</summary><p>Status is always a glyph and a word; colour only repeats it.</p><h3>Work status</h3><ul class="legend">${s}</ul><h3>Requirement status</h3><ul class="legend">${t}</ul><h3>File changes</h3><ul class="legend">${c}</ul><p>Diagrams: select a box (click, or Tab then Enter) to see what it sends to and receives from; outgoing links turn solid and heavy, incoming links dashed and heavy. Esc clears. Once any box carries a change mark, changed boxes are tinted and numbered, and boxes more than one link from a change fade. Every diagram has a text version under it.</p></details>`;
 };
 
 export async function renderPage(doc, design, ctx = {}) {

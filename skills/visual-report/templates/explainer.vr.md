@@ -34,6 +34,13 @@ A review starts at the CLI, runs finder agents over review units, checks every c
 | The tally keeps what holds | Candidates need evidence or verifier votes to stay. | findings |
 | The report is written | One JSON and one Markdown file land in the run directory. | report |
 
+@about diagram=pipeline
+| pipeline | note | Owns the run: it cuts the diff, starts the gates and calls the finders per unit. |
+| pipeline | ask | Why do the gates start before the finders finish? | Gate results are evidence the tally needs; running them in parallel saves the wait. |
+| findings | note | Merges candidates by location and keeps only those with evidence or verifier votes. |
+| findings | open | Should a candidate with one vote and no evidence be shown as a hint? |
+| sandbox | note | Runs project commands with no network; its output is evidence, never a finding by itself. |
+
 ## How does one finding get verified? {#one-finding}
 
 @sequence id=verify title="One candidate through the verifier"

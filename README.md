@@ -201,6 +201,8 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | A-23 | Report diagrams: ELK layered layout with orthogonal routing, painted by our own SVG painter (shapes per node kind, change marks, step-tour hooks, text twin); a layout wider than 1000 px with no `direction=` is redone top-down | adopted |
 | A-24 | One tuning surface for the report look: `skills/visual-report/DESIGN.md` front matter (colours with dark twins, type, spacing, radius, diagram geometry, budgets) becomes CSS variables and validator budgets; `--design` renders with a variant | adopted: starting values; the owner tunes them |
 | A-25 | PR recaps carry no verdict: verdict words (`safe`, `low risk`, `mergeable`, `no impact`, `verified pr`, `safe to merge`) and `@status` are validate errors in kind `pr` | adopted |
+| A-26 | visual-report graphs are selectable: a node shows its links in both directions, its `@about` notes and questions in a side panel, and an Ask button that copies a grounded prompt | adopted: owner chose side panel, answered + open questions, Ask button (2026-12-13) |
+| A-27 | visual-report node anatomy and PR marks: kind/change tag, name, mono path; changed nodes tinted and numbered to match a change list; nodes more than one link from a change fade | adopted |
 | M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24; enforced 2026-12-03: a Sonnet-class finder model is refused (owner rule, after a Sonnet-finder SWR run used most of the usage window) |
 | M-03 | Resolve models from omp roles (`arbiter-finder` or `smol`; `arbiter-verify`) | adopted |
 | M-04 | Cost ceiling `ARBITER_BLOCKED_MODELS` (default `opus,fable`) applied to the resolved model | adopted |

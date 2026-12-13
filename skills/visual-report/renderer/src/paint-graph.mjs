@@ -5,7 +5,7 @@ import { edgeId } from './layout-elk.mjs';
 const px = (v) => Number.parseFloat(v) || 0;
 const r1 = (n) => Math.round(n * 10) / 10;
 const BADGE = { added: '+', modified: '~', removed: '−' };
-const LEGEND = { added: '+ added', modified: '~ modified', removed: '− removed' };
+const LEGEND = { added: 'added', modified: 'changed', removed: 'removed' };
 
 /** Text twin: one line per edge, grouped nodes named once per group; isolated nodes listed. */
 export function twin(g) {
@@ -102,24 +102,42 @@ function shape(n, b, rad) {
   }
 }
 
+/** Tag line, wrapped name and mono sublabel, centred as one block in the shape's text area. */
 function nodeText(n, b, fs) {
   const shift = n.kind === 'actor' || n.kind === 'test' ? 9 : n.kind === 'queue' ? -13 : 0;
+  const cx = r1(b.x + b.w / 2 + shift);
   const lh = fs * 1.3;
-  const top = b.y + b.h / 2 - (b.lines.length * lh) / 2 + fs * 0.95 + (n.kind === 'ui' ? 4 : 0) + (n.kind === 'store' ? 3 : 0);
+  const tagH = b.tag ? (fs - 3) * 1.5 : 0;
+  const subH = b.sub ? (fs - 2) * 1.5 : 0;
+  let y = b.y + b.h / 2 - (tagH + b.lines.length * lh + subH) / 2 + (n.kind === 'ui' ? 4 : 0) + (n.kind === 'store' ? 3 : 0);
+  const out = [];
+  if (b.tag) out.push(`<text class="ktag" x="${cx}" y="${r1(y + (fs - 3) * 1.05)}" text-anchor="middle">${esc(b.tag)}</text>`);
+  y += tagH;
   const cls = n.change === 'removed' ? 'label strike' : 'label';
-  return `<text class="${cls}" x="${r1(b.x + b.w / 2 + shift)}" y="${r1(top)}" text-anchor="middle">${b.lines
-    .map((l, i) => `<tspan x="${r1(b.x + b.w / 2 + shift)}" dy="${i ? r1(lh) : 0}">${esc(l)}</tspan>`)
-    .join('')}</text>`;
+  out.push(
+    `<text class="${cls}" x="${cx}" y="${r1(y + fs * 0.95)}" text-anchor="middle">${b.lines.map((l, i) => `<tspan x="${cx}" dy="${i ? r1(lh) : 0}">${esc(l)}</tspan>`).join('')}</text>`,
+  );
+  y += b.lines.length * lh;
+  if (b.sub) out.push(`<text class="sub" x="${cx}" y="${r1(y + (fs - 2) * 1.15)}" text-anchor="middle">${esc(b.sub)}</text>`);
+  return out.join('');
 }
+
+/** Changed nodes in row order; their 1-based position is the number on the node and in the change list. */
+export const changed = (g) => g.nodes.filter((n) => n.change);
 
 export function paintGraph(layout, g, design) {
   const d = design.diagram;
   const fs = d['font-size'];
   const rad = px(design.radius.md);
   const gid = g.id || 'g';
-  const changing = g.nodes.some((n) => n.change);
-  const present = [...new Set(g.nodes.map((n) => n.change).filter(Boolean))];
-  const legendH = present.length ? 30 : 0;
+  const marked = changed(g);
+  const changing = marked.length > 0;
+  const number = new Map(marked.map((n, i) => [n.id, i + 1]));
+  // with change marks, everything more than one link away from a change fades
+  const near = new Set(marked.map((n) => n.id));
+  for (const e of g.edges) if (number.has(e.from) || number.has(e.to)) near.add(e.from).add(e.to);
+  const counts = Object.fromEntries(['added', 'modified', 'removed'].map((c) => [c, marked.filter((n) => n.change === c).length]));
+  const legendH = changing ? 30 : 0;
   const W = Math.ceil(layout.width);
   const H = Math.ceil(layout.height) + legendH;
   const parts = [];
@@ -145,37 +163,37 @@ export function paintGraph(layout, g, design) {
     if (kindOf[e.from] === 'decision') toDiamond(pts[0], layout.nodes[e.from]);
     if (kindOf[e.to] === 'decision') toDiamond(pts.at(-1), layout.nodes[e.to]);
     const emph = e.style === 'emphasis';
-    const cls = ['edge', e.style === 'dashed' ? 'dashed' : '', emph ? 'em' : '', changing && !emph ? 'faded' : ''].filter(Boolean).join(' ');
-    parts.push(
-      `<path class="${cls}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" d="${roundedPath(pts, d['edge-radius'])}" marker-end="url(#${esc(gid)}-${emph ? 'ahe' : 'ah'})"/>`,
-    );
+    const faded = changing && !emph && !number.has(e.from) && !number.has(e.to);
+    const ends = `data-from="${esc(e.from)}" data-to="${esc(e.to)}"`;
+    const cls = ['edge', e.style === 'dashed' ? 'dashed' : '', emph ? 'em' : '', faded ? 'faded' : ''].filter(Boolean).join(' ');
+    parts.push(`<path class="${cls}" ${ends} d="${roundedPath(pts, d['edge-radius'])}" marker-end="url(#${esc(gid)}-${emph ? 'ahe' : 'ah'})"/>`);
     if (e.label && le.label) {
       const l = le.label;
       labels.push(
-        `<g class="elabel"><rect x="${r1(l.x)}" y="${r1(l.y)}" width="${r1(l.w)}" height="${r1(l.h)}" rx="${r1(l.h / 2)}"/><text x="${r1(l.x + l.w / 2)}" y="${r1(l.y + l.h / 2 + (fs - 1) * 0.35)}" text-anchor="middle">${esc(e.label)}</text></g>`,
+        `<g class="elabel${faded ? ' faded' : ''}" ${ends}><rect x="${r1(l.x)}" y="${r1(l.y)}" width="${r1(l.w)}" height="${r1(l.h)}" rx="2"/><text x="${r1(l.x + l.w / 2)}" y="${r1(l.y + l.h / 2 + (fs - 1) * 0.35)}" text-anchor="middle">${esc(e.label)}</text></g>`,
       );
     }
   });
   for (const n of g.nodes) {
     const b = layout.nodes[n.id];
     if (!b) continue;
-    const cls = ['n', `n-${n.kind || 'service'}`, n.change ? `ch-${n.change}` : changing ? 'faded' : '', n.emph ? 'emph' : ''].filter(Boolean).join(' ');
+    const cls = ['n', `n-${n.kind || 'service'}`, n.change ? `ch-${n.change}` : changing && !near.has(n.id) ? 'faded' : '', n.emph ? 'emph' : ''].filter(Boolean).join(' ');
     let badge = '';
     if (n.change) {
       const bx = b.x + b.w - 2;
       const by = b.y + 2;
-      badge = `<circle class="badge" cx="${r1(bx)}" cy="${r1(by)}" r="8"/><text class="badge-t" x="${r1(bx)}" y="${r1(by + 4)}" text-anchor="middle">${BADGE[n.change]}</text>`;
+      badge = `<circle class="badge" cx="${r1(bx)}" cy="${r1(by)}" r="8"/><text class="badge-t" x="${r1(bx)}" y="${r1(by + 4)}" text-anchor="middle">${number.get(n.id)}</text>`;
     }
-    parts.push(
-      `<g id="${esc(gid)}-${esc(n.id)}" data-node="${esc(n.id)}" class="${cls}" tabindex="-1">${shape(n, b, rad)}${nodeText(n, b, fs)}${badge}</g>`,
-    );
+    parts.push(`<g id="${esc(gid)}-${esc(n.id)}" data-node="${esc(n.id)}" class="${cls}">${shape(n, b, rad)}${nodeText(n, b, fs)}${badge}</g>`);
   }
   parts.push(...labels); // after nodes, so a label overlapping a node shows instead of hiding
-  if (present.length) {
+  if (changing) {
     let x = 8;
     const y = layout.height + 18;
-    for (const c of ['added', 'modified', 'removed'].filter((c) => present.includes(c))) {
-      parts.push(`<g class="legend ch-${c}"><circle class="badge" cx="${x + 8}" cy="${y - 4}" r="7"/><text class="badge-t" x="${x + 8}" y="${y}" text-anchor="middle">${BADGE[c]}</text><text class="legend-t" x="${x + 20}" y="${y}">${LEGEND[c].slice(2)}</text></g>`);
+    for (const c of ['added', 'modified', 'removed'].filter((c) => counts[c])) {
+      parts.push(
+        `<g class="legend ch-${c}"><circle class="badge" cx="${x + 8}" cy="${y - 4}" r="7"/><text class="badge-t" x="${x + 8}" y="${y}" text-anchor="middle">${BADGE[c]}</text><text class="legend-t" x="${x + 20}" y="${y}">${counts[c]} ${LEGEND[c]}</text></g>`,
+      );
       x += 110;
     }
   }

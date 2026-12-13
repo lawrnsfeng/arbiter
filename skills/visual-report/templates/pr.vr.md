@@ -41,6 +41,14 @@ This PR moves rounding from the cart total to each line and adds the checkout st
 | Invoice receives rounded lines | The invoice now sums the same numbers as the cart. | invoice |
 | Checkout shows steps | New module; not yet wired into the page. | checkout |
 
+@about diagram=total
+| cart | note | Rounds each line before summing. |
+| cart | ask | Does the total change? | By at most one cent per line, toward the invoice's numbers. |
+| helpers | note | Renamed from `util.js`; same exports. |
+| old | note | Deleted; no imports were left. |
+| checkout | note | New step list, not yet wired into the page. |
+| checkout | open | Which page should host the step list? |
+
 ## What does the rounding look like? {#code fold}
 
 @diff path=src/cart.js lines=4:8

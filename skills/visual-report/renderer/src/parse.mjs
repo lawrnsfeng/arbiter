@@ -70,6 +70,9 @@ function sequenceRow(cells) {
   return null;
 }
 
+const aboutRow = (cells) => (['note', 'ask', 'open'].includes(cells[1]) ? cells[1] : null);
+const ROW_SHAPE = { graph: graphRow, sequence: sequenceRow, about: aboutRow };
+
 /** Build the graph / sequence IR from rows (shape errors are reported by the validator). */
 function buildDiagram(b) {
   const v = (x) => (x === undefined || x === '' ? undefined : x);
@@ -171,7 +174,7 @@ export function parse(text, file = 'draft.vr.md') {
         err(n, `@${name}`, `unknown directive "@${name}"`, 'run `vr spec` for the list of directives');
         continue;
       }
-      for (const r of block.rows) r.shape = name === 'graph' ? graphRow(r.cells) : name === 'sequence' ? sequenceRow(r.cells) : BY_NAME[name].rows?.[0]?.shape ?? null;
+      for (const r of block.rows) r.shape = ROW_SHAPE[name] ? ROW_SHAPE[name](r.cells) : BY_NAME[name].rows?.[0]?.shape ?? null;
       buildDiagram(block);
       firstBlock ??= block;
       if (name === 'meta') doc.meta ??= block;

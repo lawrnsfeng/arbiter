@@ -434,6 +434,31 @@ Avoid: a panel floating over the diagram [VR40], hover-only facts [VR41], animat
 hand-placed coordinates written by the model (diagram-design's checkers missed text overflow on CSS-styled nodes,
 [VR41] §4), and ~900 KB per-diagram viewers [VR40].
 
+### 4b.5 What was built (2026-12-13)
+
+The owner chose a side panel over a directory under the graph, both kinds of questions (answered and open) plus
+the Ask button, every look change, and the change ledger. Built on PR #17:
+
+- **Selection.** Click, or Tab and Enter, on a node. Outgoing edges turn solid and heavy, incoming edges dashed and
+  heavy; neighbours stay and the rest dims to 20 %. A status line says it in words ("sends to 2 (…), solid;
+  receives from 1 (…), dashed"). `#<graph>-<node>` is written to the URL and read on load; Esc clears. Checked in
+  headless Chromium on the explainer and PR gallery pages, with no console errors.
+- **Component panel** (`@about diagram=<graph>`, rows `node | note | text`, `node | ask | question | answer`,
+  `node | open | question`). Beside the graph when the SVG is at most 720 px wide and the figure at least 46rem;
+  under it otherwise. Without JS every entry shows. "Ask about this" copies the entry, the report title and path as
+  a prompt; when the clipboard is refused it shows the prompt in a selected text box.
+- **Look.** Each node has a small-caps tag (change word, then kind), the name, and the `@source path=` in mono, cut
+  from the start. Edge labels sit on flat `surface` plates. A group alone on its stretch of the main axis widens to
+  a full band. Changed nodes are tinted and numbered in row order, the legend counts each mark, and nodes more than
+  one link from a change fade.
+- **Layout search.** Every graph is laid out with 4 ELK option sets (both directions when none is given). The
+  renderer keeps the one that fits 1000 px, then has the fewest crossings, then stays inside `aspect-max` = 2.5,
+  then has the fewest bends. Bake-off fixtures, crossings / orthogonal bends: architecture 0/26 → 0/26, pr-change
+  0/14 → 0/14, workflow 1/17 → 1/14. Of 13 option sets tried, only `NODE_SIZE` node flexibility came near archify
+  (pr-change 0/0, workflow 1/2), and it got there by stretching boxes to uneven sizes (the delivery-worker box came
+  out about twice its neighbours' height in the render). It is not shipped. archify's 8/5 comes from its own router,
+  not from ELK options [INFERENCE].
+
 ## 5. Readable components
 
 ### 5.1 Components and their rules

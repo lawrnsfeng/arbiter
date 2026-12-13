@@ -170,6 +170,17 @@ export const DIRECTIVES = [
     example: '@graph id=flow title="How an order is placed" direction=right\n| group web | Browser |\n| ui | Cart page | ui | web |\n| api | Orders API | service | | modified |\n| db | Orders table | store |\n| ui > api | POST /orders |\n| api > db | insert | emphasis |',
   },
   {
+    name: 'about',
+    describe: 'Notes and questions on the components of a @graph. Selecting a node shows them in the panel beside the diagram, where "Ask about this" copies them as a prompt.',
+    args: { diagram: { required: true, ref: 'diagram' } },
+    rows: [
+      { shape: 'note', match: 'second cell is "note"', cells: [{ name: 'node', ref: 'node' }, { name: 'note', values: ['note'] }, { name: 'text' }] },
+      { shape: 'ask', match: 'second cell is "ask"', cells: [{ name: 'node', ref: 'node' }, { name: 'ask', values: ['ask'] }, { name: 'question' }, { name: 'answer' }] },
+      { shape: 'open', match: 'second cell is "open"', cells: [{ name: 'node', ref: 'node' }, { name: 'open', values: ['open'] }, { name: 'question' }] },
+    ],
+    example: '@about diagram=flow\n| api | note | Validates the cart, then reserves stock. |\n| api | ask | Why not reserve stock in the browser? | Stock must be checked in one transaction. |\n| db | open | Should old orders move to cold storage? |',
+  },
+  {
     name: 'sequence',
     describe: 'A sequence diagram. Rows are actors, phases or messages, top to bottom.',
     args: { id: { required: true, ...ID }, title: { required: true } },

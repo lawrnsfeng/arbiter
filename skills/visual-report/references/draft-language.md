@@ -33,6 +33,7 @@ A draft is a Markdown file named `<slug>.vr.md`.
 | `@diff` | `path`, `lines` | none |
 | `@stages` | — | `| stage | done\|running\|pending\|partial\|blocked\|incomplete\|skipped | detail? | elapsed? |` |
 | `@graph` | `id`, `title`, `direction`? (right\|down) | group: `| group <id> | label |`<br>edge: `| a > b | label? | style? |`<br>node: `| id | label | kind? | group? | change? | source? | emph? |` |
+| `@about` | `diagram` | note: `| node | note | text |`<br>ask: `| node | ask | question | answer |`<br>open: `| node | open | question |` |
 | `@sequence` | `id`, `title` | actor: `| actor <id> | label |`<br>phase: `| phase | label |`<br>message: `| a > b | label | style? |` |
 | `@bars` | `id`, `title`, `unit`?, `series`?, `origin` | `| label | value | value2? |` |
 
@@ -211,6 +212,21 @@ A box-and-arrow diagram laid out by the renderer. Rows are groups, nodes or edge
 | db | Orders table | store |
 | ui > api | POST /orders |
 | api > db | insert | emphasis |
+```
+
+### @about
+
+Notes and questions on the components of a @graph. Selecting a node shows them in the panel beside the diagram, where "Ask about this" copies them as a prompt.
+
+- note: second cell is "note"
+- ask: second cell is "ask"
+- open: second cell is "open"
+
+```
+@about diagram=flow
+| api | note | Validates the cart, then reserves stock. |
+| api | ask | Why not reserve stock in the browser? | Stock must be checked in one transaction. |
+| db | open | Should old orders move to cold storage? |
 ```
 
 ### @sequence

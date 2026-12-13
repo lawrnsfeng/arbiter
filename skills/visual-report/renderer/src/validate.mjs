@@ -172,6 +172,14 @@ export function validate(doc, design, ctx = {}) {
         for (const r of d.rows) if (r.cells[2] && !known.has(r.cells[2])) err(r.line, comp, `step refers to unknown node "${r.cells[2]}" in ${d.args.diagram}`, 'use a node id from that diagram');
       }
     } else if (d.name === 'steps') for (const r of d.rows) if (r.cells[2]) err(r.line, comp, 'a step names a node but @steps has no diagram=', 'add diagram=<id> or drop the node cell');
+    if (d.name === 'about' && d.args.diagram) {
+      const target = diagrams.get(d.args.diagram);
+      if (!target?.graph) err(d.line, comp, target ? `diagram "${d.args.diagram}" is a @sequence` : `diagram "${d.args.diagram}" does not exist`, 'point diagram= at a @graph id');
+      else {
+        const known = new Set(target.graph.nodes.map((n) => n.id));
+        for (const r of d.rows) if (r.cells[0] && !known.has(r.cells[0])) err(r.line, comp, `unknown node "${r.cells[0]}" in ${d.args.diagram}`, 'use a node id from that diagram');
+      }
+    }
     if (d.name === 'claims') for (const r of d.rows) for (const id of (r.cells[1] || '').split(',').map((s) => s.trim()).filter(Boolean)) if (!sources.has(id)) err(r.line, comp, `unknown source "${id}"`, `add "@source id=${id} …" or fix the id`);
     if (d.name === 'code' && d.args.source) {
       const s = sources.get(d.args.source);

@@ -119,3 +119,34 @@ test('twin escapes plain-text arguments printed in its tables and meta line', as
   assert.doesNotMatch(md, /<b>|<\/sub><b>/);
   assert.match(md, /&lt;b&gt;B&lt;\/b&gt;/);
 });
+
+const ABOUT = MINIMAL.pr.replace(
+  '@steps id=tour diagram=flow',
+  '@about diagram=flow\n| cart | note | Rounds each **line**. |\n| cart | ask | Does the total move? | By at most a cent. |\n| total | open | Should totals cache? |\n\n@steps id=tour diagram=flow',
+);
+
+test('a graph gets a component panel: change list, links both ways, notes, questions and an Ask button', async () => {
+  const { html, doc } = await render(ABOUT);
+  const panel = html.slice(html.indexOf('<aside class="inspector"'), html.indexOf('</aside>'));
+  assert.match(panel, /<ol class="ledger"[^>]*><li class="ch-modified"><span class="num">1<\/span>.*?<a href="#flow-cart" data-select="cart">Cart<\/a><span class="lnote">Rounds each <strong>line<\/strong>\.<\/span>/);
+  const cart = panel.slice(panel.indexOf('<li class="comp" data-node="cart">'), panel.indexOf('<li class="comp" data-node="total">'));
+  assert.match(cart, /<span class="ktag">~ CHANGED · MODULE<\/span>Cart<\/h3>/);
+  assert.match(cart, /<b>Sends to<\/b> <a href="#flow-total" data-select="total">Total<\/a> <span class="elab">\(sums lines\)<\/span>/);
+  assert.doesNotMatch(cart, /Receives from/);
+  assert.match(cart, /<dt>Does the total move\?<\/dt><dd>By at most a cent\.<\/dd>/);
+  assert.match(cart, /data-ask>Ask about this<\/button>/);
+  const total = panel.slice(panel.indexOf('<li class="comp" data-node="total">'));
+  assert.match(total, /<b>Receives from<\/b> <a href="#flow-cart"/);
+  assert.match(total, /Should totals cache\? <em>open question<\/em>/);
+  const md = renderTwin(doc, { design });
+  assert.match(md, /<summary>Components: Total flow<\/summary>\n\n- \*\*Cart\*\*\n  - Rounds each \*\*line\*\*\.\n  - Q: Does the total move\? A: By at most a cent\.\n- \*\*Total\*\*\n  - Open question: Should totals cache\?/);
+});
+
+test('@about must point at a graph and at its nodes; raw HTML in a note is an error', () => {
+  const bad = (rows, diagram = 'flow') => check(MINIMAL.pr.replace('@steps id=tour diagram=flow', `@about diagram=${diagram}\n${rows}\n\n@steps id=tour diagram=flow`), { repoRoot: repo.dir }).errors.map((e) => e.message);
+  assert.deepEqual(bad('| nope | note | x |'), ['unknown node "nope" in flow']);
+  assert.deepEqual(bad('| cart | note | x |', 'nowhere'), ['diagram "nowhere" does not exist']);
+  assert.deepEqual(bad('| cart | hint | x |'), ['cannot tell what row "cart" is']);
+  assert.deepEqual(bad('| cart | ask | why? |'), ['ask row has 3 cells, expected 4']);
+  assert.deepEqual(bad('| cart | note | <b>x</b> |'), ['raw HTML is not allowed']);
+});

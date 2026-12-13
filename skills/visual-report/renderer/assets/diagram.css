@@ -15,19 +15,23 @@ svg text { font-family: var(--t-sans); fill: var(--c-ink); }
 .arrow { fill: var(--c-ink-muted); }
 .arrow.em { fill: var(--c-accent); }
 .arrow-open { fill: none; stroke: var(--c-ink-muted); stroke-width: 1.4; }
-.vr-graph .elabel rect { fill: var(--c-canvas); stroke: var(--c-hairline); }
+.vr-graph .elabel rect { fill: var(--c-surface); stroke: none; }
 .vr-graph .elabel text { font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); }
+.vr-graph .ktag { font-size: calc(var(--d-font-size) - 3px); font-weight: 600; letter-spacing: .06em; fill: var(--c-ink-muted); }
+.vr-graph .sub { font-family: var(--t-mono); font-size: calc(var(--d-font-size) - 2px); fill: var(--c-ink-muted); }
 .vr-graph .emph .box { stroke-width: calc(var(--d-stroke) * 2); }
 .vr-graph .emph .label { font-weight: 650; }
 /* change marks: once any element changes, colour means change */
 .vr-graph .faded .box, .vr-graph .faded .rule { stroke: var(--c-hairline); }
 .vr-graph .faded .label { fill: var(--c-ink-muted); }
+.vr-graph .faded { opacity: .55; }
 .vr-graph .edge.faded { stroke: var(--c-hairline); }
-.vr-graph .ch-added .box { stroke: var(--c-added); stroke-width: 2; }
-.vr-graph .ch-modified .box { stroke: var(--c-modified); stroke-width: 2; }
+.vr-graph .ch-added .box { stroke: var(--c-added); stroke-width: 2; fill: color-mix(in srgb, var(--c-added) 10%, var(--c-canvas)); }
+.vr-graph .ch-modified .box { stroke: var(--c-modified); stroke-width: 2; fill: color-mix(in srgb, var(--c-modified) 10%, var(--c-canvas)); }
 .vr-graph .ch-removed .box { stroke: var(--c-removed); stroke-width: 2; stroke-dasharray: 2 3; }
 .vr-graph .ch-removed { opacity: .55; }
 .vr-graph .legend.ch-removed { opacity: 1; }
+.vr-graph .ch-added .ktag { fill: var(--c-added); } .vr-graph .ch-modified .ktag { fill: var(--c-modified); } .vr-graph .ch-removed .ktag { fill: var(--c-removed); }
 .ch-added .badge { fill: var(--c-added); }
 .ch-modified .badge { fill: var(--c-modified); }
 .ch-removed .badge { fill: var(--c-removed); }
@@ -37,6 +41,16 @@ svg text { font-family: var(--t-sans); fill: var(--c-ink); }
 .vr-graph .n, .vr-seq .actor { transition: opacity .15s; }
 .vr-graph.hl-on .n:not(.hl), .vr-seq.hl-on .actor:not(.hl) { opacity: .3; }
 .vr-graph .hl .box, .vr-seq .hl rect { stroke: var(--c-accent); stroke-width: 3; }
+/* selection: the selected node and its neighbours stay; outgoing links solid and heavy, incoming dashed and heavy */
+.vr-graph .n { cursor: pointer; outline: none; }
+.vr-graph .n:focus-visible .box { stroke: var(--c-accent); stroke-width: 3; }
+.vr-graph .edge, .vr-graph .elabel { transition: opacity .15s; }
+.vr-graph.sel-on .n:not(.sel):not(.nb), .vr-graph.sel-on .edge:not(.in):not(.out), .vr-graph.sel-on .elabel:not(.in):not(.out) { opacity: .2; }
+.vr-graph.sel-on .nb, .vr-graph.sel-on .sel { opacity: 1; }
+.vr-graph .n.sel .box { stroke: var(--c-accent); stroke-width: 3; }
+.vr-graph .edge.out, .vr-graph .edge.in { stroke: var(--c-ink); stroke-width: calc(var(--d-stroke) * 2); }
+.vr-graph .edge.in { stroke-dasharray: 6 3; }
+.vr-graph .elabel.in text, .vr-graph .elabel.out text { fill: var(--c-ink); }
 /* sequence */
 .vr-seq .actor rect { fill: var(--c-canvas); stroke: var(--c-ink); stroke-width: var(--d-stroke); }
 .vr-seq .actor text { font-size: var(--d-font-size); font-weight: 600; }

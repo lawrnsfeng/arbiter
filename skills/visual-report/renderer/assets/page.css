@@ -118,6 +118,40 @@ figure.diagram figcaption, figure.excerpt figcaption { font-size: var(--t-small-
 figure.diagram .scroll { border: 1px solid var(--c-hairline); border-radius: var(--r-md); padding: var(--s-sm); }
 figure.diagram svg { display: block; max-width: none; height: auto; margin: 0 auto; }
 figure.fig-bars svg { max-width: 100%; }
+/* graph + component panel: side by side when the figure is wide enough, else the panel goes under */
+figure.fig-graph { container-type: inline-size; }
+.fig-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-sm); }
+@container (min-width: 46rem) {
+  .fig-body:not(.stacked) { grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem); align-items: start; }
+  .fig-body.stacked .inspector:has(.ledger) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-lg); }
+  .fig-body.stacked .insp-status { grid-column: 1 / -1; }
+}
+html:not(.js) .js-only { display: none; }
+.inspector { font-size: var(--t-small-size); border: 1px solid var(--c-hairline); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); display: grid; gap: var(--s-sm); align-content: start; }
+.insp-status { color: var(--c-ink-muted); }
+.ledger, .comp-dir, .inspector .open { list-style: none; padding: 0; }
+.ledger li { display: grid; grid-template-columns: 1.5rem auto minmax(0, 1fr); gap: 0 var(--s-xs); align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--c-hairline); }
+.ledger .num { width: 1.3rem; height: 1.3rem; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: .85em; background: var(--tone); }
+.ledger .ch-added { --tone: var(--c-added); } .ledger .ch-modified { --tone: var(--c-modified); } .ledger .ch-removed { --tone: var(--c-removed); }
+.ledger .k { font-weight: 600; white-space: nowrap; } .ledger .k .g { color: var(--tone); }
+.ledger .lnote { grid-column: 2 / -1; color: var(--c-ink-muted); }
+.comp-dir { display: grid; gap: var(--s-sm); }
+.comp + .comp { border-top: 1px solid var(--c-hairline); padding-top: var(--s-sm); }
+.js .comp:not(.on) { display: none; }
+.js .comp.on { border-top: 0; padding-top: 0; }
+.comp h3 { font-size: var(--t-body-size); display: flex; flex-direction: column; }
+.comp .ktag { font-size: .78em; font-weight: 600; letter-spacing: .06em; color: var(--c-ink-muted); }
+.comp p, .comp dl, .comp ul { margin-top: var(--s-xs); }
+.comp .sub code { font-size: .95em; overflow-wrap: anywhere; }
+.comp .links b { font-weight: 600; }
+.comp .elab { color: var(--c-ink-muted); }
+.comp .qa dt { font-weight: 600; margin-top: var(--s-xs); }
+.comp .qa dd { margin: 0; color: var(--c-ink-muted); }
+.comp .open .g { color: var(--c-check); font-weight: 700; }
+.comp .open em { color: var(--c-ink-muted); font-style: normal; }
+.comp .ask { margin-top: var(--s-sm); }
+html:not(.js) .comp .ask { display: none; }
+.ask-text { width: 100%; margin-top: var(--s-xs); font: inherit; font-family: var(--t-mono); font-size: .9em; }
 .origin { font-size: var(--t-small-size); color: var(--c-ink-muted); margin-top: var(--s-xs); }
 
 /* change map */

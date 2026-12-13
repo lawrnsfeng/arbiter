@@ -65,6 +65,8 @@ diagram:
   edge-radius: 6
   stroke: 1.25
   group-padding: 16
+  # aspect-max: a layout longer than this ratio on either axis loses to one inside it with as few crossings
+  aspect-max: 2.5
 budgets:
   # soft = warning, hard = error
   soft-nodes: 15
@@ -148,6 +150,9 @@ Changed files grouped by directory. Kind glyph (`+ added`, `~ modified`, `− re
 ### Steps beside a diagram
 Numbered steps. Hovering or focusing a step highlights its diagram node and dims the rest.
 
+### Component panel
+Purpose: answer "what is this box, what does it talk to, and what should I ask about it" without hiding the diagram. Sits beside the graph when the figure is at least 46rem wide, under it otherwise. Anatomy: a status line in words ("sends to 2 (…), solid; receives from 1 (…), dashed"), the numbered change list when the graph has change marks, then the selected component: kind tag, name, path, "Sends to" and "Receives from" lists with edge labels, `@about` notes, answered questions, open questions marked `?`, and an "Ask about this" button that copies the entry as a prompt. Without JS every entry shows in order, so print and search see everything. States: nothing selected (hint), selected. Do not float it over the diagram.
+
 ### Trace table
 Requirement → status chip → code → test.
 
@@ -174,10 +179,13 @@ Line-numbered, pinned to a commit, at most `code-lines` lines, one marked line.
 
 ## Diagrams
 
-- Node kinds and shapes: `service`, `module`, `file` rounded rectangle; `store` cylinder; `queue` rectangle with inner rules; `ui` rectangle with a top bar; `external` dashed border; `actor` rectangle with a head glyph; `decision` diamond; `state` pill; `requirement` rectangle with a left accent bar; `test` rectangle with a check glyph.
-- Edges are orthogonal with rounded corners (`edge-radius`), arrowheads always. `dashed` for optional or async, `emphasis` for the path the text talks about.
-- Groups are tinted `surface` boxes with a small muted label.
-- Change marks: `added` (+), `modified` (~), `removed` (−, dotted, struck label). Unchanged neighbours fade to muted.
+- Node anatomy, top to bottom: a small-caps tag (change word, then kind: `~ CHANGED · MODULE`), the name (at most two lines), and the path in mono when the node cites a `@source path=` (cut from the start so the file name stays).
+- Node kinds and shapes: `service`, `module`, `file` rounded rectangle; `store` cylinder; `queue` rectangle with inner rules; `ui` rectangle with a top bar; `external` dashed border; `actor` rectangle with a head glyph; `decision` diamond; `state` pill; `requirement` rectangle with a left accent bar; `test` rectangle with a check glyph. Decision and state shapes carry no kind tag.
+- Edges are orthogonal with rounded corners (`edge-radius`), arrowheads always. `dashed` for optional or async, `emphasis` for the path the text talks about. Edge labels sit on flat `surface` plates beside the line.
+- Layout: the renderer tries several ELK option sets, in both directions when the diagram gives none, and keeps the one that fits 1000px, then has the fewest crossings, then stays inside `aspect-max`, then has the fewest bends.
+- Groups are tinted `surface` boxes with a small muted label. A group that is alone on its stretch of the main axis widens to a full band.
+- Change marks: `added`, `modified`, `removed` boxes are tinted, tagged in words and numbered in row order; the numbers match the change list in the component panel. The legend counts each mark. Nodes more than one link from a change fade.
+- Selection: click a box, or Tab to it and press Enter. Its outgoing links turn solid and heavy, its incoming links dashed and heavy, its neighbours stay and the rest dims, so direction never rests on colour. Esc clears. The URL gets `#<graph>-<node>`, and opening that link selects the node again.
 - Every diagram has a title, a text version in a fold, and stays inside the budgets.
 
 ## Do's and Don'ts

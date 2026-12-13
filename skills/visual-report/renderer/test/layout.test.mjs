@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadDesign } from '../src/tokens.mjs';
-import { layoutGraph } from '../src/layout-elk.mjs';
+import { layoutGraph, cost, bands } from '../src/layout-elk.mjs';
 import { paintGraph } from '../src/paint-graph.mjs';
 
 const design = loadDesign();
@@ -90,4 +90,34 @@ test('a layout wider than 1000px with no direction set is retried top-down; an e
   const kept = await layoutGraph({ ...chain, direction: 'right' }, design);
   assert.equal(kept.direction, 'right');
   assert.ok(kept.width > 1000);
+});
+
+test('change marks number the changed nodes in row order, tag them in words and count them in the legend', async () => {
+  const ch = structuredClone(g);
+  ch.nodes[2].change = 'modified';
+  ch.nodes[2].kind = 'module';
+  ch.nodes[2].sub = 'arbiter/pipeline.py';
+  ch.nodes[5].change = 'added';
+  const l = await layoutGraph(ch, design);
+  const svg = paintGraph(l, ch, design);
+  assert.match(svg, /id="arch-pipe"[^>]*>.*?<text class="ktag"[^>]*>~ CHANGED · MODULE<\/text>.*?<text class="sub"[^>]*>arbiter\/pipeline\.py<\/text>.*?<text class="badge-t"[^>]*>1<\/text>/);
+  assert.match(svg, /id="arch-gates"[^>]*>.*?<text class="badge-t"[^>]*>2<\/text>/);
+  assert.match(svg, /1 added<\/text>/);
+  assert.match(svg, /1 changed<\/text>/);
+  // cfg is two links from pipe and gates, so it fades; cli is one link from pipe, so it stays
+  assert.match(svg, /id="arch-cfg"[^>]*class="n n-service faded"/);
+  assert.match(svg, /id="arch-cli"[^>]*class="n n-service"/);
+  assert.ok(l.nodes.pipe.h > l.nodes.agents.h, 'tag and path make the box taller');
+});
+
+test('cost counts proper crossings, and a diagonal segment as one more bend', () => {
+  const c = cost({ edges: { a: { points: [[0, 0], [10, 10]] }, b: { points: [[0, 10], [10, 0]] }, c: { points: [[20, 0], [20, 5], [20, 10], [30, 10]] } } });
+  assert.deepEqual(c, { crossings: 1, bends: 3 });
+});
+
+test('a group alone on its stretch of the main axis widens to a full band; overlapping groups keep their size', () => {
+  const l = { direction: 'down', width: 500, height: 400, groups: { a: { x: 100, y: 10, w: 100, h: 80 }, b: { x: 50, y: 120, w: 90, h: 80 }, c: { x: 300, y: 150, w: 90, h: 80 } }, nodes: {} };
+  bands(l, { nodes: [] });
+  assert.deepEqual(l.groups.a, { x: 8, y: 10, w: 484, h: 80 });
+  assert.deepEqual(l.groups.b, { x: 50, y: 120, w: 90, h: 80 });
 });

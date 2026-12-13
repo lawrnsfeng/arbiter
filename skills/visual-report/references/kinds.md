@@ -24,7 +24,8 @@ state, then interaction and payload.
 
 - Required: `@changes`, `@steps`.
 - Recommended: one `@graph` with a `change` mark. Mark only changed nodes; unchanged nodes appear only as one-hop
-  neighbours of a change. `emph` at most 2 nodes.
+  neighbours of a change. `emph` at most 2 nodes. `@about` with a `note` per changed node: its first note is the line
+  in the numbered change list; `open` rows name what the author could not settle.
 - Never: verdict words (`safe to merge`, `safe`, `low risk`, `mergeable`, `no impact`, `verified pr`); `@status`.
   The reviewer owns the verdict.
 
@@ -45,7 +46,8 @@ Panel order: conclusion (what it is, in one breath) → "What are the parts?" (`
 (`@facts`, fold) → sources.
 
 - Required: a `@graph` or `@sequence`.
-- Recommended: `@steps` with `diagram=`.
+- Recommended: `@steps` with `diagram=`; `@about` for the components a newcomer asks about, with `ask` rows for the
+  questions you can answer and `open` rows for the ones you cannot.
 - Never: a whole-repository graph; more than one diagram per question; a diagram the steps do not walk.
 
 ## status: where a long run is (S2 progress, S4 blocked or partial)
