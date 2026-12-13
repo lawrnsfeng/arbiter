@@ -720,6 +720,9 @@ def _conform(
     m = r["ext"]["machine"]
     td = run / "state" / t["id"]
     res = statecheck.conform(td, m, tr)
+    if res.startswith("violated:"):
+        raw = statecheck.observed(r.get("raw", []), m, res, tr[int(res.rpartition(" ")[2]) - 1])
+        return {**r, "raw": raw, "conformance": res, "seconds": r.get("seconds", 0.0) + time.monotonic() - start}
     if not res.startswith("fails:"):
         return {**r, "conformance": res, "seconds": r.get("seconds", 0.0) + time.monotonic() - start}
     n = int(mt[1]) if (mt := re.search(r" trace (\d+):", res)) else 1
@@ -731,6 +734,10 @@ def _conform(
         res = statecheck.conform(td, r2["ext"]["machine"], tr)
         if res.startswith("fails:"):
             r2["status"] = "model does not match the test run"
+        elif res.startswith("violated:"):
+            r2["raw"] = statecheck.observed(
+                r2.get("raw", []), r2["ext"]["machine"], res, tr[int(res.rpartition(" ")[2]) - 1]
+            )
     # the repair's own time is inside this span, so it replaces r2's seconds rather than adding to them
     return {**r2, "conformance": res, "seconds": r.get("seconds", 0.0) + time.monotonic() - start}
 

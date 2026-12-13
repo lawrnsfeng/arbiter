@@ -1606,6 +1606,9 @@ def conform(d: Path, m: Machine, traces: list[list[dict[str, Any]]]) -> str:
             if code == 20:
                 failed = (r or {}).get("failed", {}).get("observation", (r or {}).get("message", ""))
                 return f"fails: {c['name']} trace {n}: {json.dumps(failed)}"
+            if code == 12:  # a recorded run breaks an invariant
+                name = str((r or {}).get("name", "")).removeprefix("Inv_")
+                return f"violated: {name} by trace {n}"
             if code != 0:
                 return f"error: exit {code}"
     return f"conforms ({len(traces)} traces)"
@@ -1678,6 +1681,17 @@ def candidates(
             }
         )
     return out
+
+
+def observed(raw: list[dict[str, Any]], m: Machine, res: str, trace: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Mark the invariant candidate a traced test run reached (conform's `violated: <inv> by trace <n>`)."""
+    if not (mt := re.match(r"violated: (\S+) by trace (\d+)", res)):
+        return raw
+    seq = " → ".join(ob["action"] for ob in trace if ob.get("action")) or "no calls"
+    for c in raw:
+        if c["claim"].startswith(f"state machine {m['name']}: {mt[1]} ("):
+            c["claim"] += f"; a traced test run reached it (calls: {seq})"
+    return raw
 
 
 def needed_lines(ts: list[Target], exts: dict[str, Extraction]) -> dict[str, set[int]]:

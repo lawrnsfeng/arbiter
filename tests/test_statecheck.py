@@ -403,6 +403,32 @@ def test_conform(tmp_path: Path) -> None:
     assert statecheck.conform(tmp_path, order(), []) == "no traces"
 
 
+REFUNDED: list[dict[str, Any]] = [
+    {"state": {"paid": "false", "shipped": "false"}},
+    {"action": "pay", "state": {"paid": "true", "shipped": "false"}},
+    {"action": "ship", "state": {"paid": "true", "shipped": "true"}},
+    {"action": "refund", "state": {"paid": "false", "shipped": "true"}},
+]
+
+
+@pytest.mark.skipif(not HAS_ES, reason="everystate not installed")
+def test_conform_reports_invariant_violation(tmp_path: Path) -> None:
+    assert statecheck.conform(tmp_path, order(), [REFUNDED]) == "violated: ShippedPaid by trace 1"
+
+
+def test_observed_marks_candidate() -> None:
+    m = order()
+    other = {"claim": "state machine Order: refund() does not check its precondition"}
+    raw = [*statecheck.candidates(TARGET, m, statecheck.enumerate_(m), Effort.STANDARD, {P: [(1, 100)]}), other]
+    before = copy.deepcopy(raw)
+    out = statecheck.observed(raw, m, "violated: ShippedPaid by trace 1", REFUNDED)
+    [hit] = [c for c in out if c["claim"].startswith("state machine Order: ShippedPaid (")]
+    assert hit["claim"].endswith("; a traced test run reached it (calls: pay → ship → refund)")
+    assert [c for c in out if c is not hit] == [
+        c for c in before if not c["claim"].startswith("state machine Order: ShippedPaid (")
+    ]
+
+
 def test_withhold_on_incomplete_state(tmp_path: Path) -> None:
     run = RunDir(tmp_path)
     state = {"mode": "enforce", "incomplete": ["s01 a.py: judge failed"]}
