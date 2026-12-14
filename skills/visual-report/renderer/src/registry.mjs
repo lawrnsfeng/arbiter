@@ -1,0 +1,290 @@
+// The one source of truth for the draft language: parser, validator, `vr spec` and
+// references/draft-language.md all read this table.
+
+export const KINDS = ['implementation', 'pr', 'research', 'explainer', 'status'];
+export const STATUS = ['done', 'partial', 'blocked', 'incomplete', 'running'];
+export const TRACE = ['met', 'at-risk', 'not-met', 'check', 'not-measured'];
+export const STAGE = ['done', 'running', 'pending', 'partial', 'blocked', 'incomplete', 'skipped'];
+export const NODE_KINDS = ['service', 'module', 'file', 'store', 'queue', 'ui', 'external', 'actor', 'decision', 'state', 'requirement', 'test'];
+export const CHANGE = ['added', 'modified', 'removed'];
+export const STRENGTH = ['primary', 'secondary', 'vendor', 'inference'];
+export const YES = ['yes', 'recommended', 'true', 'emph'];
+
+const ID = { pattern: /^[a-z][a-z0-9-]*$/, hint: 'lowercase letters, digits and -, starting with a letter' };
+const LINES = { pattern: /^\d+:\d+$/, hint: 'a:b, 1-based and inclusive' };
+
+/**
+ * args: { key: { required?, values?, pattern?, hint?, ref?: 'source'|'diagram' } }
+ * rows: null (no rows) | [{ shape, match?, cells: [{ name, optional?, values?, ref? }] , rest? }]
+ * notKinds: kinds where the directive is an error.
+ */
+export const DIRECTIVES = [
+  {
+    name: 'meta',
+    describe: 'Report kind and provenance. Must be the first block of the draft.',
+    args: {
+      kind: { required: true, values: KINDS },
+      repo: {},
+      base: { hint: 'a git revision; resolved once' },
+      head: { hint: 'a git revision; resolved once' },
+      date: { pattern: /^\d{4}-\d{2}-\d{2}$/, hint: 'YYYY-MM-DD' },
+      sample: { values: ['true', 'false'] },
+    },
+    rows: null,
+    example: '@meta kind=implementation repo=acme/shop base=main head=feat/cart date=2026-12-11',
+  },
+  {
+    name: 'status',
+    describe: 'How the work ended: one status chip in the header. Not allowed in a PR recap.',
+    notKinds: ['pr'],
+    args: { state: { required: true, values: STATUS }, label: {}, next: {} },
+    rows: null,
+    example: '@status state=partial label="Cart works, checkout pending" next="Wire the payment form"',
+  },
+  {
+    name: 'needs',
+    describe: 'The single list of what the reader must do: fixes, then checks, then decisions.',
+    args: {},
+    rows: [{ shape: 'item', cells: [{ name: 'type', values: ['fix', 'check', 'decide'] }, { name: 'instruction' }, { name: 'why' }, { name: 'anchor', optional: true }] }],
+    example: '@needs\n| check | Try checkout on a phone | Layout changed below 400px | #ui |\n| decide | Keep the old cart API? | Two callers still use it |',
+  },
+  {
+    name: 'stats',
+    describe: 'Up to four headline numbers as tiles.',
+    args: {},
+    rows: [{ shape: 'stat', cells: [{ name: 'label' }, { name: 'value' }, { name: 'note', optional: true }, { name: 'state', optional: true, values: STATUS }] }],
+    example: '@stats\n| Tests | 212 passed | 0 failed | done |\n| Files changed | 14 |',
+  },
+  {
+    name: 'facts',
+    describe: 'Label and value pairs: environment, glossary, verification commands.',
+    args: {},
+    rows: [{ shape: 'fact', cells: [{ name: 'label' }, { name: 'value' }] }],
+    example: '@facts\n| Node | 24.19.0 |\n| Command | `npm test` |',
+  },
+  {
+    name: 'callout',
+    describe: 'A note, warning or open question set apart from the prose. One paragraph per row.',
+    args: { level: { required: true, values: ['note', 'warning', 'question'] }, title: {} },
+    rows: [{ shape: 'para', cells: [{ name: 'text' }] }],
+    example: '@callout level=warning title="Not measured"\n| Load was not tested; the numbers below come from one local run. |',
+  },
+  {
+    name: 'steps',
+    describe: 'Numbered steps. With diagram=, it sits beside that diagram and each step highlights its node.',
+    args: { id: ID, diagram: { ref: 'diagram' } },
+    rows: [{ shape: 'step', cells: [{ name: 'title' }, { name: 'detail' }, { name: 'node', optional: true, ref: 'node' }] }],
+    example: '@steps id=tour diagram=flow\n| Request arrives | The API validates the cart id. | api |\n| Stock is reserved | One row per item, in one transaction. | db |',
+  },
+  {
+    name: 'changes',
+    describe: 'Changed files with a note each. Kind and churn come from git (needs --repo-root and @meta base/head).',
+    args: {},
+    rows: [{ shape: 'change', cells: [{ name: 'path' }, { name: 'note' }] }],
+    example: '@changes\n| src/cart.ts | Totals now round per line. |\n| src/old-cart.ts | Removed; no callers left. |',
+  },
+  {
+    name: 'trace',
+    describe: 'Requirement trace: each requirement, its status, the code and the test that show it.',
+    args: {},
+    rows: [{ shape: 'req', cells: [{ name: 'id' }, { name: 'requirement' }, { name: 'status', values: TRACE }, { name: 'code' }, { name: 'test' }] }],
+    example: '@trace\n| R1 | Totals round per line | met | `cart.ts:40` | `cart.test.ts` |',
+  },
+  {
+    name: 'source',
+    describe: 'A source to cite as [text](source:id). Either url= or path= (+ lines=a:b, checked against head).',
+    args: {
+      id: { required: true, ...ID },
+      title: { required: true },
+      url: { pattern: /^https?:\/\/[^\s<>"`]+$/, hint: 'http(s) URL without spaces, < > " or backticks' },
+      path: {},
+      lines: LINES,
+      strength: { values: STRENGTH },
+    },
+    rows: null,
+    example: '@source id=vr1 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary',
+  },
+  {
+    name: 'claims',
+    describe: 'Claims, each with the sources that back it and an optional strength.',
+    args: {},
+    rows: [{ shape: 'claim', cells: [{ name: 'claim' }, { name: 'sources', hint: 'comma list of source ids', ref: 'sources' }, { name: 'strength', optional: true, values: STRENGTH }] }],
+    example: '@claims\n| Edge crossings hurt reading most. | vr1 | primary |',
+  },
+  {
+    name: 'options',
+    describe: 'Options for a decision: recommended first, at most four, and what happens with no reply.',
+    args: { noreply: { required: true } },
+    rows: [{ shape: 'option', cells: [{ name: 'option' }, { name: 'consequence' }, { name: 'recommended', optional: true, values: YES }] }],
+    example: '@options noreply="I keep ELK and ship on Friday."\n| Keep ELK | No new dependency | yes |\n| Switch to dagre | Smaller, more crossings |',
+  },
+  {
+    name: 'compare',
+    describe: 'A comparison table: criteria as rows, options as columns. Badge deciding cells with {good:…} {caution:…} {bad:…}.',
+    args: { columns: { required: true, hint: 'comma list of column names' } },
+    rows: [{ shape: 'criterion', cells: [{ name: 'criterion' }], rest: 'one cell per column' }],
+    example: '@compare columns="ELK,dagre"\n| Crossings | {good:0} | {caution:3} |\n| Size | 8.2 MB | 1.4 MB |',
+  },
+  {
+    name: 'code',
+    describe: 'A code excerpt read from git at head, via a @source with path= and lines=.',
+    args: { source: { required: true, ref: 'source' }, language: {}, mark: { pattern: /^\d+$/, hint: 'one line number inside the range' } },
+    rows: null,
+    example: '@code source=cart language=ts mark=42',
+  },
+  {
+    name: 'diff',
+    describe: 'The diff hunks of one file between base and head that overlap lines=a:b (head numbering).',
+    args: { path: { required: true }, lines: { required: true, ...LINES } },
+    rows: null,
+    example: '@diff path=src/cart.ts lines=30:60',
+  },
+  {
+    name: 'stages',
+    describe: 'Stages of a long run, each with its state, a detail and the time spent. No percent bar.',
+    args: {},
+    rows: [{ shape: 'stage', cells: [{ name: 'stage' }, { name: 'state', values: STAGE }, { name: 'detail', optional: true }, { name: 'elapsed', optional: true }] }],
+    example: '@stages\n| Fetch | done | 3 repos | 40 s |\n| Review | running | 12 of 20 PRs | 2 h 10 min |',
+  },
+  {
+    name: 'graph',
+    describe: 'A box-and-arrow diagram laid out by the renderer. Rows are groups, nodes or edges.',
+    args: { id: { required: true, ...ID }, title: { required: true }, direction: { values: ['right', 'down'] } },
+    rows: [
+      { shape: 'group', match: 'first cell starts with "group "', cells: [{ name: 'group <id>' }, { name: 'label' }] },
+      { shape: 'edge', match: 'first cell contains " > "', cells: [{ name: 'a > b' }, { name: 'label', optional: true }, { name: 'style', optional: true, values: ['solid', 'dashed', 'emphasis'] }] },
+      {
+        shape: 'node',
+        match: 'any other row',
+        cells: [
+          { name: 'id' },
+          { name: 'label' },
+          { name: 'kind', optional: true, values: NODE_KINDS },
+          { name: 'group', optional: true, ref: 'group' },
+          { name: 'change', optional: true, values: CHANGE },
+          { name: 'source', optional: true, ref: 'source' },
+          { name: 'emph', optional: true, values: YES },
+        ],
+      },
+    ],
+    example: '@graph id=flow title="How an order is placed" direction=right\n| group web | Browser |\n| ui | Cart page | ui | web |\n| api | Orders API | service | | modified |\n| db | Orders table | store |\n| ui > api | POST /orders |\n| api > db | insert | emphasis |',
+  },
+  {
+    name: 'about',
+    describe: 'Notes and questions on the components of a @graph. Selecting a node shows them in the panel beside the diagram, where "Ask about this" copies them as a prompt.',
+    args: { diagram: { required: true, ref: 'diagram' } },
+    rows: [
+      { shape: 'note', match: 'second cell is "note"', cells: [{ name: 'node', ref: 'node' }, { name: 'note', values: ['note'] }, { name: 'text' }] },
+      { shape: 'ask', match: 'second cell is "ask"', cells: [{ name: 'node', ref: 'node' }, { name: 'ask', values: ['ask'] }, { name: 'question' }, { name: 'answer' }] },
+      { shape: 'open', match: 'second cell is "open"', cells: [{ name: 'node', ref: 'node' }, { name: 'open', values: ['open'] }, { name: 'question' }] },
+    ],
+    example: '@about diagram=flow\n| api | note | Validates the cart, then reserves stock. |\n| api | ask | Why not reserve stock in the browser? | Stock must be checked in one transaction. |\n| db | open | Should old orders move to cold storage? |',
+  },
+  {
+    name: 'sequence',
+    describe: 'A sequence diagram. Rows are actors, phases or messages, top to bottom.',
+    args: { id: { required: true, ...ID }, title: { required: true } },
+    rows: [
+      { shape: 'actor', match: 'first cell starts with "actor "', cells: [{ name: 'actor <id>' }, { name: 'label' }] },
+      { shape: 'phase', match: 'first cell is "phase"', cells: [{ name: 'phase' }, { name: 'label' }] },
+      { shape: 'message', match: 'first cell contains " > "', cells: [{ name: 'a > b' }, { name: 'label' }, { name: 'style', optional: true, values: ['call', 'return', 'async'] }] },
+    ],
+    example: '@sequence id=login title="Sign in"\n| actor u | Browser |\n| actor api | API |\n| u > api | POST /login |\n| api > u | session cookie | return |',
+  },
+  {
+    name: 'bars',
+    describe: 'Horizontal bars, one or two series. origin= says where the numbers came from.',
+    args: {
+      id: { required: true, ...ID },
+      title: { required: true },
+      unit: {},
+      series: { hint: 'comma list, at most 2 names' },
+      origin: { required: true, pattern: /^(measured|estimated|illustrative|source:[a-z][a-z0-9-]*)$/, hint: 'measured, estimated, illustrative or source:<id>' },
+    },
+    rows: [{ shape: 'bar', cells: [{ name: 'label' }, { name: 'value', number: true }, { name: 'value2', optional: true, number: true }] }],
+    example: '@bars id=wall title="Review wall time" unit=s series="Before,After" origin=measured\n| PR 831 | 412 | 337 |\n| PR 698 | 302 | 416 |',
+  },
+];
+
+export const BY_NAME = Object.fromEntries(DIRECTIVES.map((d) => [d.name, d]));
+
+/** Required / recommended content per kind. `has(doc)` returns true when present. */
+export const KIND_RULES = {
+  implementation: {
+    required: [['@status', (d) => d.uses.status], ['@changes', (d) => d.uses.changes]],
+    recommended: [
+      ['@trace', (d) => d.uses.trace],
+      ['a fenced code block or @facts in a panel with id "verification"', (d) => d.panels.some((p) => p.id === 'verification' && p.blocks.some((b) => b.name === 'facts' || b.tokens?.some((t) => t.type === 'code')))],
+    ],
+  },
+  pr: {
+    required: [['@changes', (d) => d.uses.changes], ['@steps', (d) => d.uses.steps]],
+    recommended: [['a @graph with a change mark', (d) => d.directives.some((x) => x.name === 'graph' && x.graph?.nodes.some((n) => n.change))]],
+  },
+  research: {
+    required: [['@claims', (d) => d.uses.claims], ['at least one @source', (d) => d.uses.source]],
+    recommended: [['@options', (d) => d.uses.options]],
+  },
+  explainer: {
+    required: [['a @graph or @sequence', (d) => d.uses.graph || d.uses.sequence]],
+    recommended: [['@steps with diagram=', (d) => d.directives.some((x) => x.name === 'steps' && x.args.diagram)]],
+  },
+  status: {
+    required: [['@status', (d) => d.uses.status], ['@stages', (d) => d.uses.stages]],
+    recommended: [['@needs', (d) => d.uses.needs]],
+  },
+};
+
+const cellSig = (c) => (c.optional ? `${c.name}?` : c.values ? c.values.join('\\|') : c.name);
+
+function argSig(d) {
+  return Object.entries(d.args)
+    .map(([k, a]) => `\`${k}\`${a.required ? '' : '?'}${a.values ? ` (${a.values.join('\\|')})` : ''}`)
+    .join(', ') || '—';
+}
+
+function rowSig(d) {
+  if (!d.rows) return 'none';
+  return d.rows.map((r) => `${d.rows.length > 1 ? `${r.shape}: ` : ''}\`| ${r.cells.map(cellSig).join(' | ')}${r.rest ? ` | ${r.rest}` : ''} |\``).join('<br>');
+}
+
+/** The draft-language reference, generated so the docs never drift from the parser. */
+export function spec() {
+  const out = [
+    '# visual-report draft language',
+    '',
+    '<!-- generated by `vr spec` from renderer/src/registry.mjs; do not edit by hand -->',
+    '',
+    'A draft is a Markdown file named `<slug>.vr.md`.',
+    '',
+    '- `@meta` comes first. Then `# Title`, then the conclusion paragraph (at most 3 sentences), then optionally a flat list of at most 4 reasons.',
+    '- `## Heading {#id}` starts a panel; `{#id fold}` renders it closed. Title panels as the question they answer. `###` is allowed inside panels.',
+    '- A directive is one line `@name key=value key="quoted value"` followed by pipe rows `| a | b |` up to a blank line, the next `@` line or a heading. Write `\\|` for a literal pipe. Optional cells may be left empty or dropped from the end.',
+    '- Prose between directives is Markdown: paragraphs, flat lists, task lists, tables, fenced code, inline code, bold, italic, links. Raw HTML is an error.',
+    '- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor` and `source:` render as plain text.',
+    '- In table cells (Markdown tables and `@compare`), `{good:text}`, `{caution:text}` and `{bad:text}` render as badges; badge text is plain (no Markdown inside). Use them only on the cells that decide.',
+    '- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources).',
+    '',
+    '## Directives',
+    '',
+    '| Directive | Args (`?` = optional) | Rows |',
+    '|---|---|---|',
+    ...DIRECTIVES.map((d) => `| \`@${d.name}\` | ${argSig(d)} | ${rowSig(d)} |`),
+    '',
+    '## Per kind',
+    '',
+    '| Kind | Required | Recommended |',
+    '|---|---|---|',
+    ...Object.entries(KIND_RULES).map(([k, r]) => `| ${k} | ${r.required.map((x) => x[0]).join(', ')} | ${r.recommended.map((x) => x[0]).join(', ')} |`),
+    '',
+    'A PR recap must not contain verdict words (`safe to merge`, `safe`, `low risk`, `mergeable`, `no impact`, `verified pr`): the reviewer owns the verdict.',
+    '',
+  ];
+  for (const d of DIRECTIVES) {
+    out.push(`### @${d.name}`, '', d.describe, '');
+    if (d.rows?.length > 1) for (const r of d.rows) out.push(`- ${r.shape}: ${r.match}`);
+    if (d.rows?.length > 1) out.push('');
+    out.push('```', d.example, '```', '');
+  }
+  return out.join('\n');
+}

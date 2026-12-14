@@ -619,6 +619,33 @@ tasks, one run, newer model than the paper (best published: 35% of 100 with file
 own `grade` field is wrong (system Python lacked pytest); the numbers come from regrading with the arbiter venv.
 Files: `~/relic/bench/runs/20261127002048/` (not tracked).
 
+### 3.13 Top-20 AACR PRs by size, master against the previous version (2026-12-13)
+
+**Setup.** The 20 largest AACR v2 PRs by `change_line_count` in arbiter's languages (6 Python, 5 TypeScript, 3
+JavaScript, 6 Go; 319–971 changed lines, 191 references). Both arms: Haiku finders, Sonnet verifier, two finder passes,
+state gate off, `standard` effort, `ocr` units, judge `auto`, `ARBITER_JOBS=4`, run at the same time from two worktrees
+with separate snapshot caches. New = master `00d2c71` (#13 and #14); old = `58568af` (#12, the code behind the
+2026-12-03/04 runs). One rescore judged both arms together (Clef first, Sonnet for low-confidence pairs).
+
+| Arm | Findings | Matched (new refs) | Precision | Recall | F1 | F2 |
+|---|---|---|---|---|---|---|
+| old `58568af` | 115 | 29 | 0.252 | 0.157 | 0.194 | 0.170 |
+| new `00d2c71` | 138 | 34 | 0.246 | 0.188 | 0.214 | 0.198 |
+| union, merged by location | 170 | 41 | 0.241 | 0.230 | 0.236 | 0.232 |
+
+References covered went from 30 to 36: 7 PRs better, 3 worse, 10 equal. Gains: gemini-cli 4828 (2 → 5), and one
+each on Checkmate 2883, browser-use 3172, ComfyUI 7952, ComfyUI 9560, immich 17535 and langflow 6044. Losses: one
+each on gofr 1617, gemini-cli 8154 and 8797. By language (covered / references, old → new): Python 12 → 16 / 45,
+TypeScript 5 → 7 / 58, JavaScript 5 → 6 / 40, Go 8 → 7 / 48. Wall time 13,797 s against 14,277 s (+3 %).
+
+Only 6 of the 20 had an earlier result (Python, wave 2b and 2026-11-26 runs, each with its own judge). On the 4 with a
+two-pass run, the new arm covered 3/5 (7952, same), 5/18 (8446, 6 before), 2/6 (9560, 1 before) and 2/2 (3172, 1
+before).
+
+**Caveats.** One run per arm and the noise band is still unmeasured (E-11), so a ±1 reference change on a PR is within
+the scatter seen before. The state gate was off, so #14 is not what moved the numbers; #13's intent-is-not-spec rule
+(A-21) is the likely cause `[INFERENCE]`. Ledger E-23.
+
 ## 4. Verdict-level view (r2)
 
 - Of the 15 functional bug cases, 10 ended with a BLOCK verdict.
@@ -685,6 +712,9 @@ unmatched findings.
 | [`aacr-rescore-20261124202048.json`](../eval/scores/aacr-rescore-20261124202048.json) | Wave 2a, one-pass rescore of the three arms plus the union |
 | [`aacr-20261125032710.json`](../eval/scores/aacr-20261125032710.json) | Wave 2b, base-1 (one finder pass), 20 AACR Python PRs |
 | [`aacr-rescore-20261125073536.json`](../eval/scores/aacr-rescore-20261125073536.json) | Wave 2b, one-pass rescore of base-1 and k2-1 on their 10 shared PRs, plus the union |
+| [`aacr-20261212175051.json`](../eval/scores/aacr-20261212175051.json) | §3.13 top-20 by size, new arm (master `00d2c71`) |
+| [`aacr-20261212175051-old.json`](../eval/scores/aacr-20261212175051-old.json) | §3.13 top-20 by size, old arm (`58568af`); same start second as the new arm, renamed |
+| [`aacr-rescore-20261212220233.json`](../eval/scores/aacr-rescore-20261212220233.json) | §3.13 joint rescore of both arms plus the union |
 
 Four earlier Martian files are not tracked: one per repo, plus a second for cal.com. The API rate limit made agents fail in all four, and the reruns above replace them.
 

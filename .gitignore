@@ -7,3 +7,7 @@ eval/results/
 eval/swr/upstream/
 eval/swr/cache/
 eval/refactor/upstream/
+
+# visual-report
+skills/visual-report/renderer/node_modules/
+research/visual-report/bakeoff/node_modules/

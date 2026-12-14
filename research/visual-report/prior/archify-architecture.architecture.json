@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "arbiter review pipeline (module imports)",
+    "output": "archify-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "cli",
+      "type": "external",
+      "label": "cli"
+    },
+    {
+      "id": "rundir",
+      "type": "database",
+      "label": "rundir"
+    },
+    {
+      "id": "report",
+      "type": "backend",
+      "label": "report"
+    },
+    {
+      "id": "pipeline",
+      "type": "backend",
+      "label": "pipeline"
+    },
+    {
+      "id": "agents",
+      "type": "backend",
+      "label": "agents"
+    },
+    {
+      "id": "findings",
+      "type": "backend",
+      "label": "findings"
+    },
+    {
+      "id": "gates",
+      "type": "backend",
+      "label": "gates"
+    },
+    {
+      "id": "sandbox",
+      "type": "backend",
+      "label": "sandbox"
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "tools"
+    }
+  ],
+  "connections": [
+    {
+      "id": "e0",
+      "from": "cli",
+      "to": "pipeline",
+      "label": "diff range"
+    },
+    {
+      "id": "e1",
+      "from": "cli",
+      "to": "rundir",
+      "label": "run dir"
+    },
+    {
+      "id": "e2",
+      "from": "pipeline",
+      "to": "agents",
+      "label": "review tasks"
+    },
+    {
+      "id": "e3",
+      "from": "agents",
+      "to": "findings",
+      "label": "raw findings"
+    },
+    {
+      "id": "e4",
+      "from": "pipeline",
+      "to": "gates",
+      "label": "findings to prove"
+    },
+    {
+      "id": "e5",
+      "from": "gates",
+      "to": "sandbox",
+      "label": "proof commands"
+    },
+    {
+      "id": "e6",
+      "from": "gates",
+      "to": "tools",
+      "label": "tool specs"
+    },
+    {
+      "id": "e7",
+      "from": "sandbox",
+      "to": "tools",
+      "label": "tool cache"
+    },
+    {
+      "id": "e8",
+      "from": "pipeline",
+      "to": "report",
+      "label": "proven findings"
+    },
+    {
+      "id": "e9",
+      "from": "report",
+      "to": "findings",
+      "label": "grouping rules"
+    },
+    {
+      "id": "e10",
+      "from": "report",
+      "to": "rundir",
+      "label": "report files"
+    },
+    {
+      "id": "e11",
+      "from": "gates",
+      "to": "rundir",
+      "label": "exec records"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "entry",
+      "wraps": [
+        "cli",
+        "rundir"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "review",
+      "wraps": [
+        "report",
+        "pipeline",
+        "agents",
+        "findings"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "evidence",
+      "wraps": [
+        "gates",
+        "sandbox",
+        "tools"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,192 @@
+(() => {
+  const root = document.documentElement;
+  root.classList.add('js');
+  const KEY = 'visual-report-theme';
+  const modes = ['auto', 'light', 'dark'];
+  const btn = document.querySelector('[data-theme-toggle]');
+  const apply = (m) => {
+    if (m === 'auto') delete root.dataset.theme;
+    else root.dataset.theme = m;
+    if (btn) btn.textContent = `Theme: ${m}`;
+  };
+  let mode = 'auto';
+  try {
+    mode = localStorage.getItem(KEY) || 'auto';
+  } catch {}
+  apply(modes.includes(mode) ? mode : 'auto');
+  btn?.addEventListener('click', () => {
+    mode = modes[(modes.indexOf(mode) + 1) % modes.length];
+    apply(mode);
+    try {
+      localStorage.setItem(KEY, mode);
+    } catch {}
+  });
+
+  const openAll = document.querySelector('[data-open-all]');
+  openAll?.addEventListener('click', () => {
+    const all = [...document.querySelectorAll('details')];
+    const open = all.some((d) => !d.open);
+    for (const d of all) d.open = open;
+    openAll.textContent = open ? 'Close all' : 'Open all';
+  });
+
+  for (const list of document.querySelectorAll('ol.steps[data-diagram]')) {
+    const id = list.dataset.diagram;
+    const svg = document.getElementById(`fig-${id}`)?.querySelector('svg');
+    if (!svg) continue;
+    const set = (node, on) => {
+      const el = node && document.getElementById(`${id}-${node}`);
+      if (!el) return;
+      el.classList.toggle('hl', on);
+      svg.classList.toggle('hl-on', on);
+    };
+    for (const li of list.querySelectorAll('li[data-node]')) {
+      const on = () => {
+        li.classList.add('on');
+        set(li.dataset.node, true);
+      };
+      const off = () => {
+        li.classList.remove('on');
+        set(li.dataset.node, false);
+      };
+      li.addEventListener('mouseenter', on);
+      li.addEventListener('mouseleave', off);
+      li.addEventListener('focus', on);
+      li.addEventListener('blur', off);
+    }
+  }
+
+  // graph selection: a node shows its links (outgoing solid, incoming dashed), its panel entry and a status line
+  const figs = [];
+  for (const fig of document.querySelectorAll('figure.fig-graph')) {
+    const svg = fig.querySelector('svg.vr-graph');
+    if (!svg) continue;
+    const gid = fig.id.slice(4);
+    const status = fig.querySelector('.insp-status');
+    const hint = status ? status.textContent : '';
+    const nodes = [...svg.querySelectorAll('g[data-node]')];
+    const links = [...svg.querySelectorAll('[data-from]')];
+    const edges = links.filter((l) => l.classList.contains('edge'));
+    const name = (id) => fig.querySelector(`.comp[data-node="${CSS.escape(id)}"] h3`)?.lastChild?.textContent ?? id;
+    let current = null;
+    const describe = (id) => {
+      const out = edges.filter((l) => l.dataset.from === id).map((l) => name(l.dataset.to));
+      const inc = edges.filter((l) => l.dataset.to === id).map((l) => name(l.dataset.from));
+      const part = (verb, list, look) => (list.length ? `${verb} ${list.length} (${list.join(', ')}), ${look}` : `${verb} none`);
+      return `${name(id)}: ${part('sends to', out, 'solid')}; ${part('receives from', inc, 'dashed')}. Esc clears.`;
+    };
+    const select = (id) => {
+      current = id;
+      const near = new Set();
+      for (const l of links) {
+        const out = id !== null && l.dataset.from === id;
+        const inc = id !== null && l.dataset.to === id && !out;
+        l.classList.toggle('out', out);
+        l.classList.toggle('in', inc);
+        if (out) near.add(l.dataset.to);
+        if (inc) near.add(l.dataset.from);
+      }
+      for (const n of nodes) {
+        const on = n.dataset.node === id;
+        n.classList.toggle('sel', on);
+        n.classList.toggle('nb', near.has(n.dataset.node));
+        n.setAttribute('aria-pressed', String(on));
+      }
+      svg.classList.toggle('sel-on', id !== null);
+      fig.classList.toggle('has-sel', id !== null);
+      for (const c of fig.querySelectorAll('.comp')) c.classList.toggle('on', c.dataset.node === id);
+      if (status) status.textContent = id === null ? hint : describe(id);
+    };
+    const commit = (id) => {
+      select(id);
+      try {
+        history.replaceState(null, '', id === null ? location.pathname + location.search : `#${gid}-${id}`);
+      } catch {}
+    };
+    for (const n of nodes) {
+      n.setAttribute('tabindex', '0');
+      n.setAttribute('role', 'button');
+      n.setAttribute('aria-pressed', 'false');
+      const act = () => commit(current === n.dataset.node ? null : n.dataset.node);
+      n.addEventListener('click', act);
+      n.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        act();
+      });
+    }
+    fig.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && current !== null) commit(null);
+    });
+    fig.addEventListener('click', async (e) => {
+      const a = e.target.closest('a[data-select]');
+      if (a) {
+        e.preventDefault();
+        commit(a.dataset.select);
+        svg.querySelector(`[data-node="${CSS.escape(a.dataset.select)}"]`)?.focus({ preventScroll: true });
+        return;
+      }
+      const b = e.target.closest('[data-ask]');
+      if (!b) return;
+      const entry = b.closest('.comp');
+      const about = [...entry.children]
+        .filter((c) => !c.matches('button, textarea'))
+        .map((c) => c.innerText.trim())
+        .join('\n');
+      const text = [
+        `I am reading the report "${document.querySelector('h1')?.textContent.trim()}" (${location.href.split('#')[0]}).`,
+        `In its diagram "${fig.querySelector('figcaption').textContent}", it says this about one component:`,
+        '',
+        about,
+        '',
+        'My question: ',
+      ].join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        b.textContent = 'Copied: paste it into your agent';
+      } catch {
+        let t = entry.querySelector('textarea.ask-text');
+        if (!t) {
+          t = document.createElement('textarea');
+          t.className = 'ask-text';
+          t.readOnly = true;
+          t.rows = 8;
+          t.setAttribute('aria-label', 'Prompt to copy');
+          entry.append(t);
+        }
+        t.value = text;
+        t.select();
+        b.textContent = 'Copy the selected prompt';
+      }
+      setTimeout(() => (b.textContent = 'Ask about this'), 2500);
+    });
+    figs.push({ fig, select });
+  }
+  // the hash is the node's element id, so getElementById finds exactly one node in exactly one graph
+  const fromHash = () => {
+    let h;
+    try {
+      h = decodeURIComponent(location.hash.slice(1));
+    } catch {
+      return;
+    }
+    const node = h && document.getElementById(h);
+    const f = node?.matches('svg.vr-graph g[data-node]') && figs.find((x) => x.fig.contains(node));
+    if (f) f.select(node.dataset.node);
+  };
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
+
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      const code = b.parentElement.querySelector('code');
+      try {
+        await navigator.clipboard.writeText(code.innerText);
+        b.textContent = 'Copied';
+      } catch {
+        b.textContent = 'Select and copy';
+      }
+      setTimeout(() => (b.textContent = 'Copy'), 1500);
+    });
+  }
+})();
