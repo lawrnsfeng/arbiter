@@ -29,6 +29,7 @@ None.
 13. Liveness properties only from a stated contract, quoted in `source`; list in `fair` the actions the contract says must eventually happen when enabled.
 14. If the inputs carry "State space", shrink that component as it says; if they carry "Conformance failure", fix the model so the observed run is one of its behaviours, and keep every existing `observe` unchanged.
 15. TypeScript and JavaScript targets: state is `this.` fields (class field initializers give `init`), module-level `let`/`var`, and `undefined`/`null`-until-set values; guards come from `if`, `switch`/`case`, ternaries and early `throw`/`return`; each `await` is a boundary; `call` is `Class.method`, or a module function's name (an arrow function's `const` name). Omit `observe`: TypeScript runs are not traced, only their line coverage is.
+16. Model only the target's own code. A call into a function outside the target's files is one step with the effect the target relies on; that function's internal steps, the files it writes and its own globals belong to its own target. A value the target sets and reads back within one call (an environment variable, a local flag) is not state.
 ## Do not report
 - Findings or opinions: violations are computed by arbiter, not by you.
 - TLA+ text: arbiter renders it from your JSON.

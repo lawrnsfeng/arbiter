@@ -80,17 +80,28 @@ Claude Code can load the same skills and agents as a plugin instead of `make ins
 ```bash
 arbiter run [--repo .] [--base REF] [--effort quick|standard|deep] \
   [--lang python,go,rust,typescript] [--harness omp|claude] [--model M] [--verify-model M] [--out RUN] [--jobs N] [--max-agents N] \
-  [--decompose ocr|hier|hier-split] [--decide] [--finder-passes 1|2] [--state enforce|report|off] [--gates enforce|report]
+  [--decompose ocr|hier|hier-split] [--decide] [--finder-passes 1|2] [--state enforce|report|off] [--gates enforce|report] \
+  [--issue N]...
 ```
 
 The report is `RUN/report.md` (human) and `RUN/report.json` (machine). `report.md` opens with the verdict, the
-tier counts and the next action, then lists the requirements (claims from commits, issues and specs, `R1…`, plus
-`[block]` repo rules, `B1…`) with the findings that put each at risk. Findings follow by action tier: must fix
-(proven blockers), should fix (fix or reply `decision: <why>`), verify (unproven; a human decides), then one line
+tier counts and the next action, then lists the requirements (claims from commits, issues and specs, `R1…`, `[block]`
+repo rules, `B1…`, and agreed decisions, `D1…`) with the findings that put each at risk. Findings follow by action
+tier: must fix (proven blockers), should fix (fix or reply `decision: <why>`), verify (unproven; a human decides), then one line
 of optional items and the pre-existing ones. Each finding folds its evidence and fix: the proof run, the minimal
 fix the proof agent applied in the sandbox, and up to two GitHub suggestion patches. Two folds close the report:
 every review axis with its counts per tier and whether an agent checked it, and the coverage. `report.json` adds
 `tier` and `sarif_level` to each finding, plus `requirements` and `decision`.
+
+Agreed decisions (T-49) come from the `## Decisions` sections of linked issues (issues named in commit messages or
+the branch's open PR, plus each `--issue N`, or `ARBITER_ISSUES=12,34`) and of binding design documents: specs the
+change edits or names, and accepted ADRs that name a changed file. Write one item per decision, e.g.
+`- D1 (owner, 2026-12-01): … Rival rejected: …`. At standard and deep effort the SPEC agent checks the diff against
+each decision (a violation blocks only with a proof) and against design documents under `specs/`, `docs/designs/`,
+`rfcs/` or `adr/` that name a changed file (T-50); design drift is at most should-fix. Issues are read with `gh`: an
+`--issue N` it cannot read stops the run (exit 2); an issue only referenced in a commit or the PR is skipped and noted
+in the coverage. A referenced issue's Decisions count only when a repo owner, member or collaborator wrote it, since
+anyone can open an issue; an issue you name with `--issue` always counts.
 
 `--decide` (or `ARBITER_DECIDE=1`) adds one Opus call at the end of the run that links findings to requirements,
 dismisses noise among non-blocking findings, flags must-fix findings it doubts and names up to three missed concerns
@@ -111,7 +122,7 @@ each changed class or module, agent ST writes the implicit state machine down as
 domains, guarded actions, invariants quoted from a stated contract) and maps every changed branch to an action or
 marks it stateless. arbiter enumerates every reachable state, renders the TLA+ (`RUN/state/<id>/`) and requires the
 Rust checker everystate (installed into `~/.cache/arbiter/bin`) to agree; agent SJ then judges the model against the
-code, with one repair round. An invariant break becomes a `logic` candidate that the verifiers and the proof agent
+code, with up to two repair rounds. An invariant break becomes a `logic` candidate that the verifiers and the proof agent
 must replay before it can block. The project's pytest runs once more in the sandbox with a line tracer, and each
 changed branch or modelled transition no test executes is a should-fix finding (`arbiter-state-coverage`). Under
 `enforce`, a target that could not be modelled, checked and judged, or tests that could not run, withhold a passing
@@ -221,7 +232,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-19 | Let finders read the base side (OCR #1915: `side: old` on read and search tools); today they see the base only as `-` lines in the diff | switch: `ARBITER_BASE_READS=1`, wave 2a |
 | T-38 | State step in review: find implicit state machines in the changed code, write states, events, transitions and invariants down, enumerate the reachable states, and replay each violating event sequence as a proof | adopted: every effort, Python; TypeScript/JavaScript since T-48; `--state enforce\|report\|off` |
 | T-39 | The model fills a JSON machine contract; arbiter renders the TLA+ and enumerates the states; the Rust checker everystate must agree, else the step is incomplete | adopted |
-| T-40 | A judge agent (SJ) checks each model against the code before its results count; one repair round; rubric from SysMoBench's four metrics and the "see it fail" rule | adopted: 2026-12-03 SWR-Bench 20 PRs (Sonnet ST/SJ): SJ rejected 6 of 17 targets, mostly branch conditions marked as unenforced guards and state SJ wanted although no later call tests it; ST rule 3 and SJ items 1 and 11 were clarified, and on one re-run 4 of the 6 passed (2 still had real model errors) |
+| T-40 | A judge agent (SJ) checks each model against the code before its results count; one repair round; rubric from SysMoBench's four metrics and the "see it fail" rule | adopted: 2026-12-03 SWR-Bench 20 PRs (Sonnet ST/SJ): SJ rejected 6 of 17 targets, mostly branch conditions marked as unenforced guards and state SJ wanted although no later call tests it; ST rule 3 and SJ items 1 and 11 were clarified, and on one re-run 4 of the 6 passed (2 still had real model errors); 2026-12-15 (#22): two judge repairs instead of one, after one repair left a two-branch class unfaithful in 4 of 8 runs |
 | T-41 | Fully covered = every changed branch mapped to an action or marked stateless, and every changed branch and action executed by a test (stdlib tracer plugin) | adopted |
 | T-42 | Split each machine into independent components and check each alone (exact: the reachable set is the product) | adopted |
 | T-43 | Above the Python cap: everystate (workers, SQLite store) plus z3 BMC to its depth, else z3 k-induction, else one ST repair, else depth-limited (incomplete) | adopted |
@@ -240,6 +251,8 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |
 | T-34 | Runtime verifier that also lists what it could not observe | adopted: existing |
 | T-35 | "Only post what could change a merge decision" | adopted: in part |
+| T-49 | Decisions-aware review: check the diff against the decisions agreed while the change was planned (issue Decisions, frozen spec, planner state), not only the code and requirements | adopted: built 2026-12-15: Decisions sections of linked issues (commit refs, --issue, PR body), binding specs and accepted ADRs become D requirements; SPEC blocks a violated decision only with a proof |
+| T-50 | Spec drift check: flag a diff that contradicts a checked-in design (`specs/`, `docs/designs/`) | adopted: built 2026-12-15: design docs that name a changed file are checked by SPEC with EGM's drift classes; drift is capped at should-fix |
 | MA-01 | Maintainability is a first-class axis: it reduces future pain (user decision, 2026-11-24) | adopted |
 | MA-03 | Deterministic maintainability facts (Python `ast`, base vs head): complexity, nesting, length, params, file crossing 1,000 lines | adopted: wave 1 |
 | MA-04 | A6d readability agent: names, dead code, complexity, nesting, magic numbers, flag arguments | adopted: wave 1, open concern |

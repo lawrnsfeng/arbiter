@@ -74,7 +74,7 @@ flowchart TD
 ### 3.1 Decomposition (`arbiter/diff.py`, `arbiter/units.py`, `arbiter/decompose.py`)
 
 - Only committed `HEAD` against the merge-base is reviewed. Uncommitted work is noted and excluded, so the result is reproducible.
-- Lockfiles, vendored and build output, generated files and binaries are left out of units but listed in the manifest. They still feed the supply-chain agent.
+- Lockfiles, vendored and build output, generated files and binaries are left out of units but listed in the manifest. They still feed the supply-chain agent. Paths the repo's `.gitattributes` marks `linguist-vendored` or `linguist-generated` count as vendored or generated, so a repo can keep its test fixtures out of review (arbiter marks `eval/seeded/**`).
 - `--decompose ocr` (the default; `ARBITER_DECOMPOSE` overrides it): units follow alibaba OCR's defaults `[DV-S6..S8]`:
   - A file over 200 changed lines is split into chunks of at most 150.
   - Files are grouped by project marker and directory, then adjacent groups merge up to 150 lines and 10 files.

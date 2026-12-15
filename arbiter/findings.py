@@ -76,7 +76,8 @@ RUNG_SIGNAL = {
         r"|minimal failing input|\[quickcheck\] TEST FAILED|failed on input"
     ),
 }
-REQ_ID = re.compile(r"^[RB]\d+$")  # requirement ids: R (claims) and B ([block] repo rules)
+REQ_ID = re.compile(r"^[RBD]\d+$")  # requirement ids: R (claims), B ([block] repo rules), D (agreed decisions)
+DRIFT_AXES = frozenset({Axis.SPEC, Axis.DOCS})  # SPEC reports drift on these; a drift flag elsewhere is ignored
 MAX_PATCHES = 2
 MAX_PATCH_LINES = 10
 MAX_MISSED = 3
@@ -140,12 +141,18 @@ def validate_candidate(v: object) -> Finding:
         _need(isinstance(c.get("cwe"), int), "cwe (int) required for security and privacy")
     if c.get("precedent") is not None:
         _need(isinstance(c["precedent"], str) and LOC.match(c["precedent"]), "precedent must be path:line")
-    # optional report extras: a malformed one is dropped, never a reason to reject the finding
+    _drop_bad_extras(c)
+    return cast("Finding", c)
+
+
+def _drop_bad_extras(c: dict[str, Any]) -> None:
+    """Optional report extras: a malformed one is dropped, never a reason to reject the finding."""
     if "addresses" in c and not (isinstance(c["addresses"], str) and REQ_ID.match(c["addresses"])):
         del c["addresses"]
+    if "drift" in c and not (isinstance(c["drift"], bool) and c["axis"] in DRIFT_AXES):
+        del c["drift"]
     if "patches" in c and not _patches_ok(c["patches"]):
         del c["patches"]
-    return cast("Finding", c)
 
 
 def _patches_ok(v: object) -> bool:
@@ -501,9 +508,12 @@ def gate(
     """
     eff = Effort(effort)
     status = f.get("status")
+    # design drift (T-50) and an unproven-by-vote finding are advisory: neither blocks. The axis check keeps a
+    # drift flag that rode along in a merge from downgrading a security or logic finding.
+    drift = f.get("drift") and f["axis"] in DRIFT_AXES
+    if (drift or status == Status.SUSPECTED) and f.get("severity") == Severity.BLOCK:
+        f["severity"] = Severity.SHOULD_FIX
     if status != Status.VERIFIED:
-        if status == Status.SUSPECTED and f.get("severity") == Severity.BLOCK:
-            f["severity"] = Severity.SHOULD_FIX
         return _place(f, Placement(status or Placement.DROPPED))
     proof = f.get("proof")
     confirmed_rung = proof["rung"] if proof and proof["result"] == ProofResult.CONFIRMED else None

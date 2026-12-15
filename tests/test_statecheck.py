@@ -1268,3 +1268,47 @@ def test_component_without_actions_renders_and_agrees(tmp_path: Path) -> None:
     assert "Next == FALSE\n" in tla
     if HAS_ES:
         assert statecheck.check(tmp_path, m)[1] is None
+
+
+@pytest.mark.parametrize(("rejections", "status"), [(2, "stateless"), (3, "unfaithful model")])
+def test_model_target_judge_repairs_twice(
+    rejections: int, status: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run, p = _plan_run(tmp_path)
+    st = {"target": "s01", "stateless": True, "stateless_reason": "no state outlives a call", "branch_map": UNMAPPED}
+    bad = {
+        "target": "s01",
+        "faithful": False,
+        "defects": [{"kind": "wrong_stateless", "detail": "d", "code": f"{P}:12"}],
+    }
+    calls = _script(monkeypatch, {"ST": [st] * 3, "SJ": [bad] * rejections + [FAITHFUL] * (3 - rejections)})
+    r = pipeline._model_target(run, p, TARGET, "")
+    assert [a for a, _ in calls] == ["ST", "SJ"] * 3
+    assert all(c["Judge defects"] for a, c in calls[2:] if a == "ST")
+    assert r["status"] == status
+
+
+def test_module_scopes_merge_only_within_their_file(tmp_path: Path) -> None:
+    files = _files(
+        tmp_path,
+        {
+            "cli.py": "import pipeline\n\ndef main(a):\n    if a:\n        return pipeline.run_all(a)\n",
+            "pipeline.py": "def run_all(a):\n    if a > 1:\n        return 2\n",
+        },
+    )
+    assert [(t["paths"], t["scope"]) for t in statecheck.targets(tmp_path, files)] == [
+        (["cli.py"], "<module>"),
+        (["pipeline.py"], "<module>"),
+    ]
+
+
+def test_verdict_citation_keeps_the_first_line_of_a_range() -> None:
+    v = {
+        "target": "s01",
+        "faithful": False,
+        "defects": [{"kind": "wrong_guard", "detail": "d", "code": "`a.py:12-14`"}],
+    }
+    assert statecheck.validate_verdict(v, TARGET)["defects"][0]["code"] == "a.py:12"
+    bad = {"target": "s01", "faithful": False, "defects": [{"kind": "wrong_guard", "detail": "d", "code": "gate()"}]}
+    with pytest.raises(F.Invalid, match="got 'gate\\(\\)'"):
+        statecheck.validate_verdict(bad, TARGET)

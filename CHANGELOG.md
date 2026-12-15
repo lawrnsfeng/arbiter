@@ -21,6 +21,13 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Added
 
+- Decisions-aware review and design drift (ledger T-49, T-50; issue #15). `## Decisions` items in linked issues
+  (commit refs, the open PR's body, and the new repeatable `--issue N` / `ARBITER_ISSUES`) and in binding specs or
+  accepted ADRs become requirements `D1…Dn`; a referenced issue counts only when a repo member wrote it. SPEC checks
+  the diff against each decision (a violation blocks only with an E4/E9 proof) and against design documents that name
+  a changed file; drift is capped at should-fix. **Approach:** Google's Elephant-Goldfish Model study (arXiv
+  2611.32668): a fresh reviewer given the drafting conversation found 94.8% of omitted decisions vs 62.4% without; six
+  new seeded cases (Python + TS) all hit their expected lines, with no finding on the two clean ones.
 - visual-report skill (ledger A-22..A-25, E-22, X-24..X-28). An agent writes a `*.vr.md` draft (Markdown plus 19
   directives: needs-you list, stat tiles, change map, requirement trace, claims with sources, options, stages, graphs,
   sequences, bars, code and diff excerpts). `vr render` validates it and writes one offline HTML report with its own

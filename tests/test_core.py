@@ -416,6 +416,32 @@ def test_gate_idiom_without_precedent_dropped() -> None:
     assert F.gate(f, "standard", None)["placement"] == "dropped"
 
 
+def test_req_id_accepts_decisions() -> None:
+    assert F.REQ_ID.match("D3") and not F.REQ_ID.match("X3")
+
+
+def test_validate_candidate_drift_kept_only_as_bool_on_spec_or_docs() -> None:
+    assert F.validate_candidate(cand(axis=Axis.SPEC, drift=True))["drift"] is True
+    assert "drift" not in F.validate_candidate(cand(drift=True))  # a logic finding is never drift
+    bad: dict[str, object] = {**cand(axis=Axis.SPEC), "drift": "yes"}
+    assert "drift" not in F.validate_candidate(bad)
+
+
+def test_gate_drift_never_blocks_even_with_proof() -> None:
+    f = _verified(axis=Axis.SPEC, drift=True, severity=Severity.BLOCK)
+    f["proof"] = {"rung": Rung.E4, "result": ProofResult.CONFIRMED}
+    f = F.gate(f, "standard", None)
+    assert f["placement"] == "main" and f["severity"] == "should-fix"
+
+
+def test_gate_drift_flag_cannot_downgrade_a_proven_security_block() -> None:
+    f = _verified(axis=Axis.SECURITY, cwe=89, severity=Severity.BLOCK)
+    f["drift"] = True  # e.g. carried in by a merge with a SPEC drift candidate
+    f["proof"] = {"rung": Rung.E4, "result": ProofResult.CONFIRMED}
+    f = F.gate(f, "standard", None)
+    assert f["placement"] == "main" and f["severity"] == "block"
+
+
 def test_gate_idiom_lint_id_capped() -> None:
     f = F.gate(_verified(axis=Axis.IDIOM, rule="B006", severity=Severity.BLOCK), "standard", None)
     assert f["placement"] == "main" and f["severity"] == "should-fix"
@@ -877,3 +903,22 @@ def test_withhold_on_gate_without_result(tmp_path: Path) -> None:
     assert msg is not None and msg.startswith("1 gate(s) gave no result")
     run.save("coverage.json", {"agents_run": ["A0"], "gates": {**g, "mode": "report"}})
     assert pipeline._withhold(run) is None
+
+
+def test_gitattributes_linguist_marks_are_excluded(tmp_path: Path) -> None:
+    repo = mkrepo(
+        tmp_path,
+        {
+            ".gitattributes": "fixtures/** linguist-vendored\n"
+            "gen/** linguist-generated=true\n"
+            "keep/** -linguist-vendored\n"
+        },
+        {"a.py": "x = 1\n", "fixtures/case/bug.py": "y = 1\n", "gen/api.py": "z = 1\n", "keep/k.py": "k = 1\n"},
+    )
+    d = diff.collect(repo, diff.resolve_base(repo, "HEAD~1"))
+    assert {f["path"]: f["excluded"] for f in d["files"]} == {
+        "a.py": None,
+        "fixtures/case/bug.py": "vendored (.gitattributes)",
+        "gen/api.py": "generated (.gitattributes)",
+        "keep/k.py": None,
+    }

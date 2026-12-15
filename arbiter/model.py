@@ -350,7 +350,8 @@ Finding = TypedDict(
         "proof_plan": ProofPlan,
         "quote": str,  # exact text of the first flagged line; used to fix a wrong `line`
         "measure": str,  # id of an arbiter maintainability fact the finding reports
-        "addresses": str,  # requirement id (R1, B2) the finding puts at risk
+        "addresses": str,  # requirement id (R1, B2, D3) the finding puts at risk
+        "drift": bool,  # SPEC: a design-drift finding; never blocks (T-50)
         "patches": list[dict[str, object]],  # GitHub-suggestion patches: title, start_line, end_line, code
         # filled by arbiter: provenance, merge, tally, proof and gate
         "id": str,

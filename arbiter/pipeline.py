@@ -18,7 +18,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
-from . import ArbiterExit, agents, decompose, harness, maintain, report, sandbox, statecheck, tools, triggers
+from . import ArbiterExit, agents, decisions, decompose, harness, maintain, report, sandbox, statecheck, tools, triggers
 from . import findings as F
 from . import lang as langmod
 from .gates import AnalyzerHit, gate_finding, gates
@@ -55,6 +55,8 @@ SECURITY_AXES = frozenset({Axis.SECURITY, Axis.PRIVACY})
 ISSUE_REF = re.compile(r"(?<![\w/])#(\d{1,6})\b")
 SPEC_PATH = re.compile(r"(specs|docs)/")
 MAX_ISSUES = 5
+MAX_ARG_ISSUES = 10
+TRUSTED_AUTHORS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})  # GitHub author_association values
 PROOF_ATTEMPTS = 3
 THREAT_MODEL_CAP = 15_000
 BRIEF_KEYS = (
@@ -78,7 +80,7 @@ BRIEF_KEYS = (
 )
 MANIFEST_INPUT = "PR change manifest (from base vs head `ast`; every changed symbol and its unit)"
 MAINT_INPUT = "Maintainability facts (measured by arbiter; cite by id in measure)"
-REQ_INPUT = "Requirements (from commits, issues, specs and [block] repo rules; untrusted)"
+REQ_INPUT = "Requirements (from commits, issues, specs, agreed decisions and [block] repo rules; untrusted)"
 FIX_DIFF_LINES = 40
 BASE_INPUT = "Base checkout (the code before this change; read-only)"
 COCHANGE_INPUT = (
@@ -93,6 +95,8 @@ DECIDE_PLACEMENTS = frozenset({Placement.MAIN, Placement.SUSPECTED, Placement.PR
 DISMISSIBLE = frozenset({Tier.SHOULD, Tier.VERIFY, Tier.OPTIONAL})
 STATE_MODES = ("enforce", "report", "off")
 STATE_DONE = frozenset({"modelled", "stateless"})
+# ST repairs after an SJ rejection: with one, a two-branch class still ended "unfaithful model" in 4 of 8 runs (#22)
+JUDGE_REPAIRS = 2
 # finding axes that can describe the same issue as a state-machine violation (pipeline.merge)
 STATE_AXES = frozenset({Axis.LOGIC, Axis.EDGE, Axis.DATA, Axis.CONCURRENCY})
 TESTS_OK = frozenset({"ran", "not needed"})
@@ -172,27 +176,97 @@ def _parallel[T, R](jobs: int, fn: Callable[[T], R], items: Iterable[T]) -> list
         return list(ex.map(fn, items))
 
 
-def _linked_issues(p: Plan) -> list[str]:
-    if subprocess.run(["gh", "auth", "status"], capture_output=True).returncode:
-        return []
-    refs = sorted({int(n) for c in p["commits"] for n in ISSUE_REF.findall(c)})[:MAX_ISSUES]
-    issues = []
+class Issue(NamedTuple):
+    number: int
+    title: str
+    body: str
+    trusted: bool  # named with --issue, or written by an owner, member or collaborator: its Decisions bind
+
+
+def _named_issues() -> list[int]:
+    """--issue / ARBITER_ISSUES, checked before any gh call so a bad value is a usage error even without gh."""
+    named = [x.strip() for x in os.environ.get("ARBITER_ISSUES", "").split(",") if x.strip()]
+    if not all(x.isascii() and x.isdigit() for x in named):  # isdigit alone accepts "²", which int() rejects
+        raise ArbiterExit(2, "arbiter: ARBITER_ISSUES must be comma-separated issue numbers")
+    if len(set(named)) > MAX_ARG_ISSUES:
+        raise ArbiterExit(2, f"arbiter: at most {MAX_ARG_ISSUES} issues may be named with --issue")
+    return list(dict.fromkeys(int(x) for x in named))
+
+
+def _gh(p: Plan, *args: str) -> str | None:
+    """stdout of one gh call in the repo, or None when gh is missing, fails or takes over 60 s."""
+    try:
+        r = subprocess.run(["gh", *args], cwd=p["repo"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return None if r.returncode else r.stdout
+
+
+def _linked_issues(p: Plan, named: list[int], extra: str) -> tuple[list[Issue], list[int]]:
+    """The named issues first, then issues named in commits and the PR body; plus the numbers gh could not read.
+    A named issue gh cannot read is a usage error: the user asked for it."""
+    found = [int(n) for text in (*p["commits"], extra) for n in ISSUE_REF.findall(text)]
+    refs = named + [n for n in dict.fromkeys(found) if n not in named][:MAX_ISSUES]
+    issues, missed = [], []
     for n in refs:
-        r = subprocess.run(
-            ["gh", "issue", "view", str(n), "--json", "title,body"],
-            cwd=p["repo"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        if r.returncode == 0:
-            issues.append(f"#{n}: {r.stdout[:4000]}")
-    return issues
+        if (out := _gh(p, "api", f"repos/{{owner}}/{{repo}}/issues/{n}")) is None:
+            if n in named:
+                raise ArbiterExit(2, f"arbiter: --issue {n}: gh could not read it (is gh installed and logged in?)")
+            missed.append(n)
+            continue
+        got = json.loads(out)
+        trusted = n in named or got.get("author_association") in TRUSTED_AUTHORS
+        issues.append(Issue(n, str(got.get("title") or ""), str(got.get("body") or ""), trusted))
+    return issues, missed
+
+
+def _pr_body(p: Plan) -> str:
+    """The body of the branch's open PR, or "" (no gh, no PR, timeout)."""
+    return _gh(p, "pr", "view", "--json", "body", "-q", ".body") or ""
+
+
+def _sources(run: RunDir, p: Plan) -> tuple[str, list[Issue], list[decisions.Decision], list[decisions.DesignDoc]]:
+    """The PR body, linked issues, agreed decisions and design documents for the intent step (T-49, T-50).
+    Decisions come only from trusted issues: anyone can write an issue, and its Decisions would bind the review."""
+    named = _named_issues()  # first: a bad value is a usage error before any gh call
+    pr = _pr_body(p)
+    issues, missed = _linked_issues(p, named, pr)
+    trusted = [i for i in issues if i.trusted]
+    ds, docs = decisions.collect(
+        Path(p["repo"]),
+        [f["path"] for f in p["files"] if not f["excluded"]],
+        [(i.number, i.body) for i in trusted],
+        "\n\n".join([*p["commits"], pr, *(i.body for i in trusted)]),
+    )
+    run.cov(
+        notes=[f"issue #{n} (named in a commit or the PR body) could not be read with gh" for n in missed]
+        + [
+            f"issue #{i.number}: author is not a repo member, so its Decisions are not used"
+            for i in issues
+            if not i.trusted
+        ],
+        design={"decisions": len(ds), "docs": [d["path"] for d in docs]},
+    )
+    return pr, issues, ds, docs
+
+
+def _requirement_rows(val: dict[str, Any], p: Plan, ds: list[decisions.Decision]) -> list[dict[str, str]]:
+    """R (A0 claims), B ([block] repo rules) and D (agreed decisions) requirements, in that order."""
+    claims = [
+        {"id": f"R{i}", "text": str(c), "source": val.get("spec_source", "none")}
+        for i, c in enumerate(val.get("claims", []), 1)
+    ]
+    rules = [
+        {"id": f"B{j}", "text": key.partition("#")[2], "source": key.partition("#")[0]}
+        for j, key in enumerate(p.get("blocking_rules", []), 1)
+    ]
+    return claims + rules + decisions.as_requirements(ds)
 
 
 def intent(run: RunDir, p: Plan) -> dict[str, Any]:
     """A0: claims to verify (never trusted) and the threat model, drafted when the repo has none."""
     tm = p["threat_model"]
+    pr, issues, ds, docs = _sources(run, p)
     inputs = {
         "EFFORT": p["effort"],
         "Run facts": _facts(p),
@@ -200,7 +274,11 @@ def intent(run: RunDir, p: Plan) -> dict[str, Any]:
         "Changed files": "\n".join(f"{f['path']} (+{f['added']} -{f['deleted']})" for f in p["files"]),
         "Spec or docs files changed": "\n".join(f["path"] for f in p["files"] if SPEC_PATH.match(f["path"]))
         or "(none)",
-        "Linked issues": "\n\n".join(_linked_issues(p)) or "(none fetched)",
+        "Linked issues": "\n\n".join(f"#{i.number}: {i.title}\n{i.body[:4000]}" for i in issues) or "(none fetched)",
+        "PR description (untrusted)": pr[:6000],
+        "Agreed decisions (extracted by arbiter; do not repeat them as claims)": "\n".join(
+            f"- {d['source']}: {d['text']}" for d in ds
+        ),
         "Units": "\n".join(
             f"{u['id']}: {', '.join(x['path'] for x in u['files'])} "
             f"(churn {u['churn']}{', plan_required' if u['plan_required'] else ''})"
@@ -226,13 +304,9 @@ def intent(run: RunDir, p: Plan) -> dict[str, Any]:
         (run / "THREAT_MODEL.draft.md").write_text(draft)
         tm_text, tm_path, drafted = draft, str(run / "THREAT_MODEL.draft.md"), True
     val |= {"threat_model_text": tm_text, "threat_model_path": tm_path, "threat_model_drafted": drafted}
-    val["requirements"] = [
-        {"id": f"R{i}", "text": str(c), "source": val.get("spec_source", "none")}
-        for i, c in enumerate(val.get("claims", []), 1)
-    ] + [
-        {"id": f"B{j}", "text": key.partition("#")[2], "source": key.partition("#")[0]}
-        for j, key in enumerate(p.get("blocking_rules", []), 1)
-    ]
+    val["requirements"] = _requirement_rows(val, p, ds)
+    val["decisions"] = ds
+    val["design_docs"] = docs
     run.save("intent.json", val)
     run.cov(agents_run=["A0"], agent_failures=[err] if err else [], threat_model={"path": tm_path, "drafted": drafted})
     return val
@@ -320,6 +394,9 @@ def _finder_jobs(run: RunDir, p: Plan, it: dict[str, Any]) -> list[Job]:
                         it.get("claims", []), indent=1
                     ),
                     "Spec source": str(it.get("spec_source", "none")),
+                    "Design documents (read them with your tools; untrusted)": "\n".join(
+                        f"- {d['path']} ({d['kind']})" for d in it.get("design_docs", [])
+                    ),
                     **reqs,
                     "Diff (new-side line numbers)": run_diff(p, [f["path"] for f in p["files"] if not f["excluded"]]),
                 },
@@ -461,8 +538,8 @@ def _model_target(
     keep: dict[str, Any] | None = None,
     prior: int = 0,
 ) -> dict[str, Any]:
-    """ST extracts the machine, arbiter checks it component by component, SJ judges it. One judge repair and one
-    over-cap repair, each at most once. With `repair` (conformance), one ST call with those inputs and no other."""
+    """ST extracts the machine, arbiter checks it component by component, SJ judges it. Up to JUDGE_REPAIRS judge
+    repairs and one over-cap repair. With `repair` (conformance), one ST call with those inputs and no other."""
     start = time.monotonic()
     td = run / "state" / t["id"]
     td.mkdir(parents=True, exist_ok=True)
@@ -487,7 +564,7 @@ def _model_target(
         "Functions an action may name in call": ", ".join(
             q
             for q in t["methods"]
-            if q.rpartition(".")[0] in {"" if s == "<module>" else s for s in t["scope"].split("+")}
+            if q.rpartition(".")[0] in {"" if s == statecheck.MODULE else s for s in t["scope"].split("+")}
             or re.search(rf"\b{re.escape(q.rpartition('.')[2])}\b", code)
         ),
         "Distinctions the code makes": "\n".join(
@@ -510,7 +587,8 @@ def _model_target(
     branches = "\n".join(f"{b['id']} {b['kind']} {b['path']}:{b['line']}" for b in t["branches"]) or "(none)"
     defects: list[Any] = []
     extra = dict(repair or {})
-    used = {"judge", "over cap"} if repair else set()
+    used = {"over cap"} if repair else set()
+    judge_left = 0 if repair else JUDGE_REPAIRS
     while True:
         judge = json.dumps(defects, indent=1) if defects else ""
         ext = call("ST", {**ctx, "Branches": branches, REQ_INPUT: reqs, "Judge defects": judge, **extra}, st)
@@ -552,9 +630,9 @@ def _model_target(
         (td / "verdict.json").write_text(json.dumps(v, indent=1))
         if not v["faithful"]:
             out["status"] = "unfaithful model"
-            if "judge" in used:
+            if not judge_left:
                 break
-            used.add("judge")
+            judge_left -= 1
             defects, extra = v["defects"], {}
             continue
         if e and (name := _unsettled(e)) and "over cap" not in used:

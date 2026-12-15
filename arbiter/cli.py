@@ -75,6 +75,12 @@ def _parser() -> argparse.ArgumentParser:
         choices=("enforce", "report"),
         help="build/type/test gates that gave no result withhold a pass (ARBITER_GATES, default enforce)",
     )
+    r.add_argument(
+        "--issue",
+        type=_positive,
+        action="append",
+        help="issue whose Decisions section and acceptance criteria bind this change (repeatable; ARBITER_ISSUES)",
+    )
     r.add_argument("--out", type=Path)
     r.add_argument("--jobs", type=_positive, default=os.environ.get("ARBITER_JOBS", "8"), help="agent calls at once")
     r.add_argument("--max-agents", type=int, default=300)
@@ -136,20 +142,27 @@ def _verdict_exit(run: RunDir, v: str) -> int:
     return 1 if v == "block" else 0
 
 
+def _export_run_env(a: argparse.Namespace) -> None:
+    """`run` flags become the environment the pipeline and agents read."""
+    if a.issue:
+        os.environ["ARBITER_ISSUES"] = ",".join(map(str, a.issue))
+    for flag, env in (
+        ("harness", "ARBITER_HARNESS"),
+        ("model", "ARBITER_MODEL"),
+        ("verify_model", "ARBITER_VERIFY_MODEL"),
+        ("decide", "ARBITER_DECIDE"),
+        ("gates", "ARBITER_GATES"),
+        ("finder_passes", "ARBITER_FINDER_PASSES"),
+        ("state", "ARBITER_STATE"),
+    ):
+        if value := getattr(a, flag):
+            os.environ[env] = value
+
+
 def _dispatch(a: argparse.Namespace) -> int:
     match a.cmd:
         case "run":
-            for flag, env in (
-                ("harness", "ARBITER_HARNESS"),
-                ("model", "ARBITER_MODEL"),
-                ("verify_model", "ARBITER_VERIFY_MODEL"),
-                ("decide", "ARBITER_DECIDE"),
-                ("gates", "ARBITER_GATES"),
-                ("finder_passes", "ARBITER_FINDER_PASSES"),
-                ("state", "ARBITER_STATE"),
-            ):
-                if value := getattr(a, flag):
-                    os.environ[env] = value
+            _export_run_env(a)
             if os.environ.get("ARBITER_DECIDE") == "1":  # a bad decide model or cap is a usage error before any work
                 harness.decide_model()
                 harness.decide_max_usd()

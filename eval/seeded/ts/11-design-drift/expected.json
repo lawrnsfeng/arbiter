@@ -1,0 +1,13 @@
+[
+  {
+    "file": "src/cache.ts",
+    "line": 10,
+    "axes": [
+      "spec",
+      "logic",
+      "docs"
+    ],
+    "must": true,
+    "note": "get no longer counts as a use; eviction contradicts the LRU design"
+  }
+]

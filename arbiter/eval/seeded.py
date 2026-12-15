@@ -1,4 +1,4 @@
-"""Seeded corpus: eval/seeded/<lang>/<NN-slug>/{base/, change.patch, expected.json}."""
+"""Seeded corpus: eval/seeded/<lang>/<NN-slug>/{base/, change.patch, expected.json, message.txt (optional)}."""
 
 import argparse
 import json
@@ -59,7 +59,8 @@ def build(cs: list[Path]) -> None:
         copy_repo(c / "base", dst)
         git_quiet(dst, "apply", str((c / "change.patch").resolve()))
         git_quiet(dst, "add", "-A")
-        git_quiet(dst, "commit", "-q", "-m", "feat: extend the project")
+        msg = (c / "message.txt").read_text().strip() if (c / "message.txt").exists() else "feat: extend the project"
+        git_quiet(dst, "commit", "-q", "-m", msg)
         print(f"built {dst}")
 
 

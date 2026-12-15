@@ -1,0 +1,23 @@
+diff --git a/fetch/retry.py b/fetch/retry.py
+new file mode 100644
+index 0000000..f00b1db
+--- /dev/null
++++ b/fetch/retry.py
+@@ -0,0 +1,6 @@
++"""Retry delays for failed fetches (specs/012-retry.md)."""
++
++
++def delays(attempts: int, base: float = 1.0, cap: float = 30.0) -> list[float]:
++    """One delay per retry, in seconds."""
++    return [min(base * 2**n, cap) for n in range(attempts)]
+diff --git a/tests/test_retry.py b/tests/test_retry.py
+new file mode 100644
+index 0000000..759bde1
+--- /dev/null
++++ b/tests/test_retry.py
+@@ -0,0 +1,5 @@
++from fetch.retry import delays
++
++
++def test_backoff_capped():
++    assert delays(4, cap=5) == [1, 2, 4, 5]
