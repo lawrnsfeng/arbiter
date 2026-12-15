@@ -56,6 +56,7 @@ ISSUE_REF = re.compile(r"(?<![\w/])#(\d{1,6})\b")
 SPEC_PATH = re.compile(r"(specs|docs)/")
 MAX_ISSUES = 5
 MAX_ARG_ISSUES = 10
+TRUSTED_AUTHORS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})  # GitHub author_association values
 PROOF_ATTEMPTS = 3
 THREAT_MODEL_CAP = 15_000
 BRIEF_KEYS = (
@@ -173,12 +174,21 @@ def _parallel[T, R](jobs: int, fn: Callable[[T], R], items: Iterable[T]) -> list
         return list(ex.map(fn, items))
 
 
+class Issue(NamedTuple):
+    number: int
+    title: str
+    body: str
+    trusted: bool  # named with --issue, or written by an owner, member or collaborator: its Decisions bind
+
+
 def _named_issues() -> list[int]:
     """--issue / ARBITER_ISSUES, checked before any gh call so a bad value is a usage error even without gh."""
     named = [x.strip() for x in os.environ.get("ARBITER_ISSUES", "").split(",") if x.strip()]
     if not all(x.isascii() and x.isdigit() for x in named):  # isdigit alone accepts "²", which int() rejects
         raise ArbiterExit(2, "arbiter: ARBITER_ISSUES must be comma-separated issue numbers")
-    return list(dict.fromkeys(int(x) for x in named[:MAX_ARG_ISSUES]))
+    if len(set(named)) > MAX_ARG_ISSUES:
+        raise ArbiterExit(2, f"arbiter: at most {MAX_ARG_ISSUES} issues may be named with --issue")
+    return list(dict.fromkeys(int(x) for x in named))
 
 
 def _gh(p: Plan, *args: str) -> str | None:
@@ -190,20 +200,21 @@ def _gh(p: Plan, *args: str) -> str | None:
     return None if r.returncode else r.stdout
 
 
-def _linked_issues(p: Plan, named: list[int], extra: str) -> tuple[list[tuple[int, str, str]], list[int]]:
-    """(number, title, full body) for the named issues first, then issues named in commits and the PR body; plus
-    the numbers gh could not read. A named issue gh cannot read is a usage error: the user asked for it."""
+def _linked_issues(p: Plan, named: list[int], extra: str) -> tuple[list[Issue], list[int]]:
+    """The named issues first, then issues named in commits and the PR body; plus the numbers gh could not read.
+    A named issue gh cannot read is a usage error: the user asked for it."""
     found = [int(n) for text in (*p["commits"], extra) for n in ISSUE_REF.findall(text)]
     refs = named + [n for n in dict.fromkeys(found) if n not in named][:MAX_ISSUES]
     issues, missed = [], []
     for n in refs:
-        if (out := _gh(p, "issue", "view", str(n), "--json", "title,body")) is None:
+        if (out := _gh(p, "api", f"repos/{{owner}}/{{repo}}/issues/{n}")) is None:
             if n in named:
                 raise ArbiterExit(2, f"arbiter: --issue {n}: gh could not read it (is gh installed and logged in?)")
             missed.append(n)
             continue
         got = json.loads(out)
-        issues.append((n, str(got.get("title", "")), str(got.get("body") or "")))
+        trusted = n in named or got.get("author_association") in TRUSTED_AUTHORS
+        issues.append(Issue(n, str(got.get("title") or ""), str(got.get("body") or ""), trusted))
     return issues, missed
 
 
@@ -212,21 +223,26 @@ def _pr_body(p: Plan) -> str:
     return _gh(p, "pr", "view", "--json", "body", "-q", ".body") or ""
 
 
-def _sources(
-    run: RunDir, p: Plan
-) -> tuple[str, list[tuple[int, str, str]], list[decisions.Decision], list[decisions.DesignDoc]]:
-    """The PR body, linked issues, agreed decisions and design documents for the intent step (T-49, T-50)."""
+def _sources(run: RunDir, p: Plan) -> tuple[str, list[Issue], list[decisions.Decision], list[decisions.DesignDoc]]:
+    """The PR body, linked issues, agreed decisions and design documents for the intent step (T-49, T-50).
+    Decisions come only from trusted issues: anyone can write an issue, and its Decisions would bind the review."""
     named = _named_issues()  # first: a bad value is a usage error before any gh call
     pr = _pr_body(p)
     issues, missed = _linked_issues(p, named, pr)
+    trusted = [i for i in issues if i.trusted]
     ds, docs = decisions.collect(
         Path(p["repo"]),
         [f["path"] for f in p["files"] if not f["excluded"]],
-        [(n, b) for n, _, b in issues],
-        "\n\n".join([*p["commits"], pr, *(b for _, _, b in issues)]),
+        [(i.number, i.body) for i in trusted],
+        "\n\n".join([*p["commits"], pr, *(i.body for i in trusted)]),
     )
     run.cov(
-        notes=[f"issue #{n} (named in a commit or the PR body) could not be read with gh" for n in missed],
+        notes=[f"issue #{n} (named in a commit or the PR body) could not be read with gh" for n in missed]
+        + [
+            f"issue #{i.number}: author is not a repo member, so its Decisions are not used"
+            for i in issues
+            if not i.trusted
+        ],
         design={"decisions": len(ds), "docs": [d["path"] for d in docs]},
     )
     return pr, issues, ds, docs
@@ -256,7 +272,7 @@ def intent(run: RunDir, p: Plan) -> dict[str, Any]:
         "Changed files": "\n".join(f"{f['path']} (+{f['added']} -{f['deleted']})" for f in p["files"]),
         "Spec or docs files changed": "\n".join(f["path"] for f in p["files"] if SPEC_PATH.match(f["path"]))
         or "(none)",
-        "Linked issues": "\n\n".join(f"#{n}: {t}\n{b[:4000]}" for n, t, b in issues) or "(none fetched)",
+        "Linked issues": "\n\n".join(f"#{i.number}: {i.title}\n{i.body[:4000]}" for i in issues) or "(none fetched)",
         "PR description (untrusted)": pr[:6000],
         "Agreed decisions (extracted by arbiter; do not repeat them as claims)": "\n".join(
             f"- {d['source']}: {d['text']}" for d in ds

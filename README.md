@@ -100,7 +100,8 @@ change edits or names, and accepted ADRs that name a changed file. Write one ite
 each decision (a violation blocks only with a proof) and against design documents under `specs/`, `docs/designs/`,
 `rfcs/` or `adr/` that name a changed file (T-50); design drift is at most should-fix. Issues are read with `gh`: an
 `--issue N` it cannot read stops the run (exit 2); an issue only referenced in a commit or the PR is skipped and noted
-in the coverage.
+in the coverage. A referenced issue's Decisions count only when a repo owner, member or collaborator wrote it, since
+anyone can open an issue; an issue you name with `--issue` always counts.
 
 `--decide` (or `ARBITER_DECIDE=1`) adds one Opus call at the end of the run that links findings to requirements,
 dismisses noise among non-blocking findings, flags must-fix findings it doubts and names up to three missed concerns

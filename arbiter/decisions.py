@@ -21,7 +21,8 @@ ADR_PATH = re.compile(r"(?:^|/)(?:ADR-[^/]*|adrs?/.*)$", re.IGNORECASE)
 SECTION = re.compile(r"^(#{2,3})\s+Decisions?\b.*$", re.MULTILINE | re.IGNORECASE)
 ITEM = re.compile(r"^(?:[-*]|\d+\.)\s+", re.MULTILINE)
 LABEL = re.compile(r"^\**(D\d+)\**\s*(\([^)]*\))?\s*[:.\-\u2013]\s*")  # separator may be an en dash
-STATUS = re.compile(r"^(?:#+\s*)?\**Status\**\s*:?\s*\**\s*(\w+)", re.MULTILINE | re.IGNORECASE)
+# "Status: Proposed", "## Status" + next line, "**Status:** Draft", "- Status: Superseded"
+STATUS = re.compile(r"^(?:(?:#+|[-*]|\d+\.)\s*)?\**Status\**\s*:?\s*\**\s*(\w+)", re.MULTILINE | re.IGNORECASE)
 HEADING = re.compile(r"^#{1,6}\s")
 BINDING_STATUS = frozenset({"accepted", "approved", "adopted", "final"})
 GENERIC = frozenset({"index", "mod", "main", "lib", "__init__", "utils", "types", "config", "README"})
@@ -42,24 +43,39 @@ class DesignDoc(TypedDict):
 
 def _items(lines: list[str]) -> list[tuple[int, list[str]]]:
     """(index of first line, lines) per item: bullets with their continuations, else blank-separated paragraphs."""
-    bullets = any(ITEM.match(x) for x in lines)
+    return _bullet_items(lines) if any(ITEM.match(x) for x in lines) else _paragraphs(lines)
+
+
+def _paragraphs(lines: list[str]) -> list[tuple[int, list[str]]]:
+    items: list[tuple[int, list[str]]] = []
+    cur: list[str] | None = None
+    for i, x in enumerate(lines):
+        if not x.strip() or HEADING.match(x):
+            cur = None
+        elif cur is None:
+            cur = [x]
+            items.append((i, cur))
+        else:
+            cur.append(x)
+    return items
+
+
+def _bullet_items(lines: list[str]) -> list[tuple[int, list[str]]]:
+    """A blank line keeps the item open for an indented continuation; a heading or an unindented paragraph ends it."""
     items: list[tuple[int, list[str]]] = []
     cur: list[str] | None = None
     gap = False
     for i, x in enumerate(lines):
         if not x.strip() or HEADING.match(x):
-            gap, cur = True, (None if HEADING.match(x) or not bullets else cur)
+            gap, cur = True, (cur if not x.strip() else None)
             continue
-        if bullets and ITEM.match(x):
+        if ITEM.match(x):
             cur = [ITEM.sub("", x, count=1)]
             items.append((i, cur))
         elif cur is not None and (not gap or x[:1].isspace()):
             cur.append(x)
-        elif not bullets:
-            cur = [x]
-            items.append((i, cur))
         else:
-            cur = None  # a paragraph after the list is not part of the last item
+            cur = None
         gap = False
     return items
 

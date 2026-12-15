@@ -142,22 +142,27 @@ def _verdict_exit(run: RunDir, v: str) -> int:
     return 1 if v == "block" else 0
 
 
+def _export_run_env(a: argparse.Namespace) -> None:
+    """`run` flags become the environment the pipeline and agents read."""
+    if a.issue:
+        os.environ["ARBITER_ISSUES"] = ",".join(map(str, a.issue))
+    for flag, env in (
+        ("harness", "ARBITER_HARNESS"),
+        ("model", "ARBITER_MODEL"),
+        ("verify_model", "ARBITER_VERIFY_MODEL"),
+        ("decide", "ARBITER_DECIDE"),
+        ("gates", "ARBITER_GATES"),
+        ("finder_passes", "ARBITER_FINDER_PASSES"),
+        ("state", "ARBITER_STATE"),
+    ):
+        if value := getattr(a, flag):
+            os.environ[env] = value
+
+
 def _dispatch(a: argparse.Namespace) -> int:
     match a.cmd:
         case "run":
-            if a.issue:
-                os.environ["ARBITER_ISSUES"] = ",".join(map(str, a.issue))
-            for flag, env in (
-                ("harness", "ARBITER_HARNESS"),
-                ("model", "ARBITER_MODEL"),
-                ("verify_model", "ARBITER_VERIFY_MODEL"),
-                ("decide", "ARBITER_DECIDE"),
-                ("gates", "ARBITER_GATES"),
-                ("finder_passes", "ARBITER_FINDER_PASSES"),
-                ("state", "ARBITER_STATE"),
-            ):
-                if value := getattr(a, flag):
-                    os.environ[env] = value
+            _export_run_env(a)
             if os.environ.get("ARBITER_DECIDE") == "1":  # a bad decide model or cap is a usage error before any work
                 harness.decide_model()
                 harness.decide_max_usd()
