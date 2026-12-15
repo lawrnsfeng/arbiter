@@ -95,6 +95,8 @@ DECIDE_PLACEMENTS = frozenset({Placement.MAIN, Placement.SUSPECTED, Placement.PR
 DISMISSIBLE = frozenset({Tier.SHOULD, Tier.VERIFY, Tier.OPTIONAL})
 STATE_MODES = ("enforce", "report", "off")
 STATE_DONE = frozenset({"modelled", "stateless"})
+# ST repairs after an SJ rejection: with one, a two-branch class still ended "unfaithful model" in 4 of 8 runs (#22)
+JUDGE_REPAIRS = 2
 # finding axes that can describe the same issue as a state-machine violation (pipeline.merge)
 STATE_AXES = frozenset({Axis.LOGIC, Axis.EDGE, Axis.DATA, Axis.CONCURRENCY})
 TESTS_OK = frozenset({"ran", "not needed"})
@@ -536,8 +538,8 @@ def _model_target(
     keep: dict[str, Any] | None = None,
     prior: int = 0,
 ) -> dict[str, Any]:
-    """ST extracts the machine, arbiter checks it component by component, SJ judges it. One judge repair and one
-    over-cap repair, each at most once. With `repair` (conformance), one ST call with those inputs and no other."""
+    """ST extracts the machine, arbiter checks it component by component, SJ judges it. Up to JUDGE_REPAIRS judge
+    repairs and one over-cap repair. With `repair` (conformance), one ST call with those inputs and no other."""
     start = time.monotonic()
     td = run / "state" / t["id"]
     td.mkdir(parents=True, exist_ok=True)
@@ -562,7 +564,7 @@ def _model_target(
         "Functions an action may name in call": ", ".join(
             q
             for q in t["methods"]
-            if q.rpartition(".")[0] in {"" if s == "<module>" else s for s in t["scope"].split("+")}
+            if q.rpartition(".")[0] in {"" if s == statecheck.MODULE else s for s in t["scope"].split("+")}
             or re.search(rf"\b{re.escape(q.rpartition('.')[2])}\b", code)
         ),
         "Distinctions the code makes": "\n".join(
@@ -585,7 +587,8 @@ def _model_target(
     branches = "\n".join(f"{b['id']} {b['kind']} {b['path']}:{b['line']}" for b in t["branches"]) or "(none)"
     defects: list[Any] = []
     extra = dict(repair or {})
-    used = {"judge", "over cap"} if repair else set()
+    used = {"over cap"} if repair else set()
+    judge_left = 0 if repair else JUDGE_REPAIRS
     while True:
         judge = json.dumps(defects, indent=1) if defects else ""
         ext = call("ST", {**ctx, "Branches": branches, REQ_INPUT: reqs, "Judge defects": judge, **extra}, st)
@@ -627,9 +630,9 @@ def _model_target(
         (td / "verdict.json").write_text(json.dumps(v, indent=1))
         if not v["faithful"]:
             out["status"] = "unfaithful model"
-            if "judge" in used:
+            if not judge_left:
                 break
-            used.add("judge")
+            judge_left -= 1
             defects, extra = v["defects"], {}
             continue
         if e and (name := _unsettled(e)) and "over cap" not in used:

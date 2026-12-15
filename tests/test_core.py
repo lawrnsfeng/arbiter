@@ -903,3 +903,22 @@ def test_withhold_on_gate_without_result(tmp_path: Path) -> None:
     assert msg is not None and msg.startswith("1 gate(s) gave no result")
     run.save("coverage.json", {"agents_run": ["A0"], "gates": {**g, "mode": "report"}})
     assert pipeline._withhold(run) is None
+
+
+def test_gitattributes_linguist_marks_are_excluded(tmp_path: Path) -> None:
+    repo = mkrepo(
+        tmp_path,
+        {
+            ".gitattributes": "fixtures/** linguist-vendored\n"
+            "gen/** linguist-generated=true\n"
+            "keep/** -linguist-vendored\n"
+        },
+        {"a.py": "x = 1\n", "fixtures/case/bug.py": "y = 1\n", "gen/api.py": "z = 1\n", "keep/k.py": "k = 1\n"},
+    )
+    d = diff.collect(repo, diff.resolve_base(repo, "HEAD~1"))
+    assert {f["path"]: f["excluded"] for f in d["files"]} == {
+        "a.py": None,
+        "fixtures/case/bug.py": "vendored (.gitattributes)",
+        "gen/api.py": "generated (.gitattributes)",
+        "keep/k.py": None,
+    }

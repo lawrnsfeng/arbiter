@@ -25,6 +25,7 @@ LOCKFILES = (
 )
 VENDOR_DIRS = frozenset({"vendor", "node_modules", "dist", "build", "target"})
 GENERATED = ("*_pb2.py", "*.pb.go", "*.gen.*", "*.min.js")
+ATTRS = {"linguist-vendored": "vendored (.gitattributes)", "linguist-generated": "generated (.gitattributes)"}
 HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 type Repo = Path | str
@@ -43,9 +44,13 @@ def hunk_ranges(hunks: list[Hunk]) -> list[Range]:
     return [(h["new_start"], h["new_start"] + max(h["new_count"], 1) - 1) for h in hunks]
 
 
-def git(repo: Repo, *args: str, check: bool = True) -> str:
+def git(repo: Repo, *args: str, check: bool = True, stdin: str | None = None) -> str:
     p = subprocess.run(
-        ["git", "-C", str(repo), "-c", "core.quotePath=false", *args], capture_output=True, text=True, errors="replace"
+        ["git", "-C", str(repo), "-c", "core.quotePath=false", *args],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        errors="replace",
     )
     if check and p.returncode:
         raise ArbiterExit(5, f"arbiter: git {' '.join(args)} failed: {p.stderr.strip()}")
@@ -71,10 +76,27 @@ def resolve_base(repo: Repo, ref: str | None) -> str:
     raise ArbiterExit(2, "arbiter: no base ref found (tried origin/HEAD, master, main); pass --base")
 
 
-def exclusion(repo: Repo, head: str, path: str, binary: bool) -> str | None:
+def marked(repo: Repo, head: str, paths: list[str]) -> dict[str, str]:
+    """Paths the repo's .gitattributes at head marks `linguist-vendored` or `linguist-generated` (GitHub's markers for
+    code that is not the project's own, e.g. test fixtures), with the exclusion reason."""
+    if not paths:
+        return {}
+    out = git(
+        repo, "check-attr", f"--source={head}", "-z", "--stdin", *ATTRS, check=False, stdin="\0".join(paths) + "\0"
+    ).split("\0")
+    return {
+        path: ATTRS[attr]
+        for path, attr, value in zip(out[0::3], out[1::3], out[2::3], strict=False)
+        if attr in ATTRS and value in ("set", "true")
+    }
+
+
+def exclusion(repo: Repo, head: str, path: str, binary: bool, attr: str | None = None) -> str | None:
     p = PurePosixPath(path)
     if binary:
         return "binary"
+    if attr:
+        return attr
     if any(fnmatch(p.name, g) for g in LOCKFILES):
         return "lockfile"
     if VENDOR_DIRS.intersection(p.parts[:-1]):
@@ -143,7 +165,9 @@ def collect(repo: Repo, base: str) -> Change:
     notes = ["uncommitted changes excluded"] if git(repo, "status", "--porcelain", check=False).strip() else []
     hunks = _parse_hunks(git(repo, "diff", "-U0", "-M", f"{base}...HEAD"))
     files: list[DiffFile] = []
-    for a, d, path, old_path in _numstat(repo, base):
+    stats = _numstat(repo, base)
+    attrs = marked(repo, head, [path for _, _, path, _ in stats])
+    for a, d, path, old_path in stats:
         binary = a == "-"
         hs = hunks.get(path) or hunks.get(old_path or "") or []
         for h in hs:
@@ -159,7 +183,7 @@ def collect(repo: Repo, base: str) -> Change:
                 churn=added + deleted,
                 binary=binary,
                 hunks=hs,
-                excluded=exclusion(repo, head, path, binary),
+                excluded=exclusion(repo, head, path, binary, attrs.get(path)),
             )
         )
     if not files:

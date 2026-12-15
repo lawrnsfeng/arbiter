@@ -29,6 +29,7 @@ from .triggers import FLAG_CALL
 
 MAX_TARGETS = 20
 MAX_GROUP = 3  # collaborating classes merged into one target
+MODULE = "<module>"  # the scope of a file's top-level functions
 PY_MAX_STATES = 200_000  # per component, for arbiter's own breadth-first search
 IDENT = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
 VALUE = re.compile(r'^[^"\\\n]{1,60}$')
@@ -501,7 +502,7 @@ def _py_scopes(wt: Path, files: list[DiffFile]) -> _Scopes:
             continue
         trees[path] = tree
         for node in tree.body:
-            scope = node.name if isinstance(node, ast.ClassDef) else "<module>"
+            scope = node.name if isinstance(node, ast.ClassDef) else MODULE
             body = node.body if isinstance(node, ast.ClassDef) else [node]
             prefix = f"{node.name}." if isinstance(node, ast.ClassDef) else ""
             for qualname, fn in _defs(body, prefix):
@@ -525,7 +526,7 @@ def _py_scopes(wt: Path, files: list[DiffFile]) -> _Scopes:
     scopes: list[_Scope] = []
     for path, scope in sorted(found):
         g, tree = found[path, scope], trees[path]
-        if scope == "<module>":
+        if scope == MODULE:
             every = _defs([n for n in tree.body if not isinstance(n, ast.ClassDef)], "")
         else:
             cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == scope)
@@ -567,7 +568,10 @@ def _py_scopes(wt: Path, files: list[DiffFile]) -> _Scopes:
 
 
 def _build(scopes: list[_Scope], file_methods: dict[str, list[str]], file_concurrent: dict[str, bool]) -> list[Target]:
-    """Merge scopes that call each other's methods (up to MAX_GROUP per target) and number the targets."""
+    """Merge scopes that call each other's methods (up to MAX_GROUP per target) and number the targets.
+
+    A module scope merges only within its own file: one module calling another module's function shares no object
+    state, and merging them handed ST a whole pipeline to model (#22: cli.py + findings.py + pipeline.py)."""
     found = {(s["path"], s["scope"]): s for s in scopes}
     keys = sorted(found)
     parent = {k: k for k in keys}
@@ -581,7 +585,12 @@ def _build(scopes: list[_Scope], file_methods: dict[str, list[str]], file_concur
         for name in sorted(found[k]["called"]):
             # a Python class never calls a TypeScript one: merging across languages would mix test runners
             owners = [
-                o for o in keys if o != k and name in found[o]["defined"] and langmod.of(o[0]) == langmod.of(k[0])
+                o
+                for o in keys
+                if o != k
+                and name in found[o]["defined"]
+                and langmod.of(o[0]) == langmod.of(k[0])
+                and (o[0] == k[0] or MODULE not in (o[1], k[1]))
             ]
             if (
                 len(owners) == 1
@@ -1744,7 +1753,7 @@ def observe_spec(wt: Path, t: Target, m: Machine) -> list[dict[str, Any]]:
     """The tracer's ARBITER_OBSERVE entries for one target: per target file, the calls to watch and what to read."""
     if langmod.of(t["path"]) == Lang.TYPESCRIPT:  # TypeScript runs are not traced
         return []
-    owner = "" if t["scope"] == "<module>" else t["scope"]
+    owner = "" if t["scope"] == MODULE else t["scope"]
     calls: dict[str, str | None] = {}
     for a in m["actions"]:
         # a call on another class (a worker thread in the same file) runs with another self: leave it unwatched, and

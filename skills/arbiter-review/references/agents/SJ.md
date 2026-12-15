@@ -7,7 +7,7 @@ refs: []
 ## Mission
 Judge whether the given model is a faithful abstraction of the given code, using only the code and the stated contracts.
 ## Axes
-None directly. Your verdict decides whether the model's violations count: a model you pass becomes review candidates, one you fail goes back to ST once, then the state step is reported incomplete.
+None directly. Your verdict decides whether the model's violations count: a model you pass becomes review candidates, one you fail goes back to ST with your defects, at most twice, then the state step is reported incomplete.
 ## Read these language references
 None.
 ## Checklist

@@ -122,7 +122,7 @@ each changed class or module, agent ST writes the implicit state machine down as
 domains, guarded actions, invariants quoted from a stated contract) and maps every changed branch to an action or
 marks it stateless. arbiter enumerates every reachable state, renders the TLA+ (`RUN/state/<id>/`) and requires the
 Rust checker everystate (installed into `~/.cache/arbiter/bin`) to agree; agent SJ then judges the model against the
-code, with one repair round. An invariant break becomes a `logic` candidate that the verifiers and the proof agent
+code, with up to two repair rounds. An invariant break becomes a `logic` candidate that the verifiers and the proof agent
 must replay before it can block. The project's pytest runs once more in the sandbox with a line tracer, and each
 changed branch or modelled transition no test executes is a should-fix finding (`arbiter-state-coverage`). Under
 `enforce`, a target that could not be modelled, checked and judged, or tests that could not run, withhold a passing
