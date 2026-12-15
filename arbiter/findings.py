@@ -76,7 +76,7 @@ RUNG_SIGNAL = {
         r"|minimal failing input|\[quickcheck\] TEST FAILED|failed on input"
     ),
 }
-REQ_ID = re.compile(r"^[RB]\d+$")  # requirement ids: R (claims) and B ([block] repo rules)
+REQ_ID = re.compile(r"^[RBD]\d+$")  # requirement ids: R (claims), B ([block] repo rules), D (agreed decisions)
 MAX_PATCHES = 2
 MAX_PATCH_LINES = 10
 MAX_MISSED = 3
@@ -143,6 +143,8 @@ def validate_candidate(v: object) -> Finding:
     # optional report extras: a malformed one is dropped, never a reason to reject the finding
     if "addresses" in c and not (isinstance(c["addresses"], str) and REQ_ID.match(c["addresses"])):
         del c["addresses"]
+    if "drift" in c and not isinstance(c["drift"], bool):
+        del c["drift"]
     if "patches" in c and not _patches_ok(c["patches"]):
         del c["patches"]
     return cast("Finding", c)
@@ -500,6 +502,8 @@ def gate(
     id. blocking_rules: `path#heading` keys of repo rules marked `[block]`.
     """
     eff = Effort(effort)
+    if f.get("drift") and f.get("severity") == Severity.BLOCK:
+        f["severity"] = Severity.SHOULD_FIX  # design drift is advisory (T-50)
     status = f.get("status")
     if status != Status.VERIFIED:
         if status == Status.SUSPECTED and f.get("severity") == Severity.BLOCK:

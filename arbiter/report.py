@@ -220,6 +220,8 @@ def write(run_path: Path, p: Plan, allf: list[Finding], verdict: str) -> None:
             md.append(f"| {r['id']} | {text} ({r['source']}) | {status} |")
     else:
         md.append("- no requirements extracted (no commit or issue text)")
+    if docs := intent.get("design_docs"):
+        md += ["", "Design documents checked: " + ", ".join(f"`{d['path']}` ({d['kind']})" for d in docs)]
     md.append("")
     for t in NUMBERED:
         if by_tier[t]:
