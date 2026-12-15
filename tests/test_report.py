@@ -29,8 +29,10 @@ def test_report_tiers_requirements_and_patches(tmp_path: Path) -> None:
     reqs = [
         {"id": "R1", "text": "pages hold size items", "source": "none"},
         {"id": "R2", "text": "x", "source": "none"},
+        {"id": "D1", "text": "back off exponentially", "source": "specs/1.md:4 D1"},
     ]
-    (tmp_path / "intent.json").write_text(json.dumps({"claims": [], "requirements": reqs}))
+    docs = [{"path": "specs/1.md", "kind": "binding", "mentions": 0}, {"path": "docs/designs/c.md", "kind": "design"}]
+    (tmp_path / "intent.json").write_text(json.dumps({"claims": [], "requirements": reqs, "design_docs": docs}))
     proof: Proof = {
         "rung": Rung.E4,
         "result": ProofResult.CONFIRMED,
@@ -48,6 +50,8 @@ def test_report_tiers_requirements_and_patches(tmp_path: Path) -> None:
     assert "🔴 BLOCK: 1 must fix · 1 should · 1 verify · 12 optional" in md
     assert "| R1 | pages hold size items (none) | ⚠ #1 |" in md
     assert "| R2 | x (none) | ✓ no finding |" in md
+    assert "| D1 | back off exponentially (specs/1.md:4 D1) | ✓ no finding |" in md
+    assert "Design documents checked: `specs/1.md` (binding), `docs/designs/c.md` (design)" in md
     assert md.count("```suggestion") == 2
     assert "+2 more" in md
     out = json.loads((tmp_path / "report.json").read_text())

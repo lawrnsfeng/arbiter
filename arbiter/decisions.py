@@ -6,6 +6,7 @@ changed file are listed for SPEC, which checks them for drift.
 """
 
 import re
+from collections import Counter
 from pathlib import Path, PurePosixPath
 from typing import Literal, TypedDict
 
@@ -95,9 +96,17 @@ def parse(text: str, source: str) -> list[Decision]:
 
 
 def adr_binding(text: str) -> bool:
-    """An ADR binds unless its status says otherwise (Proposed, Rejected, Superseded, Draft)."""
+    """An ADR binds when it has no status, or its status is Accepted, Approved, Adopted or Final."""
     m = STATUS.search(text)
     return m is None or m[1].lower() in BINDING_STATUS
+
+
+def _kind(repo: Path, path: str, named: bool) -> Literal["binding", "design"]:
+    """A named or edited doc binds, and so does an ADR naming a changed file, unless the ADR's status says not."""
+    adr = ADR_PATH.search(path) is not None
+    if adr and not adr_binding(diff.git(repo, "show", f"HEAD:{path}", check=False)):
+        return "design"
+    return "binding" if named or adr else "design"
 
 
 def design_docs(repo: Path, changed: list[str], refs_text: str) -> list[DesignDoc]:
@@ -111,17 +120,13 @@ def design_docs(repo: Path, changed: list[str], refs_text: str) -> list[DesignDo
     cands = [x for x in sizes if DESIGN_PATH.search(x)]
     if not cands:
         return []
-    names: dict[str, int] = {}
-    for x in cands:
-        names[PurePosixPath(x).name] = names.get(PurePosixPath(x).name, 0) + 1
+    names = Counter(PurePosixPath(x).name for x in cands)
     binding = {
         x
         for x in cands
         if x in changed or x in refs_text or (names[PurePosixPath(x).name] == 1 and PurePosixPath(x).name in refs_text)
     }
-    tree_names: dict[str, int] = {}
-    for x in sizes:
-        tree_names[PurePosixPath(x).name] = tree_names.get(PurePosixPath(x).name, 0) + 1
+    tree_names = Counter(PurePosixPath(x).name for x in sizes)
     needles: list[str] = []
     for x in changed:
         if DESIGN_PATH.search(x):
@@ -145,10 +150,8 @@ def design_docs(repo: Path, changed: list[str], refs_text: str) -> list[DesignDo
                 body = diff.git(repo, "show", f"HEAD:{x}", check=False)
                 if c := sum(body.count(n) for n in needles):
                     mentions[x] = c
-    docs: list[DesignDoc] = [DesignDoc(path=x, kind="binding", mentions=mentions.get(x, 0)) for x in binding]
-    for x, count in mentions.items():
-        adr = ADR_PATH.search(x) and adr_binding(diff.git(repo, "show", f"HEAD:{x}", check=False))
-        docs.append(DesignDoc(path=x, kind="binding" if adr else "design", mentions=count))
+    docs = [DesignDoc(path=x, kind=_kind(repo, x, True), mentions=mentions.get(x, 0)) for x in binding]
+    docs += [DesignDoc(path=x, kind=_kind(repo, x, False), mentions=n) for x, n in mentions.items()]
     docs = [d for d in docs if sizes.get(d["path"], 0) <= MAX_DOC_CHARS]
     pos = {x: i for i, x in enumerate(changed)}
     bind = sorted(

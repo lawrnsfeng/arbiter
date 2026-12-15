@@ -249,6 +249,7 @@ def test_seeded_build_uses_message_txt(tmp_path: Path, monkeypatch: pytest.Monke
             (c / "message.txt").write_text(msg)
     monkeypatch.setattr(seeded, "REPOS", tmp_path / "repos")
     seeded.build(sorted(corpus.iterdir()))
+    seeded.build(sorted(corpus.iterdir()))  # a rebuild replaces the old repo
     log = [
         subprocess.run(
             ["git", "-C", str(tmp_path / "repos" / n), "log", "-1", "--format=%B"], capture_output=True, text=True
@@ -257,3 +258,22 @@ def test_seeded_build_uses_message_txt(tmp_path: Path, monkeypatch: pytest.Monke
     ]
     assert log == ["feat(x): named\n\nImplements specs/1.md.", "feat: extend the project"]
     assert (tmp_path / "repos" / "python-01-a" / "a.txt").read_text() == "b\n"
+
+
+def test_design_docs_adr_status_applies_when_edited_or_named(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "docs/adr/ADR-0002-edited.md": "# ADR\n\nStatus: Superseded\n",
+            "docs/adr/ADR-0003-named.md": "# ADR\n\n**Status:** Draft\n",
+            "docs/adr/ADR-0004-ok.md": "# ADR\n\n## Status\n\nAccepted\n",
+        },
+    )
+    docs = decisions.design_docs(
+        repo, ["docs/adr/ADR-0002-edited.md", "docs/adr/ADR-0004-ok.md"], "see ADR-0003-named.md"
+    )
+    assert sorted((d["path"], d["kind"]) for d in docs) == [
+        ("docs/adr/ADR-0002-edited.md", "design"),
+        ("docs/adr/ADR-0003-named.md", "design"),
+        ("docs/adr/ADR-0004-ok.md", "binding"),
+    ]
