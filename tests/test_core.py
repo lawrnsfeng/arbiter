@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 from collections.abc import Iterator
@@ -922,3 +923,25 @@ def test_gitattributes_linguist_marks_are_excluded(tmp_path: Path) -> None:
         "gen/api.py": "generated (.gitattributes)",
         "keep/k.py": None,
     }
+
+
+def test_gitattributes_added_by_the_change_do_not_exclude_its_own_code(tmp_path: Path) -> None:
+    repo = mkrepo(
+        tmp_path, {"a.py": "x = 1\n"}, {".gitattributes": "evil/** linguist-vendored\n", "evil/x.py": "y = 1\n"}
+    )
+    d = diff.collect(repo, diff.resolve_base(repo, "HEAD~1"))
+    assert {f["path"]: f["excluded"] for f in d["files"]} == {".gitattributes": None, "evil/x.py": None}
+
+
+def test_export_run_env_sets_flags_and_issues(monkeypatch: pytest.MonkeyPatch) -> None:
+    for env in ("ARBITER_ISSUES", "ARBITER_MODEL", "ARBITER_STATE", "ARBITER_GATES"):
+        monkeypatch.delenv(env, raising=False)
+    cli._export_run_env(
+        cli._parser().parse_args(["run", "--issue", "7", "--issue", "9", "--model", "m", "--state", "off"])
+    )
+    assert [os.environ.get(k) for k in ("ARBITER_ISSUES", "ARBITER_MODEL", "ARBITER_STATE", "ARBITER_GATES")] == [
+        "7,9",
+        "m",
+        "off",
+        None,
+    ]
