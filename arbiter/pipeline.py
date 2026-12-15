@@ -539,11 +539,29 @@ def _model_target(
     prior: int = 0,
 ) -> dict[str, Any]:
     """ST extracts the machine, arbiter checks it component by component, SJ judges it. Up to JUDGE_REPAIRS judge
-    repairs and one over-cap repair. With `repair` (conformance), one ST call with those inputs and no other."""
+    repairs and one over-cap repair. With `repair` (conformance), one ST call with those inputs and no other. A Python
+    module scope that writes no module-level state is stateless without an agent call (#22)."""
     start = time.monotonic()
     td = run / "state" / t["id"]
     td.mkdir(parents=True, exist_ok=True)
     wt = run / "wt"
+    if not repair and statecheck.module_writes(wt, t) == []:
+        why = "module functions that write no module-level state: nothing outlives a call (arbiter, no agent)"
+        stateless: statecheck.Extraction = {
+            "target": t["id"],
+            "stateless": True,
+            "stateless_reason": why,
+            "branch_map": [{"branch": b["id"], "stateless": why} for b in t["branches"]],
+        }
+        return {
+            "status": "stateless",
+            "ext": stateless,
+            "enum": None,
+            "raw": [],
+            "calls": [],
+            "failures": [],
+            "seconds": 0.0,
+        }
     code = _code_text(wt, t)
     ctx = {
         "Run facts": _facts(p),

@@ -1,3 +1,4 @@
+import ast
 import copy
 import hashlib
 import json
@@ -1312,3 +1313,85 @@ def test_verdict_citation_keeps_the_first_line_of_a_range() -> None:
     bad = {"target": "s01", "faithful": False, "defects": [{"kind": "wrong_guard", "detail": "d", "code": "gate()"}]}
     with pytest.raises(F.Invalid, match="got 'gate\\(\\)'"):
         statecheck.validate_verdict(bad, TARGET)
+
+
+MODULE_SRC = """import os
+REG = []
+CACHE = {}
+LIMIT = 3
+
+
+def pure(f, n):
+    d = {}
+    d["x"] = n
+    f["severity"] = "low"
+    if n > LIMIT:
+        return d
+    return f
+
+
+def env(a):
+    if a:
+        os.environ["ARBITER_X"] = a
+
+
+def reg(x):
+    if x:
+        REG.append(x)
+
+
+def bump(k):
+    global LIMIT
+    if k:
+        LIMIT += 1
+
+
+def shadow(CACHE):
+    if CACHE:
+        CACHE["k"] = 1
+"""
+
+
+@pytest.mark.parametrize(
+    ("fns", "want"),
+    [
+        (["pure"], []),
+        (["shadow"], []),  # a parameter named like a module global is local
+        (["env"], ["m.py:18 os.environ['ARBITER_X']"]),
+        (["reg"], ["m.py:23 REG"]),
+        (["bump"], ["m.py:27 global LIMIT"]),
+        (["pure", "reg"], ["m.py:23 REG"]),
+    ],
+)
+def test_module_writes(tmp_path: Path, fns: list[str], want: list[str]) -> None:
+    (tmp_path / "m.py").write_text(MODULE_SRC)
+    tree = ast.parse(MODULE_SRC)
+    defs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+    t: statecheck.Target = {
+        **TARGET,
+        "path": "m.py",
+        "paths": ["m.py"],
+        "scope": "<module>",
+        "functions": [
+            {"qualname": f, "path": "m.py", "lo": defs[f].lineno, "hi": defs[f].end_lineno or 0} for f in fns
+        ],
+    }
+    assert statecheck.module_writes(tmp_path, t) == want
+    assert statecheck.module_writes(tmp_path, {**t, "scope": "Order"}) is None  # classes are always modelled
+
+
+def test_stateless_module_skips_the_agents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run, p = _plan_run(tmp_path)
+    (run.path / "wt" / "m.py").write_text(MODULE_SRC)
+    lo = MODULE_SRC.splitlines().index("def pure(f, n):") + 1
+    t: statecheck.Target = {
+        **TARGET,
+        "path": "m.py",
+        "paths": ["m.py"],
+        "scope": "<module>",
+        "functions": [{"qualname": "pure", "path": "m.py", "lo": lo, "hi": lo + 7}],
+    }
+    calls = _script(monkeypatch, {})
+    r = pipeline._model_target(run, p, t, "")
+    assert calls == [] and r["status"] == "stateless"
+    assert [b["branch"] for b in r["ext"]["branch_map"]] == [b["id"] for b in TARGET["branches"]]

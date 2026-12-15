@@ -639,6 +639,78 @@ def targets(wt: Path, files: list[DiffFile], ts: dict[str, dict[str, Any]] | Non
     return _build(py + tsx, py_methods | ts_methods, py_concurrent | ts_concurrent)
 
 
+# method names that change the object they are called on: on a module-level name they write module state
+MUTATORS = frozenset(
+    {"append", "extend", "insert", "remove", "pop", "popitem", "clear", "update", "setdefault", "add", "discard"}
+    | {"sort", "reverse", "put", "put_nowait", "set"}
+)
+
+
+def _root(node: ast.expr) -> str | None:
+    """The name an attribute or subscript chain starts from: `os` for `os.environ["A"]`."""
+    while isinstance(node, ast.Attribute | ast.Subscript):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def _module_names(tree: ast.Module) -> set[str]:
+    """Names bound at module level: assignments, imports, classes and functions."""
+    out: set[str] = set()
+    for s in tree.body:
+        if isinstance(s, ast.Assign | ast.AnnAssign | ast.AugAssign):
+            out |= {t.id for t in (s.targets if isinstance(s, ast.Assign) else [s.target]) if isinstance(t, ast.Name)}
+        elif isinstance(s, ast.Import | ast.ImportFrom):
+            out |= {a.asname or a.name.split(".")[0] for a in s.names}
+        elif isinstance(s, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            out.add(s.name)
+    return out
+
+
+def _fn_writes(fn: FnNode, module: set[str], path: str) -> list[str]:
+    a = fn.args
+    local = {x.arg for x in (*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg) if x is not None}
+    local |= {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    shared = module - local
+    out: list[str] = []
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Global | ast.Nonlocal):
+            out.append(f"{path}:{n.lineno} {type(n).__name__.lower()} {', '.join(n.names)}")
+            continue
+        targets: list[ast.expr] = []
+        if isinstance(n, ast.Assign | ast.Delete):
+            targets = n.targets
+        elif isinstance(n, ast.AugAssign | ast.AnnAssign):
+            targets = [n.target]
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in MUTATORS:
+            targets = [n.func.value]
+        out += [
+            f"{path}:{x.lineno} {ast.unparse(x)}"
+            for x in targets
+            if (isinstance(x, ast.Attribute | ast.Subscript) or isinstance(n, ast.Call)) and _root(x) in shared
+        ]
+    return out
+
+
+def module_writes(wt: Path, t: Target) -> list[str] | None:
+    """For a Python target made only of module scopes: every write to module-level state in its functions
+    (`global`, or an assignment, deletion or mutating call on a module-level name, imports included, so
+    `os.environ["A"] = "1"` counts). [] means the functions keep no state between calls. None for any other target.
+
+    #22: ST and SJ modelled modules of plain functions (a dict passed from function to function) as state machines
+    and the judge rejected the models run after run; such a module has no state machine to check."""
+    if any(s != MODULE for s in t["scope"].split("+")) or any(langmod.of(p) != Lang.PYTHON for p in t["paths"]):
+        return None
+    trees = {p: ast.parse((wt / p).read_text()) for p in t["paths"]}
+    out: list[str] = []
+    for f in t["functions"]:
+        tree = trees[f["path"]]
+        fn = next(
+            n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.lineno == f["lo"]
+        )
+        out += _fn_writes(fn, _module_names(tree), f["path"])
+    return out
+
+
 # ---------------------------------------------------------------- validation
 
 
