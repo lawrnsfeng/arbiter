@@ -420,9 +420,10 @@ def test_req_id_accepts_decisions() -> None:
     assert F.REQ_ID.match("D3") and not F.REQ_ID.match("X3")
 
 
-def test_validate_candidate_drift_kept_only_as_bool() -> None:
-    assert F.validate_candidate(cand(drift=True))["drift"] is True
-    bad: dict[str, object] = {**cand(), "drift": "yes"}
+def test_validate_candidate_drift_kept_only_as_bool_on_spec_or_docs() -> None:
+    assert F.validate_candidate(cand(axis=Axis.SPEC, drift=True))["drift"] is True
+    assert "drift" not in F.validate_candidate(cand(drift=True))  # a logic finding is never drift
+    bad: dict[str, object] = {**cand(axis=Axis.SPEC), "drift": "yes"}
     assert "drift" not in F.validate_candidate(bad)
 
 
@@ -431,6 +432,14 @@ def test_gate_drift_never_blocks_even_with_proof() -> None:
     f["proof"] = {"rung": Rung.E4, "result": ProofResult.CONFIRMED}
     f = F.gate(f, "standard", None)
     assert f["placement"] == "main" and f["severity"] == "should-fix"
+
+
+def test_gate_drift_flag_cannot_downgrade_a_proven_security_block() -> None:
+    f = _verified(axis=Axis.SECURITY, cwe=89, severity=Severity.BLOCK)
+    f["drift"] = True  # e.g. carried in by a merge with a SPEC drift candidate
+    f["proof"] = {"rung": Rung.E4, "result": ProofResult.CONFIRMED}
+    f = F.gate(f, "standard", None)
+    assert f["placement"] == "main" and f["severity"] == "block"
 
 
 def test_gate_idiom_lint_id_capped() -> None:

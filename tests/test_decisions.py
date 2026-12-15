@@ -277,3 +277,17 @@ def test_design_docs_adr_status_applies_when_edited_or_named(tmp_path: Path) -> 
         ("docs/adr/ADR-0003-named.md", "design"),
         ("docs/adr/ADR-0004-ok.md", "binding"),
     ]
+
+
+def test_no_gh_binary_means_no_issues_and_no_pr_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(*_a: object, **_k: object) -> None:
+        raise FileNotFoundError("gh")
+
+    monkeypatch.setattr("arbiter.pipeline.subprocess.run", missing)
+    p = cast("Plan", {"repo": ".", "commits": ["fix #3"]})
+    assert pipeline._pr_body(p) == "" and pipeline._linked_issues(p, [4], "") == []
+
+
+def test_parse_line_numbers_ignore_other_line_separators() -> None:
+    text = "intro\u2028still intro\r\n## Decisions\r\n- D1: use JSON\r\n"
+    assert decisions.parse(text, "specs/x.md") == [{"label": "D1", "text": "use JSON", "source": "specs/x.md:3 D1"}]

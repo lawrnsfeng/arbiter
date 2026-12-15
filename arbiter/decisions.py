@@ -7,6 +7,7 @@ changed file are listed for SPEC, which checks them for drift.
 
 import re
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from typing import Literal, TypedDict
 
@@ -65,7 +66,7 @@ def _items(lines: list[str]) -> list[tuple[int, list[str]]]:
 
 def parse(text: str, source: str) -> list[Decision]:
     """Decisions under every `## Decisions` heading; a file source gets the item's 1-based line."""
-    lines = text.splitlines()
+    lines = text.split("\n")  # the same breaks as the "\n" count below; splitlines() also splits on \r, U+2028, ...
     starts = [0]
     for x in lines:
         starts.append(starts[-1] + len(x) + 1)
@@ -109,57 +110,70 @@ def _kind(repo: Path, path: str, named: bool) -> Literal["binding", "design"]:
     return "binding" if named or adr else "design"
 
 
-def design_docs(repo: Path, changed: list[str], refs_text: str) -> list[DesignDoc]:
-    """Binding docs (edited by the change, named in its refs, or accepted ADRs naming a changed file), then design
-    docs that name a changed file."""
+def _tree_sizes(repo: Path) -> dict[str, int]:
+    """Every path at HEAD with its blob size."""
     sizes: dict[str, int] = {}
     for row in diff.git(repo, "ls-tree", "-r", "-l", "HEAD").splitlines():
         meta, _, path = row.partition("\t")
         size = meta.split()[-1]
         sizes[path] = int(size) if size.isdigit() else 0
-    cands = [x for x in sizes if DESIGN_PATH.search(x)]
-    if not cands:
-        return []
+    return sizes
+
+
+def _named(cands: list[str], changed: list[str], refs_text: str) -> set[str]:
+    """Docs the change edits, or its refs name by full path or by a filename unique among the candidates."""
     names = Counter(PurePosixPath(x).name for x in cands)
-    binding = {
+    return {
         x
         for x in cands
         if x in changed or x in refs_text or (names[PurePosixPath(x).name] == 1 and PurePosixPath(x).name in refs_text)
     }
-    tree_names = Counter(PurePosixPath(x).name for x in sizes)
-    needles: list[str] = []
+
+
+def _needles(changed: list[str], tree: Iterable[str]) -> list[str]:
+    """Each changed code path, plus its filename when that name is specific and unique in the tree."""
+    tree_names = Counter(PurePosixPath(x).name for x in tree)
+    out: list[str] = []
     for x in changed:
         if DESIGN_PATH.search(x):
             continue
-        needles.append(x)
+        out.append(x)
         pp = PurePosixPath(x)
-        if pp.stem not in GENERIC and tree_names.get(pp.name) == 1:
-            needles.append(pp.name)
-    rest = [x for x in cands if x not in binding]
-    mentions: dict[str, int] = {}
-    if needles and rest:
-        args = [a for n in dict.fromkeys(needles) for a in ("-e", n)]
-        try:
-            got = diff.git(repo, "grep", "-c", "-F", *args, "HEAD", "--", *rest, check=False)
-            for row in got.splitlines():
-                path, _, n = row.removeprefix("HEAD:").rpartition(":")
-                if n.isdigit():
-                    mentions[path] = int(n)
-        except OSError:  # E2BIG: too many needles for one command line
-            for x in rest:
-                body = diff.git(repo, "show", f"HEAD:{x}", check=False)
-                if c := sum(body.count(n) for n in needles):
-                    mentions[x] = c
-    docs = [DesignDoc(path=x, kind=_kind(repo, x, True), mentions=mentions.get(x, 0)) for x in binding]
+        if pp.stem not in GENERIC and tree_names[pp.name] == 1:
+            out.append(pp.name)
+    return list(dict.fromkeys(out))
+
+
+def _mentions(repo: Path, needles: list[str], docs: list[str]) -> dict[str, int]:
+    """Lines of each doc that mention any needle (one git grep), keyed by doc path; docs with none are absent."""
+    if not needles or not docs:
+        return {}
+    args = [a for n in needles for a in ("-e", n)]
+    try:
+        got = diff.git(repo, "grep", "-c", "-F", *args, "HEAD", "--", *docs, check=False)
+    except OSError:  # E2BIG: too many needles for one command line
+        bodies = {x: diff.git(repo, "show", f"HEAD:{x}", check=False) for x in docs}
+        return {x: c for x, body in bodies.items() if (c := sum(body.count(n) for n in needles))}
+    rows = (row.removeprefix("HEAD:").rpartition(":") for row in got.splitlines())
+    return {path: int(n) for path, _, n in rows if n.isdigit()}
+
+
+def design_docs(repo: Path, changed: list[str], refs_text: str) -> list[DesignDoc]:
+    """Binding docs (edited by the change, named in its refs, or accepted ADRs naming a changed file), then design
+    docs that name a changed file."""
+    sizes = _tree_sizes(repo)
+    cands = [x for x in sizes if DESIGN_PATH.search(x) and sizes[x] <= MAX_DOC_CHARS]
+    named = _named(cands, changed, refs_text)
+    mentions = _mentions(repo, _needles(changed, sizes), [x for x in cands if x not in named])
+    docs = [DesignDoc(path=x, kind=_kind(repo, x, True), mentions=0) for x in named]
     docs += [DesignDoc(path=x, kind=_kind(repo, x, False), mentions=n) for x, n in mentions.items()]
-    docs = [d for d in docs if sizes.get(d["path"], 0) <= MAX_DOC_CHARS]
     pos = {x: i for i, x in enumerate(changed)}
     bind = sorted(
         (d for d in docs if d["kind"] == "binding"),
         key=lambda d: (pos.get(d["path"], len(pos)), -d["mentions"], d["path"]),
     )
-    rest_docs = sorted((d for d in docs if d["kind"] == "design"), key=lambda d: (-d["mentions"], d["path"]))
-    return bind[:MAX_BINDING] + rest_docs[:MAX_DESIGN]
+    rest = sorted((d for d in docs if d["kind"] == "design"), key=lambda d: (-d["mentions"], d["path"]))
+    return bind[:MAX_BINDING] + rest[:MAX_DESIGN]
 
 
 def collect(

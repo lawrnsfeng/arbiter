@@ -181,42 +181,34 @@ def _named_issues() -> list[int]:
     return list(dict.fromkeys(int(x) for x in named[:MAX_ARG_ISSUES]))
 
 
+def _gh(p: Plan, *args: str) -> str | None:
+    """stdout of one gh call in the repo, or None when gh is missing, fails or takes over 60 s."""
+    try:
+        r = subprocess.run(["gh", *args], cwd=p["repo"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return None if r.returncode else r.stdout
+
+
 def _linked_issues(p: Plan, named: list[int], extra: str) -> list[tuple[int, str, str]]:
     """(number, title, full body) for the named issues first, then issues named in commits and the PR body."""
-    if subprocess.run(["gh", "auth", "status"], capture_output=True).returncode:
+    if _gh(p, "auth", "status") is None:
         return []
     found = [int(n) for text in (*p["commits"], extra) for n in ISSUE_REF.findall(text)]
     refs = named + [n for n in dict.fromkeys(found) if n not in named][:MAX_ISSUES]
     issues = []
     for n in refs:
-        r = subprocess.run(
-            ["gh", "issue", "view", str(n), "--json", "title,body"],
-            cwd=p["repo"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        if r.returncode == 0:
-            got = json.loads(r.stdout)
+        if (out := _gh(p, "issue", "view", str(n), "--json", "title,body")) is not None:
+            got = json.loads(out)
             issues.append((n, str(got.get("title", "")), str(got.get("body") or "")))
     return issues
 
 
 def _pr_body(p: Plan) -> str:
     """The body of the branch's open PR, or "" (no gh, no PR, timeout)."""
-    if subprocess.run(["gh", "auth", "status"], capture_output=True).returncode:
+    if _gh(p, "auth", "status") is None:
         return ""
-    try:
-        r = subprocess.run(
-            ["gh", "pr", "view", "--json", "body", "-q", ".body"],
-            cwd=p["repo"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-    except subprocess.TimeoutExpired:
-        return ""
-    return "" if r.returncode else r.stdout
+    return _gh(p, "pr", "view", "--json", "body", "-q", ".body") or ""
 
 
 def intent(run: RunDir, p: Plan) -> dict[str, Any]:
