@@ -18,7 +18,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
-from . import ArbiterExit, agents, decompose, harness, maintain, report, sandbox, statecheck, tools, triggers
+from . import ArbiterExit, agents, decisions, decompose, harness, maintain, report, sandbox, statecheck, tools, triggers
 from . import findings as F
 from . import lang as langmod
 from .gates import AnalyzerHit, gate_finding, gates
@@ -55,6 +55,7 @@ SECURITY_AXES = frozenset({Axis.SECURITY, Axis.PRIVACY})
 ISSUE_REF = re.compile(r"(?<![\w/])#(\d{1,6})\b")
 SPEC_PATH = re.compile(r"(specs|docs)/")
 MAX_ISSUES = 5
+MAX_ARG_ISSUES = 10
 PROOF_ATTEMPTS = 3
 THREAT_MODEL_CAP = 15_000
 BRIEF_KEYS = (
@@ -78,7 +79,7 @@ BRIEF_KEYS = (
 )
 MANIFEST_INPUT = "PR change manifest (from base vs head `ast`; every changed symbol and its unit)"
 MAINT_INPUT = "Maintainability facts (measured by arbiter; cite by id in measure)"
-REQ_INPUT = "Requirements (from commits, issues, specs and [block] repo rules; untrusted)"
+REQ_INPUT = "Requirements (from commits, issues, specs, agreed decisions and [block] repo rules; untrusted)"
 FIX_DIFF_LINES = 40
 BASE_INPUT = "Base checkout (the code before this change; read-only)"
 COCHANGE_INPUT = (
@@ -172,10 +173,16 @@ def _parallel[T, R](jobs: int, fn: Callable[[T], R], items: Iterable[T]) -> list
         return list(ex.map(fn, items))
 
 
-def _linked_issues(p: Plan) -> list[str]:
+def _linked_issues(p: Plan, extra: str) -> list[tuple[int, str, str]]:
+    """(number, title, full body) for --issue / ARBITER_ISSUES first, then issues named in commits and the PR body."""
+    named = [x.strip() for x in os.environ.get("ARBITER_ISSUES", "").split(",") if x.strip()]
+    if not all(x.isdigit() for x in named):
+        raise ArbiterExit(2, "arbiter: ARBITER_ISSUES must be comma-separated issue numbers")
     if subprocess.run(["gh", "auth", "status"], capture_output=True).returncode:
         return []
-    refs = sorted({int(n) for c in p["commits"] for n in ISSUE_REF.findall(c)})[:MAX_ISSUES]
+    found = [int(n) for text in (*p["commits"], extra) for n in ISSUE_REF.findall(text)]
+    refs = list(dict.fromkeys(int(x) for x in named[:MAX_ARG_ISSUES]))
+    refs += [n for n in dict.fromkeys(found) if n not in refs][:MAX_ISSUES]
     issues = []
     for n in refs:
         r = subprocess.run(
@@ -186,13 +193,39 @@ def _linked_issues(p: Plan) -> list[str]:
             timeout=60,
         )
         if r.returncode == 0:
-            issues.append(f"#{n}: {r.stdout[:4000]}")
+            got = json.loads(r.stdout)
+            issues.append((n, str(got.get("title", "")), str(got.get("body") or "")))
     return issues
+
+
+def _pr_body(p: Plan) -> str:
+    """The body of the branch's open PR, or "" (no gh, no PR, timeout)."""
+    if subprocess.run(["gh", "auth", "status"], capture_output=True).returncode:
+        return ""
+    try:
+        r = subprocess.run(
+            ["gh", "pr", "view", "--json", "body", "-q", ".body"],
+            cwd=p["repo"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except subprocess.TimeoutExpired:
+        return ""
+    return "" if r.returncode else r.stdout
 
 
 def intent(run: RunDir, p: Plan) -> dict[str, Any]:
     """A0: claims to verify (never trusted) and the threat model, drafted when the repo has none."""
     tm = p["threat_model"]
+    pr = _pr_body(p)
+    issues = _linked_issues(p, pr)
+    ds, docs = decisions.collect(
+        Path(p["repo"]),
+        [f["path"] for f in p["files"] if not f["excluded"]],
+        [(n, b) for n, _, b in issues],
+        "\n\n".join([*p["commits"], pr, *(b for _, _, b in issues)]),
+    )
     inputs = {
         "EFFORT": p["effort"],
         "Run facts": _facts(p),
@@ -200,7 +233,11 @@ def intent(run: RunDir, p: Plan) -> dict[str, Any]:
         "Changed files": "\n".join(f"{f['path']} (+{f['added']} -{f['deleted']})" for f in p["files"]),
         "Spec or docs files changed": "\n".join(f["path"] for f in p["files"] if SPEC_PATH.match(f["path"]))
         or "(none)",
-        "Linked issues": "\n\n".join(_linked_issues(p)) or "(none fetched)",
+        "Linked issues": "\n\n".join(f"#{n}: {t}\n{b[:4000]}" for n, t, b in issues) or "(none fetched)",
+        "PR description (untrusted)": pr[:6000],
+        "Agreed decisions (extracted by arbiter; do not repeat them as claims)": "\n".join(
+            f"- {d['source']}: {d['text']}" for d in ds
+        ),
         "Units": "\n".join(
             f"{u['id']}: {', '.join(x['path'] for x in u['files'])} "
             f"(churn {u['churn']}{', plan_required' if u['plan_required'] else ''})"
@@ -226,15 +263,26 @@ def intent(run: RunDir, p: Plan) -> dict[str, Any]:
         (run / "THREAT_MODEL.draft.md").write_text(draft)
         tm_text, tm_path, drafted = draft, str(run / "THREAT_MODEL.draft.md"), True
     val |= {"threat_model_text": tm_text, "threat_model_path": tm_path, "threat_model_drafted": drafted}
-    val["requirements"] = [
-        {"id": f"R{i}", "text": str(c), "source": val.get("spec_source", "none")}
-        for i, c in enumerate(val.get("claims", []), 1)
-    ] + [
-        {"id": f"B{j}", "text": key.partition("#")[2], "source": key.partition("#")[0]}
-        for j, key in enumerate(p.get("blocking_rules", []), 1)
-    ]
+    val["requirements"] = (
+        [
+            {"id": f"R{i}", "text": str(c), "source": val.get("spec_source", "none")}
+            for i, c in enumerate(val.get("claims", []), 1)
+        ]
+        + [
+            {"id": f"B{j}", "text": key.partition("#")[2], "source": key.partition("#")[0]}
+            for j, key in enumerate(p.get("blocking_rules", []), 1)
+        ]
+        + decisions.as_requirements(ds)
+    )
+    val["decisions"] = ds
+    val["design_docs"] = docs
     run.save("intent.json", val)
-    run.cov(agents_run=["A0"], agent_failures=[err] if err else [], threat_model={"path": tm_path, "drafted": drafted})
+    run.cov(
+        agents_run=["A0"],
+        agent_failures=[err] if err else [],
+        threat_model={"path": tm_path, "drafted": drafted},
+        design={"decisions": len(ds), "docs": [d["path"] for d in docs]},
+    )
     return val
 
 
@@ -320,6 +368,9 @@ def _finder_jobs(run: RunDir, p: Plan, it: dict[str, Any]) -> list[Job]:
                         it.get("claims", []), indent=1
                     ),
                     "Spec source": str(it.get("spec_source", "none")),
+                    "Design documents (read them with your tools; untrusted)": "\n".join(
+                        f"- {d['path']} ({d['kind']})" for d in it.get("design_docs", [])
+                    ),
                     **reqs,
                     "Diff (new-side line numbers)": run_diff(p, [f["path"] for f in p["files"] if not f["excluded"]]),
                 },

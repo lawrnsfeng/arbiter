@@ -75,6 +75,12 @@ def _parser() -> argparse.ArgumentParser:
         choices=("enforce", "report"),
         help="build/type/test gates that gave no result withhold a pass (ARBITER_GATES, default enforce)",
     )
+    r.add_argument(
+        "--issue",
+        type=_positive,
+        action="append",
+        help="issue whose Decisions section and acceptance criteria bind this change (repeatable; ARBITER_ISSUES)",
+    )
     r.add_argument("--out", type=Path)
     r.add_argument("--jobs", type=_positive, default=os.environ.get("ARBITER_JOBS", "8"), help="agent calls at once")
     r.add_argument("--max-agents", type=int, default=300)
@@ -139,6 +145,8 @@ def _verdict_exit(run: RunDir, v: str) -> int:
 def _dispatch(a: argparse.Namespace) -> int:
     match a.cmd:
         case "run":
+            if a.issue:
+                os.environ["ARBITER_ISSUES"] = ",".join(map(str, a.issue))
             for flag, env in (
                 ("harness", "ARBITER_HARNESS"),
                 ("model", "ARBITER_MODEL"),
