@@ -667,7 +667,9 @@ def _module_names(tree: ast.Module) -> set[str]:
             out.add(s.name)
         else:
             out |= {n.id for n in ast.walk(s) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
-            todo += [c for c in ast.iter_child_nodes(s) if isinstance(c, ast.stmt)]
+            # imports and defs nested anywhere below, except handlers and match cases included
+            todo += [c for c in ast.walk(s) if c is not s and isinstance(c, ast.Import | ast.ImportFrom | ast.ClassDef)]
+            out |= {c.name for c in ast.walk(s) if isinstance(c, ast.FunctionDef | ast.AsyncFunctionDef)}
     return out
 
 
@@ -685,19 +687,40 @@ def _written(n: ast.AST) -> ast.expr | None:
     return None
 
 
-def _fn_writes(fn: FnNode, module: set[str], path: str) -> list[str]:
+NAMESPACE = frozenset({"globals", "vars", "__import__"})  # calls that reach a module namespace without naming it
+SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+
+
+def _own(fn: FnNode | ast.Lambda) -> list[ast.AST]:
+    """The nodes of fn's own scope: nested functions, lambdas and classes are their own scope."""
+    out: list[ast.AST] = []
+    todo = list(ast.iter_child_nodes(fn))
+    while todo:
+        n = todo.pop()
+        out.append(n)
+        if not isinstance(n, SCOPES):
+            todo += ast.iter_child_nodes(n)
+    return out
+
+
+def _fn_writes(fn: FnNode | ast.Lambda, module: set[str], path: str) -> list[str]:
     a = fn.args
+    own = _own(fn)
     local = {x.arg for x in (*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg) if x is not None}
-    local |= {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    local |= {n.id for n in own if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
     shared = module - local
     out: list[str] = []
-    for n in ast.walk(fn):
+    for n in own:
         if isinstance(n, ast.Global | ast.Nonlocal):
             out.append(f"{path}:{n.lineno} {type(n).__name__.lower()} {', '.join(n.names)}")
-        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "globals":
-            out.append(f"{path}:{n.lineno} globals()")  # any use: the module namespace itself is reachable
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in NAMESPACE:
+            out.append(f"{path}:{n.lineno} {n.func.id}()")  # any use: the namespace itself is reachable
+        elif isinstance(n, ast.Attribute) and n.attr == "f_globals":
+            out.append(f"{path}:{n.lineno} f_globals")
         elif (x := _written(n)) is not None and _root(x) in shared:
             out.append(f"{path}:{x.lineno} {ast.unparse(x)}")
+    # shortcut: a module-level object passed to a function that mutates it (`helper(REG)`) is not seen; a target
+    # that does this is wrongly stateless. Upgrade when such a module turns up: follow module names into call arguments.
     return out
 
 
@@ -716,9 +739,9 @@ def module_writes(wt: Path, t: Target) -> list[str] | None:
         tree = ast.parse((wt / path).read_text())
         names = _module_names(tree)
         for fn in ast.walk(tree):
-            if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
+            if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
                 out += _fn_writes(fn, names, path)
-    return list(dict.fromkeys(out))  # a nested function is walked again inside its parent
+    return out
 
 
 # ---------------------------------------------------------------- validation

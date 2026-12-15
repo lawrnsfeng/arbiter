@@ -1315,6 +1315,7 @@ def test_verdict_citation_keeps_the_first_line_of_a_range() -> None:
 
 
 PURE = """LIMIT = 3
+CACHE = {}
 
 
 def pure(f, n):
@@ -1356,6 +1357,10 @@ def _module_target(tmp_path: Path, src: str) -> statecheck.Target:
         ),
         ("def g(k):\n    globals()[k] = 1\n", ["m.py:2 globals()"]),
         ("import sys\n\ndef s():\n    setattr(sys, 'flag', 1)\n", ["m.py:4 sys"]),
+        ("R = {}\n\ndef f():\n    R[0] = 1\n    def g():\n        R = 2\n        return R\n", ["m.py:4 R[0]"]),
+        ("try:\n    pass\nexcept Exception:\n    import json\n\ndef f():\n    json.x = 1\n", ["m.py:7 json.x"]),
+        ("L = []\nadd = lambda x: L.append(x)\n", ["m.py:2 L"]),
+        ("def v(k):\n    vars()[k] = 1\n", ["m.py:2 vars()"]),
     ],
 )
 def test_module_writes(tmp_path: Path, src: str, want: list[str]) -> None:
