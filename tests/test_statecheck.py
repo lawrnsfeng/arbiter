@@ -1312,3 +1312,67 @@ def test_verdict_citation_keeps_the_first_line_of_a_range() -> None:
     bad = {"target": "s01", "faithful": False, "defects": [{"kind": "wrong_guard", "detail": "d", "code": "gate()"}]}
     with pytest.raises(F.Invalid, match="got 'gate\\(\\)'"):
         statecheck.validate_verdict(bad, TARGET)
+
+
+PURE = """LIMIT = 3
+CACHE = {}
+
+
+def pure(f, n):
+    d = {}
+    d["x"] = n
+    f["severity"] = "low"
+    if n > LIMIT:
+        return d
+    return f
+
+
+def shadow(CACHE):
+    if CACHE:
+        CACHE["k"] = 1
+"""
+
+
+def _module_target(tmp_path: Path, src: str) -> statecheck.Target:
+    (tmp_path / "m.py").write_text(src)
+    return {**TARGET, "path": "m.py", "paths": ["m.py"], "scope": "<module>", "functions": []}
+
+
+@pytest.mark.parametrize(
+    ("src", "want"),
+    [
+        (PURE, []),  # parameters and locals, even one named like a module global, are not module state
+        ("import os\n\ndef env(a):\n    os.environ['A'] = a\n", ["m.py:4 os.environ['A']"]),
+        ("REG = []\n\ndef reg(x):\n    REG.append(x)\n", ["m.py:4 REG"]),
+        ("N = 0\n\ndef bump():\n    global N\n    N += 1\n", ["m.py:4 global N"]),
+        (
+            "C = {}\n\ndef unpack(v):\n    C['a'], n = v, 1\n    for C[0] in v:\n        pass\n",
+            ["m.py:4 C['a']", "m.py:5 C[0]"],
+        ),
+        # an unchanged helper writes the state: the whole file counts, not only the changed functions
+        ("S = set()\n\ndef changed(x):\n    return _helper(x)\n\ndef _helper(x):\n    S.add(x)\n", ["m.py:7 S"]),
+        (
+            "try:\n    import yaml\nexcept ImportError:\n    yaml = None\n\ndef f():\n    yaml.x = 1\n",
+            ["m.py:7 yaml.x"],
+        ),
+        ("def g(k):\n    globals()[k] = 1\n", ["m.py:2 globals()"]),
+        ("import sys\n\ndef s():\n    setattr(sys, 'flag', 1)\n", ["m.py:4 sys"]),
+        ("R = {}\n\ndef f():\n    R[0] = 1\n    def g():\n        R = 2\n        return R\n", ["m.py:4 R[0]"]),
+        ("try:\n    pass\nexcept Exception:\n    import json\n\ndef f():\n    json.x = 1\n", ["m.py:7 json.x"]),
+        ("L = []\nadd = lambda x: L.append(x)\n", ["m.py:2 L"]),
+        ("def v(k):\n    vars()[k] = 1\n", ["m.py:2 vars()"]),
+    ],
+)
+def test_module_writes(tmp_path: Path, src: str, want: list[str]) -> None:
+    t = _module_target(tmp_path, src)
+    assert sorted(statecheck.module_writes(tmp_path, t) or []) == want
+    assert statecheck.module_writes(tmp_path, {**t, "scope": "Order"}) is None  # classes are always modelled
+
+
+def test_stateless_module_skips_the_agents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run, p = _plan_run(tmp_path)
+    t = _module_target(run.path / "wt", PURE)
+    calls = _script(monkeypatch, {})
+    r = pipeline._model_target(run, p, t, "")
+    assert calls == [] and r["status"] == "stateless"
+    assert [b["branch"] for b in r["ext"]["branch_map"]] == [b["id"] for b in TARGET["branches"]]

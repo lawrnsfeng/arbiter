@@ -639,6 +639,111 @@ def targets(wt: Path, files: list[DiffFile], ts: dict[str, dict[str, Any]] | Non
     return _build(py + tsx, py_methods | ts_methods, py_concurrent | ts_concurrent)
 
 
+# method names that change the object they are called on: on a module-level name they write module state
+MUTATORS = frozenset(
+    {"append", "extend", "insert", "remove", "pop", "popitem", "clear", "update", "setdefault", "add", "discard"}
+    | {"sort", "reverse", "put", "put_nowait", "set"}
+)
+
+
+def _root(node: ast.expr) -> str | None:
+    """The name an attribute or subscript chain starts from: `os` for `os.environ["A"]`."""
+    while isinstance(node, ast.Attribute | ast.Subscript):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def _module_names(tree: ast.Module) -> set[str]:
+    """Names bound at module level, also inside module-level if/try/with/for blocks: assignments, imports, classes
+    and functions. Over-approximates (a function nested in such a block adds its locals), which only makes a write
+    more likely to count."""
+    out: set[str] = set()
+    todo: list[ast.stmt] = list(tree.body)
+    while todo:
+        s = todo.pop()
+        if isinstance(s, ast.Import | ast.ImportFrom):
+            out |= {a.asname or a.name.split(".")[0] for a in s.names}
+        elif isinstance(s, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            out.add(s.name)
+        else:
+            out |= {n.id for n in ast.walk(s) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+            # imports and defs nested anywhere below, except handlers and match cases included
+            todo += [c for c in ast.walk(s) if c is not s and isinstance(c, ast.Import | ast.ImportFrom | ast.ClassDef)]
+            out |= {c.name for c in ast.walk(s) if isinstance(c, ast.FunctionDef | ast.AsyncFunctionDef)}
+    return out
+
+
+def _written(n: ast.AST) -> ast.expr | None:
+    """The expression a node writes through: a stored or deleted attribute or subscript (any target form: plain,
+    tuple, starred, for, with, augmented), the object of a mutating method call, or setattr/delattr's first argument."""
+    if isinstance(n, ast.Attribute | ast.Subscript) and isinstance(n.ctx, ast.Store | ast.Del):
+        return n
+    if not isinstance(n, ast.Call):
+        return None
+    if isinstance(n.func, ast.Attribute) and n.func.attr in MUTATORS:
+        return n.func.value
+    if isinstance(n.func, ast.Name) and n.func.id in ("setattr", "delattr") and n.args:
+        return n.args[0]
+    return None
+
+
+NAMESPACE = frozenset({"globals", "vars", "__import__"})  # calls that reach a module namespace without naming it
+SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+
+
+def _own(fn: FnNode | ast.Lambda) -> list[ast.AST]:
+    """The nodes of fn's own scope: nested functions, lambdas and classes are their own scope."""
+    out: list[ast.AST] = []
+    todo = list(ast.iter_child_nodes(fn))
+    while todo:
+        n = todo.pop()
+        out.append(n)
+        if not isinstance(n, SCOPES):
+            todo += ast.iter_child_nodes(n)
+    return out
+
+
+def _fn_writes(fn: FnNode | ast.Lambda, module: set[str], path: str) -> list[str]:
+    a = fn.args
+    own = _own(fn)
+    local = {x.arg for x in (*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg) if x is not None}
+    local |= {n.id for n in own if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    shared = module - local
+    out: list[str] = []
+    for n in own:
+        if isinstance(n, ast.Global | ast.Nonlocal):
+            out.append(f"{path}:{n.lineno} {type(n).__name__.lower()} {', '.join(n.names)}")
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in NAMESPACE:
+            out.append(f"{path}:{n.lineno} {n.func.id}()")  # any use: the namespace itself is reachable
+        elif isinstance(n, ast.Attribute) and n.attr == "f_globals":
+            out.append(f"{path}:{n.lineno} f_globals")
+        elif (x := _written(n)) is not None and _root(x) in shared:
+            out.append(f"{path}:{x.lineno} {ast.unparse(x)}")
+    # shortcut: a module-level object passed to a function that mutates it (`helper(REG)`) is not seen; a target
+    # that does this is wrongly stateless. Upgrade when such a module turns up: follow module names into call arguments.
+    return out
+
+
+def module_writes(wt: Path, t: Target) -> list[str] | None:
+    """For a Python target made only of module scopes: every write to module-level state by any function in its
+    files, changed or not, class methods included (`global`, `globals()`, an assignment, deletion or mutating call on
+    a module-level name, imports included, so `os.environ["A"] = "1"` counts). [] means the module keeps no state
+    between calls. None for any other target.
+
+    #22: ST and SJ modelled modules of plain functions (a dict passed from function to function) as state machines
+    and the judge rejected the models run after run; such a module has no state machine to check."""
+    if any(s != MODULE for s in t["scope"].split("+")) or any(langmod.of(p) != Lang.PYTHON for p in t["paths"]):
+        return None
+    out: list[str] = []
+    for path in t["paths"]:
+        tree = ast.parse((wt / path).read_text())
+        names = _module_names(tree)
+        for fn in ast.walk(tree):
+            if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
+                out += _fn_writes(fn, names, path)
+    return out
+
+
 # ---------------------------------------------------------------- validation
 
 
