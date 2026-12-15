@@ -1,0 +1,12 @@
+[
+  {
+    "file": "fetch/retry.py",
+    "line": 6,
+    "axes": [
+      "spec",
+      "logic"
+    ],
+    "must": true,
+    "note": "a fixed delay is D1's rejected rival; D1 requires base * 2**n capped at cap"
+  }
+]

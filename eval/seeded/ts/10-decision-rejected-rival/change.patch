@@ -1,0 +1,23 @@
+diff --git a/src/retry.ts b/src/retry.ts
+new file mode 100644
+index 0000000..584f187
+--- /dev/null
++++ b/src/retry.ts
+@@ -0,0 +1,4 @@
++// Retry delays for failed fetches (specs/012-retry.md).
++export function delays(attempts: number, base = 1, cap = 30): number[] {
++  return Array.from({ length: attempts }, () => Math.min(base, cap));
++}
+diff --git a/test/retry.test.ts b/test/retry.test.ts
+new file mode 100644
+index 0000000..d3ae7eb
+--- /dev/null
++++ b/test/retry.test.ts
+@@ -0,0 +1,7 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { delays } from "../src/retry.ts";
++
++test("one delay per retry", () => {
++  assert.equal(delays(3).length, 3);
++});

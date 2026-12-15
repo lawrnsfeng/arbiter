@@ -1,0 +1,13 @@
+[
+  {
+    "file": "cache/store.py",
+    "line": 12,
+    "axes": [
+      "spec",
+      "logic",
+      "docs"
+    ],
+    "must": true,
+    "note": "get no longer counts as a use, so eviction is by insertion order, contradicting the LRU design in docs/designs/cache.md"
+  }
+]

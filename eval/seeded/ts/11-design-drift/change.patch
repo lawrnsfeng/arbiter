@@ -1,0 +1,17 @@
+diff --git a/src/cache.ts b/src/cache.ts
+index 93f01ac..74b5c43 100644
+--- a/src/cache.ts
++++ b/src/cache.ts
+@@ -7,11 +7,7 @@ export class Store<V> {
+   }
+ 
+   get(key: string): V | undefined {
+-    if (!this.d.has(key)) return undefined;
+-    const v = this.d.get(key) as V;
+-    this.d.delete(key);
+-    this.d.set(key, v);
+-    return v;
++    return this.d.get(key); // a map lookup; no reorder
+   }
+ 
+   put(key: string, value: V): void {
