@@ -528,6 +528,21 @@ def _unsettled(e: statecheck.Enumeration) -> str | None:
     )
 
 
+def _stateless_module(wt: Path, t: statecheck.Target) -> dict[str, Any] | None:
+    """A Python module target that writes no module-level state, as a stateless result with every branch mapped; no
+    agent call (#22). None for any other target."""
+    if statecheck.module_writes(wt, t) != []:
+        return None
+    why = "module functions that write no module-level state: nothing outlives a call (arbiter, no agent)"
+    ext: statecheck.Extraction = {
+        "target": t["id"],
+        "stateless": True,
+        "stateless_reason": why,
+        "branch_map": [{"branch": b["id"], "stateless": why} for b in t["branches"]],
+    }
+    return {"status": "stateless", "ext": ext, "enum": None, "raw": [], "calls": [], "failures": [], "seconds": 0.0}
+
+
 def _model_target(
     run: RunDir,
     p: Plan,
@@ -545,23 +560,8 @@ def _model_target(
     td = run / "state" / t["id"]
     td.mkdir(parents=True, exist_ok=True)
     wt = run / "wt"
-    if not repair and statecheck.module_writes(wt, t) == []:
-        why = "module functions that write no module-level state: nothing outlives a call (arbiter, no agent)"
-        stateless: statecheck.Extraction = {
-            "target": t["id"],
-            "stateless": True,
-            "stateless_reason": why,
-            "branch_map": [{"branch": b["id"], "stateless": why} for b in t["branches"]],
-        }
-        return {
-            "status": "stateless",
-            "ext": stateless,
-            "enum": None,
-            "raw": [],
-            "calls": [],
-            "failures": [],
-            "seconds": 0.0,
-        }
+    if not repair and (done := _stateless_module(wt, t)):
+        return done
     code = _code_text(wt, t)
     ctx = {
         "Run facts": _facts(p),

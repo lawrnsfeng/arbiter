@@ -1,4 +1,3 @@
-import ast
 import copy
 import hashlib
 import json
@@ -1315,10 +1314,7 @@ def test_verdict_citation_keeps_the_first_line_of_a_range() -> None:
         statecheck.validate_verdict(bad, TARGET)
 
 
-MODULE_SRC = """import os
-REG = []
-CACHE = {}
-LIMIT = 3
+PURE = """LIMIT = 3
 
 
 def pure(f, n):
@@ -1330,76 +1326,47 @@ def pure(f, n):
     return f
 
 
-def env(a):
-    if a:
-        os.environ["ARBITER_X"] = a
-
-
-def reg(x):
-    if x:
-        REG.append(x)
-
-
-def bump(k):
-    global LIMIT
-    if k:
-        LIMIT += 1
-
-
 def shadow(CACHE):
     if CACHE:
         CACHE["k"] = 1
-
-
-def unpack(v):
-    if v:
-        CACHE["a"], n = v, 1
-        for REG[0] in v:
-            pass
-        return n
 """
 
 
+def _module_target(tmp_path: Path, src: str) -> statecheck.Target:
+    (tmp_path / "m.py").write_text(src)
+    return {**TARGET, "path": "m.py", "paths": ["m.py"], "scope": "<module>", "functions": []}
+
+
 @pytest.mark.parametrize(
-    ("fns", "want"),
+    ("src", "want"),
     [
-        (["pure"], []),
-        (["shadow"], []),  # a parameter named like a module global is local
-        (["env"], ["m.py:18 os.environ['ARBITER_X']"]),
-        (["reg"], ["m.py:23 REG"]),
-        (["bump"], ["m.py:27 global LIMIT"]),
-        (["pure", "reg"], ["m.py:23 REG"]),
-        (["unpack"], ["m.py:39 CACHE['a']", "m.py:40 REG[0]"]),  # tuple and for targets
+        (PURE, []),  # parameters and locals, even one named like a module global, are not module state
+        ("import os\n\ndef env(a):\n    os.environ['A'] = a\n", ["m.py:4 os.environ['A']"]),
+        ("REG = []\n\ndef reg(x):\n    REG.append(x)\n", ["m.py:4 REG"]),
+        ("N = 0\n\ndef bump():\n    global N\n    N += 1\n", ["m.py:4 global N"]),
+        (
+            "C = {}\n\ndef unpack(v):\n    C['a'], n = v, 1\n    for C[0] in v:\n        pass\n",
+            ["m.py:4 C['a']", "m.py:5 C[0]"],
+        ),
+        # an unchanged helper writes the state: the whole file counts, not only the changed functions
+        ("S = set()\n\ndef changed(x):\n    return _helper(x)\n\ndef _helper(x):\n    S.add(x)\n", ["m.py:7 S"]),
+        (
+            "try:\n    import yaml\nexcept ImportError:\n    yaml = None\n\ndef f():\n    yaml.x = 1\n",
+            ["m.py:7 yaml.x"],
+        ),
+        ("def g(k):\n    globals()[k] = 1\n", ["m.py:2 globals()"]),
+        ("import sys\n\ndef s():\n    setattr(sys, 'flag', 1)\n", ["m.py:4 sys"]),
     ],
 )
-def test_module_writes(tmp_path: Path, fns: list[str], want: list[str]) -> None:
-    (tmp_path / "m.py").write_text(MODULE_SRC)
-    tree = ast.parse(MODULE_SRC)
-    defs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
-    t: statecheck.Target = {
-        **TARGET,
-        "path": "m.py",
-        "paths": ["m.py"],
-        "scope": "<module>",
-        "functions": [
-            {"qualname": f, "path": "m.py", "lo": defs[f].lineno, "hi": defs[f].end_lineno or 0} for f in fns
-        ],
-    }
+def test_module_writes(tmp_path: Path, src: str, want: list[str]) -> None:
+    t = _module_target(tmp_path, src)
     assert sorted(statecheck.module_writes(tmp_path, t) or []) == want
     assert statecheck.module_writes(tmp_path, {**t, "scope": "Order"}) is None  # classes are always modelled
 
 
 def test_stateless_module_skips_the_agents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     run, p = _plan_run(tmp_path)
-    (run.path / "wt" / "m.py").write_text(MODULE_SRC)
-    lo = MODULE_SRC.splitlines().index("def pure(f, n):") + 1
-    t: statecheck.Target = {
-        **TARGET,
-        "path": "m.py",
-        "paths": ["m.py"],
-        "scope": "<module>",
-        "functions": [{"qualname": "pure", "path": "m.py", "lo": lo, "hi": lo + 7}],
-    }
+    t = _module_target(run.path / "wt", PURE)
     calls = _script(monkeypatch, {})
     r = pipeline._model_target(run, p, t, "")
     assert calls == [] and r["status"] == "stateless"

@@ -654,16 +654,35 @@ def _root(node: ast.expr) -> str | None:
 
 
 def _module_names(tree: ast.Module) -> set[str]:
-    """Names bound at module level: assignments, imports, classes and functions."""
+    """Names bound at module level, also inside module-level if/try/with/for blocks: assignments, imports, classes
+    and functions. Over-approximates (a function nested in such a block adds its locals), which only makes a write
+    more likely to count."""
     out: set[str] = set()
-    for s in tree.body:
-        if isinstance(s, ast.Assign | ast.AnnAssign | ast.AugAssign):
-            out |= {t.id for t in (s.targets if isinstance(s, ast.Assign) else [s.target]) if isinstance(t, ast.Name)}
-        elif isinstance(s, ast.Import | ast.ImportFrom):
+    todo: list[ast.stmt] = list(tree.body)
+    while todo:
+        s = todo.pop()
+        if isinstance(s, ast.Import | ast.ImportFrom):
             out |= {a.asname or a.name.split(".")[0] for a in s.names}
         elif isinstance(s, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
             out.add(s.name)
+        else:
+            out |= {n.id for n in ast.walk(s) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+            todo += [c for c in ast.iter_child_nodes(s) if isinstance(c, ast.stmt)]
     return out
+
+
+def _written(n: ast.AST) -> ast.expr | None:
+    """The expression a node writes through: a stored or deleted attribute or subscript (any target form: plain,
+    tuple, starred, for, with, augmented), the object of a mutating method call, or setattr/delattr's first argument."""
+    if isinstance(n, ast.Attribute | ast.Subscript) and isinstance(n.ctx, ast.Store | ast.Del):
+        return n
+    if not isinstance(n, ast.Call):
+        return None
+    if isinstance(n.func, ast.Attribute) and n.func.attr in MUTATORS:
+        return n.func.value
+    if isinstance(n.func, ast.Name) and n.func.id in ("setattr", "delattr") and n.args:
+        return n.args[0]
+    return None
 
 
 def _fn_writes(fn: FnNode, module: set[str], path: str) -> list[str]:
@@ -675,37 +694,31 @@ def _fn_writes(fn: FnNode, module: set[str], path: str) -> list[str]:
     for n in ast.walk(fn):
         if isinstance(n, ast.Global | ast.Nonlocal):
             out.append(f"{path}:{n.lineno} {type(n).__name__.lower()} {', '.join(n.names)}")
-            continue
-        # a stored or deleted attribute or subscript, in any target form: plain, tuple, starred, for, with, augmented
-        if isinstance(n, ast.Attribute | ast.Subscript) and isinstance(n.ctx, ast.Store | ast.Del):
-            x: ast.expr = n
-        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in MUTATORS:
-            x = n.func.value
-        else:
-            continue
-        if _root(x) in shared:
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "globals":
+            out.append(f"{path}:{n.lineno} globals()")  # any use: the module namespace itself is reachable
+        elif (x := _written(n)) is not None and _root(x) in shared:
             out.append(f"{path}:{x.lineno} {ast.unparse(x)}")
     return out
 
 
 def module_writes(wt: Path, t: Target) -> list[str] | None:
-    """For a Python target made only of module scopes: every write to module-level state in its functions
-    (`global`, or an assignment, deletion or mutating call on a module-level name, imports included, so
-    `os.environ["A"] = "1"` counts). [] means the functions keep no state between calls. None for any other target.
+    """For a Python target made only of module scopes: every write to module-level state by any function in its
+    files, changed or not, class methods included (`global`, `globals()`, an assignment, deletion or mutating call on
+    a module-level name, imports included, so `os.environ["A"] = "1"` counts). [] means the module keeps no state
+    between calls. None for any other target.
 
     #22: ST and SJ modelled modules of plain functions (a dict passed from function to function) as state machines
     and the judge rejected the models run after run; such a module has no state machine to check."""
     if any(s != MODULE for s in t["scope"].split("+")) or any(langmod.of(p) != Lang.PYTHON for p in t["paths"]):
         return None
-    trees = {p: ast.parse((wt / p).read_text()) for p in t["paths"]}
     out: list[str] = []
-    for f in t["functions"]:
-        tree = trees[f["path"]]
-        fn = next(
-            n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.lineno == f["lo"]
-        )
-        out += _fn_writes(fn, _module_names(tree), f["path"])
-    return out
+    for path in t["paths"]:
+        tree = ast.parse((wt / path).read_text())
+        names = _module_names(tree)
+        for fn in ast.walk(tree):
+            if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
+                out += _fn_writes(fn, names, path)
+    return list(dict.fromkeys(out))  # a nested function is walked again inside its parent
 
 
 # ---------------------------------------------------------------- validation

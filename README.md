@@ -120,7 +120,7 @@ budget, the second pass is the last thing dropped, after deep mode's k.
 The state step (`--state`, or `ARBITER_STATE`; default `enforce`) runs at every effort on changed Python code. For
 each changed class or module, agent ST writes the implicit state machine down as JSON (variables with small string
 domains, guarded actions, invariants quoted from a stated contract) and maps every changed branch to an action or
-marks it stateless. A module whose changed functions write no module-level state (no `global`, no assignment to or
+marks it stateless. A module none of whose functions writes module-level state (no `global` or `globals()`, no assignment to or
 mutating call on a module-level name, `os.environ` included) is stateless without an agent call. arbiter enumerates every reachable state, renders the TLA+ (`RUN/state/<id>/`) and requires the
 Rust checker everystate (installed into `~/.cache/arbiter/bin`) to agree; agent SJ then judges the model against the
 code, with up to two repair rounds. An invariant break becomes a `logic` candidate that the verifiers and the proof agent
