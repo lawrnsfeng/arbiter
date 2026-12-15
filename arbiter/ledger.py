@@ -1,7 +1,8 @@
-"""The decision ledger: docs/decisions.jsonl is the source; docs/decisions.md and the README's review-technique table
-are rendered from it."""
+"""The decision ledger: docs/decisions.jsonl is the source; docs/decisions.md, the README's review-technique table
+and the lessons site's ledger page are rendered from it."""
 
 import argparse
+import html
 import json
 import re
 
@@ -11,6 +12,7 @@ LEDGER = HOME / "docs" / "decisions.jsonl"
 RENDERED = HOME / "docs" / "decisions.md"
 HEADER = HOME / "docs" / "decisions.header.md"
 README = HOME / "README.md"
+PAGE = HOME / "docs" / "lessons" / "ledger.html"
 TECH_BEGIN, TECH_END = "<!-- techniques:begin (arbiter ledger render) -->", "<!-- techniques:end -->"
 TECH_AREAS = ("architecture", "models", "units", "accuracy", "leader", "maintainability")  # review technique, not eval
 
@@ -130,6 +132,86 @@ def readme_with(rows: list[dict[str, str | None]], text: str) -> str:
     return f"{head}{TECH_BEGIN}\n{techniques(rows)}\n{TECH_END}{tail}"
 
 
+PAGE_HEAD = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>arbiter lessons: decision ledger</title>
+<style>
+:root { --bg: #fbfaf7; --fg: #1d1f24; --muted: #5d6470; --border: #d5d8de; --surface: #eef0f3; --accent: #2958c7; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15171b; --fg: #e6e8ec; --muted: #9aa1ad; --border: #343944; --surface: #1f232a; --accent: #7aa2ff; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: "JetBrains Mono", "Cascadia Mono", ui-monospace,
+  "SF Mono", Menlo, Consolas, monospace; font-size: 14px; line-height: 1.5; }
+main { max-width: 1400px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+h1 { font-size: 2rem; margin: 0 0 .3rem; }
+h2 { color: var(--accent); font-size: 1.25rem; margin: 2.5rem 0 .3rem; }
+h2::before { content: "## "; opacity: .7; }
+.sub, .intro { color: var(--muted); margin: 0 0 1rem; }
+a { color: var(--accent); }
+nav { margin: 0 0 1.5rem; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid var(--border); padding: .35rem .5rem; vertical-align: top; text-align: left; }
+th { background: var(--surface); }
+td:first-child, td:nth-child(2) { white-space: nowrap; }
+td:nth-child(2) { color: var(--muted); }
+tr:target td { background: var(--surface); }
+.s-adopted, .s-switch { color: #2e7d32; }
+.s-proposed, .s-open { color: #9a6c00; }
+.s-deferred, .s-dropped { color: var(--muted); }
+@media (prefers-color-scheme: dark) {
+  .s-adopted, .s-switch { color: #7bc67e; } .s-proposed, .s-open { color: #e5b94a; }
+}
+code { font-size: .9em; background: var(--surface); padding: 0 .2em; border-radius: 3px; }
+</style>
+</head>
+<body>
+<main>"""
+
+
+def _h(v: str | None) -> str:
+    """Escape a cell and turn markdown `code` spans into <code>."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(v or "", quote=False))
+
+
+def page(rows: list[dict[str, str | None]]) -> str:
+    """docs/lessons/ledger.html: every row by area, each linkable as ledger.html#<ID>."""
+    out = [
+        PAGE_HEAD,
+        "  <h1>Decision ledger</h1>",
+        f'  <p class="sub">{len(rows)} decisions, rendered from <code>docs/decisions.jsonl</code> by '
+        '<code>arbiter ledger render</code>. <a href="index.html">Back to the lessons</a>.</p>',
+        "  <nav>" + "".join(f'<a href="#{a}">{_h(h)}</a>' for a, h in AREAS.items()) + "</nav>",
+    ]
+    for area, heading in AREAS.items():
+        out.append(f'  <h2 id="{area}">{_h(heading)}</h2>')
+        if intro := AREA_INTRO[area]:
+            out.append(f'  <p class="intro">{_h(intro)}</p>')
+        rejected = area == "rejected"
+        head = [c.strip() for c in (REJECTED_TABLE if rejected else TABLE).splitlines()[0].strip("|").split("|")]
+        out += ['  <div class="wrap"><table>', "    <tr>" + "".join(f"<th>{_h(c)}</th>" for c in head) + "</tr>"]
+        for r in rows:
+            if r["area"] != area:
+                continue
+            if rejected:
+                cells = [_h(r.get("date") or "—"), *(_h(r.get(k)) for k in REJECTED_FIELDS)]
+            else:
+                note = f", {_h(n)}" if (n := r.get("status_note")) else ""
+                status = f'<span class="s-{_h(r["status"])}">{_h(r["status"])}</span>{note}'
+                where = _h(r.get("where")) + (f" · next: {_h(nxt)}" if (nxt := r.get("next")) else "")
+                cells = [_h(r.get("date") or "—"), _h(r["title"]), status, _h(r.get("evidence")), where]
+            rid = _h(r["id"])
+            tds = "".join(f"<td>{c}</td>" for c in cells)
+            out.append(f'    <tr id="{rid}"><td><a href="#{rid}">{rid}</a></td>{tds}</tr>')
+        out.append("  </table></div>")
+    out += ["</main>", "</body>", "</html>"]
+    return "\n".join(out) + "\n"
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="arbiter ledger")
     ap.add_argument("action", choices=("list", "show", "render", "check"))
@@ -154,6 +236,7 @@ def main(argv: list[str]) -> int:
         case "render":
             RENDERED.write_text(render(rows))
             README.write_text(readme_with(rows, README.read_text()))
+            PAGE.write_text(page(rows))
         case "check":
             errors = check(rows)
             for e in errors:
@@ -164,5 +247,8 @@ def main(argv: list[str]) -> int:
             if (readme := README.read_text()) != readme_with(rows, readme):
                 stale = True
                 print("README.md review techniques are stale: run arbiter ledger render")
+            if not PAGE.exists() or PAGE.read_text() != page(rows):
+                stale = True
+                print("docs/lessons/ledger.html is stale: run arbiter ledger render")
             return 1 if errors or stale else 0
     return 0
