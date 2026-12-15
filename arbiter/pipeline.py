@@ -190,39 +190,65 @@ def _gh(p: Plan, *args: str) -> str | None:
     return None if r.returncode else r.stdout
 
 
-def _linked_issues(p: Plan, named: list[int], extra: str) -> list[tuple[int, str, str]]:
-    """(number, title, full body) for the named issues first, then issues named in commits and the PR body."""
-    if _gh(p, "auth", "status") is None:
-        return []
+def _linked_issues(p: Plan, named: list[int], extra: str) -> tuple[list[tuple[int, str, str]], list[int]]:
+    """(number, title, full body) for the named issues first, then issues named in commits and the PR body; plus
+    the numbers gh could not read. A named issue gh cannot read is a usage error: the user asked for it."""
     found = [int(n) for text in (*p["commits"], extra) for n in ISSUE_REF.findall(text)]
     refs = named + [n for n in dict.fromkeys(found) if n not in named][:MAX_ISSUES]
-    issues = []
+    issues, missed = [], []
     for n in refs:
-        if (out := _gh(p, "issue", "view", str(n), "--json", "title,body")) is not None:
-            got = json.loads(out)
-            issues.append((n, str(got.get("title", "")), str(got.get("body") or "")))
-    return issues
+        if (out := _gh(p, "issue", "view", str(n), "--json", "title,body")) is None:
+            if n in named:
+                raise ArbiterExit(2, f"arbiter: --issue {n}: gh could not read it (is gh installed and logged in?)")
+            missed.append(n)
+            continue
+        got = json.loads(out)
+        issues.append((n, str(got.get("title", "")), str(got.get("body") or "")))
+    return issues, missed
 
 
 def _pr_body(p: Plan) -> str:
     """The body of the branch's open PR, or "" (no gh, no PR, timeout)."""
-    if _gh(p, "auth", "status") is None:
-        return ""
     return _gh(p, "pr", "view", "--json", "body", "-q", ".body") or ""
 
 
-def intent(run: RunDir, p: Plan) -> dict[str, Any]:
-    """A0: claims to verify (never trusted) and the threat model, drafted when the repo has none."""
-    tm = p["threat_model"]
-    named = _named_issues()
+def _sources(
+    run: RunDir, p: Plan
+) -> tuple[str, list[tuple[int, str, str]], list[decisions.Decision], list[decisions.DesignDoc]]:
+    """The PR body, linked issues, agreed decisions and design documents for the intent step (T-49, T-50)."""
+    named = _named_issues()  # first: a bad value is a usage error before any gh call
     pr = _pr_body(p)
-    issues = _linked_issues(p, named, pr)
+    issues, missed = _linked_issues(p, named, pr)
     ds, docs = decisions.collect(
         Path(p["repo"]),
         [f["path"] for f in p["files"] if not f["excluded"]],
         [(n, b) for n, _, b in issues],
         "\n\n".join([*p["commits"], pr, *(b for _, _, b in issues)]),
     )
+    run.cov(
+        notes=[f"issue #{n} (named in a commit or the PR body) could not be read with gh" for n in missed],
+        design={"decisions": len(ds), "docs": [d["path"] for d in docs]},
+    )
+    return pr, issues, ds, docs
+
+
+def _requirement_rows(val: dict[str, Any], p: Plan, ds: list[decisions.Decision]) -> list[dict[str, str]]:
+    """R (A0 claims), B ([block] repo rules) and D (agreed decisions) requirements, in that order."""
+    claims = [
+        {"id": f"R{i}", "text": str(c), "source": val.get("spec_source", "none")}
+        for i, c in enumerate(val.get("claims", []), 1)
+    ]
+    rules = [
+        {"id": f"B{j}", "text": key.partition("#")[2], "source": key.partition("#")[0]}
+        for j, key in enumerate(p.get("blocking_rules", []), 1)
+    ]
+    return claims + rules + decisions.as_requirements(ds)
+
+
+def intent(run: RunDir, p: Plan) -> dict[str, Any]:
+    """A0: claims to verify (never trusted) and the threat model, drafted when the repo has none."""
+    tm = p["threat_model"]
+    pr, issues, ds, docs = _sources(run, p)
     inputs = {
         "EFFORT": p["effort"],
         "Run facts": _facts(p),
@@ -260,26 +286,11 @@ def intent(run: RunDir, p: Plan) -> dict[str, Any]:
         (run / "THREAT_MODEL.draft.md").write_text(draft)
         tm_text, tm_path, drafted = draft, str(run / "THREAT_MODEL.draft.md"), True
     val |= {"threat_model_text": tm_text, "threat_model_path": tm_path, "threat_model_drafted": drafted}
-    val["requirements"] = (
-        [
-            {"id": f"R{i}", "text": str(c), "source": val.get("spec_source", "none")}
-            for i, c in enumerate(val.get("claims", []), 1)
-        ]
-        + [
-            {"id": f"B{j}", "text": key.partition("#")[2], "source": key.partition("#")[0]}
-            for j, key in enumerate(p.get("blocking_rules", []), 1)
-        ]
-        + decisions.as_requirements(ds)
-    )
+    val["requirements"] = _requirement_rows(val, p, ds)
     val["decisions"] = ds
     val["design_docs"] = docs
     run.save("intent.json", val)
-    run.cov(
-        agents_run=["A0"],
-        agent_failures=[err] if err else [],
-        threat_model={"path": tm_path, "drafted": drafted},
-        design={"decisions": len(ds), "docs": [d["path"] for d in docs]},
-    )
+    run.cov(agents_run=["A0"], agent_failures=[err] if err else [], threat_model={"path": tm_path, "drafted": drafted})
     return val
 
 

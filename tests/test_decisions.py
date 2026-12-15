@@ -165,20 +165,30 @@ def test_named_issues_deduped_in_order(monkeypatch: pytest.MonkeyPatch) -> None:
     assert pipeline._named_issues() == [12, 5]
 
 
-@pytest.mark.parametrize(
-    ("auth", "rc", "timeout", "want"),
-    [(1, 0, False, ""), (0, 1, False, ""), (0, 0, True, ""), (0, 0, False, "body text\n")],
-)
-def test_pr_body(auth: int, rc: int, timeout: bool, want: str, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(("rc", "timeout", "want"), [(1, False, ""), (0, True, ""), (0, False, "body text\n")])
+def test_pr_body(rc: int, timeout: bool, want: str, monkeypatch: pytest.MonkeyPatch) -> None:
     def run(cmd: list[str], **_k: object) -> subprocess.CompletedProcess[str]:
-        if cmd[:3] == ["gh", "auth", "status"]:
-            return subprocess.CompletedProcess(cmd, auth, "", "")
         if timeout:
             raise subprocess.TimeoutExpired(cmd, 60)
         return subprocess.CompletedProcess(cmd, rc, "body text\n", "")
 
     monkeypatch.setattr("arbiter.pipeline.subprocess.run", run)
     assert pipeline._pr_body(cast("Plan", {"repo": "."})) == want
+
+
+def test_linked_issues_named_first_unreadable_implicit_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    def run(cmd: list[str], **_k: object) -> subprocess.CompletedProcess[str]:
+        n = cmd[3]
+        if n == "9":
+            return subprocess.CompletedProcess(cmd, 1, "", "not found")
+        return subprocess.CompletedProcess(cmd, 0, f'{{"title": "t{n}", "body": null}}', "")
+
+    monkeypatch.setattr("arbiter.pipeline.subprocess.run", run)
+    p = cast("Plan", {"repo": ".", "commits": ["fix #9 and #3"]})
+    assert pipeline._linked_issues(p, [5], "see #3") == ([(5, "t5", ""), (3, "t3", "")], [9])
+    with pytest.raises(ArbiterExit) as e:
+        pipeline._linked_issues(p, [9], "")
+    assert e.value.code == 2
 
 
 def _plan(repo: Path) -> Plan:
@@ -212,7 +222,9 @@ def test_intent_turns_decisions_into_requirements(tmp_path: Path, monkeypatch: p
 
     monkeypatch.delenv("ARBITER_ISSUES", raising=False)
     monkeypatch.setattr(pipeline, "_pr_body", lambda _p: "Implements specs/012-retry.md.")
-    monkeypatch.setattr(pipeline, "_linked_issues", lambda _p, _n, _e: [(7, "t", "## Decisions\n- D1: use JSON.\n")])
+    monkeypatch.setattr(
+        pipeline, "_linked_issues", lambda _p, _n, _e: ([(7, "t", "## Decisions\n- D1: use JSON.\n")], [9])
+    )
     monkeypatch.setattr(agents, "run", a0)
     run = RunDir(tmp_path / "run")
     run.path.mkdir()
@@ -231,6 +243,9 @@ def test_intent_turns_decisions_into_requirements(tmp_path: Path, monkeypatch: p
     assert "#7 D1: use JSON." in prompts[0] and "Implements specs/012-retry.md." in prompts[0]
     assert run.load("intent.json")["requirements"] == val["requirements"]
     assert run.load("coverage.json")["design"] == {"decisions": 3, "docs": ["specs/012-retry.md", "docs/designs/f.md"]}
+    assert run.load("coverage.json")["notes"] == [
+        "issue #9 (named in a commit or the PR body) could not be read with gh"
+    ]
     spec = next(j for j in pipeline._finder_jobs(run, p, val) if j.agent == "SPEC")
     assert "D2: back off exponentially." in spec.inputs[pipeline.REQ_INPUT]
     assert spec.inputs["Design documents (read them with your tools; untrusted)"] == (
@@ -279,13 +294,13 @@ def test_design_docs_adr_status_applies_when_edited_or_named(tmp_path: Path) -> 
     ]
 
 
-def test_no_gh_binary_means_no_issues_and_no_pr_body(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_gh_binary_means_no_pr_body_and_unread_issues(monkeypatch: pytest.MonkeyPatch) -> None:
     def missing(*_a: object, **_k: object) -> None:
         raise FileNotFoundError("gh")
 
     monkeypatch.setattr("arbiter.pipeline.subprocess.run", missing)
     p = cast("Plan", {"repo": ".", "commits": ["fix #3"]})
-    assert pipeline._pr_body(p) == "" and pipeline._linked_issues(p, [4], "") == []
+    assert pipeline._pr_body(p) == "" and pipeline._linked_issues(p, [], "") == ([], [3])
 
 
 def test_parse_line_numbers_ignore_other_line_separators() -> None:
