@@ -945,3 +945,26 @@ def test_export_run_env_sets_flags_and_issues(monkeypatch: pytest.MonkeyPatch) -
         "off",
         None,
     ]
+
+
+def test_gate_suspected_block_becomes_should_fix() -> None:
+    f = _f(severity=Severity.BLOCK)
+    f["status"] = Status.SUSPECTED
+    f = F.gate(f, "standard", None)
+    assert (f["placement"], f["severity"]) == ("suspected", "should-fix")
+
+
+def test_run_with_a_bad_decide_model_is_a_usage_error_before_any_work(monkeypatch: pytest.MonkeyPatch) -> None:
+    for env in ("ARBITER_DECIDE", "ARBITER_ISSUES"):  # cli writes them; monkeypatch restores them after
+        monkeypatch.delenv(env, raising=False)
+
+    def bad() -> str:
+        raise ArbiterExit(2, "arbiter: bad decide model")
+
+    def no_work(*_a: object, **_k: object) -> None:
+        raise AssertionError("review work started")
+
+    monkeypatch.setattr(harness, "decide_model", bad)
+    monkeypatch.setattr(harness, "preflight", no_work)
+    assert cli.main(["run", "--decide", "--issue", "4"]) == 2
+    assert os.environ["ARBITER_ISSUES"] == "4"
