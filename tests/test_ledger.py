@@ -6,6 +6,14 @@ def test_real_ledger_is_valid_and_rendered() -> None:
     assert ledger.check(rows) == []
     assert ledger.render(rows) == ledger.RENDERED.read_text()
     assert ledger.readme_with(rows, readme := ledger.README.read_text()) == readme
+    assert ledger.page(rows) == ledger.PAGE.read_text()
+
+
+def test_page_escapes_html_and_links_rows() -> None:
+    out = ledger.page([_row(title="a <b> & `x<y`", evidence="<script>alert(1)</script>")])
+    assert '<tr id="T-90"><td><a href="#T-90">T-90</a></td>' in out
+    assert "a &lt;b&gt; &amp; <code>x&lt;y</code>" in out
+    assert "<script>" not in out
 
 
 def _row(**kw: str | None) -> dict[str, str | None]:
