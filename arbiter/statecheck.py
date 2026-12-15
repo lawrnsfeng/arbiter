@@ -30,6 +30,7 @@ from .triggers import FLAG_CALL
 MAX_TARGETS = 20
 MAX_GROUP = 3  # collaborating classes merged into one target
 MODULE = "<module>"  # the scope of a file's top-level functions
+LOC_HEAD = re.compile(r"[^\s:`]+:\d+")  # the path:line a citation starts with
 PY_MAX_STATES = 200_000  # per component, for arbiter's own breadth-first search
 IDENT = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
 VALUE = re.compile(r'^[^"\\\n]{1,60}$')
@@ -867,7 +868,10 @@ def validate_verdict(raw: object, target: Target) -> dict[str, Any]:
     for d in ds:
         _need(isinstance(d, dict) and d.get("kind") in DEFECT_KINDS, f"defect kind must be one of {DEFECT_KINDS}")
         _need(_str(d.get("detail")), "defect detail required")
-        _need(isinstance(d.get("code"), str) and LOC.match(d["code"]), "defect code must be path:line")
+        # "a.py:12-14" or "`a.py:12`" cite a line well enough: keep its first path:line (#22: SJ failed twice on one)
+        if isinstance(code := d.get("code"), str) and (m := LOC_HEAD.match(code.strip(" `"))):
+            d["code"] = m[0]
+        _need(isinstance(d.get("code"), str) and LOC.match(d["code"]), f"defect code must be path:line, got {code!r}")
     _need(v["faithful"] == (not ds), "faithful must be true exactly when defects is empty")
     return v
 

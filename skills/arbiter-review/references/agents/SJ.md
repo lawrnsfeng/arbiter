@@ -23,9 +23,10 @@ None.
 10. A concurrent target where two calls can interleave between a read and a write that the model treats as one step (`missing_interleaving`).
 11. A distinction listed under "Distinctions the code makes" on state the model has (or must have, by item 1) is kept by that variable's domain (`over_abstraction`). The list covers the whole class; a distinction on state item 1 lets the model leave out is not a defect.
 12. Each liveness property's `fair` list is justified by the code (a retry loop, a scheduler) or the contract (`wrong_invariant`).
+13. Judge the target's own code only. A call into a function outside the target's files is one opaque step: do not ask the model to reproduce that function's internal steps, the files it writes or its state. A value the target sets and reads back within one call is not state (item 1).
 ## Do not report
 - Bugs in the code: the violations already do.
 - Style.
-- Defects without a `path:line`.
+- Defects without a `path:line` (one line, e.g. `src/a.py:12`; not a range or a list).
 ## Output
 One MachineVerdict object (schema section `MachineVerdict`).

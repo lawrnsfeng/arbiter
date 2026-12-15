@@ -1300,3 +1300,15 @@ def test_module_scopes_merge_only_within_their_file(tmp_path: Path) -> None:
         (["cli.py"], "<module>"),
         (["pipeline.py"], "<module>"),
     ]
+
+
+def test_verdict_citation_keeps_the_first_line_of_a_range() -> None:
+    v = {
+        "target": "s01",
+        "faithful": False,
+        "defects": [{"kind": "wrong_guard", "detail": "d", "code": "`a.py:12-14`"}],
+    }
+    assert statecheck.validate_verdict(v, TARGET)["defects"][0]["code"] == "a.py:12"
+    bad = {"target": "s01", "faithful": False, "defects": [{"kind": "wrong_guard", "detail": "d", "code": "gate()"}]}
+    with pytest.raises(F.Invalid, match="got 'gate\\(\\)'"):
+        statecheck.validate_verdict(bad, TARGET)
