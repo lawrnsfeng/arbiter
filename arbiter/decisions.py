@@ -168,8 +168,9 @@ def _mentions(repo: Path, needles: list[str], docs: list[str]) -> dict[str, int]
     try:
         got = diff.git(repo, "grep", "-c", "-F", *args, "HEAD", "--", *docs, check=False)
     except OSError:  # E2BIG: too many needles for one command line
-        bodies = {x: diff.git(repo, "show", f"HEAD:{x}", check=False) for x in docs}
-        return {x: c for x, body in bodies.items() if (c := sum(body.count(n) for n in needles))}
+        bodies = {x: diff.git(repo, "show", f"HEAD:{x}", check=False).splitlines() for x in docs}
+        hits = {x: sum(any(n in line for n in needles) for line in body) for x, body in bodies.items()}
+        return {x: c for x, c in hits.items() if c}  # matching lines, as git grep -c counts them
     rows = (row.removeprefix("HEAD:").rpartition(":") for row in got.splitlines())
     return {path: int(n) for path, _, n in rows if n.isdigit()}
 

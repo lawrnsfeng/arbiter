@@ -142,7 +142,7 @@ def test_design_docs_grep_fallback_on_e2big(tmp_path: Path, monkeypatch: pytest.
     docs = decisions.design_docs(repo, ["specs/012-retry.md", "cache/store.py"], "")
     assert [(d["path"], d["kind"], d["mentions"]) for d in docs] == [
         ("specs/012-retry.md", "binding", 0),
-        ("docs/designs/cache.md", "design", 4),  # path and basename needles, two mentions each
+        ("docs/designs/cache.md", "design", 1),  # one matching line, as git grep -c counts
     ]
 
 
