@@ -1349,6 +1349,14 @@ def bump(k):
 def shadow(CACHE):
     if CACHE:
         CACHE["k"] = 1
+
+
+def unpack(v):
+    if v:
+        CACHE["a"], n = v, 1
+        for REG[0] in v:
+            pass
+        return n
 """
 
 
@@ -1361,6 +1369,7 @@ def shadow(CACHE):
         (["reg"], ["m.py:23 REG"]),
         (["bump"], ["m.py:27 global LIMIT"]),
         (["pure", "reg"], ["m.py:23 REG"]),
+        (["unpack"], ["m.py:39 CACHE['a']", "m.py:40 REG[0]"]),  # tuple and for targets
     ],
 )
 def test_module_writes(tmp_path: Path, fns: list[str], want: list[str]) -> None:
@@ -1376,7 +1385,7 @@ def test_module_writes(tmp_path: Path, fns: list[str], want: list[str]) -> None:
             {"qualname": f, "path": "m.py", "lo": defs[f].lineno, "hi": defs[f].end_lineno or 0} for f in fns
         ],
     }
-    assert statecheck.module_writes(tmp_path, t) == want
+    assert sorted(statecheck.module_writes(tmp_path, t) or []) == want
     assert statecheck.module_writes(tmp_path, {**t, "scope": "Order"}) is None  # classes are always modelled
 
 

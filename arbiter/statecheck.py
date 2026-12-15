@@ -676,18 +676,15 @@ def _fn_writes(fn: FnNode, module: set[str], path: str) -> list[str]:
         if isinstance(n, ast.Global | ast.Nonlocal):
             out.append(f"{path}:{n.lineno} {type(n).__name__.lower()} {', '.join(n.names)}")
             continue
-        targets: list[ast.expr] = []
-        if isinstance(n, ast.Assign | ast.Delete):
-            targets = n.targets
-        elif isinstance(n, ast.AugAssign | ast.AnnAssign):
-            targets = [n.target]
+        # a stored or deleted attribute or subscript, in any target form: plain, tuple, starred, for, with, augmented
+        if isinstance(n, ast.Attribute | ast.Subscript) and isinstance(n.ctx, ast.Store | ast.Del):
+            x: ast.expr = n
         elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in MUTATORS:
-            targets = [n.func.value]
-        out += [
-            f"{path}:{x.lineno} {ast.unparse(x)}"
-            for x in targets
-            if (isinstance(x, ast.Attribute | ast.Subscript) or isinstance(n, ast.Call)) and _root(x) in shared
-        ]
+            x = n.func.value
+        else:
+            continue
+        if _root(x) in shared:
+            out.append(f"{path}:{x.lineno} {ast.unparse(x)}")
     return out
 
 
