@@ -140,14 +140,18 @@ def validate_candidate(v: object) -> Finding:
         _need(isinstance(c.get("cwe"), int), "cwe (int) required for security and privacy")
     if c.get("precedent") is not None:
         _need(isinstance(c["precedent"], str) and LOC.match(c["precedent"]), "precedent must be path:line")
-    # optional report extras: a malformed one is dropped, never a reason to reject the finding
+    _drop_bad_extras(c)
+    return cast("Finding", c)
+
+
+def _drop_bad_extras(c: dict[str, Any]) -> None:
+    """Optional report extras: a malformed one is dropped, never a reason to reject the finding."""
     if "addresses" in c and not (isinstance(c["addresses"], str) and REQ_ID.match(c["addresses"])):
         del c["addresses"]
     if "drift" in c and not isinstance(c["drift"], bool):
         del c["drift"]
     if "patches" in c and not _patches_ok(c["patches"]):
         del c["patches"]
-    return cast("Finding", c)
 
 
 def _patches_ok(v: object) -> bool:
@@ -502,12 +506,11 @@ def gate(
     id. blocking_rules: `path#heading` keys of repo rules marked `[block]`.
     """
     eff = Effort(effort)
-    if f.get("drift") and f.get("severity") == Severity.BLOCK:
-        f["severity"] = Severity.SHOULD_FIX  # design drift is advisory (T-50)
     status = f.get("status")
+    # design drift (T-50) and an unproven-by-vote finding are advisory: neither blocks
+    if (f.get("drift") or status == Status.SUSPECTED) and f.get("severity") == Severity.BLOCK:
+        f["severity"] = Severity.SHOULD_FIX
     if status != Status.VERIFIED:
-        if status == Status.SUSPECTED and f.get("severity") == Severity.BLOCK:
-            f["severity"] = Severity.SHOULD_FIX
         return _place(f, Placement(status or Placement.DROPPED))
     proof = f.get("proof")
     confirmed_rung = proof["rung"] if proof and proof["result"] == ProofResult.CONFIRMED else None

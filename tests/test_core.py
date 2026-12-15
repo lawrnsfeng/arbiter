@@ -3,7 +3,7 @@ import shutil
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Unpack, cast
+from typing import Any, Unpack
 
 import pytest
 
@@ -431,17 +431,6 @@ def test_gate_drift_never_blocks_even_with_proof() -> None:
     f["proof"] = {"rung": Rung.E4, "result": ProofResult.CONFIRMED}
     f = F.gate(f, "standard", None)
     assert f["placement"] == "main" and f["severity"] == "should-fix"
-
-
-def test_linked_issues_bad_env_is_usage_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    def no_gh(*_a: object, **_k: object) -> None:
-        raise AssertionError("gh called")
-
-    monkeypatch.setenv("ARBITER_ISSUES", "x")
-    monkeypatch.setattr("arbiter.pipeline.subprocess.run", no_gh)
-    with pytest.raises(ArbiterExit) as e:
-        pipeline._linked_issues(cast("plan_mod.Plan", {"commits": [], "repo": "."}), "")
-    assert e.value.code == 2
 
 
 def test_gate_idiom_lint_id_capped() -> None:

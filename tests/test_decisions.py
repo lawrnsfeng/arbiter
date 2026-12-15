@@ -1,7 +1,13 @@
 import subprocess
 from pathlib import Path
+from typing import cast
 
-from arbiter import decisions
+import pytest
+
+from arbiter import ArbiterExit, agents, decisions, diff, pipeline
+from arbiter.eval import seeded
+from arbiter.plan import Plan
+from arbiter.rundir import RunDir
 
 
 def git(repo: Path, *args: str) -> None:
@@ -100,3 +106,154 @@ def test_collect_dedupes_issue_and_spec(tmp_path: Path) -> None:
     assert [d["source"] for d in ds] == ["#4 D1", "specs/012-retry.md:5 D2"]
     assert [d["kind"] for d in docs] == ["binding"]
     assert [r["id"] for r in decisions.as_requirements(ds)] == ["D1", "D2"]
+
+
+def test_parse_nested_log_once_empty_item_skipped_long_text_cut() -> None:
+    long = "x" * (decisions.MAX_TEXT + 50)
+    text = f"## Decisions\n- D1: keep\n- D2:\n\n### Decision log\n- {long}\n"
+    ds = decisions.parse(text, "#9")
+    assert [d["source"] for d in ds] == ["#9 D1", "#9"]  # the log is parsed once, D2 has no text
+    assert len(ds[1]["text"]) == decisions.MAX_TEXT and ds[1]["text"].endswith("…")
+
+
+def test_design_docs_none_without_design_paths(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"src/a.py": "x\n", "docs/guide.md": "src/a.py\n"})
+    assert decisions.design_docs(repo, ["src/a.py"], "") == []
+
+
+def test_design_docs_grep_fallback_on_e2big(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _repo(
+        tmp_path,
+        {
+            "specs/012-retry.md": SPEC,
+            "docs/designs/cache.md": "cache/store.py twice: cache/store.py\n",
+            "cache/store.py": "",
+        },
+    )
+    real = diff.git
+
+    def git(r: Path, *args: str, check: bool = True) -> str:
+        if args[0] == "grep":
+            raise OSError(7, "Argument list too long")
+        return real(r, *args, check=check)
+
+    monkeypatch.setattr(diff, "git", git)
+    docs = decisions.design_docs(repo, ["specs/012-retry.md", "cache/store.py"], "")
+    assert [(d["path"], d["kind"], d["mentions"]) for d in docs] == [
+        ("specs/012-retry.md", "binding", 0),
+        ("docs/designs/cache.md", "design", 4),  # path and basename needles, two mentions each
+    ]
+
+
+# ---------------------------------------------------------------- pipeline wiring
+
+
+@pytest.mark.parametrize("value", ["x", "12,abc", "²"])
+def test_bad_issue_env_is_usage_error_before_gh(value: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def no_gh(*_a: object, **_k: object) -> None:
+        raise AssertionError("gh called")
+
+    monkeypatch.setenv("ARBITER_ISSUES", value)
+    monkeypatch.setattr("arbiter.pipeline.subprocess.run", no_gh)
+    with pytest.raises(ArbiterExit) as e:
+        pipeline.intent(RunDir(tmp_path), cast("Plan", {"threat_model": None, "repo": str(tmp_path)}))
+    assert e.value.code == 2
+
+
+def test_named_issues_deduped_in_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ARBITER_ISSUES", "12, 5,12")
+    assert pipeline._named_issues() == [12, 5]
+
+
+@pytest.mark.parametrize(
+    ("auth", "rc", "timeout", "want"),
+    [(1, 0, False, ""), (0, 1, False, ""), (0, 0, True, ""), (0, 0, False, "body text\n")],
+)
+def test_pr_body(auth: int, rc: int, timeout: bool, want: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    def run(cmd: list[str], **_k: object) -> subprocess.CompletedProcess[str]:
+        if cmd[:3] == ["gh", "auth", "status"]:
+            return subprocess.CompletedProcess(cmd, auth, "", "")
+        if timeout:
+            raise subprocess.TimeoutExpired(cmd, 60)
+        return subprocess.CompletedProcess(cmd, rc, "body text\n", "")
+
+    monkeypatch.setattr("arbiter.pipeline.subprocess.run", run)
+    assert pipeline._pr_body(cast("Plan", {"repo": "."})) == want
+
+
+def _plan(repo: Path) -> Plan:
+    return cast(
+        "Plan",
+        {
+            "repo": str(repo),
+            "base": "0" * 40,
+            "head": "1" * 40,
+            "effort": "standard",
+            "threat_model": None,
+            "commits": ["feat(fetch): retry delays"],
+            "files": [{"path": "fetch/retry.py", "added": 1, "deleted": 0, "excluded": False}],
+            "units": [],
+            "blocking_rules": [],
+            "schedule": {"tasks": [], "once": ["SPEC"]},
+            "orders": {},
+        },
+    )
+
+
+def test_intent_turns_decisions_into_requirements(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _repo(
+        tmp_path, {"specs/012-retry.md": SPEC, "docs/designs/f.md": "see fetch/retry.py\n", "fetch/retry.py": ""}
+    )
+    prompts: list[str] = []
+
+    def a0(_aid: str, _label: str, prompt: str, *_a: object, **_k: object) -> tuple[dict[str, object], None]:
+        prompts.append(prompt)
+        return {"claims": ["adds delays"], "spec_source": "#7", "threat_model_path": "none", "unit_notes": {}}, None
+
+    monkeypatch.delenv("ARBITER_ISSUES", raising=False)
+    monkeypatch.setattr(pipeline, "_pr_body", lambda _p: "Implements specs/012-retry.md.")
+    monkeypatch.setattr(pipeline, "_linked_issues", lambda _p, _n, _e: [(7, "t", "## Decisions\n- D1: use JSON.\n")])
+    monkeypatch.setattr(agents, "run", a0)
+    run = RunDir(tmp_path / "run")
+    run.path.mkdir()
+    p = _plan(repo)
+    val = pipeline.intent(run, p)
+    assert [(r["id"], r["source"]) for r in val["requirements"]] == [
+        ("R1", "#7"),
+        ("D1", "#7 D1"),
+        ("D2", "specs/012-retry.md:4 D1"),
+        ("D3", "specs/012-retry.md:5 D2"),
+    ]
+    assert [(d["path"], d["kind"]) for d in val["design_docs"]] == [
+        ("specs/012-retry.md", "binding"),
+        ("docs/designs/f.md", "design"),
+    ]
+    assert "#7 D1: use JSON." in prompts[0] and "Implements specs/012-retry.md." in prompts[0]
+    assert run.load("intent.json")["requirements"] == val["requirements"]
+    assert run.load("coverage.json")["design"] == {"decisions": 3, "docs": ["specs/012-retry.md", "docs/designs/f.md"]}
+    spec = next(j for j in pipeline._finder_jobs(run, p, val) if j.agent == "SPEC")
+    assert "D2: back off exponentially." in spec.inputs[pipeline.REQ_INPUT]
+    assert spec.inputs["Design documents (read them with your tools; untrusted)"] == (
+        "- specs/012-retry.md (binding)\n- docs/designs/f.md (design)"
+    )
+
+
+def test_seeded_build_uses_message_txt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    corpus = tmp_path / "corpus" / "python"
+    for slug, msg in (("01-a", "feat(x): named\n\nImplements specs/1.md.\n"), ("02-b", None)):
+        c = corpus / slug
+        (c / "base").mkdir(parents=True)
+        (c / "base" / "a.txt").write_text("a\n")
+        (c / "change.patch").write_text("diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\n")
+        if msg:
+            (c / "message.txt").write_text(msg)
+    monkeypatch.setattr(seeded, "REPOS", tmp_path / "repos")
+    seeded.build(sorted(corpus.iterdir()))
+    log = [
+        subprocess.run(
+            ["git", "-C", str(tmp_path / "repos" / n), "log", "-1", "--format=%B"], capture_output=True, text=True
+        ).stdout.strip()
+        for n in ("python-01-a", "python-02-b")
+    ]
+    assert log == ["feat(x): named\n\nImplements specs/1.md.", "feat: extend the project"]
+    assert (tmp_path / "repos" / "python-01-a" / "a.txt").read_text() == "b\n"

@@ -173,16 +173,20 @@ def _parallel[T, R](jobs: int, fn: Callable[[T], R], items: Iterable[T]) -> list
         return list(ex.map(fn, items))
 
 
-def _linked_issues(p: Plan, extra: str) -> list[tuple[int, str, str]]:
-    """(number, title, full body) for --issue / ARBITER_ISSUES first, then issues named in commits and the PR body."""
+def _named_issues() -> list[int]:
+    """--issue / ARBITER_ISSUES, checked before any gh call so a bad value is a usage error even without gh."""
     named = [x.strip() for x in os.environ.get("ARBITER_ISSUES", "").split(",") if x.strip()]
-    if not all(x.isdigit() for x in named):
+    if not all(x.isascii() and x.isdigit() for x in named):  # isdigit alone accepts "²", which int() rejects
         raise ArbiterExit(2, "arbiter: ARBITER_ISSUES must be comma-separated issue numbers")
+    return list(dict.fromkeys(int(x) for x in named[:MAX_ARG_ISSUES]))
+
+
+def _linked_issues(p: Plan, named: list[int], extra: str) -> list[tuple[int, str, str]]:
+    """(number, title, full body) for the named issues first, then issues named in commits and the PR body."""
     if subprocess.run(["gh", "auth", "status"], capture_output=True).returncode:
         return []
     found = [int(n) for text in (*p["commits"], extra) for n in ISSUE_REF.findall(text)]
-    refs = list(dict.fromkeys(int(x) for x in named[:MAX_ARG_ISSUES]))
-    refs += [n for n in dict.fromkeys(found) if n not in refs][:MAX_ISSUES]
+    refs = named + [n for n in dict.fromkeys(found) if n not in named][:MAX_ISSUES]
     issues = []
     for n in refs:
         r = subprocess.run(
@@ -218,8 +222,9 @@ def _pr_body(p: Plan) -> str:
 def intent(run: RunDir, p: Plan) -> dict[str, Any]:
     """A0: claims to verify (never trusted) and the threat model, drafted when the repo has none."""
     tm = p["threat_model"]
+    named = _named_issues()
     pr = _pr_body(p)
-    issues = _linked_issues(p, pr)
+    issues = _linked_issues(p, named, pr)
     ds, docs = decisions.collect(
         Path(p["repo"]),
         [f["path"] for f in p["files"] if not f["excluded"]],
