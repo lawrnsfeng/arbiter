@@ -491,6 +491,14 @@ def _rule_blocks(rule: str, blocking_rules: frozenset[str]) -> bool:
     return bool(sep) and f"{path}#{rule_key(heading)}" in blocking_rules
 
 
+def _advisory(f: Finding) -> bool:
+    """A finding that may not block: one the panel left suspected, or design drift (T-50) on a spec or docs finding.
+    A drift flag on any other axis rode along in a merge and must not downgrade a security or logic finding."""
+    if f.get("status") == Status.SUSPECTED:
+        return True
+    return bool(f.get("drift")) and f["axis"] in DRIFT_AXES
+
+
 def gate(
     f: Finding,
     effort: str,
@@ -508,10 +516,7 @@ def gate(
     """
     eff = Effort(effort)
     status = f.get("status")
-    # design drift (T-50) and an unproven-by-vote finding are advisory: neither blocks. The axis check keeps a
-    # drift flag that rode along in a merge from downgrading a security or logic finding.
-    drift = f.get("drift") and f["axis"] in DRIFT_AXES
-    if (drift or status == Status.SUSPECTED) and f.get("severity") == Severity.BLOCK:
+    if _advisory(f) and f.get("severity") == Severity.BLOCK:
         f["severity"] = Severity.SHOULD_FIX
     if status != Status.VERIFIED:
         return _place(f, Placement(status or Placement.DROPPED))

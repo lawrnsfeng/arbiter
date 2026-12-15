@@ -58,6 +58,9 @@ def test_adr_binding() -> None:
     assert decisions.adr_binding("# X\n\nno status here\n")
     assert not decisions.adr_binding("**Status:** Superseded by ADR-2\n")
     assert not decisions.adr_binding("# X\n\n- Status: proposed\n* Date: 2026-12-01\n")
+    assert not decisions.adr_binding("Status: ~~Accepted~~ Superseded by ADR-9\n")
+    assert not decisions.adr_binding("Status: ~~Accepted~~\n")  # struck out, nothing left: unreadable, so not binding
+    assert decisions.adr_binding("**Status**: Accepted (2026-11-02)\n")
 
 
 def _repo(tmp: Path, files: dict[str, str]) -> Path:

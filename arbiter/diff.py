@@ -76,13 +76,14 @@ def resolve_base(repo: Repo, ref: str | None) -> str:
     raise ArbiterExit(2, "arbiter: no base ref found (tried origin/HEAD, master, main); pass --base")
 
 
-def marked(repo: Repo, head: str, paths: list[str]) -> dict[str, str]:
-    """Paths the repo's .gitattributes at head marks `linguist-vendored` or `linguist-generated` (GitHub's markers for
-    code that is not the project's own, e.g. test fixtures), with the exclusion reason."""
+def marked(repo: Repo, base: str, paths: list[str]) -> dict[str, str]:
+    """Paths the repo's .gitattributes marks `linguist-vendored` or `linguist-generated` (GitHub's markers for code
+    that is not the project's own, e.g. test fixtures), with the exclusion reason. Read at the base, never the head:
+    a change must not be able to mark its own code as vendored and skip review."""
     if not paths:
         return {}
     out = git(
-        repo, "check-attr", f"--source={head}", "-z", "--stdin", *ATTRS, check=False, stdin="\0".join(paths) + "\0"
+        repo, "check-attr", f"--source={base}", "-z", "--stdin", *ATTRS, check=False, stdin="\0".join(paths) + "\0"
     ).split("\0")
     return {
         path: ATTRS[attr]
@@ -166,7 +167,7 @@ def collect(repo: Repo, base: str) -> Change:
     hunks = _parse_hunks(git(repo, "diff", "-U0", "-M", f"{base}...HEAD"))
     files: list[DiffFile] = []
     stats = _numstat(repo, base)
-    attrs = marked(repo, head, [path for _, _, path, _ in stats])
+    attrs = marked(repo, base, [path for _, _, path, _ in stats])
     for a, d, path, old_path in stats:
         binary = a == "-"
         hs = hunks.get(path) or hunks.get(old_path or "") or []

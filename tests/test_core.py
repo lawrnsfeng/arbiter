@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 from collections.abc import Iterator
@@ -922,3 +923,48 @@ def test_gitattributes_linguist_marks_are_excluded(tmp_path: Path) -> None:
         "gen/api.py": "generated (.gitattributes)",
         "keep/k.py": None,
     }
+
+
+def test_gitattributes_added_by_the_change_do_not_exclude_its_own_code(tmp_path: Path) -> None:
+    repo = mkrepo(
+        tmp_path, {"a.py": "x = 1\n"}, {".gitattributes": "evil/** linguist-vendored\n", "evil/x.py": "y = 1\n"}
+    )
+    d = diff.collect(repo, diff.resolve_base(repo, "HEAD~1"))
+    assert {f["path"]: f["excluded"] for f in d["files"]} == {".gitattributes": None, "evil/x.py": None}
+
+
+def test_export_run_env_sets_flags_and_issues(monkeypatch: pytest.MonkeyPatch) -> None:
+    for env in ("ARBITER_ISSUES", "ARBITER_MODEL", "ARBITER_STATE", "ARBITER_GATES"):
+        monkeypatch.delenv(env, raising=False)
+    cli._export_run_env(
+        cli._parser().parse_args(["run", "--issue", "7", "--issue", "9", "--model", "m", "--state", "off"])
+    )
+    assert [os.environ.get(k) for k in ("ARBITER_ISSUES", "ARBITER_MODEL", "ARBITER_STATE", "ARBITER_GATES")] == [
+        "7,9",
+        "m",
+        "off",
+        None,
+    ]
+
+
+def test_gate_suspected_block_becomes_should_fix() -> None:
+    f = _f(severity=Severity.BLOCK)
+    f["status"] = Status.SUSPECTED
+    f = F.gate(f, "standard", None)
+    assert (f["placement"], f["severity"]) == ("suspected", "should-fix")
+
+
+def test_run_with_a_bad_decide_model_is_a_usage_error_before_any_work(monkeypatch: pytest.MonkeyPatch) -> None:
+    for env in ("ARBITER_DECIDE", "ARBITER_ISSUES"):  # cli writes them; monkeypatch restores them after
+        monkeypatch.delenv(env, raising=False)
+
+    def bad() -> str:
+        raise ArbiterExit(2, "arbiter: bad decide model")
+
+    def no_work(*_a: object, **_k: object) -> None:
+        raise AssertionError("review work started")
+
+    monkeypatch.setattr(harness, "decide_model", bad)
+    monkeypatch.setattr(harness, "preflight", no_work)
+    assert cli.main(["run", "--decide", "--issue", "4"]) == 2
+    assert os.environ["ARBITER_ISSUES"] == "4"

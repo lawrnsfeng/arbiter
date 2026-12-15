@@ -22,7 +22,8 @@ SECTION = re.compile(r"^(#{2,3})\s+Decisions?\b.*$", re.MULTILINE | re.IGNORECAS
 ITEM = re.compile(r"^(?:[-*]|\d+\.)\s+", re.MULTILINE)
 LABEL = re.compile(r"^\**(D\d+)\**\s*(\([^)]*\))?\s*[:.\-\u2013]\s*")  # separator may be an en dash
 # "Status: Proposed", "## Status" + next line, "**Status:** Draft", "- Status: Superseded"
-STATUS = re.compile(r"^(?:(?:#+|[-*]|\d+\.)\s*)?\**Status\**\s*:?\s*\**\s*(\w+)", re.MULTILINE | re.IGNORECASE)
+STATUS = re.compile(r"^(?:(?:#+|[-*]|\d+\.)\s*)?\**Status\b\**[ \t]*:?\**[ \t]*(.*)$", re.MULTILINE | re.IGNORECASE)
+STRUCK = re.compile(r"~~.*?~~")  # "~~Accepted~~ Superseded": a struck-through status no longer holds
 HEADING = re.compile(r"^#{1,6}\s")
 BINDING_STATUS = frozenset({"accepted", "approved", "adopted", "final"})
 GENERIC = frozenset({"index", "mod", "main", "lib", "__init__", "utils", "types", "config", "README"})
@@ -113,9 +114,13 @@ def parse(text: str, source: str) -> list[Decision]:
 
 
 def adr_binding(text: str) -> bool:
-    """An ADR binds when it has no status, or its status is Accepted, Approved, Adopted or Final."""
-    m = STATUS.search(text)
-    return m is None or m[1].lower() in BINDING_STATUS
+    """An ADR binds when it has no status line, or its status (struck-through words skipped) is Accepted, Approved,
+    Adopted or Final. A status line arbiter cannot read does not bind."""
+    if (m := STATUS.search(text)) is None:
+        return True
+    value = m[1].strip(" *") or next((x for x in text[m.end() :].splitlines() if x.strip()), "")
+    word = re.search(r"[a-z]+", STRUCK.sub("", value).lower())
+    return word is not None and word[0] in BINDING_STATUS
 
 
 def _kind(repo: Path, path: str, *, named: bool) -> Literal["binding", "design"]:
