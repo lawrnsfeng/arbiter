@@ -30,6 +30,7 @@ Source keys (`[DV-S4]`, `[DH-D10]`, `[AT-…]`, `[LR-…]`, `[CQ-…]`, `[LD1]`)
 | AS, DS | `research/research-{assertions-invariants,deterministic-simulation}.md` |
 | OB, MT, FF, CN | `research/research-{observability-rollout-traces,metrics-slo,feature-flags,canary-releases}.md` |
 | VR | `research/research-visual-report.md` (§4 is the engine bake-off in `research/visual-report/bakeoff/`) |
+| EG | `research/research-elephant-goldfish.md` |
 
 ## 1. Architecture and pipeline
 
@@ -153,8 +154,8 @@ Source: `research/research-leader-approaches.md` (Augment, Qodo 2.0, cubic, alib
 | T-34 | — | Runtime verifier that also lists what it could not observe | adopted, existing | Augment Verifier [LD7] |  · next: Proof agent; Suspected and T-12 placement reasons |
 | T-35 | — | "Only post what could change a merge decision" | adopted, in part | Augment [LD3] |  · next: Nit cap 10 per run; maintainability findings still post as should-fix (MA-01) |
 | T-36 | — | Bounded tool outputs (read 500 lines, search 100 matches) | proposed | OCR [LD17] |  · next: With I2 (own tool loop) |
-| T-49 | 2026-12-11 | Decisions-aware review: check the diff against the decisions agreed while the change was planned (issue Decisions, frozen spec, planner state), not only the code and requirements | proposed, ledger only, owner 2026-12-11 | Google Elephant-Goldfish Model (github.com/google/elephant-goldfish-model); arXiv 2611.32668: a fresh reviewer given the drafting conversation found 94.8% of omitted decisions vs 62.4% with the document alone, and 98.3% of conversation-only requirement violations; document-visible defects 87.5% vs 88.4%. A five-stage review took 9.03 min vs 1.81 for one reviewer, with lower recall. Agreed decisions are requirements, so A-21 still holds | issue #15 · next: decide after the research program (#16) |
-| T-50 | 2026-12-11 | Spec drift check: flag a diff that contradicts a checked-in design (`specs/`, `docs/designs/`) | proposed, ledger only, owner 2026-12-11 | EGM `/egm-drift-report` compares checked-in design documents with the current code and writes the differences for the human to settle | issue #15 · next: decide after the research program (#16) |
+| T-49 | 2026-12-11 | Decisions-aware review: check the diff against the decisions agreed while the change was planned (issue Decisions, frozen spec, planner state), not only the code and requirements | adopted, built 2026-12-15: Decisions sections of linked issues (commit refs, --issue, PR body), binding specs and accepted ADRs become D requirements; SPEC blocks a violated decision only with a proof | Google Elephant-Goldfish Model (github.com/google/elephant-goldfish-model); arXiv 2611.32668: a fresh reviewer given the drafting conversation found 94.8% of omitted decisions vs 62.4% with the document alone, and 98.3% of conversation-only requirement violations; document-visible defects 87.5% vs 88.4%. A five-stage review took 9.03 min vs 1.81 for one reviewer, with lower recall. Agreed decisions are requirements, so A-21 still holds | `arbiter/decisions.py`, `pipeline.intent`, `agents/SPEC.md` item 7 |
+| T-50 | 2026-12-11 | Spec drift check: flag a diff that contradicts a checked-in design (`specs/`, `docs/designs/`) | adopted, built 2026-12-15: design docs that name a changed file are checked by SPEC with EGM's drift classes; drift is capped at should-fix | EGM `/egm-drift-report` compares checked-in design documents with the current code and writes the differences for the human to settle | `decisions.design_docs`, `agents/SPEC.md` item 8, `findings.gate` drift cap |
 
 ## 4c. Maintainability
 

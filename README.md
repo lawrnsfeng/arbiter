@@ -80,17 +80,25 @@ Claude Code can load the same skills and agents as a plugin instead of `make ins
 ```bash
 arbiter run [--repo .] [--base REF] [--effort quick|standard|deep] \
   [--lang python,go,rust,typescript] [--harness omp|claude] [--model M] [--verify-model M] [--out RUN] [--jobs N] [--max-agents N] \
-  [--decompose ocr|hier|hier-split] [--decide] [--finder-passes 1|2] [--state enforce|report|off] [--gates enforce|report]
+  [--decompose ocr|hier|hier-split] [--decide] [--finder-passes 1|2] [--state enforce|report|off] [--gates enforce|report] \
+  [--issue N]...
 ```
 
 The report is `RUN/report.md` (human) and `RUN/report.json` (machine). `report.md` opens with the verdict, the
-tier counts and the next action, then lists the requirements (claims from commits, issues and specs, `R1…`, plus
-`[block]` repo rules, `B1…`) with the findings that put each at risk. Findings follow by action tier: must fix
-(proven blockers), should fix (fix or reply `decision: <why>`), verify (unproven; a human decides), then one line
+tier counts and the next action, then lists the requirements (claims from commits, issues and specs, `R1…`, `[block]`
+repo rules, `B1…`, and agreed decisions, `D1…`) with the findings that put each at risk. Findings follow by action
+tier: must fix (proven blockers), should fix (fix or reply `decision: <why>`), verify (unproven; a human decides), then one line
 of optional items and the pre-existing ones. Each finding folds its evidence and fix: the proof run, the minimal
 fix the proof agent applied in the sandbox, and up to two GitHub suggestion patches. Two folds close the report:
 every review axis with its counts per tier and whether an agent checked it, and the coverage. `report.json` adds
 `tier` and `sarif_level` to each finding, plus `requirements` and `decision`.
+
+Agreed decisions (T-49) come from the `## Decisions` sections of linked issues (issues named in commit messages or
+the branch's open PR, plus each `--issue N`, or `ARBITER_ISSUES=12,34`) and of binding design documents: specs the
+change edits or names, and accepted ADRs that name a changed file. Write one item per decision, e.g.
+`- D1 (owner, 2026-12-01): … Rival rejected: …`. At standard and deep effort the SPEC agent checks the diff against
+each decision (a violation blocks only with a proof) and against design documents under `specs/`, `docs/designs/`,
+`rfcs/` or `adr/` that name a changed file (T-50); design drift is at most should-fix.
 
 `--decide` (or `ARBITER_DECIDE=1`) adds one Opus call at the end of the run that links findings to requirements,
 dismisses noise among non-blocking findings, flags must-fix findings it doubts and names up to three missed concerns
@@ -240,6 +248,8 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |
 | T-34 | Runtime verifier that also lists what it could not observe | adopted: existing |
 | T-35 | "Only post what could change a merge decision" | adopted: in part |
+| T-49 | Decisions-aware review: check the diff against the decisions agreed while the change was planned (issue Decisions, frozen spec, planner state), not only the code and requirements | adopted: built 2026-12-15: Decisions sections of linked issues (commit refs, --issue, PR body), binding specs and accepted ADRs become D requirements; SPEC blocks a violated decision only with a proof |
+| T-50 | Spec drift check: flag a diff that contradicts a checked-in design (`specs/`, `docs/designs/`) | adopted: built 2026-12-15: design docs that name a changed file are checked by SPEC with EGM's drift classes; drift is capped at should-fix |
 | MA-01 | Maintainability is a first-class axis: it reduces future pain (user decision, 2026-11-24) | adopted |
 | MA-03 | Deterministic maintainability facts (Python `ast`, base vs head): complexity, nesting, length, params, file crossing 1,000 lines | adopted: wave 1 |
 | MA-04 | A6d readability agent: names, dead code, complexity, nesting, magic numbers, flag arguments | adopted: wave 1, open concern |
