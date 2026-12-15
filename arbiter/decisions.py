@@ -118,7 +118,7 @@ def adr_binding(text: str) -> bool:
     return m is None or m[1].lower() in BINDING_STATUS
 
 
-def _kind(repo: Path, path: str, named: bool) -> Literal["binding", "design"]:
+def _kind(repo: Path, path: str, *, named: bool) -> Literal["binding", "design"]:
     """A named or edited doc binds, and so does an ADR naming a changed file, unless the ADR's status says not."""
     adr = ADR_PATH.search(path) is not None
     if adr and not adr_binding(diff.git(repo, "show", f"HEAD:{path}", check=False)):
@@ -182,8 +182,8 @@ def design_docs(repo: Path, changed: list[str], refs_text: str) -> list[DesignDo
     cands = [x for x in sizes if DESIGN_PATH.search(x) and sizes[x] <= MAX_DOC_CHARS]
     named = _named(cands, changed, refs_text)
     mentions = _mentions(repo, _needles(changed, sizes), [x for x in cands if x not in named])
-    docs = [DesignDoc(path=x, kind=_kind(repo, x, True), mentions=0) for x in named]
-    docs += [DesignDoc(path=x, kind=_kind(repo, x, False), mentions=n) for x, n in mentions.items()]
+    docs = [DesignDoc(path=x, kind=_kind(repo, x, named=True), mentions=0) for x in named]
+    docs += [DesignDoc(path=x, kind=_kind(repo, x, named=False), mentions=n) for x, n in mentions.items()]
     pos = {x: i for i, x in enumerate(changed)}
     bind = sorted(
         (d for d in docs if d["kind"] == "binding"),

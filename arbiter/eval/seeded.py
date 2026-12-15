@@ -1,4 +1,4 @@
-"""Seeded corpus: eval/seeded/<lang>/<NN-slug>/{base/, change.patch, expected.json}."""
+"""Seeded corpus: eval/seeded/<lang>/<NN-slug>/{base/, change.patch, expected.json, message.txt (optional)}."""
 
 import argparse
 import json

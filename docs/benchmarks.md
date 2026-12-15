@@ -7,12 +7,15 @@ All numbers in this file were measured on 2026-11-21 with `arbiter eval`. The ra
 
 ### 1.1 Seeded corpus (`eval/seeded/`)
 
-The corpus has 28 small projects: 7 per language, 5 with a planted bug and 2 clean.
+The corpus has 38 small projects: 12 each in Python and TypeScript (8 with a planted defect, 4 clean) and 7 each in
+Go and Rust (5 and 2). Cases 10-12 in Python and TypeScript test decisions and design drift
+(`10-decision-rejected-rival`, `11-design-drift`, and the clean `12-clean-decision-honoured`).
 
 - Each case directory holds a `base/` project that builds and passes its tests, a `change.patch`, and `expected.json`.
 - `arbiter eval seeded build` turns a case into a git repository under `eval/results/repos/<lang>-<case>/`.
   - It commits `base/` as the base, applies the patch and commits the head.
   - The commit messages are neutral ("chore: initial project", "feat: extend the project"), so they don't give the bug away to A0 or SPEC.
+    A case may set its head commit message in `message.txt`; the decision cases use it to name their spec, as a real commit would.
 - Every patch looks like a plausible feature change that carries the bug.
 - The project's existing tests still pass after the patch, so the bug is latent and the test gate alone cannot find it.
 
