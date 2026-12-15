@@ -1,0 +1,12 @@
+[
+  {
+    "label": "D1",
+    "text": "delays back off exponentially: `base * 2**n` for retry n (0-based), capped at `cap` seconds (default 30). Rival rejected: a fixed delay, which keeps hammering a server that is already struggling.",
+    "source": "specs/012-retry.md:10 D1"
+  },
+  {
+    "label": "D2",
+    "text": "`delays` is a pure function; the caller sleeps. Rival rejected: sleeping inside `delays`.",
+    "source": "specs/012-retry.md:11 D2"
+  }
+]
