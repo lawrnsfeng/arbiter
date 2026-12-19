@@ -1090,3 +1090,31 @@ def test_testdiff_finds_a_regression_in_the_sandbox(tmp_path: Path, monkeypatch:
     assert td["regressions"] == ["tests/test_m.py::test_add"]
     assert td["vacuous"] == ["tests/test_new.py::test_new"]
     assert not (run.path / "wt-base" / "tests" / "test_new.py").exists()  # the base worktree is restored
+
+
+def test_diff_coverage_line_runs() -> None:
+    src = 'def f(x):\n    """doc."""\n    if x:\n        return 1\n\n    return 2\n'
+    assert pipeline._py_exec_lines(src, "m.py") >= {1, 3, 4, 6}
+    assert 5 not in pipeline._py_exec_lines(src, "m.py")
+    assert pipeline._runs([3, 4, 6, 9, 10], {6}) == [(3, 4), (9, 10)]
+    assert pipeline._runs([3], set()) == [(3, 3)]
+    assert pipeline._runs([3, 4], {3, 4}) == []
+
+
+@pytest.mark.skipif(shutil.which("bwrap") is None, reason="bwrap not installed")
+def test_diff_coverage_reports_changed_lines_no_test_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ARBITER_DIFFCOV", "1")
+    test = "from m import f\n\n\ndef test_f():\n    assert f(1) == 1\n"
+    head = "def f(x):\n    if x > 5:\n        x = 5\n        x += 0\n    return x\n"
+    run, p = _sandboxed_run(
+        tmp_path,
+        monkeypatch,
+        {"conftest.py": "", "m.py": "def f(x):\n    return x\n", "tests/test_m.py": test},
+        {"m.py": head},
+    )
+    spec = ToolSpec(name="pytest", kind=ToolKind.TEST, cmd=[sys.executable, "-m", "pytest", "-q"], available=True)
+    p["tools"] = [spec]
+    pipeline.diff_coverage(run, p)
+    [g] = run.load("gates.json")["findings"]
+    assert (g["file"], g["line"], g["end_line"], g["claim"]) == ("m.py", 3, 4, "changed lines 3-4 run by no test")
+    assert run.load("coverage.json")["diff_coverage"] == {"m.py": {"exec": 3, "hit": 1}}
