@@ -13,6 +13,7 @@ from arbiter import (
     SKILLS,
     ArbiterExit,
     agents,
+    apicheck,
     cli,
     diff,
     gates,
@@ -1118,3 +1119,29 @@ def test_diff_coverage_reports_changed_lines_no_test_runs(tmp_path: Path, monkey
     [g] = run.load("gates.json")["findings"]
     assert (g["file"], g["line"], g["end_line"], g["claim"]) == ("m.py", 3, 4, "changed lines 3-4 run by no test")
     assert run.load("coverage.json")["diff_coverage"] == {"m.py": {"exec": 3, "hit": 1}}
+
+
+def test_apicheck_compares_exports() -> None:
+    old = {"f": {"kind": "value", "sig": "(a: number) => void"}, "T": {"kind": "type", "sig": "type T = 1;"}}
+    assert apicheck.compare(old, {"T": old["T"]}) == [("f", "export f removed")]
+    [(name, text)] = apicheck.compare(old, {**old, "f": {"kind": "value", "sig": "(a: string) => void"}})
+    assert name == "f" and "type changed: (a: number) => void → (a: string) => void" in text
+    assert apicheck.compare(old, {**old, "g": {"kind": "value", "sig": "number"}}) == []  # an addition breaks nothing
+
+
+@pytest.mark.skipif(not (tools.BIN / "griffe").exists(), reason="griffe not prefetched")
+def test_apicheck_finds_python_api_breaks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lib = "def add(a, b):\n    return a + b\n\n\ndef sub(a, b):\n    return a - b\n"
+    run, p = _sandboxed_run(
+        tmp_path,
+        monkeypatch,
+        {"pyproject.toml": '[project]\nname = "pkg"\n', "pkg/__init__.py": lib},
+        {"pkg/__init__.py": "def add(a):\n    return a\n"},
+    )
+    p["tools"] = [ToolSpec(name="pytest", kind=ToolKind.TEST, cmd=["pytest"], lang=Lang.PYTHON, root="")]
+    got = apicheck.run(run, p)
+    assert sorted((f["file"], f["line"], f["claim"]) for f in got) == [
+        ("pkg/__init__.py", 1, "public API break in pkg.add: add(b): Parameter was removed; verify consumers"),
+        ("pkg/__init__.py", 1, "public API break in pkg.sub: sub: Public object was removed; verify consumers"),
+    ]
+    assert {(f["rule"], f["axis"], f["severity"]) for f in got} == {("arbiter-api-break", "api", "should-fix")}

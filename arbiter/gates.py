@@ -349,6 +349,12 @@ def gates(run: RunDir, p: Plan) -> Gates:
             out["preexisting"].append(
                 PreExisting(name=name, cmd=r["cmd"], exit_code=r["exit_code"], base_exit_code=rb["exit_code"])
             )
+    if os.environ.get("ARBITER_APICHECK") == "1":
+        from . import apicheck  # local import: apicheck builds its findings with gate_finding
+
+        for f in apicheck.run(run, p):
+            f["id"] = f"g{len(out['findings']) + 1:02d}"
+            out["findings"].append(f)
     if diffs:
         run.save("testdiff.json", diffs)
         notes = [x for d in diffs.values() for x in d["notes"]]

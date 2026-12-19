@@ -29,6 +29,8 @@ EPHEMERAL = {
     "everystate": ("cargo", "everystate@0.4.6 --features sqlite"),  # TLA+ checker for the state gate (ledger T-39)
     # TS/JS parser for the state gate, run as a subprocess (ledger T-48); venv: the pinned packages
     "tsparse": ("venv", "tree-sitter==0.27.0 tree-sitter-typescript==0.23.2"),
+    # public API diff of Python packages for the API check (ledger T-73), run as griffe_api.py with this venv
+    "griffe": ("venv", "griffe==2.4.1"),
     # SMT solver for the state gate's symbolic rungs (ledger T-43); the release keeps libz3 beside the binary.
     # zip: "<url> <sha256>", the digest GitHub lists for the asset
     "z3": (
