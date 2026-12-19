@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import time
+import types
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
@@ -100,6 +101,7 @@ JUDGE_REPAIRS = 2
 # finding axes that can describe the same issue as a state-machine violation (pipeline.merge)
 STATE_AXES = frozenset({Axis.LOGIC, Axis.EDGE, Axis.DATA, Axis.CONCURRENCY})
 TESTS_OK = frozenset({"ran", "not needed"})
+STATE_LINES = re.compile(r"\(lines ([\d, ]+)\)$")  # the lines an arbiter-state-coverage finding names
 COVPLUGIN = Path(__file__).with_name("covplugin.py")
 
 
@@ -724,9 +726,10 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]], observe: list
     return TestRun("ran", rec["exec_id"], hit, (s, rec), statecheck.clean_traces(got.get("traces")))
 
 
-def _trace_ts(run: RunDir, p: Plan, lines: dict[str, set[int]]) -> TestRun:
+def _trace_ts(run: RunDir, p: Plan, lines: dict[str, set[int]], found: dict[str, set[int]] | None = None) -> TestRun:
     """Run each TypeScript project's whole test suite in the sandbox with its runner's lcov coverage (vitest, jest or
-    node --test): executed lines only. TypeScript runs are not traced, so there are no observed runs."""
+    node --test): executed lines only, plus every instrumented line into `found` when given. TypeScript runs are not
+    traced, so there are no observed runs."""
     if not any(lines.values()):
         return TestRun("not needed", "", {}, None, {})
     if not sandbox.available(run.path):
@@ -796,8 +799,12 @@ def _trace_ts(run: RunDir, p: Plan, lines: dict[str, set[int]]) -> TestRun:
         first = first or (s, rec)
         ok = not rec["timed_out"] and rec["exit_code"] in (0, 1) and lcov.is_file()
         if ok:
-            for path, ns in statecheck.lcov_lines(lcov.read_text(errors="replace"), wt, root).items():
+            text = lcov.read_text(errors="replace")
+            for path, ns in statecheck.lcov_lines(text, wt, root).items():
                 hit.setdefault(path, set()).update(ns)
+            if found is not None:
+                for path, ns in statecheck.lcov_lines(text, wt, root, every=True).items():
+                    found.setdefault(path, set()).update(ns)
         shutil.rmtree(out, ignore_errors=True)
         if not ok:
             return TestRun(f"not run: {runner} exit {rec['exit_code']}", rec["exec_id"], {}, (s, rec), {})
@@ -979,6 +986,96 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
     )
 
 
+def _py_exec_lines(text: str, path: str) -> set[int]:
+    """Lines of a Python file that start bytecode: the lines a line tracer can report as run."""
+    try:
+        todo = [compile(text, path, "exec", dont_inherit=True)]
+    except (SyntaxError, ValueError):
+        return set()
+    out: set[int] = set()
+    while todo:
+        c = todo.pop()
+        out.update(n for _, _, n in c.co_lines() if n)
+        todo += [k for k in c.co_consts if isinstance(k, types.CodeType)]
+    return out
+
+
+def _runs(ns: list[int], hit: set[int]) -> list[tuple[int, int]]:
+    """Maximal runs of unexecuted lines among the sorted executable lines `ns` (an executed line ends a run)."""
+    out: list[tuple[int, int]] = []
+    start = prev = None
+    for n in [*ns, None]:
+        if n is not None and n not in hit:
+            start, prev = start or n, n
+        elif start is not None and prev is not None:
+            out.append((start, prev))
+            start = None
+    return out
+
+
+def diff_coverage(run: RunDir, p: Plan) -> None:
+    """T-72 (ARBITER_DIFFCOV=1): changed executable lines no test runs, one nit per run of such lines. Python lines
+    come from the pytest line tracer, TypeScript from the runner's lcov report."""
+    if os.environ.get("ARBITER_DIFFCOV") != "1":
+        return
+    if run.worktree is None:
+        run.cov(notes=["diff coverage: no worktree"])
+        return
+    wt = run / "wt"
+    py: dict[str, set[int]] = {}
+    ts: dict[str, set[int]] = {}
+    for f in p["files"]:
+        added = {n for h in f["hunks"] for n, _ in h["added"]}
+        if f["excluded"] or not added or not (wt / f["path"]).is_file():
+            continue
+        if f["path"].endswith(".py"):
+            py[f["path"]] = added & _py_exec_lines((wt / f["path"]).read_text(errors="replace"), f["path"])
+        elif f["lang"] == Lang.TYPESCRIPT:
+            ts[f["path"]] = added
+    g = run.load("gates.json", {"findings": [], "preexisting": [], "results": [], "analyzer_hits": []})
+    reported: dict[str, set[int]] = {}
+    for gf in g["findings"]:
+        if gf.get("rule") == "arbiter-state-coverage" and (m := STATE_LINES.search(gf["claim"])):
+            reported.setdefault(gf["file"], set()).update(map(int, m[1].split(", ")))
+    (run / "state").mkdir(exist_ok=True)  # _trace_tests copies its plugin there
+    found: dict[str, set[int]] = {}
+    checks = []
+    if any(py.values()):
+        checks.append((_trace_tests(run, p, py, []), py))
+    if ts:
+        tsr = _trace_ts(run, p, ts, found)
+        if tsr.status == "ran" and (unloaded := sorted(k for k in ts if k not in found)):
+            run.cov(notes=[f"diff coverage: {k} not loaded by any test" for k in unloaded])
+        checks.append((tsr, {k: v & found.get(k, set()) for k, v in ts.items()}))
+    stats: dict[str, dict[str, int]] = {}
+    for tests, lines in checks:
+        if tests.status != "ran" or not tests.ran:
+            run.cov(notes=[f"diff coverage: {tests.status}"])
+            continue
+        s, rec = tests.ran
+        for path, ns in sorted(lines.items()):
+            hit = tests.hit.get(path, set())
+            stats[path] = {"exec": len(ns), "hit": len(ns & hit)}
+            for a, b in _runs(sorted(ns - reported.get(path, set())), hit):
+                g["findings"].append(
+                    gate_finding(
+                        len(g["findings"]) + 1,
+                        s,
+                        rec,
+                        path=path,
+                        line=a,
+                        claim=f"changed lines {a}-{b} run by no test" if b > a else f"changed line {a} run by no test",
+                        axis=Axis.TESTS,
+                        sev=Severity.NIT,
+                        rung=Rung.E1,
+                        rule="arbiter-diff-coverage",
+                    )
+                )
+                g["findings"][-1]["end_line"] = b
+    run.save("gates.json", g)
+    run.cov(diff_coverage=stats)
+
+
 def merge(run: RunDir, p: Plan) -> list[Finding]:
     hier = p.get("decompose") == Decompose.HIER
     merged, rejected = F.merge(
@@ -1108,6 +1205,7 @@ def proofs(run: RunDir, p: Plan) -> list[Finding]:
                 "RUN": str(run.path),
                 # the exact interpreter running this review, so the proof agent needs no install or path guess
                 "SANDBOX": f"{sys.executable} -P -m arbiter.cli sandbox exec {run.path}",
+                "REPEATS": os.environ.get("ARBITER_PROOF_REPEATS", "1"),
                 "ALLOWED_RUNGS": " ".join(sorted(allowed)),
                 "FINDING_ID": f["id"],
                 "EFFORT": effort,
@@ -1370,6 +1468,7 @@ def run_all(
         it = intent(run, p)
         finders(run, p, it, jobs)
         state(run, p, jobs)
+        diff_coverage(run, p)
         merge(run, p)
         verify(run, p, it, jobs)
         proofs(run, p)

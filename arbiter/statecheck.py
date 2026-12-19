@@ -1886,10 +1886,10 @@ def observe_spec(wt: Path, t: Target, m: Machine) -> list[dict[str, Any]]:
     ]
 
 
-def lcov_lines(text: str, wt: Path, root: str) -> dict[str, set[int]]:
-    """Executed lines per repo-relative path of an lcov report (vitest, jest, node --test). SF paths are absolute or
-    relative to the project root. The report is written inside the sandbox: malformed lines are skipped and files
-    outside wt dropped."""
+def lcov_lines(text: str, wt: Path, root: str, *, every: bool = False) -> dict[str, set[int]]:
+    """Executed lines per repo-relative path of an lcov report (vitest, jest, node --test); with `every`, all
+    instrumented lines, run or not. SF paths are absolute or relative to the project root. The report is written
+    inside the sandbox: malformed lines are skipped and files outside wt dropped."""
     wt = wt.resolve()
     out: dict[str, set[int]] = {}
     path: str | None = None
@@ -1906,7 +1906,7 @@ def lcov_lines(text: str, wt: Path, root: str) -> dict[str, set[int]]:
                 n, count = (int(x) for x in line[3:].split(",")[:2])
             except ValueError:
                 continue
-            if count > 0:
+            if count > 0 or every:
                 out.setdefault(path, set()).add(n)
     return out
 
