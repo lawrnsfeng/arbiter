@@ -287,6 +287,7 @@ class ProofRun(TypedDict):
     cmd: NotRequired[str]
     exit_code: NotRequired[int]
     output_excerpt: NotRequired[str]
+    repeats: NotRequired[list[str]]  # exec ids of reruns of the same command (ARBITER_PROOF_REPEATS, T-70)
 
 
 class Proof(TypedDict):

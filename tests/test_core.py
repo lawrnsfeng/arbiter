@@ -578,6 +578,30 @@ def test_check_proof_uses_exec_records() -> None:
     assert err is not None and "unknown" in err
 
 
+def test_check_proof_repeats_catch_flaky_and_missing_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ARBITER_PROOF_REPEATS", "3")
+    recs = {
+        **{f"b{i}": _exec(f"b{i}", c) for i, c in enumerate((1, 0, 1))},
+        **{f"f{i}": _exec(f"f{i}", 1) for i in range(3)},
+        **{f"p{i}": _exec(f"p{i}", 0) for i in range(3)},
+    }
+
+    def check(before: list[str], after: list[str]) -> str | None:
+        proof: Proof = {
+            "rung": Rung.E4,
+            "result": ProofResult.CONFIRMED,
+            "before": {"exec_id": before[0], "repeats": before[1:]},
+            "after": {"exec_id": after[0], "repeats": after[1:]},
+        }
+        return F.check_proof(proof, recs.get)
+
+    assert check(["b0", "b1", "b2"], ["p0", "p1", "p2"]) == "flaky: before exit codes [1, 0, 1]"
+    assert check(["f0", "f1", "f2"], ["p0", "p1", "p2"]) is None
+    assert check(["f0", "f1"], ["p0", "p1", "p2"]) == "proof needs 3 runs of each command, got 2"
+    assert check(["f0", "f1", "f2"], ["p0", "p1", "b1"]) is None  # b1 exited 0 too
+    assert check(["f0", "f1", "f2"], ["p0", "p1", "b0"]) == "flaky: after exit codes [0, 0, 1]"
+
+
 def test_check_proof_requires_checker_output() -> None:
     recs = {
         "build": _exec("build", 2, "undefined: Splitt\nFAIL\texample.com/fields [build failed]"),
