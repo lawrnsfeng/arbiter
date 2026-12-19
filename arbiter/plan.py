@@ -207,7 +207,15 @@ def plan(
     budget = decompose.budget() if mode != Decompose.OCR else units.CHUNK
     code = decompose.Code(tree, read)
     syms = decompose.manifest(repo, base, included, code) if mode == Decompose.HIER else []
-    us = units.build(included, tree, mode=mode, read=read, budget=budget, skip=decompose.rename_spans(syms))
+    skip = decompose.rename_spans(syms)
+    moves = os.environ.get("ARBITER_MOVES") == "1"
+    if moves:  # T-74: pure moves and renames leave the units in every mode
+        renames = decompose.rename_spans(
+            syms if mode == Decompose.HIER else decompose.manifest(repo, base, included, code)
+        )
+        moved = diff.moved_spans(included)
+        skip = {k: [*renames.get(k, []), *moved.get(k, [])] for k in renames.keys() | moved.keys()}
+    us = units.build(included, tree, mode=mode, read=read, budget=budget, skip=skip)
     by_path = {f["path"]: f for f in d["files"]}
     for u in us:
         u["triggers"] = [] if eff == Effort.QUICK else triggers.for_unit(u, by_path, d["commits"])
@@ -276,6 +284,8 @@ def plan(
         maint_facts=len(maint),
         excluded=[{"path": f["path"], "reason": f["excluded"]} for f in d["files"] if f["excluded"]],
     )
+    if moves:
+        run.cov(moved=[{"path": k, "start": a, "end": b} for k, rs in sorted(skip.items()) for a, b in rs])
     return p
 
 

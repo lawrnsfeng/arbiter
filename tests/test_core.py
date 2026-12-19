@@ -1121,6 +1121,45 @@ def test_diff_coverage_reports_changed_lines_no_test_runs(tmp_path: Path, monkey
     assert run.load("coverage.json")["diff_coverage"] == {"m.py": {"exec": 3, "hit": 1}}
 
 
+def test_a_moved_function_leaves_the_review_units(tmp_path: Path) -> None:
+    fn = "def total(xs):\n    out = 0\n    for x in xs:\n        out += x\n    return out\n\n"
+    repo = mkrepo(
+        tmp_path,
+        {"a.py": f"import os\n\n\n{fn}def keep():\n    return 1\n", "b.py": "X = 1\n"},
+        {"a.py": "import os\n\n\ndef keep():\n    return 1\n", "b.py": f"X = 1\n\n\n{fn}"},
+    )
+    files = diff.collect(repo, diff.git(repo, "rev-parse", "HEAD~1").strip())["files"]
+    skip = diff.moved_spans(files)
+    assert skip == {"b.py": [(2, 9)]}
+    tree = {"a.py", "b.py"}
+    assert {x["path"] for u in units.build(files, tree) for x in u["files"]} == {"a.py", "b.py"}
+    # the move's source (a deletion) still gets reviewed; its unchanged copy does not
+    assert {x["path"] for u in units.build(files, tree, skip=skip) for x in u["files"]} == {"a.py"}
+
+
+def test_a_short_or_edited_block_is_not_a_move() -> None:
+    def f(path: str, removed: list[str], added: list[str]) -> DiffFile:
+        h = Hunk(old_start=1, old_count=len(removed), new_start=1, new_count=len(added), removed=removed, added=[])
+        h["added"] = [(n, t) for n, t in enumerate(added, 1)]
+        return DiffFile(
+            path=path,
+            old_path=None,
+            lang=Lang.PYTHON,
+            added=0,
+            deleted=0,
+            churn=0,
+            binary=False,
+            hunks=[h],
+            excluded=None,
+        )
+
+    body = ["a = 1", "b = 2", "c = 3", "d = 4", "e = 5"]
+    assert diff.moved_spans([f("x.py", body, []), f("y.py", [], ["    " + b for b in body])]) == {"y.py": [(1, 5)]}
+    assert diff.moved_spans([f("x.py", body[:4], []), f("y.py", [], body[:4])]) == {}
+    assert diff.moved_spans([f("x.py", body, []), f("y.py", [], [*body[:4], "e = 6"])]) == {}
+    assert diff.moved_spans([f("x.py", body, body)]) == {}  # rewritten in place by the same hunk
+
+
 def test_apicheck_compares_exports() -> None:
     old = {"f": {"kind": "value", "sig": "(a: number) => void"}, "T": {"kind": "type", "sig": "type T = 1;"}}
     assert apicheck.compare(old, {"T": old["T"]}) == [("f", "export f removed")]
