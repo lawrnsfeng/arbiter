@@ -31,6 +31,9 @@ EPHEMERAL = {
     "tsparse": ("venv", "tree-sitter==0.27.0 tree-sitter-typescript==0.23.2"),
     # public API diff of Python packages for the API check (ledger T-73), run as griffe_api.py with this venv
     "griffe": ("venv", "griffe==2.4.1"),
+    # GitHub Actions linters for changed workflows (ledger T-75)
+    "actionlint": ("go", "github.com/rhysd/actionlint/cmd/actionlint@latest"),
+    "zizmor": ("uv", "zizmor"),
     # SMT solver for the state gate's symbolic rungs (ledger T-43); the release keeps libz3 beside the binary.
     # zip: "<url> <sha256>", the digest GitHub lists for the asset
     "z3": (
@@ -44,6 +47,9 @@ SEMGREP_PACKS = {Lang.PYTHON: "p/python", Lang.RUST: "p/rust", Lang.TYPESCRIPT: 
 MARKER = {Lang.PYTHON: "pyproject.toml", Lang.GO: "go.mod", Lang.RUST: "Cargo.toml", Lang.TYPESCRIPT: "package.json"}
 PY_TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
 TS_TEST_FILE = re.compile(r"(^|/)(__tests__/.*|[^/]*\.(test|spec)\.[cm]?[jt]sx?)$")
+WORKFLOW = re.compile(r"^\.github/workflows/[^/]+\.ya?ml$")
+ACTION = re.compile(r"(^|/)action\.ya?ml$")
+GH_COMMAND = re.compile(r"^::(?P<level>\w+) (?P<params>[^:]*)::(?P<msg>.*)$")  # zizmor --format=github
 GOLANGCI_CONFIG = re.compile(r"\.golangci\.(ya?ml|toml|json)")
 ESLINT_CONFIG = re.compile(r"(eslint\.config\.[cm]?[jt]s|\.eslintrc(\.\w+)?)")
 
@@ -278,6 +284,37 @@ def detect(tree: set[str], read: Reader, changed: dict[str, list[str]], affected
     return out
 
 
+def ci_specs(paths: list[str]) -> list[ToolSpec]:
+    """actionlint over changed workflow files and zizmor over changed workflow and action files (T-75)."""
+    wf = [p for p in paths if WORKFLOW.match(p)]
+    files = [p for p in paths if WORKFLOW.match(p) or ACTION.search(p)]
+    out = []
+    if wf:
+        out.append(
+            _spec(
+                "actionlint",
+                ToolKind.LINT,
+                ["actionlint", "-format", "{{json .}}", *wf],
+                needs="actionlint",
+                parse="actionlint",
+            )
+        )
+    if files:
+        # github, not sarif: one line per finding survives the sandbox's output tail; sarif is ~200 lines a finding
+        out.append(
+            _spec(
+                "zizmor",
+                ToolKind.LINT,
+                ["zizmor", "--offline", "--format=github", *files],
+                needs="zizmor",
+                parse="github",
+            )
+        )
+    for s in out:
+        s["lang"], s["root"], s["source"] = Lang.OTHER, "", "ephemeral"
+    return out
+
+
 def resolve(spec: ToolSpec) -> ToolSpec:
     """Mark a spec available or not, now that ephemeral tools may be installed."""
     if needs := spec.get("needs"):
@@ -436,6 +473,22 @@ def diagnostics(spec: ToolSpec, stdout: str, stderr: str, wt: str) -> list[Diagn
             ]
         except (json.JSONDecodeError, TypeError, KeyError):
             return []
+    if spec.get("parse") == "actionlint":
+        try:
+            return [
+                diag(e["filepath"], int(e["line"]), e["message"], e.get("kind")) for e in json.loads(stdout or "[]")
+            ]
+        except (json.JSONDecodeError, TypeError, KeyError, ValueError):
+            return []
+    if spec.get("parse") == "github":
+        out = []
+        for ln in stdout.splitlines():
+            if m := GH_COMMAND.match(ln):
+                kv = dict(p.split("=", 1) for p in m["params"].split(",") if "=" in p)
+                if "file" in kv and kv.get("line", "").isdigit():
+                    msg = re.sub(r"^\S+:\d+: ", "", m["msg"])  # zizmor repeats the location
+                    out.append(diag(kv["file"], int(kv["line"]), msg, kv.get("title")))
+        return out
     out = []
     for ln in (*stdout.splitlines(), *stderr.splitlines()):
         if (m := DIAG_RE.match(ln)) and HAS_EXT.search(m["path"]):

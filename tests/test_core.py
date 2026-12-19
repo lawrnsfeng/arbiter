@@ -1160,6 +1160,32 @@ def test_a_short_or_edited_block_is_not_a_move() -> None:
     assert diff.moved_spans([f("x.py", body, body)]) == {}  # rewritten in place by the same hunk
 
 
+def test_ci_specs_lint_only_changed_workflows_and_actions() -> None:
+    specs = tools.ci_specs([".github/workflows/ci.yml", "src/a.py", "act/action.yaml"])
+    assert [(s["name"], s["cmd"][-2:] if s["name"] == "zizmor" else s["cmd"][-1:]) for s in specs] == [
+        ("actionlint", [".github/workflows/ci.yml"]),
+        ("zizmor", [".github/workflows/ci.yml", "act/action.yaml"]),
+    ]
+    assert {(s["lang"], s["root"], s["kind"]) for s in specs} == {(Lang.OTHER, "", ToolKind.LINT)}
+    assert tools.ci_specs(["src/a.py", "docs/workflows/x.yml"]) == []
+
+
+def test_ci_lint_diagnostics() -> None:
+    lint = tools.ci_specs([".github/workflows/ci.yml"])
+    out = '[{"filepath":".github/workflows/ci.yml","line":7,"message":"x","kind":"expression","column":3}]'
+    assert tools.diagnostics(lint[0], out, "", "/wt") == [
+        {"path": ".github/workflows/ci.yml", "line": 7, "msg": "x", "rule": "expression"}
+    ]
+    out = (
+        "::error file=.github/workflows/ci.yml,line=12,title=template-injection::ci.yml:12: code injection\n"
+        "::warning file=.github/workflows/ci.yml,line=x,title=bad::no line\n"
+    )
+    assert tools.diagnostics(lint[1], out, "", "/wt") == [
+        {"path": ".github/workflows/ci.yml", "line": 12, "msg": "code injection", "rule": "template-injection"}
+    ]
+    assert tools.diagnostics(lint[0], "not json", "", "/wt") == []
+
+
 def test_apicheck_compares_exports() -> None:
     old = {"f": {"kind": "value", "sig": "(a: number) => void"}, "T": {"kind": "type", "sig": "type T = 1;"}}
     assert apicheck.compare(old, {"T": old["T"]}) == [("f", "export f removed")]

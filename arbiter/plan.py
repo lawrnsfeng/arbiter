@@ -232,6 +232,12 @@ def plan(
     for f in included:
         changed.setdefault(f["lang"], []).append(f["path"])
     specs = tools.detect(tree, read, changed, _affected(repo, [f["path"] for f in included]))
+    # every changed workflow, --lang and exclusions aside; added after `roots`, which drive dependency fetches
+    ci = (
+        tools.ci_specs([f["path"] for f in d["files"] if f["path"] in tree])
+        if os.environ.get("ARBITER_CI_LINT") == "1"
+        else []
+    )
     maint = [] if eff == Effort.QUICK else maintain.facts(repo, base, included, read)
     run.path.mkdir(parents=True, exist_ok=True)
     rules, blocking = _rules(read, tree, notes)
@@ -247,7 +253,7 @@ def plan(
         units=us,
         supply=supply,
         schedule=schedule(us, eff, supply, max_agents, notes, contract=contract, passes=passes),
-        tools=specs,
+        tools=specs + ci,
         threat_model=next((t for t in THREAT_MODELS if t in tree), None),
         notes=notes,
         roots=sorted({s.get("root", "") for s in specs} or {""}),

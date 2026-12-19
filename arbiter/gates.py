@@ -33,7 +33,7 @@ from .rundir import RunDir
 
 # may run on the host when the sandbox is unavailable: their configs are data, never repo code
 # (eslint is excluded: eslint.config.js is JavaScript from the reviewed repo)
-STATIC_OK = frozenset({"ruff", "bandit", "gosec"})
+STATIC_OK = frozenset({"ruff", "bandit", "gosec", "actionlint", "zizmor"})
 FAILING_KINDS = frozenset({ToolKind.BUILD, ToolKind.TYPE, ToolKind.TEST})
 PYTEST_NO_TESTS = 5
 # a tool that never started: the shell cannot find it, npx refuses to fetch it offline, python has no such module
