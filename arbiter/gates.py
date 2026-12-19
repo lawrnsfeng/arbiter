@@ -9,10 +9,11 @@ import os
 import re
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypedDict
 
-from . import ArbiterExit, sandbox, tools
+from . import ArbiterExit, sandbox, testdiff, tools
 from .model import (
     Axis,
     ExecRecord,
@@ -170,6 +171,51 @@ def gate_finding(
     )
 
 
+def _test_anchor(run: RunDir, test_id: str, added: dict[str, set[int]]) -> tuple[str, int]:
+    """The line defining a test in the HEAD file, else the file's first added line, else line 1."""
+    path = test_id.partition("::")[0]
+    f = run / "wt" / path
+    text = f.read_text(errors="replace") if f.is_file() else ""
+    lo = next((lo for name, lo, _ in testdiff.tests_in(path, text) if testdiff.match(test_id, path, name)), None)
+    return path, lo or min(added.get(path) or {1})
+
+
+def _testdiff_findings(
+    run: RunDir, s: ToolSpec, td: testdiff.TestDiff, added: dict[str, set[int]], add: Callable[..., None]
+) -> None:
+    head = sandbox.exec_record(run.path, td["head_exec"])
+    base = sandbox.exec_record(run.path, td["base_exec"])
+    if head is None or base is None:
+        return
+    for t in td["regressions"]:
+        path, line = _test_anchor(run, t, added)
+        add(
+            s,
+            head,
+            path=path,
+            line=line,
+            claim=f"test {t} passes on base and fails on HEAD in {testdiff.RERUNS + 1} of {testdiff.RERUNS + 1} runs",
+            axis=Axis.LOGIC,
+            sev=Severity.BLOCK,
+            rung=Rung.E4,
+            rule="arbiter-test-regression",
+            after=ProofRun(exec_id=base["exec_id"], cmd=f"{base['cmd']} (on base)", exit_code=base["exit_code"]),
+        )
+    for t in td["vacuous"]:
+        path, line = _test_anchor(run, t, added)
+        add(
+            s,
+            base,
+            path=path,
+            line=line,
+            claim=f"test {t} already passes on base: it does not exercise this change",
+            axis=Axis.TESTS,
+            sev=Severity.NIT,
+            rung=Rung.E1,
+            rule="arbiter-test-passes-on-base",
+        )
+
+
 def gates(run: RunDir, p: Plan) -> Gates:
     mode = os.environ.get("ARBITER_GATES", "enforce")
     if mode not in GATES_MODES:
@@ -181,6 +227,7 @@ def gates(run: RunDir, p: Plan) -> Gates:
     fetch_failed = {f["root"] for f in run.load("sandbox.json", {}).get("fetch", []) if f["exit_code"]}
     (run / "tools").mkdir(exist_ok=True)
     wt = str((run / "wt").resolve())
+    diffs: dict[str, testdiff.TestDiff] = {}
 
     def add(
         s: ToolSpec,
@@ -263,6 +310,15 @@ def gates(run: RunDir, p: Plan) -> Gates:
                 rung=Rung.E1,
                 rule=dg["rule"] or name,
             )
+        if (
+            kind == ToolKind.TEST
+            and os.environ.get("ARBITER_TESTDIFF") == "1"
+            and s.get("root", "") not in fetch_failed
+        ):
+            diffs[f"{name} ({s.get('root') or '.'})"] = td = testdiff.run(run, p, s)
+            if td["status"] == "ran":  # per-test outcomes replace the whole-command base comparison below
+                _testdiff_findings(run, s, td, added, add)
+                continue
         if not r["exit_code"] or kind not in FAILING_KINDS or hits:
             continue
         if s.get("root", "") in fetch_failed:
@@ -293,6 +349,10 @@ def gates(run: RunDir, p: Plan) -> Gates:
             out["preexisting"].append(
                 PreExisting(name=name, cmd=r["cmd"], exit_code=r["exit_code"], base_exit_code=rb["exit_code"])
             )
+    if diffs:
+        run.save("testdiff.json", diffs)
+        notes = [x for d in diffs.values() for x in d["notes"]]
+        run.cov(testdiff={n: d["status"] for n, d in diffs.items()}, notes=notes)
     run.save("gates.json", out)
     # a build/type/test gate that gave no result withholds a pass under enforce (A-18)
     no_res = [

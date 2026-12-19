@@ -2,13 +2,28 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Unpack
+from typing import Any, Unpack, cast
 
 import pytest
 
-from arbiter import SKILLS, ArbiterExit, agents, cli, diff, gates, harness, pipeline, sandbox, triggers, units
+from arbiter import (
+    SKILLS,
+    ArbiterExit,
+    agents,
+    cli,
+    diff,
+    gates,
+    harness,
+    pipeline,
+    sandbox,
+    testdiff,
+    tools,
+    triggers,
+    units,
+)
 from arbiter import findings as F
 from arbiter import plan as plan_mod
 from arbiter.harness import Tools
@@ -28,6 +43,8 @@ from arbiter.model import (
     Rung,
     Severity,
     Status,
+    ToolKind,
+    ToolSpec,
     Unit,
     Verdict,
     VoteRecord,
@@ -992,3 +1009,84 @@ def test_run_with_a_bad_decide_model_is_a_usage_error_before_any_work(monkeypatc
     monkeypatch.setattr(harness, "preflight", no_work)
     assert cli.main(["run", "--decide", "--issue", "4"]) == 2
     assert os.environ["ARBITER_ISSUES"] == "4"
+
+
+# ---------------------------------------------------------------- verify toolset (T-71..T-75)
+
+
+def test_testdiff_reads_junit_and_jest_reports(tmp_path: Path) -> None:
+    xml = tmp_path / "r.xml"
+    xml.write_text(
+        '<testsuites><testsuite><testcase classname="t" file="t.py" name="test_a"><failure message="x"/></testcase>'
+        '<testcase classname="t" file="t.py" name="test_b"/>'
+        '<testcase classname="t.TestC" file="t.py" name="test_c"><skipped/></testcase></testsuite></testsuites>'
+    )
+    want = {"t.py::test_a": "fail", "t.py::test_b": "pass", "t.py::TestC::test_c": "skip"}
+    assert testdiff.outcomes(xml, "junit") == want
+    js = tmp_path / "r.json"
+    rows = [{"fullName": "test_a", "status": "failed"}, {"fullName": "test_b", "status": "passed"}]
+    js.write_text(json.dumps({"testResults": [{"name": "t.py", "assertionResults": rows}]}))
+    assert testdiff.outcomes(js, "jest") == {"t.py::test_a": "fail", "t.py::test_b": "pass"}
+    js.write_text("{not json")
+    assert testdiff.outcomes(js, "jest") == {}
+    assert testdiff.outcomes(tmp_path / "missing.xml", "junit") == {}
+
+
+def test_testdiff_classifies_regressions_and_tests_that_pass_on_base() -> None:
+    head: dict[str, testdiff.Outcome] = {
+        "a.py::test_old": "fail",
+        "a.py::test_new[1]": "pass",
+        "a.py::test_fix": "pass",
+    }
+    base: dict[str, testdiff.Outcome] = {
+        "a.py::test_old": "pass",
+        "a.py::test_new[1]": "pass",
+        "a.py::test_fix": "fail",
+    }
+    regressions, vacuous, fixed = testdiff.classify(head, base, [("a.py", "test_new")])
+    assert (regressions, vacuous, fixed) == (["a.py::test_old"], ["a.py::test_new[1]"], ["a.py::test_fix"])
+    # the PR's own test failing on HEAD is not a regression: the PR wrote or changed it
+    assert testdiff.classify(head, base, [("a.py", "test_old")])[0] == []
+
+
+def test_testdiff_skips_a_runner_without_per_test_reports() -> None:
+    assert testdiff.report_cmd(ToolSpec(name="npm test", kind=ToolKind.TEST, cmd=["npm", "test"]), Path("/o")) is None
+    spec = ToolSpec(name="pytest", kind=ToolKind.TEST, cmd=["uv", "run", "pytest", "-q", "-x", "t.py"])
+    got = testdiff.report_cmd(spec, Path("/o.xml"))
+    assert got is not None and "-x" not in got[0] and got[0][-1] == "--junitxml=/o.xml" and got[1] == "junit"
+
+
+def _sandboxed_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, base: dict[str, str], head: dict[str, str]
+) -> tuple[RunDir, plan_mod.Plan]:
+    """A run dir with real wt/wt-base worktrees and a ready sandbox; the home stays visible so this interpreter's
+    venv (and its pytest) runs inside bwrap."""
+    cache = tmp_path / "cache"
+    monkeypatch.setattr(tools, "CACHE", cache)
+    monkeypatch.setattr(sandbox, "CACHE", cache)
+    monkeypatch.setattr(sandbox, "H", tmp_path / "home")
+    repo = mkrepo(tmp_path, base, head)
+    run = RunDir(tmp_path / "run")
+    run.path.mkdir()
+    sha = diff.git(repo, "rev-parse", "HEAD~1").strip()
+    for name, rev in (("wt", "HEAD"), ("wt-base", sha)):
+        sandbox._worktree(repo, run.path / name, rev, [])
+    run.save("sandbox.json", {"status": "ready", "notes": [], "fetch": []})
+    return run, cast("plan_mod.Plan", {"files": diff.collect(repo, sha)["files"], "tools": []})
+
+
+@pytest.mark.skipif(shutil.which("bwrap") is None, reason="bwrap not installed")
+def test_testdiff_finds_a_regression_in_the_sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    test = "from m import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+    run, p = _sandboxed_run(
+        tmp_path,
+        monkeypatch,
+        {"conftest.py": "", "m.py": "def add(a, b):\n    return a + b\n", "tests/test_m.py": test},
+        {"m.py": "def add(a, b):\n    return a - b\n", "tests/test_new.py": "def test_new():\n    assert True\n"},
+    )
+    spec = ToolSpec(name="pytest", kind=ToolKind.TEST, cmd=[sys.executable, "-m", "pytest", "-q", "-x"], root="")
+    td = testdiff.run(run, p, spec)
+    assert td["status"] == "ran", td
+    assert td["regressions"] == ["tests/test_m.py::test_add"]
+    assert td["vacuous"] == ["tests/test_new.py::test_new"]
+    assert not (run.path / "wt-base" / "tests" / "test_new.py").exists()  # the base worktree is restored
