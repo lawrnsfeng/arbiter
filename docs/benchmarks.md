@@ -783,6 +783,54 @@ The only model cost was the judge (Clef first, then Sonnet), under $1.
 
 No switch raises precision. On AACR, the switches together cost 0.03–0.04 precision for +0.01 recall.
 
+### 3.16 T-70, T-74 and T-75 where they fire (2026-12-20)
+
+**Question.** §3.15 left three switches without data: T-70 needs live proving, and T-74 and T-75 never fired. This
+section benchmarks each one on the items where it can act.
+
+**Fire census.** GitHub file patches of all 1,188 PRs of AACR (151), Martian golden (37) and SWR (1,000) went
+through arbiter's own `moved_spans` (split into context-free hunks) and the workflow pattern. This used no clones and
+no model calls.
+- **T-74:** 9 PRs have a moved block of 5 or more lines (2 Martian, 7 SWR).
+- **T-75:** 32 PRs change a workflow (2 AACR, 30 SWR).
+
+**T-75: all 32 workflow PRs, no finder calls.** Plan, prepare and gates ran with only `ARBITER_CI_LINT=1` and the
+fake harness. The findings were judged against the PR's references: the AACR judge for AACR, the official SWR judge
+on the findings rendered as a review for SWR.
+
+| Corpus | PRs it fired on | Findings | Matched a reference | Clean PRs it made look flawed |
+|---|---|---|---|---|
+| AACR | 1 of 2 | 6 | 0 | — |
+| SWR, PRs with an issue | 4 of 11 | 18 | 0 of 6 references | — |
+| SWR, clean PRs | 4 of 19 | 32 | — | 3 (astropy 16539, sympy 20471, sympy 26435) |
+
+**T-74: 4 of the 9 move PRs, live and paired.** The 4 were scikit-learn 5195 and 29838, xarray 10150 and
+requests 4066: the largest moves (94 moved of 999 changed lines). There was one review with T-74 off (Haiku finders,
+Sonnet verifier, state off). The SWR judge scored it as reviewed and again with every main finding inside a moved span
+removed, which is what T-74 drops, since units are reviewed independently. None of the 5 main findings lay in moved
+code, so both scorings were identical: tp 0, fp 4, fn 9, and one judge failure on scikit-learn 5195. The run cost
+5.9M tokens, $3.06.
+
+**T-70: 3 AACR PRs and 6 seeded cases, live.** The items were ComfyUI 7952, langflow 6044 and browser-use 3172 (the
+§3.13 PRs with the most proofs per changed line) plus python-01..04, ts-01 and ts-04. They ran with
+`ARBITER_PROOF_REPEATS=3` and the same models.
+- 28 E3/E4 proofs reached the report, 16 on AACR and 12 seeded. Each command ran 3 times; 0 were flaky and 0 findings
+  were demoted.
+- Removing the switch's effect leaves the same reports, so its accuracy effect is 0. It still pays for the reruns.
+- With §3.14 added, 0 demotions overall.
+- The run cost 32.8M tokens, $17.97.
+
+**Verdict on T-70..T-75** (§3.14–§3.16):
+
+| Switch | Effect on precision | Effect on recall | Verdict |
+|---|---|---|---|
+| T-70 proof repeats | 0 (0 of 28 proofs flaky) | 0 | delete: it pays for reruns with no effect |
+| T-71 test diff | down: 3 findings, 0 matched | 0 (no regression on 63 items) | delete |
+| T-72 uncovered lines | down: 0.14 per finding against 0.253 | +1 reference (0.223 → 0.233) | stays off; retest as a verifier hint |
+| T-73 API check | down: 1 of 8 matched | 0 new | delete |
+| T-74 moves | 0 (no finding in moved code) | 0 | delete: fires on 9 of 1,188 PRs and changes nothing |
+| T-75 CI lint | down: 56 findings, 0 matched; 3 clean PRs flawed | 0 | delete |
+
 ## 4. Verdict-level view (r2)
 
 - Of the 15 functional bug cases, 10 ended with a BLOCK verdict.
@@ -860,6 +908,7 @@ unmatched findings.
 | [`switch-scale-20261220.json`](../eval/scores/switch-scale-20261220.json) | §3.15 switch findings, sandbox status and moved spans of 39 AACR PRs and 24 seeded cases |
 | [`aacr-rescore-20261220151223.json`](../eval/scores/aacr-rescore-20261220151223.json) | §3.15 baseline (§3.13 arm 1) against baseline plus switch findings, 15 PRs |
 | [`aacr-rescore-20261220151336.json`](../eval/scores/aacr-rescore-20261220151336.json) | §3.15 switch findings alone, 39 PRs |
+| [`switch-live-20261220.json`](../eval/scores/switch-live-20261220.json) | §3.16 fire census of 1,188 PRs, T-75 findings and judge, T-74 paired scores, T-70 proofs and demotions |
 
 Four earlier Martian files are not tracked: one per repo, plus a second for cal.com. The API rate limit made agents fail in all four, and the reruns above replace them.
 
