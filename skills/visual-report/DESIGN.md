@@ -83,6 +83,9 @@ budgets:
   plan-decide-words: 12
   sentence-words: 28
   stats: 4
+  # a status page is a dashboard: more tiles
+  status-stats: 8
+  log-rows: 100
   options: 4
   code-lines: 12
   changes-rows: 15
@@ -187,6 +190,26 @@ Criteria as rows, options as columns. Badges `good`, `caution`, `bad` only on th
 ### Stage list
 Each stage with a status chip, a detail and the elapsed time. No percent bar and no single ETA.
 
+### Table chips and phase indicator
+In a table cell, `{kind:text}` is a pill with a glyph and the text: `good` ✔, `caution` ▲, `bad` ✖, `run` ◐, `wait` ○,
+`off` –, `info` ℹ. One per row for a row's state (an item's status, a finding's severity). `{phase:n/N name}` draws N
+small squares, the done ones filled and the current one ringed, then `n/N name` as text.
+
+### Gauges
+Bullet graphs (Stephen Few), never dials: per row the label, a horizontal bar on a `surface` track, and the number
+with a state chip (`✔ ok`, `▲ high`, `✖ critical`) when thresholds are given. Warn and crit are tick marks on the
+bar (warn dashed) and are also written out under it. Segment rows turn the bar into one stacked bar with a text
+legend (swatch, name, amount). Higher is worse. Below 600px the bar takes its own row under the label and number.
+
+### Event log
+A table of time, level chip (`ℹ info`, `✔ done`, `▲ warn`, `✖ fail`), subject and text, newest first, every row
+shown (at most `log-rows`). Below 600px each event becomes a card. Belongs in a fold.
+
+### Updated time
+`@meta updated=` (time and zone; required on a status page) puts "Updated <time>" under the title in bold with its
+age ("· 3 h ago"), which turns `blocked-ink` once the data is an hour old. The age is text, so the warning never rests
+on colour.
+
 ### Bars
 Horizontal bars with the value in mono at the bar's end, at most 2 series. The caption states where the numbers came from.
 
@@ -194,7 +217,8 @@ Horizontal bars with the value in mono at the bar's end, at most 2 series. The c
 Line-numbered, pinned to a commit, at most `code-lines` lines, one marked line. At 600px and below, every code block wraps instead of scrolling, with narrow tabs so indentation still reads.
 
 ### Folds
-`<details>` panels for depth. "Open all" opens every fold, for search. A link to a folded panel or to anything inside it (a contents entry, a needs link, a `#hash` in the URL) opens it and every fold around it. Print and PDF show every fold's content.
+`<details>` panels for depth; inside a panel, `### … {fold}` adds a fold of its own (a per-review findings table,
+an "older" list, raw readings). A table inside any fold shows every row, since the reader opened it. "Open all" opens every fold, for search. A link to a folded panel or to anything inside it (a contents entry, a needs link, a `#hash` in the URL) opens it and every fold around it. Print and PDF show every fold's content.
 
 ## Diagrams
 

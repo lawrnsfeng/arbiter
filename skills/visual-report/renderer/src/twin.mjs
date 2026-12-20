@@ -1,6 +1,6 @@
 // GitHub-markdown twin of the report: text only (no images), between stable markers for PR bodies.
-import { STATUS, TRACE, STAGE, CHANGE, EXAMPLE, groupQuestions } from './components.mjs';
-import { needsOrder } from './registry.mjs';
+import { STATUS, TRACE, STAGE, CHANGE, EXAMPLE, GAUGE, LOG, groupQuestions, groupGauges, gaugeState, gaugeText } from './components.mjs';
+import { needsOrder, BADGES } from './registry.mjs';
 import { citer, slug } from './page.mjs';
 import { twin as graphTwin } from './paint-graph.mjs';
 import { sequenceTwin } from './paint-sequence.mjs';
@@ -9,7 +9,7 @@ import { esc } from './escape.mjs';
 export const START = '<!-- visual-report:start -->';
 export const END = '<!-- visual-report:end -->';
 export const LIMIT = 60000;
-const BADGE = { good: '✔', caution: '▲', bad: '✖' };
+const BADGE = new RegExp(`(?<!\\\\)\\{(${Object.keys(BADGES).join('|')}):([^}]*)\\}`, 'g');
 
 const cellText = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const tbl = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map(cellText).join(' | ')} |`)].join('\n');
@@ -22,7 +22,8 @@ export function renderTwin(doc, ctx = {}) {
   const txt = (s) =>
     String(s ?? '')
       .replace(/\[([^\]]*)\]\(source:([^)\s]*)\)/g, (_, t, id) => `${t ? `${t} ` : ''}[${cite(id)}]`)
-      .replace(/\{(good|caution|bad):([^}]*)\}/g, (_, k, t) => `${BADGE[k]} ${t.trim()}`);
+      .replace(BADGE, (_, k, t) => `${BADGES[k]} ${t.trim()}`)
+      .replace(/(?<!\\)\{phase:(\d+)\/(\d+)(?:\s+([^}]*))?\}/g, (_, n, total, name) => `phase ${n} of ${total}${name ? `: ${name.trim()}` : ''}`);
   const kind = doc.meta.args.kind;
   const status = doc.directives.find((d) => d.name === 'status');
   const cap = design?.budgets['changes-rows'] ?? 15;
@@ -31,6 +32,7 @@ export function renderTwin(doc, ctx = {}) {
 
   const block = (b) => {
     if (b.type === 'prose') return b.tokens.map((t) => txt(t.raw).trim()).join('\n\n');
+    if (b.type === 'fold') return fold(txt(b.title), blocks(b.blocks));
     const r = b.rows.map((x) => x.cells);
     switch (b.name) {
       case 'stats':
@@ -81,6 +83,16 @@ export function renderTwin(doc, ctx = {}) {
       }
       case 'image':
         return `**Image:** ${esc(b.args.alt)}${b.args.caption ? ` (${txt(b.args.caption)})` : ''}: \`${b.args.path}\``;
+      case 'gauges':
+        return `${b.args.title ? `**${esc(b.args.title)}**\n\n` : ''}${groupGauges(b.rows)
+          .map(({ cells, segs }) => {
+            const s = gaugeState(Number(cells[1]), cells[4], cells[5]);
+            const extra = [...segs.map(([n, v]) => `${txt(n)} ${v}`), cells[4] && `high from ${cells[4]}`, cells[5] && `critical from ${cells[5]}`, cells[6] && txt(cells[6])].filter(Boolean);
+            return `- **${txt(cells[0])}:** ${gaugeText(cells)}${s ? ` ${GAUGE[s][0]} ${GAUGE[s][1]}` : ''}${extra.length ? ` (${extra.join(' · ')})` : ''}`;
+          })
+          .join('\n')}`;
+      case 'log':
+        return capRows(['Time', 'Level', 'Subject', 'What happened'], r.map(([t, lv, s, x]) => [t, `${LOG[lv][0]} ${LOG[lv][1]}`, txt(s ?? ''), txt(x)]));
       case 'stages':
         return tbl(['Stage', 'State', 'Detail', 'Elapsed'], r.map(([s, st, d, e]) => [txt(s), `${STAGE[st][0]} ${STAGE[st][1]}`, txt(d ?? ''), e ?? '']));
       case 'code':
@@ -114,7 +126,7 @@ export function renderTwin(doc, ctx = {}) {
   const glyph = status && kind !== 'pr' ? `${STATUS[status.args.state][0]} ${STATUS[status.args.state][1]}: ` : '';
   parts.push(`### ${glyph}${txt(doc.title.text)}`);
   const g = doc.git;
-  const meta = [doc.meta.args.repo && esc(doc.meta.args.repo), g?.base && g?.head ? `\`${g.base.slice(0, 8)}..${g.head.slice(0, 8)}\`` : '', doc.meta.args.date, kind].filter(Boolean);
+  const meta = [doc.meta.args.repo && esc(doc.meta.args.repo), g?.base && g?.head ? `\`${g.base.slice(0, 8)}..${g.head.slice(0, 8)}\`` : '', doc.meta.args.date, doc.meta.args.updated && `updated ${doc.meta.args.updated}`, kind].filter(Boolean);
   parts.push(`<sub>${meta.join(' · ')}${doc.meta.args.sample === 'true' ? ' · sample data' : ''}</sub>`);
   parts.push(txt(doc.conclusion.text));
   if (doc.reasons.length) parts.push(doc.reasons.map((r) => `- ${txt(r.text)}`).join('\n'));

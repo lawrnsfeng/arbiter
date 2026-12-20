@@ -86,7 +86,7 @@ A review runs finders, then a verifier, then writes the report.
 @steps id=tour diagram=parts
 | Start | The CLI starts the pipeline. | cli |
 `,
-  status: `@meta kind=status
+  status: `@meta kind=status updated=2026-12-11T09:40+07:00
 
 # Benchmark is running
 

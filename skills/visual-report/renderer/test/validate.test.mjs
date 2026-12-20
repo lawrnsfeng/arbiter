@@ -124,13 +124,13 @@ test('warnings: long conclusion, long needs instruction, too many stats', () => 
   const t = MINIMAL.status
     .replace('12 of 20 PRs are reviewed. No errors so far.', 'One. Two. Three. Four.')
     .replace('| check | Free disk before 18:00 | 5 GB left |', '| check | Free some disk space on the build machine before six tonight | 5 GB left |')
-    .replace('@stages', '@stats\n| a | 1 |\n| b | 2 |\n| c | 3 |\n| d | 4 |\n| e | 5 |\n\n@stages');
+    .replace('@stages', `@stats\n${Array.from({ length: 9 }, (_, i) => `| t${i} | ${i} |`).join('\n')}\n\n@stages`);
   const { errors, warnings } = check(t);
   assert.deepEqual(errors, []);
   const msgs = warnings.map((w) => w.message).join('\n');
   assert.match(msgs, /4 sentences; at most 3/);
   assert.match(msgs, /instruction over 8 words/);
-  assert.match(msgs, /5 tiles/);
+  assert.match(msgs, /9 tiles; at most 8/);
 });
 
 test('git: @changes row for a path not in the diff', () => {

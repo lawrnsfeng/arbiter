@@ -147,7 +147,7 @@ const trace = (d, R) =>
           `<tr class="tr-${st}"><td data-label="ID"><code>${esc(id)}</code></td><td data-label="Requirement">${R.md.inline(req)}</td><td data-label="Status">${traceChip(st)}</td><td data-label="Code"${code ? '' : ' class="empty"'}>${R.md.inline(code)}</td><td data-label="Test"${tst ? '' : ' class="empty"'}>${R.md.inline(tst)}</td></tr>`,
       ),
     R,
-    'trace',
+    'trace cards',
   );
 
 const compare = (d, R) => {
@@ -197,6 +197,61 @@ function diff(d) {
     .join('');
   return `<figure class="excerpt diff"><figcaption><code>${esc(ev.path)}</code> base → head</figcaption><div class="codeblock"><pre><code>${body}</code></pre></div></figure>`;
 }
+
+export const GAUGE = { ok: ['✔', 'ok', 'done'], high: ['▲', 'high', 'partial'], critical: ['✖', 'critical', 'blocked'] };
+/** ok / high / critical from the thresholds (higher is worse); null when the gauge has none. */
+export const gaugeState = (v, warn, crit) => (crit && v >= +crit ? 'critical' : warn && v >= +warn ? 'high' : warn || crit ? 'ok' : null);
+/** A gauge's rows: each gauge row with the segment rows under it. */
+export const groupGauges = (rows) => {
+  const out = [];
+  for (const r of rows) {
+    if (r.shape === 'segment') out.at(-1)?.segs.push(r.cells.slice(1));
+    else out.push({ cells: r.cells, segs: [] });
+  }
+  return out;
+};
+const amount = (v, unit) => `${v}${unit ? (unit === '%' ? '%' : ` ${unit}`) : ''}`;
+export const gaugeText = ([, v, max, unit]) => (unit === '%' && +max === 100 ? amount(v, unit) : `${v} of ${amount(max, unit)}`);
+
+/** Bullet graphs: grey bands split at the thresholds, the value bar (or stacked segments) on them; every number is also text. */
+function gauges(d, R) {
+  const items = groupGauges(d.rows).map(({ cells, segs }) => {
+    const [label, value, max, unit, warn, crit, note] = cells;
+    const pct = (x) => Math.max(0, Math.min(100, (100 * Number(x)) / Number(max))).toFixed(2);
+    const state = gaugeState(Number(value), warn, crit);
+    let x = 0;
+    const bars = segs.length
+      ? segs.map(([, v], i) => {
+          const w = Number(pct(v));
+          const r = `<rect class="seg seg-${(i % 5) + 1}" x="${x.toFixed(2)}" y="0" width="${w.toFixed(2)}" height="12"/>`;
+          x += w;
+          return r;
+        })
+      : [`<rect class="val" x="0" y="3.5" width="${pct(value)}" height="5"/>`];
+    // up to three bands of one grey, darker past each threshold (Few's bullet graph): the ranges never rest on hue
+    const cuts = [0, ...[warn, crit].filter(Boolean).map(pct), 100].map(Number);
+    const bands = cuts.slice(1).map((c, i) => `<rect class="band band-${i + 1}" x="${cuts[i].toFixed(2)}" y="0" width="${(c - cuts[i]).toFixed(2)}" height="12"/>`);
+    const svg = `<svg class="gbar" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">${bands.join('')}${bars.join('')}<rect class="track" x="0" y="0" width="100" height="12"/></svg>`;
+    const marks = [warn && `high from ${amount(warn, unit)}`, crit && `critical from ${amount(crit, unit)}`].filter(Boolean).join(' · ');
+    const sub = [note && R.md.inline(note), marks && esc(marks)].filter(Boolean).join(' · ');
+    const legend = segs.length ? `<ul class="glegend">${segs.map(([n, v], i) => `<li><i class="sw seg-${(i % 5) + 1}" aria-hidden="true"></i>${R.md.inline(n)} ${esc(amount(v, unit))}</li>`).join('')}</ul>` : '';
+    return `<li class="gauge"><span class="gl">${R.md.inline(label)}</span>${svg}<span class="gv">${esc(gaugeText(cells))}${state ? ` ${chip(...GAUGE[state])}` : ''}</span>${sub || legend ? `<div class="gs">${legend}${sub ? `<p>${sub}</p>` : ''}</div>` : ''}</li>`;
+  });
+  return `<figure class="gauges">${d.args.title ? `<figcaption>${esc(d.args.title)}</figcaption>` : ''}<ul>${items.join('')}</ul></figure>`;
+}
+
+export const LOG = { info: ['ℹ', 'info', 'optional'], done: ['✔', 'done', 'done'], warn: ['▲', 'warn', 'partial'], fail: ['✖', 'fail', 'blocked'] };
+// the whole log shows: it is bounded by log-rows and belongs in a fold
+const LOG_FIRST = { fail: 0, warn: 1 };
+const log = (d, R) =>
+  tableBox(
+    `<table class="log cards"><thead><tr><th>Time</th><th>Level</th><th>Subject</th><th>What happened</th></tr></thead><tbody>${d.rows
+      .map((r) => r.cells)
+      // failures first, then warnings, then the rest; each group keeps the draft's order (newest first)
+      .sort((a, b) => (LOG_FIRST[a[1]] ?? 2) - (LOG_FIRST[b[1]] ?? 2))
+      .map(([t, lv, s, text]) => `<tr class="lv-${lv}"><td data-label="Time"><code>${esc(t)}</code></td><td data-label="Level">${chip(...LOG[lv])}</td><td data-label="Subject"${s ? '' : ' class="empty"'}>${R.md.inline(s)}</td><td data-label="What">${R.md.inline(text)}</td></tr>`)
+      .join('')}</tbody></table>`,
+  );
 
 const stages = (d, R) =>
   `<ol class="stages">${d.rows
@@ -262,4 +317,4 @@ export function figure(d, R) {
   return `<figure class="diagram fig-${d.name}" id="fig-${esc(id)}"><figcaption>${esc(title)}</figcaption>${body}${caption}<details class="twin"><summary>Text version</summary><ul>${d.twinLines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details></figure>`;
 }
 
-export const RENDER = { needs, stats, facts, callout, steps, changes, trace, compare, claims, options, questions, examples, json, image, code, diff, stages, graph: figure, sequence: figure, bars: figure, source: () => '', meta: () => '', status: () => '', about: () => '' };
+export const RENDER = { needs, stats, facts, callout, steps, changes, trace, compare, claims, options, questions, examples, json, image, code, diff, stages, gauges, log, graph: figure, sequence: figure, bars: figure, source: () => '', meta: () => '', status: () => '', about: () => '' };

@@ -61,13 +61,20 @@ Panel order: conclusion (what it is, in one breath) → "What are the parts?" (`
 
 ## status: where a long run is (S2 progress, S4 blocked or partial)
 
-Panel order: header with `@status` and `next=` → `@needs` (only what the reader must do now) → "Where is each stage?"
-(`@stages` with elapsed times) → log or incidents in a fold.
+Panel order: header with `@meta updated=` (when the data was read, with its zone; the page shows its age) and `@status` with
+`next=` → `@needs` (only what the reader must do now) → `@stats` (up to 8 tiles, `status-stats`) → "Where is each
+stage?" (`@stages` with elapsed times) → item tables with a chip per row (`{run:running}`, `{bad:failed}`) and a
+phase indicator (`{phase:3/7 build}`) → what finished before this run, in a fold → resources (`@gauges`) → log
+(`@log` in a fold) and raw readings (a fenced block in a `### … {fold}`).
 
-- Required: `@status`, `@stages`.
+- Required: `@status`, `@stages`, `@meta updated=` with time and zone.
 - Recommended: `@needs`.
-- Never: a percent bar or a single ETA (a percent-complete number is checked; an ETA is not); "almost done" (checked);
-  a `blocked` or `incomplete` stage inside a folded panel (checked).
+- Separate what finished before this run (a fold of its own) from what this run did, so an old item never reads
+  as news (not checked).
+- Never: a percent-complete bar or number, or a single ETA (a percent-complete number is checked; an ETA is not);
+  "almost done" (checked); a `blocked` or `incomplete` stage inside a folded panel or fold (checked). Resource
+  gauges (`@gauges`: memory, CPU, disk use against capacity) are allowed: they show load, not progress. A phase
+  indicator counts named phases, not percent.
 
 ## plan: what a plan will do and what it needs from the owner (S3 decision + S5 handoff)
 

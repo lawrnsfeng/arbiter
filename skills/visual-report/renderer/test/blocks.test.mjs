@@ -169,5 +169,5 @@ test('@trace cells carry their column label for the phone card layout; empty cod
   const { doc } = check(MINIMAL.plan.replace('@needs', '@trace\n| AC1 | Keeps the newest | check |\n\n@needs'));
   const html = await renderPage(doc, design);
   assert.match(html, /<td data-label="ID"><code>AC1<\/code><\/td><td data-label="Requirement">Keeps the newest<\/td><td data-label="Status">.*?<\/td><td data-label="Code" class="empty"><\/td><td data-label="Test" class="empty"><\/td>/);
-  assert.match(html, /<div class="tablebox"><span class="hint" aria-hidden="true">scroll →<\/span><div class="scroll" tabindex="0"><table class="trace">/);
+  assert.match(html, /<div class="tablebox"><span class="hint" aria-hidden="true">scroll →<\/span><div class="scroll" tabindex="0"><table class="trace cards">/);
 });

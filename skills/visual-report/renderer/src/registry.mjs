@@ -11,6 +11,11 @@ export const STRENGTH = ['primary', 'secondary', 'vendor', 'inference'];
 export const YES = ['yes', 'recommended', 'true', 'emph'];
 export const AXES = ['depth', 'breadth', 'cost', 'reversibility', 'none'];
 export const EXAMPLE_STATE = ['approved', 'unconfirmed'];
+export const LOG_LEVEL = ['info', 'done', 'warn', 'fail'];
+// table-cell chips: {kind:text}; a glyph and a word, colour only repeats them; at most 5 states (Few, GOV.UK Tag)
+export const BADGES = { good: '✔', caution: '▲', bad: '✖', run: '◐', wait: '○' };
+// {phase:3/7 build}: a phase indicator in a table cell, at most this many phases
+export const PHASE_MAX = 12;
 export const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' };
 // Q4, V2, E3: the item ids of @questions and @examples; @needs rows that start with one must link to it
 export const ITEM = /^([QVE]\d+)\b/;
@@ -26,13 +31,14 @@ const LINES = { pattern: /^\d+:\d+$/, hint: 'a:b, 1-based and inclusive' };
 export const DIRECTIVES = [
   {
     name: 'meta',
-    describe: 'Report kind and provenance. Must be the first block of the draft.',
+    describe: 'Report kind and provenance. Must be the first block of the draft. updated= is when the data was read, with its zone: the header shows it with its age, so a stale page reads as stale. A status page requires it.',
     args: {
       kind: { required: true, values: KINDS },
       repo: {},
       base: { hint: 'a git revision; resolved once' },
       head: { hint: 'a git revision; resolved once' },
       date: { pattern: /^\d{4}-\d{2}-\d{2}$/, hint: 'YYYY-MM-DD' },
+      updated: { pattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/, hint: 'an ISO time with its zone, YYYY-MM-DDTHH:MM[:SS]Z or ±HH:MM' },
       sample: { values: ['true', 'false'] },
     },
     rows: null,
@@ -55,7 +61,7 @@ export const DIRECTIVES = [
   },
   {
     name: 'stats',
-    describe: 'Up to four headline numbers as tiles.',
+    describe: 'Headline numbers as tiles: up to `stats` (a status page: `status-stats`).',
     args: {},
     rows: [{ shape: 'stat', cells: [{ name: 'label' }, { name: 'value' }, { name: 'note', optional: true }, { name: 'state', optional: true, values: STATUS }] }],
     example: '@stats\n| Tests | 212 passed | 0 failed | done |\n| Files changed | 14 |',
@@ -184,6 +190,27 @@ export const DIRECTIVES = [
     example: '@stages\n| Fetch | done | 3 repos | 40 s |\n| Review | running | 12 of 20 PRs | 2 h 10 min |',
   },
   {
+    name: 'gauges',
+    describe: 'Resource use against capacity as bullet graphs (never dials): one horizontal bar per gauge on up to three grey bands split at warn and crit (same unit as the value, higher is worse), the number and a state chip (ok, high, critical) beside it. Segment rows under a gauge split its bar into a stacked bar with a text legend; the segments must not add up past max. Load, not progress: never a percent-complete bar.',
+    args: { title: {} },
+    rows: [
+      { shape: 'segment', match: 'first cell is "segment"', cells: [{ name: 'segment', values: ['segment'] }, { name: 'name' }, { name: 'value', number: true }] },
+      {
+        shape: 'gauge',
+        match: 'any other row',
+        cells: [{ name: 'label' }, { name: 'value', number: true }, { name: 'max', number: true }, { name: 'unit', optional: true }, { name: 'warn', optional: true, number: true }, { name: 'crit', optional: true, number: true }, { name: 'note', optional: true }],
+      },
+    ],
+    example: '@gauges title="Machine"\n| Memory committed | 22.1 | 31.2 | GB | | | 9.1 GB free |\n| segment | in use | 12.1 |\n| segment | promised | 6 |\n| segment | reserve | 4 |\n| CPU pressure | 3.2 | 100 | % | 25 | 50 | avg10 |\n| Load | 5.1 | 32 | | 16 | 24 | 16 cores |',
+  },
+  {
+    name: 'log',
+    describe: 'An event log: time, level, an optional subject and what happened. Write the newest events first, at most `log-rows`; the page lists fail rows first, then warn rows, then the rest. Put it in a folded panel.',
+    args: {},
+    rows: [{ shape: 'event', cells: [{ name: 'time' }, { name: 'level', values: LOG_LEVEL }, { name: 'subject', optional: true }, { name: 'text' }] }],
+    example: '@log\n| 12-20 10:38 | warn | #40 | Disk below 10 GB; cache cleared |\n| 12-20 10:12 | done | #38 | Merged |',
+  },
+  {
     name: 'graph',
     describe: 'A box-and-arrow diagram laid out by the renderer. Rows are groups, nodes or edges.',
     args: { id: { required: true, ...ID }, title: { required: true }, direction: { values: ['right', 'down'] } },
@@ -267,7 +294,7 @@ export const KIND_RULES = {
     recommended: [['@steps with diagram=', (d) => d.directives.some((x) => x.name === 'steps' && x.args.diagram)]],
   },
   status: {
-    required: [['@status', (d) => d.uses.status], ['@stages', (d) => d.uses.stages]],
+    required: [['@status', (d) => d.uses.status], ['@stages', (d) => d.uses.stages], ['@meta updated= (time and zone)', (d) => !!d.meta?.args.updated]],
     recommended: [['@needs', (d) => d.uses.needs]],
   },
   plan: {
@@ -303,10 +330,12 @@ export function spec() {
     '',
     '- `@meta` comes first. Then `# Title`, then the conclusion paragraph (at most 3 sentences), then optionally a flat list of at most 4 reasons.',
     '- `## Heading {#id}` starts a panel; `{#id fold}` renders it closed. Title panels as the question they answer. `###` is allowed inside panels.',
+    '- Inside a panel, `### Heading {fold}` (or `{#id fold}`) starts a fold within it, up to the next `###` or `##`. Tables in a folded panel or fold show every row; elsewhere rows past `table-rows` fold under "N more".',
     '- A directive is one line `@name key=value key="quoted value"` followed by pipe rows `| a | b |` up to a blank line, the next `@` line or a heading. Write `\\|` for a literal pipe. Optional cells may be left empty or dropped from the end.',
     '- Prose between directives is Markdown: paragraphs, flat lists, task lists, tables, fenced code, inline code, bold, italic, links. Raw HTML is an error.',
     '- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor`, `source:` and relative `.html` paths (no `..`) render as plain text.',
-    '- In table cells (Markdown tables and `@compare`), `{good:text}`, `{caution:text}` and `{bad:text}` render as badges; badge text is plain (no Markdown inside). Use them only on the cells that decide.',
+    `- In table cells (Markdown tables and \`@compare\`), \`{kind:text}\` renders as a chip with a glyph and the text; kinds: ${Object.entries(BADGES).map(([k, g]) => `\`${k}\` ${g}`).join(', ')}. Chip text is plain (no Markdown inside), a short adjective. Use them only on the cells that decide, or for a per-row state.`,
+    `- In table cells, \`{phase:n/N name}\` renders a phase indicator: "n of N: name" in counted phases (N at most ${PHASE_MAX}), never a percent.`,
     '- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources, and the lowercased ids of @questions and @examples items).',
     '- `@json` may be followed directly by a fenced ```json block, which is its content.',
     '',
@@ -324,7 +353,7 @@ export function spec() {
     '',
     'A PR recap must not contain verdict words (`safe to merge`, `safe`, `low risk`, `mergeable`, `no impact`, `verified pr`): the reviewer owns the verdict.',
     '',
-    'Also errors: `@status state=done` while a `@trace` row is `not-met`; a percent-complete number ("90% complete") in an implementation or status report; "almost done" or a blocked/incomplete stage inside a folded panel in a status report; two diagrams in one explainer panel. In a plan, a `decide` instruction may run to `plan-decide-words` words instead of `needs-words`.',
+    'Also errors: `@status state=done` while a `@trace` row is `not-met`; a percent-complete number ("90% complete") in an implementation or status report (`@log` rows are a record and exempt); "almost done" or a blocked/incomplete stage inside a folded panel in a status report; two diagrams in one explainer panel. In a plan, a `decide` instruction may run to `plan-decide-words` words instead of `needs-words`.',
     '',
   ];
   for (const d of DIRECTIVES) {

@@ -22,6 +22,19 @@
     } catch {}
   });
 
+  // how old the data is, so a page opened hours later does not pass for live
+  const age = document.querySelector('[data-age]');
+  const born = Date.parse(document.querySelector('.updated time')?.getAttribute('datetime') ?? '');
+  if (age && !Number.isNaN(born)) {
+    const tick = () => {
+      const m = Math.max(0, Math.round((Date.now() - born) / 60000));
+      age.textContent = ` · ${m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`}`;
+      age.classList.toggle('old', m >= 60);
+    };
+    tick();
+    setInterval(tick, 60000);
+  }
+
   const openAll = document.querySelector('[data-open-all]');
   openAll?.addEventListener('click', () => {
     const all = [...document.querySelectorAll('details')];

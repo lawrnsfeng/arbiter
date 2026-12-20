@@ -2,8 +2,9 @@
 import { readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { resolve, sep, isAbsolute, extname } from 'node:path';
 import { Lexer } from 'marked';
-import { BY_NAME, KIND_RULES, ID, ITEM, IMAGE_TYPES } from './registry.mjs';
+import { BY_NAME, KIND_RULES, ID, ITEM, IMAGE_TYPES, PHASE_MAX } from './registry.mjs';
 import { slug } from './page.mjs';
+import { flat } from './parse.mjs';
 import * as G from './git.mjs';
 
 export const format = (d) => `${d.file}:${d.line}: ${d.severity}: ${d.component}: ${d.message}. Fix: ${d.fix}`;
@@ -17,6 +18,7 @@ const ANCHOR = /^#([a-z][a-z0-9-]*)$/;
 const MARKDOWN_ARGS = { status: ['label', 'next'], options: ['noreply'], image: ['caption'] };
 const PLAIN = new Set(['graph', 'sequence', 'bars']);
 const CITE = /\]\(source:([^)\s]*)\)/g;
+const PHASE = /(?<!\\)\{phase:([^}]*)\}/g;
 
 const words = (s) => s.split(/\s+/).filter(Boolean).length;
 const plain = (s) => String(s).replace(/`[^`]*`/g, 'code').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_~]/g, '');
@@ -44,7 +46,7 @@ function* texts(doc) {
   if (doc.title) yield [doc.title.text, doc.title.line, 'title'];
   if (doc.conclusion) yield [doc.conclusion.text, doc.conclusion.line, 'conclusion'];
   for (const r of doc.reasons) yield [r.text, r.line, 'reasons'];
-  for (const p of doc.panels) yield [p.title, p.line, 'panel'];
+  for (const p of [...doc.panels, ...doc.folds]) yield [p.title, p.line, 'panel'];
   for (const b of doc.proses) for (const t of b.tokens) yield [t.raw, t.line, 'prose'];
   for (const d of doc.directives) {
     for (const [k, v] of Object.entries(d.args)) if (['title', 'label', 'next', 'noreply'].includes(k)) yield [v, d.line, `@${d.name}`];
@@ -86,6 +88,7 @@ export function validate(doc, design, ctx = {}) {
   };
   if (doc.title?.id) claim(doc.title.id, doc.title.line, 'title');
   for (const p of doc.panels) claim(p.id, p.line, 'panel');
+  for (const f of doc.folds) claim(f.id, f.line, 'panel');
   for (const d of doc.directives) if (d.args.id && BY_NAME[d.name]?.args.id) claim(d.args.id, d.line, `@${d.name}`);
   // @questions / @examples items: Q4 is reachable as #q4
   const itemRows = (d) => (d.name === 'questions' || d.name === 'examples' ? d.rows.filter((r) => r.shape !== 'option' && ITEM.test(r.cells[0] ?? '')) : []);
@@ -96,11 +99,19 @@ export function validate(doc, design, ctx = {}) {
   // the Q/V/E items each anchor holds: an item's own id, or the panel its block sits in
   const holds = new Map();
   for (const d of doc.directives) for (const r of itemRows(d)) holds.set(r.cells[0].toLowerCase(), new Set([r.cells[0]]));
-  for (const p of doc.panels) holds.set(p.id || slug(p.title), new Set(p.blocks.flatMap((b) => (b.type === 'directive' ? itemRows(b).map((r) => r.cells[0]) : []))));
+  const held = (blocks) => new Set(flat(blocks).flatMap((b) => (b.type === 'directive' ? itemRows(b).map((r) => r.cells[0]) : [])));
+  for (const p of doc.panels) holds.set(p.id || slug(p.title), held(p.blocks));
+  for (const f of doc.folds) if (f.id) holds.set(f.id, held(f.blocks));
   const sources = new Map(doc.directives.filter((d) => d.name === 'source' && d.args.id).map((d) => [d.args.id, d]));
   const diagrams = new Map(doc.directives.filter((d) => (d.name === 'graph' || d.name === 'sequence') && d.args.id).map((d) => [d.args.id, d]));
   const citeCheck = (text, line, component) => {
     for (const m of String(text).matchAll(CITE)) if (!sources.has(m[1])) err(line, component, `unknown source "${m[1]}"`, `add "@source id=${m[1] || '<id>'} title=…" or fix the id`);
+  };
+  const phaseCheck = (text, line, component) => {
+    for (const m of String(text).matchAll(PHASE)) {
+      const p = /^(\d+)\/(\d+)(?:\s+\S.*)?$/.exec(m[1].trim());
+      if (!p || +p[1] < 1 || +p[1] > +p[2] || +p[2] > PHASE_MAX) err(line, component, `phase "${m[0]}" is not n/N with 1 ≤ n ≤ N ≤ ${PHASE_MAX}`, 'write {phase:3/7 build}: the current phase number, the count, the current name');
+    }
   };
 
   // directives: args, rows, cells
@@ -154,6 +165,7 @@ export function validate(doc, design, ctx = {}) {
       for (const c of r.cells) {
         if (markdown && hasHtml(c)) err(r.line, comp, 'raw HTML is not allowed', 'write Markdown; use `code` for literal tags');
         citeCheck(c, r.line, comp);
+        if (d.name === 'compare') phaseCheck(c, r.line, comp);
       }
     }
   }
@@ -266,7 +278,30 @@ export function validate(doc, design, ctx = {}) {
       }
       close();
     }
-    if (d.name === 'stats' && d.rows.length > B.stats) warn(d.line, comp, `${d.rows.length} tiles; at most ${B.stats} read at a glance`, 'keep the numbers that decide');
+    const tiles = kind === 'status' ? B['status-stats'] : B.stats;
+    if (d.name === 'stats' && d.rows.length > tiles) warn(d.line, comp, `${d.rows.length} tiles; at most ${tiles} read at a glance`, 'keep the numbers that decide');
+    if (d.name === 'log' && d.rows.length > B['log-rows']) warn(d.line, comp, `${d.rows.length} events; at most ${B['log-rows']}`, 'keep the newest events');
+    if (d.name === 'gauges') {
+      let g = null;
+      const close = () => {
+        if (!g?.segs.length) return;
+        const sum = g.segs.reduce((a, r) => a + Number(r.cells[2]), 0);
+        if (sum > Number(g.cells[2]) * 1.001) err(g.line, comp, `segments of "${g.cells[0]}" add up to ${sum}, past max ${g.cells[2]}`, 'fix the segment values or max');
+      };
+      for (const r of d.rows) {
+        if (r.shape === 'segment') {
+          if (g) g.segs.push(r);
+          else err(r.line, comp, 'a segment before any gauge', 'start with a gauge row "| label | value | max | unit | warn | crit | note |"');
+          continue;
+        }
+        close();
+        g = { ...r, segs: [] };
+        const [, , max, , w, c] = r.cells.map(Number);
+        if (!(max > 0)) err(r.line, comp, `max "${r.cells[2]}" is not above 0`, 'give the capacity the value is measured against');
+        if (r.cells[4] && r.cells[5] && w >= c) err(r.line, comp, `warn ${r.cells[4]} is not below crit ${r.cells[5]}`, 'warn is the lower threshold; higher is worse');
+      }
+      close();
+    }
     if (d.name === 'options' && d.rows.length > B.options) warn(d.line, comp, `${d.rows.length} options; at most ${B.options}`, 'drop the options nobody would pick');
     if (['trace', 'compare'].includes(d.name)) {
       if (d.rows.length > B['table-rows']) warn(d.line, comp, `${d.rows.length} rows; rows past ${B['table-rows']} fold under "N more"`, 'put the rows that matter first');
@@ -284,7 +319,8 @@ export function validate(doc, design, ctx = {}) {
       });
       if (t.type === 'table') {
         if (t.header.length > B['table-cols']) warn(t.line, 'table', `${t.header.length} columns; over ${B['table-cols']} is hard to read`, 'split the table');
-        if (t.rows.length > B['table-rows']) warn(t.line, 'table', `${t.rows.length} rows; rows past ${B['table-rows']} fold under "N more"`, 'put the rows that matter first');
+        if (t.rows.length > B['table-rows'] && !b.folded) warn(t.line, 'table', `${t.rows.length} rows; rows past ${B['table-rows']} fold under "N more"`, 'put the rows that matter first, or move the table into a fold');
+        for (const c of [...t.header, ...t.rows.flat()]) phaseCheck(c.text, t.line, 'table');
       }
       if (t.type === 'paragraph') for (const s of sentences(t.text)) if (words(s) > B['sentence-words']) warn(t.line, 'prose', `sentence of ${words(s)} words (limit ${B['sentence-words']})`, 'split it in two');
     }
@@ -299,7 +335,7 @@ export function validate(doc, design, ctx = {}) {
   if (doc.reasons.length > 4) warn(doc.reasonsLine, 'reasons', `${doc.reasons.length} reasons; at most 4`, 'keep the four that carry the conclusion');
   for (const [text, line, comp] of [
     [doc.title?.text, doc.title?.line, 'title'],
-    ...doc.panels.map((p) => [p.title, p.line, 'panel']),
+    ...[...doc.panels, ...doc.folds].map((p) => [p.title, p.line, 'panel']),
     ...doc.reasons.map((r) => [r.text, r.line, 'reasons']),
   ]) {
     if (text && hasHtml(text)) err(line, comp, 'raw HTML is not allowed', 'write Markdown; use `code` for literal tags');
@@ -318,16 +354,16 @@ export function validate(doc, design, ctx = {}) {
   const PHRASES = { pr: [VERDICT, 'verdict words', 'describe what changed and what to check; the reviewer owns the verdict'], implementation: [PERCENT, 'a percent-complete number', 'say what is done and what is left'], status: [PERCENT, 'a percent-complete number', 'say what is done and what is left'] };
   for (const [re, what, fix] of [PHRASES[kind], kind === 'status' && [ALMOST, '"almost done"', 'name the stages still running and what they wait on']].filter(Boolean))
     for (const [text, line, comp] of texts(doc)) {
+      if (comp === '@log') continue; // a log quotes what happened; it claims nothing
       const m = re.exec(plain(text || ''));
       if (m) err(line, comp, `${what} "${m[1] ?? m[0]}" in a ${kind} report`, fix);
     }
   if (doc.directives.find((d) => d.name === 'status')?.args.state === 'done')
     for (const t of doc.directives.filter((d) => d.name === 'trace')) for (const r of t.rows) if (r.cells[2] === 'not-met') err(r.line, '@status', `state=done while ${r.cells[0]} is not-met`, 'set @status state=partial, or meet the requirement first');
   if (kind === 'status')
-    for (const p of doc.panels.filter((x) => x.fold))
-      for (const d of p.blocks.filter((b) => b.name === 'stages')) for (const r of d.rows) if (['blocked', 'incomplete'].includes(r.cells[1])) err(r.line, '@stages', `${r.cells[1]} stage "${r.cells[0]}" hidden in a folded panel`, 'move @stages to an open panel; a failed stage must be seen');
+    for (const d of doc.directives.filter((b) => b.name === 'stages' && b.folded)) for (const r of d.rows) if (['blocked', 'incomplete'].includes(r.cells[1])) err(r.line, '@stages', `${r.cells[1]} stage "${r.cells[0]}" hidden in a folded panel`, 'move @stages to an open panel; a failed stage must be seen');
   if (kind === 'explainer')
-    for (const p of doc.panels) for (const d of p.blocks.filter((b) => b.name === 'graph' || b.name === 'sequence').slice(1)) err(d.line, `@${d.name}`, `a second diagram in the panel "${p.title}"`, 'give each diagram its own question panel');
+    for (const p of doc.panels) for (const d of flat(p.blocks).filter((b) => b.name === 'graph' || b.name === 'sequence').slice(1)) err(d.line, `@${d.name}`, `a second diagram in the panel "${p.title}"`, 'give each diagram its own question panel');
 
   gitChecks(doc, design, ctx, err, sources);
   fileChecks(doc, design, ctx, err);

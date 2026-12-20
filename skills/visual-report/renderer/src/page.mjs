@@ -62,7 +62,11 @@ function blocks(list, R) {
   const paired = new Map(list.filter((b) => b.name === 'steps' && diagrams.has(b.args.diagram)).map((b) => [b.args.diagram, b]));
   for (const b of list) {
     if (b.type === 'prose') {
-      if (b.tokens.length) out.push(R.md.block(b.tokens));
+      if (b.tokens.length) out.push(R.md.block(b.tokens, b.folded));
+      continue;
+    }
+    if (b.type === 'fold') {
+      out.push(`<details class="subfold"${b.id ? ` id="${esc(b.id)}"` : ''}><summary><h3>${R.md.inline(b.title)}</h3></summary><div class="pbody">${blocks(b.blocks, R)}</div></details>`);
       continue;
     }
     if (b.name === 'steps' && paired.get(b.args.diagram) === b) continue;
@@ -97,11 +101,16 @@ export async function renderPage(doc, design, ctx = {}) {
     meta.date && esc(meta.date),
     esc(kind),
   ].filter(Boolean);
+  // when the data was read, with its age (page.js) so a page opened later reads as old
+  const gen = meta.updated;
+  const zone = gen?.slice(16).replace(/^:\d\d/, '');
+  const updated = gen ? `<p class="updated">Updated <time datetime="${esc(gen)}">${esc(gen.slice(0, 16).replace('T', ' '))}${zone ? ` ${esc(zone)}` : ''}</time><span class="age" data-age></span></p>` : '';
 
   const header = [
     meta.sample === 'true' ? '<p class="sample">Sample data: made up to show the layout, not a real result.</p>' : '',
     '<div class="topbar"><p class="metaline">' + metaLine.join(' · ') + '</p><div class="tools"><button type="button" data-open-all>Open all</button><button type="button" data-theme-toggle>Theme: auto</button></div></div>',
     `<h1${doc.title.id ? ` id="${esc(doc.title.id)}"` : ''}>${R.md.inline(doc.title.text)}</h1>`,
+    updated,
     status && kind !== 'pr'
       ? `<p class="status">${statusChip(status.args.state)}${status.args.label ? ` <span class="slabel">${R.md.inline(status.args.label)}</span>` : ''}${status.args.next ? `<span class="next"><b>Next:</b> ${R.md.inline(status.args.next)}</span>` : ''}</p>`
       : '',
