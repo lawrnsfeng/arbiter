@@ -106,6 +106,8 @@ def _parser() -> argparse.ArgumentParser:
     lg.add_argument("rest", nargs=argparse.REMAINDER)
     bh = sub.add_parser("behaviours", help="test-name catalog (list) and diff-scoped test-name lint (lint)")
     bh.add_argument("rest", nargs=argparse.REMAINDER)
+    ow = sub.add_parser("owner", help="owner model: seed, record, prefer, show, lean, path")
+    ow.add_argument("rest", nargs=argparse.REMAINDER)
     return ap
 
 
@@ -219,6 +221,10 @@ def _dispatch(a: argparse.Namespace) -> int:
             from .behaviours import main as behaviours_main
 
             return behaviours_main(a.rest)
+        case "owner":
+            from .owner import main as owner_main
+
+            return owner_main(a.rest)
     run = RunDir(a.run)
     p = _plan(run)
     match a.cmd:
