@@ -723,6 +723,66 @@ were not recorded.
 **Caveats.** One run per arm, 2 AACR PRs and 10 seeded cases. The census picked the items, so they are the ones where
 the switches could matter at all.
 
+### 3.15 Verification switches T-70..T-75 at full corpus scale (2026-12-20)
+
+**Question.** Does §3.14 hold on every Python and TypeScript item: all 39 AACR PRs (237 references) and all 24 seeded
+cases?
+
+**Method: no finder calls.** T-71, T-72, T-73 and T-75 only add gate findings. `final_gate` appends those after the
+agents run, and no finder or verifier prompt sees them, so their effect is the switch findings added to a review's
+findings. A review with all six switches on and the `fake` harness (no model calls) gives each item's switch findings.
+T-74 shows in the plan as moved spans. Two scoring steps followed:
+- **Hit rate.** All 28 AACR switch findings were judged against their PR's references (Sonnet judge). The 17 seeded
+  ones were scored deterministically.
+- **Baseline delta.** On the 15 AACR PRs with a §3.13 review (`20261212175051`, arm 1), one joint rescore scored
+  baseline against baseline plus switches, which gives the change in precision and recall.
+
+The only model cost was the judge (Clef first, then Sonnet), under $1.
+
+**Coverage.**
+- The sandbox was ready on 21 of 39 AACR PRs. On the other 18, a dependency install failed, so T-71 and T-72 could not
+  run there; T-73 needs no install. That share is the real-world coverage of the test-running switches, not a defect
+  of the run.
+- Seeded: all 24 ready.
+
+**AACR, baseline against baseline plus switches** (15 PRs with a §3.13 review, one joint rescore):
+
+| Arm | Findings | Matched | Precision | Recall | F1 | F2 |
+|---|---|---|---|---|---|---|
+| baseline (§3.13) | 87 | 22 | 0.253 | 0.223 | 0.237 | 0.229 |
+| + switches | 110 | 23 | 0.209 | 0.233 | 0.220 | 0.228 |
+| + switches, deduplicated | 102 | 23 | 0.225 | 0.233 | 0.229 | 0.231 |
+
+**Per switch** (all 39 AACR PRs and 24 seeded cases):
+
+| Switch | AACR added / matched / new reference | Seeded added / matched | Hit rate against baseline precision (0.253 AACR, 0.556 seeded) |
+|---|---|---|---|
+| T-70 proof repeats | not measurable without finders, see below | — | — |
+| T-71 test diff | 0 / 0 / 0 | 3 / 0 (2 on clean case ts-09) | 0 |
+| T-72 diff coverage | 21 / 3 / 1 | 13 / 0 | 0.14 AACR, 0 seeded |
+| T-73 API check | 7 / 1 / 0 | 1 / 0 (clean case python-06) | 0.14 AACR, 0 seeded |
+| T-74 moves | 0 spans in 39 PRs | 1 span (python-06, a 3-line rename) | — |
+| T-75 CI lint | no fire | no fire | — |
+
+**T-70.**
+- Measuring T-70 at scale needs live verifier runs, because the prover must rerun its commands. The kept runs cannot be
+  replayed: proof test files are deleted with the worktree, and exec records do not separate a flaky command from the
+  prover editing its proof file between runs.
+- The live evidence is §3.14's, where 0 proofs were demoted.
+- A full live run over the 39 PRs would cost about $285 at the §3.14 price per prompt character.
+
+**Verdict.**
+
+| Switch | Verdict | Reason |
+|---|---|---|
+| T-71 | drop | No regression fired on 63 items. Its 3 findings were false positives, 2 of them on a clean case. |
+| T-72 | stays off | It is the only switch that found a reference no finder found (langflow 6044 `serialization.py:19`): +1 reference, AACR recall 0.223 → 0.233. Its precision of 0.14 lowers review precision (0.253 → 0.209 with all switches). Worth a retest as a verifier hint, not as a finding. |
+| T-73 | drop | 1 of 8 findings matched, a reference the baseline already had. Most findings flag intended renames and internal helpers. |
+| T-70 | stays off | No measured effect: 0 demotions live, and replay is not possible. It adds prover reruns at verifier cost. |
+| T-74, T-75 | stay off | They never fired: these corpora have no moved blocks or workflow changes. |
+
+No switch raises precision. On AACR, the switches together cost 0.03–0.04 precision for +0.01 recall.
+
 ## 4. Verdict-level view (r2)
 
 - Of the 15 functional bug cases, 10 ended with a BLOCK verdict.
@@ -797,6 +857,9 @@ unmatched findings.
 | [`aacr-20261220033741-on.json`](../eval/scores/aacr-20261220033741-on.json) | §3.14 on arm (all six switches) |
 | [`aacr-rescore-20261220045819.json`](../eval/scores/aacr-rescore-20261220045819.json) | §3.14 joint rescore of off, on and on-switch |
 | [`seeded-ab-20261220.json`](../eval/scores/seeded-ab-20261220.json) | §3.14 seeded rows of both arms, 10 cases |
+| [`switch-scale-20261220.json`](../eval/scores/switch-scale-20261220.json) | §3.15 switch findings, sandbox status and moved spans of 39 AACR PRs and 24 seeded cases |
+| [`aacr-rescore-20261220151223.json`](../eval/scores/aacr-rescore-20261220151223.json) | §3.15 baseline (§3.13 arm 1) against baseline plus switch findings, 15 PRs |
+| [`aacr-rescore-20261220151336.json`](../eval/scores/aacr-rescore-20261220151336.json) | §3.15 switch findings alone, 39 PRs |
 
 Four earlier Martian files are not tracked: one per repo, plus a second for cal.com. The API rate limit made agents fail in all four, and the reruns above replace them.
 

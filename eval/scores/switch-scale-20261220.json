@@ -1,0 +1,822 @@
+{
+ "benchmark": "T-70..T-75 zero-token scale census (fake harness, all switches on), 2026-12-20",
+ "items": [
+  {
+   "item": "browser-use-browser-use-pull-1482",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "browser-use-browser-use-pull-3172",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-73",
+     "rule": "arbiter-api-break",
+     "severity": "should-fix",
+     "file": "browser_use/llm/google/chat.py",
+     "line": 1,
+     "claim": "public API break in browser_use.llm.google.chat.ChatGoogle.__init__: ChatGoogle.__init__(thinking_budget): Parameter default was changed: None -> 0; verify consumers"
+    }
+   ]
+  },
+  {
+   "item": "browser-use-browser-use-pull-857",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "cline-cline-pull-1808",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "cline-cline-pull-2347",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "cline-cline-pull-4676",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "cline-cline-pull-4786",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "cline-cline-pull-5177",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "cline-cline-pull-5524",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "cline-cline-pull-5955",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "comfyanonymous-ComfyUI-pull-6033",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "comfyanonymous-ComfyUI-pull-6542",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "comfyanonymous-ComfyUI-pull-7952",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "comfyanonymous-ComfyUI-pull-8446",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "comfyanonymous-ComfyUI-pull-9560",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "google-gemini-gemini-cli-pull-4163",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "google-gemini-gemini-cli-pull-4828",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "google-gemini-gemini-cli-pull-5819",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-73",
+     "rule": "arbiter-api-break",
+     "severity": "should-fix",
+     "file": "packages/core/src/config/config.ts",
+     "line": 153,
+     "claim": "export ConfigParameters type changed: export interface ConfigParameters { sessionId: string; embeddingModel?: string; sandbox?: SandboxConfig; targetDir: string; debugMode: boolean; question?: string; fullContext?: boolean; coreTools?: string[]; excludeTools?: string[]; toolDiscoveryCommand?: string; toolCallCommand?: string; mcpServerCommand?: string; mcpServers?: Record<string, MCPServerConfig>; userMemory?: string; geminiMdFileCount?: number; approvalMode?: ApprovalMode; showMemoryUsage?: boolean; contextFileName?: string | string[]; accessibility?: AccessibilitySettings; telemetry?: TelemetrySettings; usageStatisticsEnabled?: boolean; fileFiltering?: { respectGitIgnore?: boolean; respectGeminiIgnore?: boolean; enableRecursiveFileSearch?: boolean; }; checkpointing?: boolean; proxy?: string; cwd: string; fileDiscoveryService?: FileDiscoveryService; includeDirectories?: string[]; bugCommand?: BugCommandSettings; model: string; extensionContextFilePaths?: string[]; maxSessionTurns?: number; experimentalAcp?: boolean; listExtensions?: boolean; extensions?: GeminiCLIExtension[]; blockedMcpServers?: Array<{ name: string; extensionName: string }>; noBrowser?: boolean; summarizeToolOutput?: Record<string, SummarizeToolOutputSettings>; ideModeFeature?: boolean; folderTrustFeature?: boolean; folderTrust?: boolean; ideMode?: boolean; loadMemoryFromIncludeDirectories?: boolean; chatCompression?: ChatCompressionSettings; interactive?: boolean; } \u2192 export interface ConfigParameters { sessionId: string; embeddingModel?: string; sandbox?: SandboxConfig; targetDir: string; debugMode: boolean; question?: string; fullContext?: boolean; coreTools?: string[]; excludeTools?: string[]; toolDiscoveryCommand?: string; toolCallCommand?: string; mcpServerCommand?: string; mcpServers?: Record<string, MCPServerConfig>; userMemory?: string; geminiMdFileCount?: number; approvalMode?: ApprovalMode; showMemoryUsage?: boolean; contextFileName?: string | string[]; accessibility?: AccessibilitySettings; telemetry?: TelemetrySettings; usageStatisticsEnabled?: boolean; fileFiltering?: { respectGitIgnore?: boolean; respectGeminiIgnore?: boolean; enableRecursiveFileSearch?: boolean; }; checkpointing?: boolean; proxy?: string; cwd: string; fileDiscoveryService?: FileDiscoveryService; includeDirectories?: string[]; bugCommand?: BugCommandSettings; model: string; extensionContextFilePaths?: string[]; maxSessionTurns?: number; experimentalAcp?: boolean; listExtensions?: boolean; extensions?: GeminiCLIExtension[]; blockedMcpServers?: Array<{ name: string; extensionName: string }>; noBrowser?: boolean; summarizeToolOutput?: Record<string, SummarizeToolOutputSettings>; ideModeFeature?: boolean; folderTrustFeature?: boolean; folderTrust?: boolean; ideMode?: boolean; loadMemoryFromIncludeDirectories?: boolean; chatCompression?: ChatCompressionSettings; usePlanningTool?: boolean; interactive?: boolean; }; verify consumers"
+    }
+   ]
+  },
+  {
+   "item": "google-gemini-gemini-cli-pull-8154",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "google-gemini-gemini-cli-pull-8797",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "google-gemini-gemini-cli-pull-9177",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "immich-app-immich-pull-14777",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "immich-app-immich-pull-14874",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "immich-app-immich-pull-16893",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "web/src/lib/utils/sw-messaging.ts",
+     "line": 1,
+     "claim": "changed lines 1-8 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "web/src/service-worker/index.ts",
+     "line": 5,
+     "claim": "changed lines 5-90 run by no test"
+    }
+   ]
+  },
+  {
+   "item": "immich-app-immich-pull-17535",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "immich-app-immich-pull-17879",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "immich-app-immich-pull-18043",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "web/src/service-worker/index.ts",
+     "line": 5,
+     "claim": "changed lines 5-138 run by no test"
+    }
+   ]
+  },
+  {
+   "item": "infiniflow-ragflow-pull-5065",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "infiniflow-ragflow-pull-6553",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "infiniflow-ragflow-pull-6691",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "infiniflow-ragflow-pull-7151",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-73",
+     "rule": "arbiter-api-break",
+     "severity": "should-fix",
+     "file": "rag/utils/infinity_conn.py",
+     "line": 45,
+     "claim": "public API break in rag.utils.infinity_conn.InfinityConnection.field_keyword: InfinityConnection.field_keyword: Public object was removed; verify consumers"
+    }
+   ]
+  },
+  {
+   "item": "langflow-ai-langflow-pull-5388",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "langflow-ai-langflow-pull-5896",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "langflow-ai-langflow-pull-6044",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-73",
+     "rule": "arbiter-api-break",
+     "severity": "should-fix",
+     "file": "src/backend/base/langflow/graph/utils.py",
+     "line": 14,
+     "claim": "public API break in langflow.graph.utils.serialize_field: serialize_field: Public object was removed; verify consumers"
+    },
+    {
+     "switch": "T-73",
+     "rule": "arbiter-api-break",
+     "severity": "should-fix",
+     "file": "src/backend/base/langflow/utils/constants.py",
+     "line": 1,
+     "claim": "public API break in langflow.utils.constants.MAX_TEXT_LENGTH: MAX_TEXT_LENGTH: Public object was removed; verify consumers"
+    },
+    {
+     "switch": "T-73",
+     "rule": "arbiter-api-break",
+     "severity": "should-fix",
+     "file": "src/backend/base/langflow/utils/constants.py",
+     "line": 1,
+     "claim": "public API break in langflow.utils.constants.MAX_ITEMS_LENGTH: MAX_ITEMS_LENGTH: Public object was removed; verify consumers"
+    },
+    {
+     "switch": "T-73",
+     "rule": "arbiter-api-break",
+     "severity": "should-fix",
+     "file": "src/backend/base/langflow/schema/serialize.py",
+     "line": 4,
+     "claim": "public API break in langflow.schema.serialize.recursive_serialize_or_str: recursive_serialize_or_str: Public object was removed; verify consumers"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/components/vectorstores/pinecone.py",
+     "line": 47,
+     "claim": "changed lines 47-64 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/graph/schema.py",
+     "line": 27,
+     "claim": "changed line 27 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/graph/vertex/vertex_types.py",
+     "line": 482,
+     "claim": "changed line 482 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 19,
+     "claim": "changed lines 19-21 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 28,
+     "claim": "changed line 28 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 32,
+     "claim": "changed line 32 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 69,
+     "claim": "changed line 69 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 81,
+     "claim": "changed lines 81-83 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 102,
+     "claim": "changed line 102 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 104,
+     "claim": "changed line 104 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 128,
+     "claim": "changed line 128 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 135,
+     "claim": "changed line 135 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 163,
+     "claim": "changed line 163 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 165,
+     "claim": "changed line 165 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 167,
+     "claim": "changed line 167 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 171,
+     "claim": "changed lines 171-182 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/serialization/serialization.py",
+     "line": 213,
+     "claim": "changed lines 213-238 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/backend/base/langflow/services/tracing/schema.py",
+     "line": 24,
+     "claim": "changed line 24 run by no test"
+    }
+   ]
+  },
+  {
+   "item": "langflow-ai-langflow-pull-6652",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "vllm-project-vllm-pull-12608",
+   "corpus": "aacr",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "vllm-project-vllm-pull-15998",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "vllm-project-vllm-pull-17425",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "vllm-project-vllm-pull-19756",
+   "corpus": "aacr",
+   "sandbox": "unavailable",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "python-01-pagination-off-by-one",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "pager/core.py",
+     "line": 16,
+     "claim": "changed line 16 run by no test"
+    }
+   ]
+  },
+  {
+   "item": "python-02-mutable-default-swallow",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "notes/store.py",
+     "line": 14,
+     "claim": "changed line 14 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "notes/store.py",
+     "line": 25,
+     "claim": "changed lines 25-26 run by no test"
+    }
+   ]
+  },
+  {
+   "item": "python-03-sql-injection",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "inventory/cli.py",
+     "line": 28,
+     "claim": "changed lines 28-30 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "inventory/db.py",
+     "line": 30,
+     "claim": "changed lines 30-31 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "inventory/web.py",
+     "line": 14,
+     "claim": "changed lines 14-36 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "inventory/web.py",
+     "line": 41,
+     "claim": "changed lines 41-42 run by no test"
+    }
+   ]
+  },
+  {
+   "item": "python-04-async-task-sleep",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "fetcher/load.py",
+     "line": 18,
+     "claim": "changed lines 18-19 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "fetcher/load.py",
+     "line": 24,
+     "claim": "changed lines 24-31 run by no test"
+    }
+   ]
+  },
+  {
+   "item": "python-05-singleton-generic-rangelen",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "python-06-clean-rename",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 1,
+   "switch_findings": [
+    {
+     "switch": "T-73",
+     "rule": "arbiter-api-break",
+     "severity": "should-fix",
+     "file": "textutil/core.py",
+     "line": 8,
+     "claim": "public API break in textutil.core.slugfy: slugfy: Public object was removed; verify consumers"
+    }
+   ]
+  },
+  {
+   "item": "python-07-clean-pure-fn",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "python-08-refund-after-ship",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "python-09-clean-refund-guarded",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "python-10-decision-rejected-rival",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "python-11-design-drift",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "python-12-clean-decision-honoured",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "ts-01-foreach-async",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/sync.ts",
+     "line": 14,
+     "claim": "changed lines 14-16 run by no test"
+    }
+   ]
+  },
+  {
+   "item": "ts-02-json-parse-cast",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "ts-03-innerhtml-xss",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "ts-04-date-range-boundary",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/report.ts",
+     "line": 13,
+     "claim": "changed lines 13-14 run by no test"
+    }
+   ]
+  },
+  {
+   "item": "ts-05-idiom-enum-any",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/status.ts",
+     "line": 11,
+     "claim": "changed line 11 run by no test"
+    },
+    {
+     "switch": "T-72",
+     "rule": "arbiter-diff-coverage",
+     "severity": "nit",
+     "file": "src/status.ts",
+     "line": 15,
+     "claim": "changed line 15 run by no test"
+    }
+   ]
+  },
+  {
+   "item": "ts-06-clean-rename",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "ts-07-clean-pure-fn",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "ts-08-refund-after-ship",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-71",
+     "rule": "arbiter-test-passes-on-base",
+     "severity": "nit",
+     "file": "test/order.test.ts",
+     "line": 12,
+     "claim": "test test/order.test.ts::ship unpaid throws already passes on base: it does not exercise this change"
+    }
+   ]
+  },
+  {
+   "item": "ts-09-clean-refund-guarded",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": [
+    {
+     "switch": "T-71",
+     "rule": "arbiter-test-passes-on-base",
+     "severity": "nit",
+     "file": "test/order.test.ts",
+     "line": 23,
+     "claim": "test test/order.test.ts::refund after ship throws already passes on base: it does not exercise this change"
+    },
+    {
+     "switch": "T-71",
+     "rule": "arbiter-test-passes-on-base",
+     "severity": "nit",
+     "file": "test/order.test.ts",
+     "line": 12,
+     "claim": "test test/order.test.ts::ship unpaid throws already passes on base: it does not exercise this change"
+    }
+   ]
+  },
+  {
+   "item": "ts-10-decision-rejected-rival",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "ts-11-design-drift",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  },
+  {
+   "item": "ts-12-clean-decision-honoured",
+   "corpus": "seeded",
+   "sandbox": "ready",
+   "moved_spans": 0,
+   "switch_findings": []
+  }
+ ]
+}

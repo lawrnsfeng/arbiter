@@ -1,0 +1,799 @@
+{
+  "benchmark": "AACR-Bench rescore",
+  "runs": {
+    "switch": "scale-sw"
+  },
+  "prs": [
+    "browser-use-browser-use-pull-1482",
+    "browser-use-browser-use-pull-3172",
+    "browser-use-browser-use-pull-857",
+    "cline-cline-pull-1808",
+    "cline-cline-pull-2347",
+    "cline-cline-pull-4676",
+    "cline-cline-pull-4786",
+    "cline-cline-pull-5177",
+    "cline-cline-pull-5524",
+    "cline-cline-pull-5955",
+    "comfyanonymous-ComfyUI-pull-6033",
+    "comfyanonymous-ComfyUI-pull-6542",
+    "comfyanonymous-ComfyUI-pull-7952",
+    "comfyanonymous-ComfyUI-pull-8446",
+    "comfyanonymous-ComfyUI-pull-9560",
+    "google-gemini-gemini-cli-pull-4163",
+    "google-gemini-gemini-cli-pull-4828",
+    "google-gemini-gemini-cli-pull-5819",
+    "google-gemini-gemini-cli-pull-8154",
+    "google-gemini-gemini-cli-pull-8797",
+    "google-gemini-gemini-cli-pull-9177",
+    "immich-app-immich-pull-14777",
+    "immich-app-immich-pull-14874",
+    "immich-app-immich-pull-16893",
+    "immich-app-immich-pull-17535",
+    "immich-app-immich-pull-17879",
+    "immich-app-immich-pull-18043",
+    "infiniflow-ragflow-pull-5065",
+    "infiniflow-ragflow-pull-6553",
+    "infiniflow-ragflow-pull-6691",
+    "infiniflow-ragflow-pull-7151",
+    "langflow-ai-langflow-pull-5388",
+    "langflow-ai-langflow-pull-5896",
+    "langflow-ai-langflow-pull-6044",
+    "langflow-ai-langflow-pull-6652",
+    "vllm-project-vllm-pull-12608",
+    "vllm-project-vllm-pull-15998",
+    "vllm-project-vllm-pull-17425",
+    "vllm-project-vllm-pull-19756"
+  ],
+  "arms": {
+    "switch": {
+      "findings": 28,
+      "unjudged": 0,
+      "matched_new": 3,
+      "covered": 3,
+      "refs": 237,
+      "precision": 0.107,
+      "recall": 0.013,
+      "f1": 0.023,
+      "f2": 0.015,
+      "rows": {
+        "browser-use-browser-use-pull-1482": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 1,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "browser-use-browser-use-pull-3172": {
+          "findings": 1,
+          "matched_new": 1,
+          "unjudged": 0,
+          "refs": 2,
+          "covered": 1,
+          "by_category": {
+            "Code Defect": [
+              1,
+              2
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "browser-use-browser-use-pull-857": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 1,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "cline-cline-pull-1808": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 3,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              2
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "cline-cline-pull-2347": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 8,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              3
+            ],
+            "Performance": [
+              0,
+              2
+            ],
+            "Maintainability and Readability": [
+              0,
+              3
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "cline-cline-pull-4676": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 11,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              2
+            ],
+            "Performance": [
+              0,
+              7
+            ],
+            "Maintainability and Readability": [
+              0,
+              2
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "cline-cline-pull-4786": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 7,
+          "covered": 0,
+          "by_category": {
+            "Security Vulnerability": [
+              0,
+              3
+            ],
+            "Code Defect": [
+              0,
+              2
+            ],
+            "Maintainability and Readability": [
+              0,
+              2
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "cline-cline-pull-5177": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 1,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "cline-cline-pull-5524": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 5,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              5
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "cline-cline-pull-5955": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 4,
+          "covered": 0,
+          "by_category": {
+            "Performance": [
+              0,
+              2
+            ],
+            "Code Defect": [
+              0,
+              1
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "comfyanonymous-ComfyUI-pull-6033": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 3,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              3
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "comfyanonymous-ComfyUI-pull-6542": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 2,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              1
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "comfyanonymous-ComfyUI-pull-7952": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 5,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              4
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "comfyanonymous-ComfyUI-pull-8446": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 18,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              13
+            ],
+            "Performance": [
+              0,
+              1
+            ],
+            "Maintainability and Readability": [
+              0,
+              4
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "comfyanonymous-ComfyUI-pull-9560": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 6,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              3
+            ],
+            "Maintainability and Readability": [
+              0,
+              3
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "google-gemini-gemini-cli-pull-4163": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 1,
+          "covered": 0,
+          "by_category": {
+            "Performance": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "google-gemini-gemini-cli-pull-4828": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 19,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              13
+            ],
+            "Performance": [
+              0,
+              2
+            ],
+            "Maintainability and Readability": [
+              0,
+              4
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "google-gemini-gemini-cli-pull-5819": {
+          "findings": 1,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 10,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              5
+            ],
+            "Performance": [
+              0,
+              3
+            ],
+            "Maintainability and Readability": [
+              0,
+              2
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "google-gemini-gemini-cli-pull-8154": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 11,
+          "covered": 0,
+          "by_category": {
+            "Security Vulnerability": [
+              0,
+              2
+            ],
+            "Code Defect": [
+              0,
+              9
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "google-gemini-gemini-cli-pull-8797": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 3,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              1
+            ],
+            "Maintainability and Readability": [
+              0,
+              2
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "google-gemini-gemini-cli-pull-9177": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 6,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              5
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "immich-app-immich-pull-14777": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 7,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              4
+            ],
+            "Maintainability and Readability": [
+              0,
+              3
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "immich-app-immich-pull-14874": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 2,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              1
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "immich-app-immich-pull-16893": {
+          "findings": 2,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 13,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              7
+            ],
+            "Performance": [
+              0,
+              2
+            ],
+            "Maintainability and Readability": [
+              0,
+              4
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "immich-app-immich-pull-17535": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 20,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              11
+            ],
+            "Performance": [
+              0,
+              3
+            ],
+            "Maintainability and Readability": [
+              0,
+              6
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "immich-app-immich-pull-17879": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 7,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              4
+            ],
+            "Performance": [
+              0,
+              2
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "immich-app-immich-pull-18043": {
+          "findings": 1,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 6,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              4
+            ],
+            "Performance": [
+              0,
+              1
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "infiniflow-ragflow-pull-5065": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 3,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              2
+            ],
+            "Performance": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "infiniflow-ragflow-pull-6553": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 6,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              4
+            ],
+            "Performance": [
+              0,
+              1
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "infiniflow-ragflow-pull-6691": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 6,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              4
+            ],
+            "Performance": [
+              0,
+              1
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "infiniflow-ragflow-pull-7151": {
+          "findings": 1,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 9,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              6
+            ],
+            "Security Vulnerability": [
+              0,
+              2
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "langflow-ai-langflow-pull-5388": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 3,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              1
+            ],
+            "Maintainability and Readability": [
+              0,
+              2
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "langflow-ai-langflow-pull-5896": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 4,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              3
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "langflow-ai-langflow-pull-6044": {
+          "findings": 22,
+          "matched_new": 2,
+          "unjudged": 0,
+          "refs": 9,
+          "covered": 2,
+          "by_category": {
+            "Code Defect": [
+              2,
+              9
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "langflow-ai-langflow-pull-6652": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 5,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              5
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "vllm-project-vllm-pull-12608": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 3,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              2
+            ],
+            "Maintainability and Readability": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "vllm-project-vllm-pull-15998": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 1,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "vllm-project-vllm-pull-17425": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 4,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              3
+            ],
+            "Performance": [
+              0,
+              1
+            ]
+          },
+          "evolvability_findings": 0
+        },
+        "vllm-project-vllm-pull-19756": {
+          "findings": 0,
+          "matched_new": 0,
+          "unjudged": 0,
+          "refs": 2,
+          "covered": 0,
+          "by_category": {
+            "Code Defect": [
+              0,
+              2
+            ]
+          },
+          "evolvability_findings": 0
+        }
+      }
+    }
+  },
+  "decide_dismissed": {
+    "switch": {
+      "dismissed": 0,
+      "matched_a_reference": 0
+    }
+  },
+  "harness": "omp",
+  "model": "anthropic/claude-haiku-5-5",
+  "verify_model": "anthropic/claude-sonnet-5-5",
+  "decompose": "ocr",
+  "review_from": "",
+  "decide": "",
+  "finder_passes": "2",
+  "judge": "auto",
+  "state": "report",
+  "gates": "report",
+  "judge_clef": {
+    "model": "clef",
+    "min_confidence": 0.8,
+    "low_confidence": 21,
+    "answered": 18,
+    "last_errors": []
+  }
+}
