@@ -8,6 +8,7 @@ wrote or changed that already passes on base does not test the change.
 import ast
 import json
 import re
+import shlex
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
@@ -40,8 +41,9 @@ class TestDiff(TypedDict):
     notes: list[str]
 
 
-def report_cmd(spec: ToolSpec, out: Path) -> tuple[list[str], Fmt] | None:
-    """The spec's test command with a per-test report written to `out`, or None for a runner without one."""
+def report_cmd(spec: ToolSpec, out: Path, proj: Path | None = None) -> tuple[list[str], Fmt] | None:
+    """The spec's test command with a per-test report written to `out`, or None for a runner without one. An
+    `npm test` spec runs the runner its package.json test script names (vitest, jest or node --test) in `proj`."""
     cmd = spec["cmd"]
     if spec["name"] == "pytest":
         return [*(c for c in cmd if c != "-x"), "-o", "junit_family=xunit1", f"--junitxml={out}"], "junit"
@@ -49,6 +51,25 @@ def report_cmd(spec: ToolSpec, out: Path) -> tuple[list[str], Fmt] | None:
         return [*cmd, "--reporter=json", f"--outputFile={out}"], "jest"
     if cmd[:3] == ["npx", "--no-install", "jest"]:
         return [*cmd, "--json", f"--outputFile={out}"], "jest"
+    if cmd != ["npm", "test"] or proj is None:
+        return None
+    try:
+        script = json.loads((proj / "package.json").read_text())["scripts"]["test"]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError):
+        return None
+    match tools.ts_runner(script) if isinstance(script, str) else None:
+        case "vitest":
+            return ["npx", "--no-install", "vitest", "run", "--reporter=json", f"--outputFile={out}"], "jest"
+        case "jest":
+            return ["npx", "--no-install", "jest", "--json", f"--outputFile={out}"], "jest"
+        case "node":
+            # keep the script's own arguments (its test globs) after the reporter flags
+            rest = re.sub(r"^\s*node\s", "", script, count=1)
+            return [
+                "sh",
+                "-c",
+                f"node --test-reporter=junit --test-reporter-destination={shlex.quote(str(out))} {rest}",
+            ], "junit"
     return None
 
 
@@ -68,7 +89,8 @@ def outcomes(path: Path, fmt: Fmt) -> dict[str, Outcome]:
         for tc in root.iter("testcase"):
             cls, name = tc.get("classname", ""), tc.get("name", "")
             file = tc.get("file") or cls.replace(".", "/") + ".py"
-            if (last := cls.rpartition(".")[2]) and last != Path(file).stem:
+            # a dotted pytest classname ends in the class of a method; node --test writes classname="test"
+            if "." in cls and (last := cls.rpartition(".")[2]) != Path(file).stem:
                 name = f"{last}::{name}"  # a method: pytest's node id keeps the class
             kids = {c.tag for c in tc}
             out[f"{file}::{name}"] = "fail" if kids & {"failure", "error"} else "skip" if "skipped" in kids else "pass"
@@ -163,7 +185,7 @@ def run(run: RunDir, p: Plan, spec: ToolSpec) -> TestDiff:
     root = spec.get("root", "")
     out_dir = tools.CACHE / "testdiff"  # RUN is read-only in the sandbox; CACHE is writable
     tag = f"{run.path.name}-{re.sub(r'\W+', '_', root) or 'root'}"
-    if report_cmd(spec, out_dir / "probe") is None:
+    if report_cmd(spec, out_dir / "probe", run / "wt" / root) is None:
         return {**td, "status": "not run: runner unsupported"}
     if not sandbox.available(run.path):
         return {**td, "status": "not run: sandbox unavailable"}
@@ -177,7 +199,7 @@ def run(run: RunDir, p: Plan, spec: ToolSpec) -> TestDiff:
     def side(base: bool, i: int) -> dict[str, Outcome] | None:
         out = out_dir / f"{tag}-{'base' if base else 'head'}-{i}.{'xml' if spec['name'] == 'pytest' else 'json'}"
         out.unlink(missing_ok=True)
-        cmd, fmt = report_cmd(spec, out) or ([], "junit")
+        cmd, fmt = report_cmd(spec, out, (wtb if base else wt) / root) or ([], "junit")
         rec = sandbox.exec_(run.path, cmd, base=base, timeout=900, sub=root)
         td["exec_ids"].append(rec["exec_id"])
         td["base_exec" if base else "head_exec"] = td["base_exec" if base else "head_exec"] or rec["exec_id"]

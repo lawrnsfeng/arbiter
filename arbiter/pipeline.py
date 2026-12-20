@@ -1028,9 +1028,9 @@ def diff_coverage(run: RunDir, p: Plan) -> None:
         added = {n for h in f["hunks"] for n, _ in h["added"]}
         if f["excluded"] or not added or not (wt / f["path"]).is_file():
             continue
-        if f["path"].endswith(".py"):
+        if f["path"].endswith(".py") and not tools.PY_TEST_FILE.search(f["path"]):  # a test is not code under test
             py[f["path"]] = added & _py_exec_lines((wt / f["path"]).read_text(errors="replace"), f["path"])
-        elif f["lang"] == Lang.TYPESCRIPT:
+        elif f["lang"] == Lang.TYPESCRIPT and not tools.TS_TEST_FILE.search(f["path"]):
             ts[f["path"]] = added
     g = run.load("gates.json", {"findings": [], "preexisting": [], "results": [], "analyzer_hits": []})
     reported: dict[str, set[int]] = {}

@@ -1057,6 +1057,32 @@ def test_testdiff_skips_a_runner_without_per_test_reports() -> None:
     assert got is not None and "-x" not in got[0] and got[0][-1] == "--junitxml=/o.xml" and got[1] == "junit"
 
 
+def test_testdiff_runs_the_runner_an_npm_test_script_names(tmp_path: Path) -> None:
+    npm = ToolSpec(name="npm test", kind=ToolKind.TEST, cmd=["npm", "test"])
+    for script, want in (
+        (
+            'node --test "test/*.test.ts"',
+            (
+                ["sh", "-c", 'node --test-reporter=junit --test-reporter-destination=/o --test "test/*.test.ts"'],
+                "junit",
+            ),
+        ),
+        ("vitest run", (["npx", "--no-install", "vitest", "run", "--reporter=json", "--outputFile=/o"], "jest")),
+        ("eslint .", None),
+    ):
+        (tmp_path / "package.json").write_text(json.dumps({"scripts": {"test": script}}))
+        assert testdiff.report_cmd(npm, Path("/o"), tmp_path) == want
+    # node --test's junit: absolute file, classname "test", which is no pytest class
+    (tmp_path / "r.xml").write_text(
+        '<testsuites><testcase name="adds" classname="test" file="/w/test/a.test.ts"/>'
+        '<testcase name="subs" classname="test" file="/w/test/a.test.ts"><failure/></testcase></testsuites>'
+    )
+    assert testdiff.outcomes(tmp_path / "r.xml", "junit") == {
+        "/w/test/a.test.ts::adds": "pass",
+        "/w/test/a.test.ts::subs": "fail",
+    }
+
+
 def _sandboxed_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, base: dict[str, str], head: dict[str, str]
 ) -> tuple[RunDir, plan_mod.Plan]:
