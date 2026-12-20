@@ -1,0 +1,5 @@
+filed plans=92  decisions per plan avg=6.27 max=18 (one plan, 5 rounds)  written assumptions avg=0.84
+tendency picks (last 50, tag of the picked option): simpler=22 richer=15 neutral=13 -> not established
+prose spec folders: client repo 208 entries (7.5 MB), service repo 132 entries (5.8 MB)
+test names with an issue-local AC/EC prefix: Rust `fn (ac|ec)[0-9]+_` = 5373, Go `func Test*_?(AC|EC)[0-9]+` = 1164; prefix `ac1` alone = 383
+repeat misreading (owner's words in a later plan): "and again, NOT ONLY English + Japanese, it's wrong from its description already ... it should not bind to any language"

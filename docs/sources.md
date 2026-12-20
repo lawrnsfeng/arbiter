@@ -32,6 +32,7 @@ Keys used in [methodology.md](methodology.md) and [benchmarks.md](benchmarks.md)
 | `TL` `ZC` `PA` | `research/research-{tla-plus,z3-contracts,proof-assistants}.md` (2026-12-12, ledger T-56..T-58) | §9 of each file; examples in `research/examples/<slug>/` |
 | `AS` `DS` | `research/research-{assertions-invariants,deterministic-simulation}.md` (2026-12-12, ledger T-59, T-60) | §9 of each file; examples in `research/examples/<slug>/` |
 | `OB` `MT` `FF` `CN` | `research/research-{observability-rollout-traces,metrics-slo,feature-flags,canary-releases}.md` (2026-12-12, ledger T-61..T-64) | §9 of each file; examples in `research/examples/<slug>/` |
+| `PI` | `research/research-planning-intent.md` (2026-12-20, ledger PL-01..PL-22) | §9 (PI-1–PI-23); field log in `research/examples/planning-intent/` |
 
 Claims tagged `[from memory]` or `[secondary]` in the research files were not checked against a primary
 page. They are marked the same way here.
