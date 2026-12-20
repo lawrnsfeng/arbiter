@@ -140,6 +140,13 @@ Three recall techniques measured in wave 2a are off by default ([benchmarks §3.
 that often changed together with each unit's files, and `ARBITER_SAST_CANDIDATES=1` turns analyzer hits on added
 lines that no agent reported into verifier candidates.
 
+Six verification checks are off by default until their A/B (ledger T-70..T-75): `ARBITER_PROOF_REPEATS=3` makes
+every proof command reproduce 3 times; `ARBITER_TESTDIFF=1` compares per-test outcomes on base and HEAD (a test
+that passes on base and fails on HEAD blocks); `ARBITER_DIFFCOV=1` reports changed lines no test runs;
+`ARBITER_APICHECK=1` reports public API breaks (griffe for Python packages, the project's TypeScript checker);
+`ARBITER_MOVES=1` drops pure moves and renames from the review units; `ARBITER_CI_LINT=1` runs actionlint and
+zizmor on changed GitHub Actions workflows.
+
 `--decompose` (or `ARBITER_DECOMPOSE`) picks how the diff is split into review units; `arbiter plan` and
 `arbiter eval seeded|martian|swr|aacr run` take it too:
 - `ocr` (default): hunk chunking with OCR's sizes.
@@ -209,6 +216,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | A-16 | omp advisor forced off on every arbiter call; one strictly capped Opus decision call per review (`--decide`) | adopted: opt-in, wave 2a |
 | A-18 | A gate whose tool never ran is reported as `ran`, and a failed dependency install still marks the sandbox `ready` | adopted: fixed 2026-12-13: gates report no result, HEAD fetch failure makes the sandbox unavailable, no-result build/type/test gates withhold a pass under ARBITER_GATES=enforce |
 | A-20 | An incomplete state step withholds a passing verdict (exit 5); a violation blocks only after the proof agent replays it | adopted |
+| T-74 | Pure moves and renames leave the review units | switch: A/B 2026-12-20: never fired |
 | A-22 | visual-report skill: the agent writes a `*.vr.md` draft in a 19-directive language; `vr render` validates it and writes one offline HTML report (hash-pinned CSP, light and dark) plus a GitHub-markdown twin for PR bodies | adopted: a skill beside arbiter; arbiter's own report (A-17) is unchanged and the Python package stays stdlib-only (A-02) |
 | A-23 | Report diagrams: ELK layered layout with orthogonal routing, painted by our own SVG painter (shapes per node kind, change marks, step-tour hooks, text twin); a layout wider than 1000 px with no `direction=` is redone top-down | adopted |
 | A-24 | One tuning surface for the report look: `skills/visual-report/DESIGN.md` front matter (colours with dark twins, type, spacing, radius, diagram geometry, budgets) becomes CSS variables and validator budgets; `--design` renders with a variant | adopted: starting values; the owner tunes them |
@@ -247,6 +255,9 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-67 | A traced test run that breaks an invariant (everystate conform exit 12) marks the matching candidate | adopted |
 | T-68 | A8 fires on flag-evaluation calls; the state gate needs the flag-off side of a changed flag branch executed | adopted |
 | T-69 | Bandit B101 hits are not E2 support for agent findings | adopted |
+| T-70 | A proof must reproduce: every proof command reruns N times with the same outcome | switch: A/B 2026-12-20: no proof demoted, no effect |
+| T-71 | Per-test outcomes on base vs HEAD: regressions block, PR tests that pass on base are nits | switch: A/B 2026-12-20: precision down, no recall |
+| T-72 | Changed executable lines no test runs | switch: A/B 2026-12-20: +1 reference, 12 unmatched nits |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |

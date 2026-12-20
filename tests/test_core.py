@@ -2,13 +2,29 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Unpack
+from typing import Any, Unpack, cast
 
 import pytest
 
-from arbiter import SKILLS, ArbiterExit, agents, cli, diff, gates, harness, pipeline, sandbox, triggers, units
+from arbiter import (
+    SKILLS,
+    ArbiterExit,
+    agents,
+    apicheck,
+    cli,
+    diff,
+    gates,
+    harness,
+    pipeline,
+    sandbox,
+    testdiff,
+    tools,
+    triggers,
+    units,
+)
 from arbiter import findings as F
 from arbiter import plan as plan_mod
 from arbiter.harness import Tools
@@ -28,6 +44,8 @@ from arbiter.model import (
     Rung,
     Severity,
     Status,
+    ToolKind,
+    ToolSpec,
     Unit,
     Verdict,
     VoteRecord,
@@ -578,6 +596,30 @@ def test_check_proof_uses_exec_records() -> None:
     assert err is not None and "unknown" in err
 
 
+def test_check_proof_repeats_catch_flaky_and_missing_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ARBITER_PROOF_REPEATS", "3")
+    recs = {
+        **{f"b{i}": _exec(f"b{i}", c) for i, c in enumerate((1, 0, 1))},
+        **{f"f{i}": _exec(f"f{i}", 1) for i in range(3)},
+        **{f"p{i}": _exec(f"p{i}", 0) for i in range(3)},
+    }
+
+    def check(before: list[str], after: list[str]) -> str | None:
+        proof: Proof = {
+            "rung": Rung.E4,
+            "result": ProofResult.CONFIRMED,
+            "before": {"exec_id": before[0], "repeats": before[1:]},
+            "after": {"exec_id": after[0], "repeats": after[1:]},
+        }
+        return F.check_proof(proof, recs.get)
+
+    assert check(["b0", "b1", "b2"], ["p0", "p1", "p2"]) == "flaky: before exit codes [1, 0, 1]"
+    assert check(["f0", "f1", "f2"], ["p0", "p1", "p2"]) is None
+    assert check(["f0", "f1"], ["p0", "p1", "p2"]) == "proof needs 3 runs of each command, got 2"
+    assert check(["f0", "f1", "f2"], ["p0", "p1", "b1"]) is None  # b1 exited 0 too
+    assert check(["f0", "f1", "f2"], ["p0", "p1", "b0"]) == "flaky: after exit codes [0, 0, 1]"
+
+
 def test_check_proof_requires_checker_output() -> None:
     recs = {
         "build": _exec("build", 2, "undefined: Splitt\nFAIL\texample.com/fields [build failed]"),
@@ -968,3 +1010,229 @@ def test_run_with_a_bad_decide_model_is_a_usage_error_before_any_work(monkeypatc
     monkeypatch.setattr(harness, "preflight", no_work)
     assert cli.main(["run", "--decide", "--issue", "4"]) == 2
     assert os.environ["ARBITER_ISSUES"] == "4"
+
+
+# ---------------------------------------------------------------- verify toolset (T-71..T-75)
+
+
+def test_testdiff_reads_junit_and_jest_reports(tmp_path: Path) -> None:
+    xml = tmp_path / "r.xml"
+    xml.write_text(
+        '<testsuites><testsuite><testcase classname="t" file="t.py" name="test_a"><failure message="x"/></testcase>'
+        '<testcase classname="t" file="t.py" name="test_b"/>'
+        '<testcase classname="t.TestC" file="t.py" name="test_c"><skipped/></testcase></testsuite></testsuites>'
+    )
+    want = {"t.py::test_a": "fail", "t.py::test_b": "pass", "t.py::TestC::test_c": "skip"}
+    assert testdiff.outcomes(xml, "junit") == want
+    js = tmp_path / "r.json"
+    rows = [{"fullName": "test_a", "status": "failed"}, {"fullName": "test_b", "status": "passed"}]
+    js.write_text(json.dumps({"testResults": [{"name": "t.py", "assertionResults": rows}]}))
+    assert testdiff.outcomes(js, "jest") == {"t.py::test_a": "fail", "t.py::test_b": "pass"}
+    js.write_text("{not json")
+    assert testdiff.outcomes(js, "jest") == {}
+    assert testdiff.outcomes(tmp_path / "missing.xml", "junit") == {}
+
+
+def test_testdiff_classifies_regressions_and_tests_that_pass_on_base() -> None:
+    head: dict[str, testdiff.Outcome] = {
+        "a.py::test_old": "fail",
+        "a.py::test_new[1]": "pass",
+        "a.py::test_fix": "pass",
+    }
+    base: dict[str, testdiff.Outcome] = {
+        "a.py::test_old": "pass",
+        "a.py::test_new[1]": "pass",
+        "a.py::test_fix": "fail",
+    }
+    regressions, vacuous, fixed = testdiff.classify(head, base, [("a.py", "test_new")])
+    assert (regressions, vacuous, fixed) == (["a.py::test_old"], ["a.py::test_new[1]"], ["a.py::test_fix"])
+    # the PR's own test failing on HEAD is not a regression: the PR wrote or changed it
+    assert testdiff.classify(head, base, [("a.py", "test_old")])[0] == []
+
+
+def test_testdiff_skips_a_runner_without_per_test_reports() -> None:
+    assert testdiff.report_cmd(ToolSpec(name="npm test", kind=ToolKind.TEST, cmd=["npm", "test"]), Path("/o")) is None
+    spec = ToolSpec(name="pytest", kind=ToolKind.TEST, cmd=["uv", "run", "pytest", "-q", "-x", "t.py"])
+    got = testdiff.report_cmd(spec, Path("/o.xml"))
+    assert got is not None and "-x" not in got[0] and got[0][-1] == "--junitxml=/o.xml" and got[1] == "junit"
+
+
+def test_testdiff_runs_the_runner_an_npm_test_script_names(tmp_path: Path) -> None:
+    npm = ToolSpec(name="npm test", kind=ToolKind.TEST, cmd=["npm", "test"])
+    for script, want in (
+        (
+            'node --test "test/*.test.ts"',
+            (
+                ["sh", "-c", 'node --test-reporter=junit --test-reporter-destination=/o --test "test/*.test.ts"'],
+                "junit",
+            ),
+        ),
+        ("vitest run", (["npx", "--no-install", "vitest", "run", "--reporter=json", "--outputFile=/o"], "jest")),
+        ("eslint .", None),
+    ):
+        (tmp_path / "package.json").write_text(json.dumps({"scripts": {"test": script}}))
+        assert testdiff.report_cmd(npm, Path("/o"), tmp_path) == want
+    # node --test's junit: absolute file, classname "test", which is no pytest class
+    (tmp_path / "r.xml").write_text(
+        '<testsuites><testcase name="adds" classname="test" file="/w/test/a.test.ts"/>'
+        '<testcase name="subs" classname="test" file="/w/test/a.test.ts"><failure/></testcase></testsuites>'
+    )
+    assert testdiff.outcomes(tmp_path / "r.xml", "junit") == {
+        "/w/test/a.test.ts::adds": "pass",
+        "/w/test/a.test.ts::subs": "fail",
+    }
+
+
+def _sandboxed_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, base: dict[str, str], head: dict[str, str]
+) -> tuple[RunDir, plan_mod.Plan]:
+    """A run dir with real wt/wt-base worktrees and a ready sandbox; the home stays visible so this interpreter's
+    venv (and its pytest) runs inside bwrap."""
+    cache = tmp_path / "cache"
+    monkeypatch.setattr(tools, "CACHE", cache)
+    monkeypatch.setattr(sandbox, "CACHE", cache)
+    monkeypatch.setattr(sandbox, "H", tmp_path / "home")
+    repo = mkrepo(tmp_path, base, head)
+    run = RunDir(tmp_path / "run")
+    run.path.mkdir()
+    sha = diff.git(repo, "rev-parse", "HEAD~1").strip()
+    for name, rev in (("wt", "HEAD"), ("wt-base", sha)):
+        sandbox._worktree(repo, run.path / name, rev, [])
+    run.save("sandbox.json", {"status": "ready", "notes": [], "fetch": []})
+    return run, cast("plan_mod.Plan", {"files": diff.collect(repo, sha)["files"], "tools": []})
+
+
+@pytest.mark.skipif(shutil.which("bwrap") is None, reason="bwrap not installed")
+def test_testdiff_finds_a_regression_in_the_sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    test = "from m import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+    run, p = _sandboxed_run(
+        tmp_path,
+        monkeypatch,
+        {"conftest.py": "", "m.py": "def add(a, b):\n    return a + b\n", "tests/test_m.py": test},
+        {"m.py": "def add(a, b):\n    return a - b\n", "tests/test_new.py": "def test_new():\n    assert True\n"},
+    )
+    spec = ToolSpec(name="pytest", kind=ToolKind.TEST, cmd=[sys.executable, "-m", "pytest", "-q", "-x"], root="")
+    td = testdiff.run(run, p, spec)
+    assert td["status"] == "ran", td
+    assert td["regressions"] == ["tests/test_m.py::test_add"]
+    assert td["vacuous"] == ["tests/test_new.py::test_new"]
+    assert not (run.path / "wt-base" / "tests" / "test_new.py").exists()  # the base worktree is restored
+
+
+def test_diff_coverage_line_runs() -> None:
+    src = 'def f(x):\n    """doc."""\n    if x:\n        return 1\n\n    return 2\n'
+    assert pipeline._py_exec_lines(src, "m.py") >= {1, 3, 4, 6}
+    assert 5 not in pipeline._py_exec_lines(src, "m.py")
+    assert pipeline._runs([3, 4, 6, 9, 10], {6}) == [(3, 4), (9, 10)]
+    assert pipeline._runs([3], set()) == [(3, 3)]
+    assert pipeline._runs([3, 4], {3, 4}) == []
+
+
+@pytest.mark.skipif(shutil.which("bwrap") is None, reason="bwrap not installed")
+def test_diff_coverage_reports_changed_lines_no_test_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ARBITER_DIFFCOV", "1")
+    test = "from m import f\n\n\ndef test_f():\n    assert f(1) == 1\n"
+    head = "def f(x):\n    if x > 5:\n        x = 5\n        x += 0\n    return x\n"
+    run, p = _sandboxed_run(
+        tmp_path,
+        monkeypatch,
+        {"conftest.py": "", "m.py": "def f(x):\n    return x\n", "tests/test_m.py": test},
+        {"m.py": head},
+    )
+    spec = ToolSpec(name="pytest", kind=ToolKind.TEST, cmd=[sys.executable, "-m", "pytest", "-q"], available=True)
+    p["tools"] = [spec]
+    pipeline.diff_coverage(run, p)
+    [g] = run.load("gates.json")["findings"]
+    assert (g["file"], g["line"], g["end_line"], g["claim"]) == ("m.py", 3, 4, "changed lines 3-4 run by no test")
+    assert run.load("coverage.json")["diff_coverage"] == {"m.py": {"exec": 3, "hit": 1}}
+
+
+def test_a_moved_function_leaves_the_review_units(tmp_path: Path) -> None:
+    fn = "def total(xs):\n    out = 0\n    for x in xs:\n        out += x\n    return out\n\n"
+    repo = mkrepo(
+        tmp_path,
+        {"a.py": f"import os\n\n\n{fn}def keep():\n    return 1\n", "b.py": "X = 1\n"},
+        {"a.py": "import os\n\n\ndef keep():\n    return 1\n", "b.py": f"X = 1\n\n\n{fn}"},
+    )
+    files = diff.collect(repo, diff.git(repo, "rev-parse", "HEAD~1").strip())["files"]
+    skip = diff.moved_spans(files)
+    assert skip == {"b.py": [(2, 9)]}
+    tree = {"a.py", "b.py"}
+    assert {x["path"] for u in units.build(files, tree) for x in u["files"]} == {"a.py", "b.py"}
+    # the move's source (a deletion) still gets reviewed; its unchanged copy does not
+    assert {x["path"] for u in units.build(files, tree, skip=skip) for x in u["files"]} == {"a.py"}
+
+
+def test_a_short_or_edited_block_is_not_a_move() -> None:
+    def f(path: str, removed: list[str], added: list[str]) -> DiffFile:
+        h = Hunk(old_start=1, old_count=len(removed), new_start=1, new_count=len(added), removed=removed, added=[])
+        h["added"] = [(n, t) for n, t in enumerate(added, 1)]
+        return DiffFile(
+            path=path,
+            old_path=None,
+            lang=Lang.PYTHON,
+            added=0,
+            deleted=0,
+            churn=0,
+            binary=False,
+            hunks=[h],
+            excluded=None,
+        )
+
+    body = ["a = 1", "b = 2", "c = 3", "d = 4", "e = 5"]
+    assert diff.moved_spans([f("x.py", body, []), f("y.py", [], ["    " + b for b in body])]) == {"y.py": [(1, 5)]}
+    assert diff.moved_spans([f("x.py", body[:4], []), f("y.py", [], body[:4])]) == {}
+    assert diff.moved_spans([f("x.py", body, []), f("y.py", [], [*body[:4], "e = 6"])]) == {}
+    assert diff.moved_spans([f("x.py", body, body)]) == {}  # rewritten in place by the same hunk
+
+
+def test_ci_specs_lint_only_changed_workflows_and_actions() -> None:
+    specs = tools.ci_specs([".github/workflows/ci.yml", "src/a.py", "act/action.yaml"])
+    assert [(s["name"], s["cmd"][-2:] if s["name"] == "zizmor" else s["cmd"][-1:]) for s in specs] == [
+        ("actionlint", [".github/workflows/ci.yml"]),
+        ("zizmor", [".github/workflows/ci.yml", "act/action.yaml"]),
+    ]
+    assert {(s["lang"], s["root"], s["kind"]) for s in specs} == {(Lang.OTHER, "", ToolKind.LINT)}
+    assert tools.ci_specs(["src/a.py", "docs/workflows/x.yml"]) == []
+
+
+def test_ci_lint_diagnostics() -> None:
+    lint = tools.ci_specs([".github/workflows/ci.yml"])
+    out = '[{"filepath":".github/workflows/ci.yml","line":7,"message":"x","kind":"expression","column":3}]'
+    assert tools.diagnostics(lint[0], out, "", "/wt") == [
+        {"path": ".github/workflows/ci.yml", "line": 7, "msg": "x", "rule": "expression"}
+    ]
+    out = (
+        "::error file=.github/workflows/ci.yml,line=12,title=template-injection::ci.yml:12: code injection\n"
+        "::warning file=.github/workflows/ci.yml,line=x,title=bad::no line\n"
+    )
+    assert tools.diagnostics(lint[1], out, "", "/wt") == [
+        {"path": ".github/workflows/ci.yml", "line": 12, "msg": "code injection", "rule": "template-injection"}
+    ]
+    assert tools.diagnostics(lint[0], "not json", "", "/wt") == []
+
+
+def test_apicheck_compares_exports() -> None:
+    old = {"f": {"kind": "value", "sig": "(a: number) => void"}, "T": {"kind": "type", "sig": "type T = 1;"}}
+    assert apicheck.compare(old, {"T": old["T"]}) == [("f", "export f removed")]
+    [(name, text)] = apicheck.compare(old, {**old, "f": {"kind": "value", "sig": "(a: string) => void"}})
+    assert name == "f" and "type changed: (a: number) => void → (a: string) => void" in text
+    assert apicheck.compare(old, {**old, "g": {"kind": "value", "sig": "number"}}) == []  # an addition breaks nothing
+
+
+@pytest.mark.skipif(not (tools.BIN / "griffe").exists(), reason="griffe not prefetched")
+def test_apicheck_finds_python_api_breaks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lib = "def add(a, b):\n    return a + b\n\n\ndef sub(a, b):\n    return a - b\n"
+    run, p = _sandboxed_run(
+        tmp_path,
+        monkeypatch,
+        {"pyproject.toml": '[project]\nname = "pkg"\n', "pkg/__init__.py": lib},
+        {"pkg/__init__.py": "def add(a):\n    return a\n"},
+    )
+    p["tools"] = [ToolSpec(name="pytest", kind=ToolKind.TEST, cmd=["pytest"], lang=Lang.PYTHON, root="")]
+    got = apicheck.run(run, p)
+    assert sorted((f["file"], f["line"], f["claim"]) for f in got) == [
+        ("pkg/__init__.py", 1, "public API break in pkg.add: add(b): Parameter was removed; verify consumers"),
+        ("pkg/__init__.py", 1, "public API break in pkg.sub: sub: Public object was removed; verify consumers"),
+    ]
+    assert {(f["rule"], f["axis"], f["severity"]) for f in got} == {("arbiter-api-break", "api", "should-fix")}

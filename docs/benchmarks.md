@@ -649,6 +649,80 @@ before).
 the scatter seen before. The state gate was off, so #14 is not what moved the numbers; #13's intent-is-not-spec rule
 (A-21) is the likely cause `[INFERENCE]`. Ledger E-23.
 
+### 3.14 Verification switches T-70..T-75, live A/B (2026-12-20)
+
+**Question.** Do the six verification switches (ledger T-70..T-75) raise review precision or recall?
+
+**Setup.** Both arms ran branch `feat/verify-toolset` at `4060b98` from two worktrees with separate snapshot caches, at
+the same time. The settings were Haiku finders, Sonnet verifier, two finder passes, state gate off, `standard` effort,
+`ocr` units and `ARBITER_JOBS=4`. The **on** arm set all six switches (`ARBITER_PROOF_REPEATS=3`,
+`ARBITER_TESTDIFF=1`, `ARBITER_DIFFCOV=1`, `ARBITER_APICHECK=1`, `ARBITER_MOVES=1`, `ARBITER_CI_LINT=1`); the
+**off** arm set none. **on-switch** is the on arm with every finding a switch produced removed. It is a paired
+counterfactual: on minus on-switch is the switches' own effect, with finder variance held fixed.
+
+**Item choice.** A census first ran plan and gates with every switch on over the 15 Python/TypeScript AACR PRs of
+§3.13 and the 24 seeded Python and TypeScript cases, with no model calls. An item went live only if a switch fired
+on it. That left 2 AACR PRs (browser-use 3172, langflow 6044) and 10 seeded cases (python-01..04, python-06, ts-01,
+ts-04, ts-05, ts-08, ts-09).
+
+What the census found:
+- T-74 never moved a 5-line block. Its only span was a 3-line rename in python-06.
+- T-75 never fired: no item changes a workflow.
+- On 7 AACR PRs the gates could not run: a dependency fetch failed, a coverage provider was missing, or `pytest`
+  exited 2.
+- The census also exposed a T-71 bug. Every TypeScript project reported "runner unsupported", because detected
+  specs are `npm test`. Fixed in `4060b98` before the live runs.
+
+**Cost** (omp sessions through a usage shim, API prices): both arms used 65.2M tokens, $34.74 (Haiku $2.51, Sonnet
+$32.23). The pilot (ComfyUI 7952, one review) used 3.1M tokens, $2.69. The rescore cost $0.07. About 90 s of calls
+were not recorded.
+
+**Seeded** (10 cases, 12 `must` entries; deterministic scoring):
+
+| Arm | Main | Matched | FP | Must hit | Precision | Recall |
+|---|---|---|---|---|---|---|
+| off | 18 | 10 | 8 | 11/12 | 0.556 | 0.917 |
+| on | 24 | 10 | 14 | 11/12 | 0.417 | 0.917 |
+| on-switch | 16 | 10 | 6 | 11/12 | 0.625 | 0.917 |
+
+**AACR** (one joint rescore of the three arms, judge `auto`, 11 references):
+
+| Arm | Findings | Matched (new refs) | Precision | Recall | F1 | F2 |
+|---|---|---|---|---|---|---|
+| off | 23 | 4 | 0.174 | 0.364 | 0.235 | 0.299 |
+| on | 30 | 3 | 0.100 | 0.273 | 0.146 | 0.203 |
+| on-switch | 16 | 2 | 0.125 | 0.182 | 0.148 | 0.167 |
+
+**Per switch** (main findings the switch added in the on arm; matched = judged or scored against a reference):
+
+| Switch | Seeded added / matched | AACR added / matched | Notes |
+|---|---|---|---|
+| T-70 proof repeats | 0 demoted | 0 demoted | One langflow proof was first rejected ("proof needs 3 runs, got 1"); the prover reran it and it held |
+| T-71 test diff | 3 / 0 | 0 / 0 | All 3 are "already passes on base" nits on fixture tests; 2 on clean case ts-09. No regression fired |
+| T-72 diff coverage | 4 / 0 | 9 / 1 | The match: langflow 6044 `serialization.py:19-21` unrun, the site of the `_serialize_str` truncation defect |
+| T-73 API check | 1 / 0 | 5 / 0 | The seeded one is clean case python-06's intended rename; langflow's 4 are removed internal helpers |
+| T-74 moves | no span | no span | |
+| T-75 CI lint | no fire | no fire | |
+
+**Reading.**
+- Paired, the switches added 22 main findings, and 1 matched a reference (4.5%).
+- On AACR, recall rose 0.182 → 0.273 (+1 reference, T-72) and precision fell 0.125 → 0.100.
+- On seeded, recall was unchanged and precision fell 0.625 → 0.417.
+- The unpaired off/on gap (AACR recall 0.364 against 0.273) is finder variance, not the switches. On langflow 6044
+  the off arm covered 2 references and the on arm's own findings 0.
+
+**Finder noise (E-11).** The off and on-switch arms ran the same finder code. They differ by 2 references and
+0.049 precision on AACR, and by 0.069 precision on seeded. That is the scatter one run carries.
+
+**Decisions** (rule in the ledger rows: adopt if recall drops ≤0.05 and precision does not fall):
+- No switch passes; all six stay off.
+- T-72 is the only one with a measured recall gain (+1 reference). The cost was 12 unmatched nits.
+- T-70 changed no outcome.
+- T-74 and T-75 have no data on these corpora.
+
+**Caveats.** One run per arm, 2 AACR PRs and 10 seeded cases. The census picked the items, so they are the ones where
+the switches could matter at all.
+
 ## 4. Verdict-level view (r2)
 
 - Of the 15 functional bug cases, 10 ended with a BLOCK verdict.
@@ -718,6 +792,11 @@ unmatched findings.
 | [`aacr-20261212175051.json`](../eval/scores/aacr-20261212175051.json) | §3.13 top-20 by size, new arm (master `00d2c71`) |
 | [`aacr-20261212175051-old.json`](../eval/scores/aacr-20261212175051-old.json) | §3.13 top-20 by size, old arm (`58568af`); same start second as the new arm, renamed |
 | [`aacr-rescore-20261212220233.json`](../eval/scores/aacr-rescore-20261212220233.json) | §3.13 joint rescore of both arms plus the union |
+| [`aacr-20261220024829-pilot.json`](../eval/scores/aacr-20261220024829-pilot.json) | §3.14 cost pilot, off settings, AACR ComfyUI 7952 |
+| [`aacr-20261220033739-off.json`](../eval/scores/aacr-20261220033739-off.json) | §3.14 off arm, AACR browser-use 3172 and langflow 6044 |
+| [`aacr-20261220033741-on.json`](../eval/scores/aacr-20261220033741-on.json) | §3.14 on arm (all six switches) |
+| [`aacr-rescore-20261220045819.json`](../eval/scores/aacr-rescore-20261220045819.json) | §3.14 joint rescore of off, on and on-switch |
+| [`seeded-ab-20261220.json`](../eval/scores/seeded-ab-20261220.json) | §3.14 seeded rows of both arms, 10 cases |
 
 Four earlier Martian files are not tracked: one per repo, plus a second for cal.com. The API rate limit made agents fail in all four, and the reruns above replace them.
 
