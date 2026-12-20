@@ -161,3 +161,14 @@ test('tokens contrast: status -ink chips read at 4.5:1 on canvas and their tint;
   assert.match(css, /\.st-done \{ --tone: var\(--c-done-ink\); \}/);
   assert.match(css, /\.b-good \{ --tone: var\(--c-done-ink\); \}/);
 });
+
+test('status-coloured text takes an -ink token: no color, --tone or diagram glyph fill uses a raw status or mark colour', () => {
+  const raw = /(color|--tone):\s*var\(--c-(done|partial|blocked|check|optional|none|running|added|modified|removed|series-\d)\)/g;
+  for (const f of ['page.css', 'diagram.css']) {
+    const css = readFileSync(new URL(`../assets/${f}`, import.meta.url), 'utf8');
+    assert.deepEqual([...css.matchAll(raw)].map((m) => m[0]), [], f);
+  }
+  const page = readFileSync(new URL('../assets/page.css', import.meta.url), 'utf8');
+  assert.match(page, /\.need-fix \.kind \{ color: var\(--c-blocked-ink\); \}/);
+  assert.match(readFileSync(new URL('../assets/diagram.css', import.meta.url), 'utf8'), /\.vr-graph \.glyph \{ fill: var\(--c-done-ink\);/);
+});

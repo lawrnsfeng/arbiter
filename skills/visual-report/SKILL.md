@@ -43,9 +43,9 @@ the draft has errors.
    - Output goes to `~/.local/share/visual-report/<kind>-<slug>-<time>/` unless you pass `--out-dir`.
 5. **On exit 1**, fix each diagnostic at its `file:line` (each one names its fix) and run render again. Use
    `vr check <draft>` for a dry run. Treat warnings as advice.
-6. **Look at it.** When a browser tool is available, open the HTML at 390 px and at 1440 px wide. Check that the page
-   does not scroll sideways (`document.documentElement.scrollWidth <= innerWidth`) and that every diagram reads at its
-   natural size.
+6. **Look at it.** When a browser tool is available, open the HTML at 320 px, 390 px and 1440 px wide. At each width,
+   check that the page does not scroll sideways (`document.documentElement.scrollWidth <= innerWidth`; only a table or
+   diagram may scroll inside its own box) and that every diagram reads at its natural size.
 7. **PR recap.** Update the PR only when the user asks. Run
    `node SKILL/renderer/bin/vr.mjs pr-attach <n> --md <slug>.md --dry-run` first, then without `--dry-run`. This
    replaces the text between the `visual-report` markers in the PR body, or appends the block. It works on GitHub only

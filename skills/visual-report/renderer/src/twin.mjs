@@ -1,6 +1,6 @@
 // GitHub-markdown twin of the report: text only (no images), between stable markers for PR bodies.
 import { STATUS, TRACE, STAGE, CHANGE, EXAMPLE, GAUGE, LOG, groupQuestions, groupGauges, gaugeState, gaugeText } from './components.mjs';
-import { needsOrder, BADGES } from './registry.mjs';
+import { needsOrder, BADGES, UNVERIFIED } from './registry.mjs';
 import { citer, slug } from './page.mjs';
 import { twin as graphTwin } from './paint-graph.mjs';
 import { sequenceTwin } from './paint-sequence.mjs';
@@ -151,7 +151,12 @@ export function renderTwin(doc, ctx = {}) {
   const byId = new Map(sources.map((s) => [s.args.id, s]));
   const src = order.length
     ? `#### Sources\n\n${order
-        .map((id, i) => byId.get(id) && `${i + 1}. ${esc(byId.get(id).args.title)}: ${byId.get(id).args.url ?? `\`${byId.get(id).evidence?.label ?? byId.get(id).args.path}${byId.get(id).args.lines ? `:${byId.get(id).args.lines}` : ''}\``}`)
+        .map((id, i) => {
+          const s = byId.get(id);
+          if (!s) return null;
+          const checked = s.args.checked ? ` (${s.args.checked === UNVERIFIED ? 'not opened' : `checked: ${esc(s.args.checked)}`})` : '';
+          return `${i + 1}. ${esc(s.args.title)}: ${s.args.url ?? `\`${s.evidence?.label ?? s.args.path}${s.args.lines ? `:${s.args.lines}` : ''}\``}${checked}`;
+        })
         .filter(Boolean)
         .join('\n')}`
     : '';

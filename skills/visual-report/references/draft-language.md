@@ -28,7 +28,7 @@ A draft is a Markdown file named `<slug>.vr.md`.
 | `@steps` | `id`?, `diagram`? | `| title | detail | node? |` |
 | `@changes` | — | `| path | note |` |
 | `@trace` | — | `| id | requirement | met\|at-risk\|not-met\|check\|not-measured | code? | test? |` |
-| `@source` | `id`, `title`, `url`?, `path`?, `lines`?, `strength`? (primary\|secondary\|vendor\|inference) | none |
+| `@source` | `id`, `title`, `url`?, `path`?, `lines`?, `strength`? (primary\|secondary\|vendor\|inference), `checked`? | none |
 | `@claims` | — | `| claim | sources | strength? |` |
 | `@options` | `noreply` | `| option | consequence | recommended? |` |
 | `@compare` | `columns` | `| criterion | one cell per column |` |
@@ -59,7 +59,9 @@ A draft is a Markdown file named `<slug>.vr.md`.
 
 A PR recap must not contain verdict words (`safe to merge`, `safe`, `low risk`, `mergeable`, `no impact`, `verified pr`): the reviewer owns the verdict.
 
-Also errors: `@status state=done` while a `@trace` row is `not-met`; a percent-complete number ("90% complete") in an implementation or status report (`@log` rows are a record and exempt); "almost done" or a blocked/incomplete stage inside a folded panel in a status report; two diagrams in one explainer panel. In a plan, a `decide` instruction may run to `plan-decide-words` words instead of `needs-words`.
+Warnings in every kind: promotional words (`seamless`, `robust`, `powerful`, `cutting-edge`, `blazing`, `world-class`, `best-in-class`, `effortless`, `revolutionary`, `game-changing`, `successfully`; @log rows, @source titles and code are exempt); a heading, `@needs` instruction or `@stages` name opening with filler (`There is`, `This is`, `It is`, `Note that`, `In order to`, `Please`); a sentence over `sentence-words` words, or a `why` cell sentence over `why-words`; more than `pre-needs-words` words of prose before `@needs`.
+
+Also errors: `@status state=done` while a `@trace` row is `not-met`; a primary `@claims` row citing a `checked=unverified` source; a percent-complete number ("90% complete") in an implementation or status report (`@log` rows are a record and exempt); "almost done" or a blocked/incomplete stage inside a folded panel in a status report; two diagrams in one explainer panel. In a plan, a `decide` instruction may run to `plan-decide-words` words instead of `needs-words`.
 
 ### @meta
 
@@ -147,10 +149,10 @@ Requirement trace: each requirement, its status, the code and the test that show
 
 ### @source
 
-A source to cite as [text](source:id). Either url= or path= (+ lines=a:b, checked against head).
+A source to cite as [text](source:id). Either url= or path= (+ lines=a:b, checked against head). checked= says what you read in it (a quote, table or section; shown in the sources list); a url= source without it warns. checked=unverified marks a source you did not open: it cannot be strength=primary or back a primary claim (error).
 
 ```
-@source id=vr1 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary
+@source id=vr1 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary checked="abstract only"
 ```
 
 ### @claims

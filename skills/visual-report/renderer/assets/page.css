@@ -47,10 +47,12 @@ main { padding-top: var(--s-lg); }
 .needs ol { list-style: none; padding: 0; margin-top: var(--s-sm); }
 .need { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s-sm); padding: var(--s-sm) 0; border-top: 1px solid var(--c-hairline); }
 .need:first-child { border-top: 0; }
-.need input { width: 18px; height: 18px; margin: 0 2px 0 0; vertical-align: -4px; accent-color: var(--c-accent); }
+/* the label is the box's 24×24 px hit area (WCAG 2.5.8) */
+.need .tick { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; margin: -3px 2px -3px -3px; vertical-align: middle; cursor: pointer; }
+.need input { width: 18px; height: 18px; margin: 0; accent-color: var(--c-accent); cursor: pointer; }
 .need .num { font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
 .need .kind { font-size: var(--t-small-size); text-transform: uppercase; letter-spacing: .04em; color: var(--c-ink-muted); font-weight: 600; }
-.need-fix .kind { color: var(--c-blocked); }
+.need-fix .kind { color: var(--c-blocked-ink); }
 .need .why { color: var(--c-ink-muted); font-size: var(--t-small-size); }
 .nothing { color: var(--c-ink-muted); }
 
@@ -97,6 +99,9 @@ th code, td code { white-space: nowrap; overflow-wrap: normal; }
 }
 @supports not (animation-timeline: scroll()) { .tablebox.x .hint { opacity: 1; } }
 thead th { font-weight: 600; color: var(--c-ink-muted); border-bottom: 1px solid var(--c-ink-muted); }
+/* frozen header: a long table scrolls inside its box with the header row pinned (faster table tasks on phones, WWW '23) */
+.tablebox > .scroll { max-height: 80vh; }
+.tablebox thead th { position: sticky; top: 0; z-index: 1; background: var(--c-canvas); }
 .al-right { text-align: right; font-variant-numeric: tabular-nums; }
 .al-center { text-align: center; }
 .badge { display: inline-flex; gap: .25em; padding: 0 .45em; border-radius: 999px; font-weight: 600; border: 1px solid var(--tone); --tone: var(--c-none-ink); white-space: nowrap; }
@@ -147,7 +152,7 @@ table.log td { overflow-wrap: anywhere; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 
 .callout { border-left: 3px solid var(--tone); padding: var(--s-xs) var(--s-md); --tone: var(--c-accent); }
-.c-warning { --tone: var(--c-partial); } .c-question { --tone: var(--c-check); }
+.c-warning { --tone: var(--c-partial-ink); } .c-question { --tone: var(--c-check-ink); }
 .callout .ct { font-weight: 650; }
 .callout .ct .g { color: var(--tone); }
 
@@ -219,7 +224,7 @@ html:not(.js) .js-only { display: none; }
 .comp .elab { color: var(--c-ink-muted); }
 .comp .qa dt { font-weight: 600; margin-top: var(--s-xs); }
 .comp .qa dd { margin: 0; color: var(--c-ink-muted); }
-.comp .open .g { color: var(--c-check); font-weight: 700; }
+.comp .open .g { color: var(--c-check-ink); font-weight: 700; }
 .comp .open em { color: var(--c-ink-muted); font-style: normal; }
 .comp .ask { margin-top: var(--s-sm); }
 html:not(.js) .comp .ask { display: none; }
@@ -248,6 +253,7 @@ html:not(.js) .comp .ask { display: none; }
 .claims li + li { margin-top: var(--s-xs); }
 .cite { font-size: .85em; text-decoration: none; font-variant-numeric: tabular-nums; }
 .strength { font-size: .8em; border: 1px solid var(--c-hairline); border-radius: 999px; padding: 0 .5em; color: var(--c-ink-muted); white-space: nowrap; }
+.sources .checked { color: var(--c-ink-muted); font-size: var(--t-small-size); }
 .options { list-style: none; padding: 0; }
 .options li { border: 1px solid var(--c-hairline); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); }
 .options li + li { margin-top: var(--s-sm); }
@@ -339,10 +345,15 @@ footer { margin-top: var(--s-xl); padding-top: var(--s-md); border-top: 1px soli
   table.cards td::before { content: attr(data-label); position: absolute; left: 0; color: var(--c-ink-muted); font-weight: 600; }
   table.cards td.empty { display: none; }
   table.cards td code { white-space: normal; }
+  /* a table that scrolls sideways keeps its first column, the row's name, in view */
+  /* the inset is the column's hairline rule: a collapsed border does not travel with a sticky cell */
+  .tablebox table:not(.cards) :is(th, td):first-child { position: sticky; left: 0; background: var(--c-canvas); box-shadow: inset -1px 0 var(--c-hairline); }
+  .tablebox table:not(.cards) thead th:first-child { z-index: 2; }
 }
 /* print and PDF show every fold's content */
 @media print {
   .tools, .copy, .tablebox .hint, figcaption::after { display: none; }
+  .tablebox > .scroll { max-height: none; }
   details > * { display: block; }
   details::details-content { content-visibility: visible; display: contents; }
   details.panel > summary::before, details.subfold > summary::before { content: none; }

@@ -60,7 +60,7 @@ This PR moves rounding from the total to each line.
 
 Edge crossings hurt diagram reading more than any other aesthetic [](source:p97).
 
-@source id=p97 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary
+@source id=p97 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary checked="abstract"
 
 ## What does the evidence say? {#claims}
 

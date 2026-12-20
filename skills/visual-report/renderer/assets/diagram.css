@@ -7,7 +7,7 @@ svg text { font-family: var(--t-sans); fill: var(--c-ink); }
 .vr-graph .box.dashed { stroke-dasharray: 5 3; }
 .vr-graph .rule, .vr-graph .glyph-line { fill: none; stroke: var(--c-ink); stroke-width: 1; }
 .vr-graph .bar { fill: var(--c-accent); }
-.vr-graph .glyph { fill: var(--c-done); font-size: calc(var(--d-font-size) - 1px); }
+.vr-graph .glyph { fill: var(--c-done-ink); font-size: calc(var(--d-font-size) - 1px); }
 .vr-graph .label { font-size: var(--d-font-size); }
 .vr-graph .strike { text-decoration: line-through; }
 .vr-graph .grp-box { fill: var(--c-surface); stroke: var(--c-hairline); }

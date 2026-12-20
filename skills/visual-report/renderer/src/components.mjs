@@ -24,7 +24,8 @@ function needs(d, R) {
   const rows = [...d.rows].sort((a, b) => order[a.cells[0]] - order[b.cells[0]]);
   const items = rows.map((r, i) => {
     const [type, what, why, anchor] = r.cells;
-    const box = type === 'check' ? `<input type="checkbox" id="need-${i}" aria-label="done: ${esc(what)}"> ` : '';
+    // the label around the box is the 24×24 px hit area (WCAG 2.5.8)
+    const box = type === 'check' ? `<label class="tick"><input type="checkbox" id="need-${i}" aria-label="done: ${esc(what)}"></label> ` : '';
     const link = anchor && /^#[\w-]+$/.test(anchor) ? ` <a class="more" href="${esc(anchor)}">details</a>` : '';
     return `<li class="need need-${type}"><span class="num" aria-hidden="true">${i + 1}</span><div>${box}<span class="kind">${esc(type)}</span> <b class="what">${R.md.inline(what)}</b><p class="why">${R.md.inline(why)}${link}</p></div></li>`;
   });

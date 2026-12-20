@@ -2,7 +2,7 @@
 import { readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { resolve, sep, isAbsolute, extname } from 'node:path';
 import { Lexer } from 'marked';
-import { BY_NAME, KIND_RULES, ID, ITEM, IMAGE_TYPES, PHASE_MAX } from './registry.mjs';
+import { BY_NAME, KIND_RULES, ID, ITEM, IMAGE_TYPES, PHASE_MAX, UNVERIFIED } from './registry.mjs';
 import { slug } from './page.mjs';
 import { flat } from './parse.mjs';
 import * as G from './git.mjs';
@@ -12,6 +12,10 @@ export const format = (d) => `${d.file}:${d.line}: ${d.severity}: ${d.component}
 const VERDICT = /(?<![\w-])(safe to merge|safe|low risk|mergeable|no impact|verified pr)(?![\w-])/i;
 const PERCENT = /\b\d{1,3}(?:\.\d+)?\s?%\s+(?:complete|completed|done|finished)\b/i;
 const ALMOST = /\balmost (?:done|there|finished|complete)\b/i;
+// openers that push a line's subject past its first two words, where scanners decide (writing.md 3)
+const FILLER = /^(?:there (?:is|are|was|were)|this is|these are|it is|note that|in order to|please)\b/i;
+// promotional words: objective text read 27% better (writing.md 4)
+const PROMO = /\b(seamless(?:ly)?|robust(?:ly)?|powerful|cutting[- ]edge|blazing(?:ly)?|world[- ]class|best[- ]in[- ]class|effortless(?:ly)?|revolutionary|game[- ]changing|successfully)\b/i;
 const ANCHOR = /^#([a-z][a-z0-9-]*)$/;
 // diagram rows are plain text (escaped when painted), not Markdown
 // arguments rendered as Markdown; every other argument is plain text and escaped where it is printed
@@ -47,7 +51,7 @@ function* texts(doc) {
   if (doc.conclusion) yield [doc.conclusion.text, doc.conclusion.line, 'conclusion'];
   for (const r of doc.reasons) yield [r.text, r.line, 'reasons'];
   for (const p of [...doc.panels, ...doc.folds]) yield [p.title, p.line, 'panel'];
-  for (const b of doc.proses) for (const t of b.tokens) yield [t.raw, t.line, 'prose'];
+  for (const b of doc.proses) for (const t of b.tokens) yield [t.raw, t.line, t.type === 'code' ? 'code' : 'prose'];
   for (const d of doc.directives) {
     for (const [k, v] of Object.entries(d.args)) if (['title', 'label', 'next', 'noreply'].includes(k)) yield [v, d.line, `@${d.name}`];
     for (const r of d.rows) yield [r.cells.join(' '), r.line, `@${d.name}`];
@@ -157,6 +161,7 @@ export function validate(doc, design, ctx = {}) {
         }
         if (c.values && !c.values.includes(v)) err(r.line, comp, `${c.name} "${v}" is not allowed`, `use one of ${c.values.join(', ')}`);
         if (c.number && !/^-?\d+(\.\d+)?$/.test(v)) err(r.line, comp, `${c.name} "${v}" is not a number`, 'write a plain number; put the unit in unit=');
+        if (c.name === 'why') for (const s of sentences(v)) if (words(s) > B['why-words']) warn(r.line, comp, `why sentence of ${words(s)} words (limit ${B['why-words']})`, 'give one reason in a short sentence; move detail into the panel it links to');
       });
       if (d.name === 'examples' && !/^E\d+$/.test(r.cells[0])) err(r.line, comp, `example id "${r.cells[0]}" is not E<n>`, 'number examples E1, E2, …');
       // code and test may wait until the work exists, which `check` says
@@ -234,7 +239,15 @@ export function validate(doc, design, ctx = {}) {
     if (d.name === 'source') {
       if (!!d.args.url === !!d.args.path) err(d.line, comp, 'needs exactly one of url= or path=', 'give url= for the web or path= (+ lines=) for the repository');
       if (d.args.lines && !d.args.path) err(d.line, comp, 'lines= needs path=', 'add path=');
+      if (d.args.url && !d.args.checked) warn(d.line, comp, 'does not say what was checked', 'add checked="<the quote, table or section you read>", or checked=unverified if you did not open it');
+      if (d.args.checked === UNVERIFIED && d.args.strength === 'primary') err(d.line, comp, 'an unverified source marked strength=primary', 'open the source and write what you checked in checked=, or drop strength=primary');
     }
+    if (d.name === 'claims')
+      for (const r of d.rows) {
+        if (r.cells[2] !== 'primary') continue;
+        const ids = (r.cells[1] || '').split(',').map((s) => s.trim()).filter((id) => sources.get(id)?.args.checked === UNVERIFIED);
+        if (ids.length) err(r.line, comp, `a primary claim rests on the unverified source${ids.length > 1 ? 's' : ''} ${ids.join(', ')}`, 'open the source and record what you checked, or lower the claim to secondary or inference');
+      }
     if (d.name === 'bars') {
       if (d.args.origin?.startsWith('source:') && !sources.has(d.args.origin.slice(7))) err(d.line, comp, `unknown source "${d.args.origin.slice(7)}"`, 'add the @source or use measured/estimated/illustrative');
       const series = (d.args.series || '').split(',').filter(Boolean);
@@ -333,6 +346,21 @@ export function validate(doc, design, ctx = {}) {
     citeCheck(doc.conclusion.text, doc.conclusion.line, 'conclusion');
   }
   if (doc.reasons.length > 4) warn(doc.reasonsLine, 'reasons', `${doc.reasons.length} reasons; at most 4`, 'keep the four that carry the conclusion');
+  // the first phone screen holds the answer and the start of @needs
+  if (needs[0]) {
+    const need = needs[0];
+    const before = [doc.conclusion?.text, ...doc.reasons.map((r) => r.text), ...doc.proses.flatMap((b) => b.tokens.filter((t) => t.line < need.line && t.type !== 'code').map((t) => t.raw))];
+    const n = before.reduce((a, s) => a + words(plain(s || '')), 0);
+    if (n > B['pre-needs-words']) warn(need.line, '@needs', `${n} words of prose before @needs (at most ${B['pre-needs-words']})`, 'cut the conclusion and reasons to the answer; move detail into a panel under @needs');
+  }
+  // a heading, a needs-you instruction or a stage name leads with the words that carry it
+  for (const [text, line, comp] of [
+    ...[...doc.panels, ...doc.folds].map((p) => [p.title, p.line, 'panel']),
+    ...doc.directives.flatMap((d) => (d.name === 'needs' ? d.rows.map((r) => [r.cells[1], r.line, '@needs']) : d.name === 'stages' ? d.rows.map((r) => [r.cells[0], r.line, '@stages']) : [])),
+  ]) {
+    const m = FILLER.exec(plain(text || '').trim());
+    if (m) warn(line, comp, `"${m[0]}" comes before the subject`, 'start with the words that carry the line: its subject, or in @needs the verb');
+  }
   for (const [text, line, comp] of [
     [doc.title?.text, doc.title?.line, 'title'],
     ...[...doc.panels, ...doc.folds].map((p) => [p.title, p.line, 'panel']),
@@ -358,6 +386,11 @@ export function validate(doc, design, ctx = {}) {
       const m = re.exec(plain(text || ''));
       if (m) err(line, comp, `${what} "${m[1] ?? m[0]}" in a ${kind} report`, fix);
     }
+  for (const [text, line, comp] of texts(doc)) {
+    if (['@log', '@source', 'code'].includes(comp)) continue; // a quote, a cited title or code is not our wording
+    const m = PROMO.exec(plain(text || ''));
+    if (m) warn(line, comp, `promotional word "${m[1]}"`, 'state the measured fact instead (what, how much, compared with what)');
+  }
   if (doc.directives.find((d) => d.name === 'status')?.args.state === 'done')
     for (const t of doc.directives.filter((d) => d.name === 'trace')) for (const r of t.rows) if (r.cells[2] === 'not-met') err(r.line, '@status', `state=done while ${r.cells[0]} is not-met`, 'set @status state=partial, or meet the requirement first');
   if (kind === 'status')

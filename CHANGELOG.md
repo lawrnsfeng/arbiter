@@ -25,6 +25,25 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
   `.html` reports older than N days from those kind folders. The skills copy reports to `Downloads\agent-reports\`
   instead of loose into Downloads. **Approach:** reports piled up loose in Downloads with nothing removing them;
   one dedicated folder per kind keeps pruning away from the reader's own files.
+- visual-report comprehension pass, from a three-way audit (rendered pages at 390/1440, 39 archived `vr` calls,
+  a newcomer draft) and `research/research-report-comprehension.md` (`[RQ-]` keys):
+  - diagrams stay readable on phones (top-down phone copy of wide graphs, scroll hint and fade otherwise), and
+    `direction=` no longer bypasses the 1000 px cap (layout warning from `check` and `render`);
+  - plans are answerable from the page: `@questions` (options, recommended, axis) and `@examples`, with `@needs`
+    rows required to link to the block holding their id;
+  - `@json` (collapsible tree), `@image` (inlined, size-capped), and dashboard widgets for status pages: `@gauges`
+    as bullet graphs, `@log`, nested `{fold}`s, five-state table chips with glyph and word, `{phase:n/N name}`,
+    required `updated=` time, up to 8 stat tiles;
+  - phones: code wraps, tables scroll in their box with sticky headers and first column, trace rows stack,
+    links and print open folds, 24 px tap targets, 320 px checked;
+  - text: every status colour on text reaches 4.5:1 and data fills 3:1 (tested); warnings for filler openers,
+    promotional words, sentences over 25 words (20 in `why` cells) and more than 80 words before `@needs`;
+    `@source checked=` and no unverified source behind a primary claim;
+  - validation: all git prerequisites of `@changes` in one pass and plain `@changes` without git, checkable
+    "Never" rules enforced, clearer duplicate-id message.
+  **Approach:** the audit found `vr` had never produced a real report and that wide diagrams, unanswerable plan
+  questions and low-contrast labels were what a phone reader hit first; each rule cites the study behind it
+  (BLUF and scanning `[RQ-]`, WCAG 2.2 contrast and reflow, Few's bullet graphs over dials, Cleveland & McGill).
 - Planning toolkit: plan-intent skill with intent-planner, impact-scout and plan-judge (PL-02..PL-05, PL-09, PL-11,
   PL-13, PL-16..PL-19; issue #26). A planning round asks only what the owner model cannot answer, puts the model's
   decisions to the owner as a veto deck, maps the blast radius before the first question, writes acceptance criteria

@@ -125,3 +125,66 @@ test('twin: a needs item ending in ? gets no extra period', () => {
   assert.match(md, /\*\*decide:\*\* Keep one backup or seven\? Changes storage cost/);
   assert.doesNotMatch(md, /\?\./);
 });
+
+test('a heading, needs instruction or stage name that opens with filler warns on its line; subject-first lines do not', () => {
+  const t = MINIMAL.status
+    .replace('| check | Free disk before 18:00 |', '| check | Please free disk before 18:00 |')
+    .replace('| Fetch | done |', '| There is a fetch | done |')
+    .replace('@needs', '## Note that disks fill {#disk}\n\n@needs');
+  const w = check(t).warnings.filter((x) => /comes before the subject/.test(x.message));
+  assert.deepEqual(w.map((x) => [x.line, x.component, x.message]), [
+    [lineOf(t, '| There is a fetch'), '@stages', '"There is" comes before the subject'],
+    [lineOf(t, '## Note that'), 'panel', '"Note that" comes before the subject'],
+    [lineOf(t, '| Please free'), '@needs', '"Please" comes before the subject'],
+  ]);
+  // "This" alone, or a question heading, is a subject, not filler
+  assert.deepEqual(check(MINIMAL.status.replace('@needs', '## This run: where is it? {#run}\n\n@needs')).warnings.filter((x) => /before the subject/.test(x.message)), []);
+});
+
+test('promotional words warn in every kind, but not in a @source title, a code block or a @log row', () => {
+  for (const kind of ['implementation', 'research', 'plan']) {
+    const t = MINIMAL[kind].replace(/\n\n(@status|@source)/, '\n\nThe new path is seamless.\n\n$1');
+    const w = check(t).warnings.filter((x) => /promotional/.test(x.message));
+    assert.deepEqual(w.map((x) => [x.line, x.message]), [[lineOf(t, 'seamless'), 'promotional word "seamless"']], kind);
+  }
+  const exempt = MINIMAL.research.replace('title="Purchase 1997"', 'title="A robust layout study"') + '\n```\nrobust = true\n```\n';
+  assert.deepEqual(check(exempt).warnings.filter((x) => /promotional/.test(x.message)), []);
+});
+
+test('sentences: 25 words in prose, 20 in a why cell', () => {
+  const n = (k) => Array.from({ length: k }, (_, i) => `w${i}`).join(' ');
+  const prose = (k) => check(MINIMAL.explainer.replace('## What are the parts?', `${n(k)}.\n\n## What are the parts?`)).warnings.filter((x) => /^sentence of/.test(x.message));
+  assert.deepEqual(prose(25), []);
+  assert.deepEqual(prose(26).map((x) => x.message), ['sentence of 26 words (limit 25)']);
+  const why = (k) => check(MINIMAL.status.replace('| 5 GB left |', `| ${n(k)}. |`)).warnings.filter((x) => /why sentence/.test(x.message));
+  assert.deepEqual(why(20), []);
+  assert.deepEqual(why(21).map((x) => [x.component, x.message]), [['@needs', 'why sentence of 21 words (limit 20)']]);
+});
+
+test('more than 80 words of prose before @needs warns on the @needs line', () => {
+  const n = (k) => Array.from({ length: k }, (_, i) => `w${i}`).join(' ');
+  // the minimal conclusion is 10 words; a paragraph of 70 more reaches exactly 80
+  const at = (k) => MINIMAL.status.replace('@status', `${n(k)}\n\n@status`);
+  assert.deepEqual(check(at(70)).warnings.filter((x) => /before @needs/.test(x.message)), []);
+  const t = at(71);
+  const w = check(t).warnings.filter((x) => /before @needs/.test(x.message));
+  assert.deepEqual(w.map((x) => [x.line, x.message]), [[lineOf(t, '@needs'), '81 words of prose before @needs (at most 80)']]);
+});
+
+test('@source checked=: shown in the sources list; unverified cannot be primary or back a primary claim', async () => {
+  const unverified = MINIMAL.research.replace('checked="abstract"', 'checked=unverified');
+  const e = check(unverified).errors;
+  assert.deepEqual(e.map((x) => [x.line, x.message]), [
+    [lineOf(unverified, '@source id=p97'), 'an unverified source marked strength=primary'],
+    [lineOf(unverified, '| Crossings dominate.'), 'a primary claim rests on the unverified source p97'],
+  ]);
+  // lowered to secondary on both, it is allowed and the page says the source was not opened
+  const lowered = unverified.replace('strength=primary', 'strength=secondary').replace('| p97 | primary |', '| p97 | secondary |');
+  const { doc, errors } = check(lowered);
+  assert.deepEqual(errors, [], msgs(errors));
+  assert.match(await renderPage(doc, design), /<li id="src-p97">.*<span class="checked">not opened<\/span><\/li>/);
+  assert.match(renderTwin(doc, { design }), /1\. Purchase 1997: https:\S+ \(not opened\)/);
+  const ok = check(MINIMAL.research);
+  assert.match(await renderPage(ok.doc, design), /<span class="checked">checked: abstract<\/span>/);
+  assert.match(msgs(check(MINIMAL.research.replace(' checked="abstract"', '')).warnings), /@source: does not say what was checked/);
+});

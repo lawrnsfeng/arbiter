@@ -8,6 +8,8 @@ export const STAGE = ['done', 'running', 'pending', 'partial', 'blocked', 'incom
 export const NODE_KINDS = ['service', 'module', 'file', 'store', 'queue', 'ui', 'external', 'actor', 'decision', 'state', 'requirement', 'test'];
 export const CHANGE = ['added', 'modified', 'removed'];
 export const STRENGTH = ['primary', 'secondary', 'vendor', 'inference'];
+// @source checked=unverified: a source not opened; it cannot back a primary claim
+export const UNVERIFIED = 'unverified';
 export const YES = ['yes', 'recommended', 'true', 'emph'];
 export const AXES = ['depth', 'breadth', 'cost', 'reversibility', 'none'];
 export const EXAMPLE_STATE = ['approved', 'unconfirmed'];
@@ -103,7 +105,7 @@ export const DIRECTIVES = [
   },
   {
     name: 'source',
-    describe: 'A source to cite as [text](source:id). Either url= or path= (+ lines=a:b, checked against head).',
+    describe: 'A source to cite as [text](source:id). Either url= or path= (+ lines=a:b, checked against head). checked= says what you read in it (a quote, table or section; shown in the sources list); a url= source without it warns. checked=unverified marks a source you did not open: it cannot be strength=primary or back a primary claim (error).',
     args: {
       id: { required: true, ...ID },
       title: { required: true },
@@ -111,9 +113,10 @@ export const DIRECTIVES = [
       path: {},
       lines: LINES,
       strength: { values: STRENGTH },
+      checked: {},
     },
     rows: null,
-    example: '@source id=vr1 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary',
+    example: '@source id=vr1 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary checked="abstract only"',
   },
   {
     name: 'claims',
@@ -353,7 +356,9 @@ export function spec() {
     '',
     'A PR recap must not contain verdict words (`safe to merge`, `safe`, `low risk`, `mergeable`, `no impact`, `verified pr`): the reviewer owns the verdict.',
     '',
-    'Also errors: `@status state=done` while a `@trace` row is `not-met`; a percent-complete number ("90% complete") in an implementation or status report (`@log` rows are a record and exempt); "almost done" or a blocked/incomplete stage inside a folded panel in a status report; two diagrams in one explainer panel. In a plan, a `decide` instruction may run to `plan-decide-words` words instead of `needs-words`.',
+    'Warnings in every kind: promotional words (`seamless`, `robust`, `powerful`, `cutting-edge`, `blazing`, `world-class`, `best-in-class`, `effortless`, `revolutionary`, `game-changing`, `successfully`; @log rows, @source titles and code are exempt); a heading, `@needs` instruction or `@stages` name opening with filler (`There is`, `This is`, `It is`, `Note that`, `In order to`, `Please`); a sentence over `sentence-words` words, or a `why` cell sentence over `why-words`; more than `pre-needs-words` words of prose before `@needs`.',
+    '',
+    'Also errors: `@status state=done` while a `@trace` row is `not-met`; a primary `@claims` row citing a `checked=unverified` source; a percent-complete number ("90% complete") in an implementation or status report (`@log` rows are a record and exempt); "almost done" or a blocked/incomplete stage inside a folded panel in a status report; two diagrams in one explainer panel. In a plan, a `decide` instruction may run to `plan-decide-words` words instead of `needs-words`.',
     '',
   ];
   for (const d of DIRECTIVES) {

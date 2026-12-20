@@ -81,7 +81,12 @@ budgets:
   needs-words: 8
   # a plan's decide rows are questions, which run longer
   plan-decide-words: 12
-  sentence-words: 28
+  # ASD-STE100 caps descriptive sentences at 25 words and procedural ones at 20 (writing.md 2)
+  sentence-words: 25
+  # a why cell (@needs, @questions) is one reason: one sentence of at most this many words
+  why-words: 20
+  # prose (conclusion, reasons, paragraphs) before @needs, so the first phone screen reaches it
+  pre-needs-words: 80
   stats: 4
   # a status page is a dashboard: more tiles
   status-stats: 8
@@ -109,6 +114,7 @@ A report is read once, fast, by someone deciding what to do next. The page is a 
 - `hairline`: every border and rule. Nothing else draws a line.
 - `accent`: links, focus ring, emphasised diagram edges.
 - Status colours `done`, `partial`, `blocked`, `check`, `optional`, `none` and `running` come from the Okabe-Ito palette, which stays readable for colour-blind readers. Colour is never the only signal: every status also carries a glyph and a word.
+- Text in a status or change colour uses its `-ink` twin (the colour mixed halfway to `ink`, in `page.css` and `diagram.css`), which reads at 4.5:1 or more in both themes [RQ-11]. The bright colours stay on fills, edges and tints. A test fails when a `color` or `--tone` takes a raw status colour.
 - `added`, `modified`, `removed`: change marks. Once any diagram element carries a change, colour in that diagram means change and nothing else.
 - `series-1`, `series-2`: bar chart series.
 - Dark theme: every key with a `-dark` twin swaps in when the reader's system is dark or the toggle says so. Status colours keep one value in both themes.
@@ -121,7 +127,7 @@ System fonts only, because the HTML is opened offline and must not fetch anythin
 
 - One reading column, at most 1100px wide, with `lg` gaps between panels.
 - At 1100px and wider, a panel that holds a diagram and a step list walking it becomes two columns: the diagram sticky on the left, the steps on the right. Below 1100px they stack.
-- Tables and diagrams scroll inside their own box. The page itself never scrolls sideways.
+- Tables and diagrams scroll inside their own box. The page itself never scrolls sideways, down to 320px wide [RQ-13].
 
 ## Elevation
 
@@ -140,7 +146,7 @@ Purpose: answer "what is this and how did it end". Anatomy: title, status chip (
 The first paragraph, set larger. At most 3 sentences. Then at most 4 reasons as a plain list.
 
 ### Needs-you callout
-The single list of things the reader must do: fixes first, then checks (with checkboxes), then decisions; a plan puts its decisions before its checks. Every item carries one number from a single sequence, so "answer 3" is never ambiguous. Each instruction is at most `needs-words` words (`plan-decide-words` for a `decide` row in a plan). An item that starts with a question or example id (`Q4.`, `E3.`) links to that item on the page. When nothing is needed, a one-line "Nothing needs you." replaces it.
+The single list of things the reader must do: fixes first, then checks (with checkboxes), then decisions; a plan puts its decisions before its checks. Every item carries one number from a single sequence, so "answer 3" is never ambiguous. Each instruction is at most `needs-words` words (`plan-decide-words` for a `decide` row in a plan), and its why is one sentence of at most `why-words`. A checkbox sits in a label that gives it a 24×24px hit area [RQ-14]. An item that starts with a question or example id (`Q4.`, `E3.`) links to that item on the page. When nothing is needed, a one-line "Nothing needs you." replaces it. At most `pre-needs-words` words of prose come before it, so a phone's first screen reaches it [RQ-8].
 
 ### Status chip
 Glyph + word on a tinted left edge: `✔ done`, `▲ partial`, `✖ blocked`, `– incomplete`, `◐ running`. Trace states: `✔ met`, `▲ at risk`, `✖ not met`, `○ check`, `– not measured`.
@@ -167,7 +173,7 @@ Purpose: answer "what is this box, what does it talk to, and what should I ask a
 Requirement → status chip → code → test. Below 600px each row becomes a card: a label beside every cell, empty cells dropped.
 
 ### Tables
-Hairlines only. A path or identifier in a cell never breaks mid-word; a table wider than its box scrolls inside it, with the diagram's "scroll →" hint and right-edge fade while more is off to the right.
+Hairlines only. A path or identifier in a cell never breaks mid-word; a table wider than its box scrolls inside it, with the diagram's "scroll →" hint and right-edge fade while more is off to the right. The header row is frozen: a table taller than 80% of the screen scrolls inside its box with the header pinned. Below 600px the first column (the row's name) is frozen too while the rest scrolls sideways; trace and log cards are exempt [RQ-18].
 
 ### Questions and examples (plan)
 Each question is a card: its id in mono, the full question, the axis and why, then its options with the recommended one first and outlined (for a veto item, "Decided"). Each example is a card: id, an `approved`/`unconfirmed` chip, then Given / When / Then (or Input / Outcome). Both are linkable as `#q4` / `#e3`; the linked card is outlined.
@@ -179,7 +185,7 @@ A value as nested folds in mono on `surface`: the top level open, each object or
 Inlined as a data URI (png, jpg, webp, svg), so the page stays one offline file. Full column width at most, hairline border, optional caption under it. At most `image-bytes` per image and `page-image-bytes` per page; `alt` is required.
 
 ### Claims with sources
-Each claim, its numbered source chips and a strength chip (`primary`, `secondary`, `vendor`, `inference`).
+Each claim, its numbered source chips and a strength chip (`primary`, `secondary`, `vendor`, `inference`). The sources list shows what was checked in each source (`checked=`), or "not opened" [RQ-23].
 
 ### Options
 Recommended first, with a "Recommended" chip. At most `options` options. The no-reply outcome closes the list.
@@ -236,13 +242,15 @@ an "older" list, raw readings). A table inside any fold shows every row, since t
 - Do put the answer in the first sentence.
 - Do pair every status colour with a glyph and a word.
 - Do state where every number came from.
+- Do lead each heading, needs-you row and stage name with its subject, and keep promotional words out (`vr check` warns).
 - Don't add shadows, gradients or web fonts.
 - Don't let a diagram cross its edges when reordering rows can avoid it.
 - Don't write verdict words in a PR recap; the reviewer owns the verdict.
 
 ## Responsive
 
-- 390px (phone): one column, tables and diagrams scroll inside their box, trace rows stack into cards, code wraps, stat tiles wrap two per row.
+- 320px (small phone, WCAG reflow): as 390px; nothing scrolls the page sideways, only a table or diagram inside its box [RQ-13].
+- 390px (phone): one column, tables and diagrams scroll inside their box with the header and first column frozen, trace rows stack into cards, code wraps, stat tiles wrap two per row.
 - 834px (tablet): one column, stat tiles in one row.
 - 1440px (desktop): diagram and steps side by side, column centred at 1100px.
 

@@ -38,6 +38,6 @@ Edge crossings are the layout property that hurts diagram reading most [](source
 @callout level=note title="Scope"
 | Purchase 1997 was read as an abstract only; the survey summarises the curved-edge studies. |
 
-@source id=purchase title="Purchase 1997, Which aesthetic has the greatest effect on human understanding?" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary
-@source id=marriott title="Marriott et al. 2012, Memorability of visual features in network diagrams" url=https://users.monash.edu/~mwybrow/papers/marriott-infovis-2012.pdf strength=primary
-@source id=survey title="Graph drawing readability survey (University of Glasgow eprint)" url=https://eprints.gla.ac.uk/227646/1/227646.pdf strength=secondary
+@source id=purchase title="Purchase 1997, Which aesthetic has the greatest effect on human understanding?" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary checked="abstract only"
+@source id=marriott title="Marriott et al. 2012, Memorability of visual features in network diagrams" url=https://users.monash.edu/~mwybrow/papers/marriott-infovis-2012.pdf strength=primary checked="results section"
+@source id=survey title="Graph drawing readability survey (University of Glasgow eprint)" url=https://eprints.gla.ac.uk/227646/1/227646.pdf strength=secondary checked="section on curved edges"

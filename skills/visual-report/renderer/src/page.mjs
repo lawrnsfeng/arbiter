@@ -9,6 +9,7 @@ import { layoutGraph } from './layout-elk.mjs';
 import { paintGraph, twin } from './paint-graph.mjs';
 import { paintSequence, sequenceTwin } from './paint-sequence.mjs';
 import { paintBars } from './paint-charts.mjs';
+import { UNVERIFIED } from './registry.mjs';
 
 const asset = (name) => readFileSync(new URL(`../assets/${name}`, import.meta.url), 'utf8');
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('base64');
@@ -144,7 +145,8 @@ export async function renderPage(doc, design, ctx = {}) {
         .map((s) => {
           const u = s.args.url && safeUrl(s.args.url);
           const where = u ? `<a href="${esc(u)}" rel="noopener noreferrer">${esc(u)}</a>` : `<code>${esc(s.evidence?.label ?? s.args.path)}${s.args.lines ? `:${esc(s.args.lines)}` : ''}</code>`;
-          return `<li id="src-${esc(s.args.id)}"><b>${esc(s.args.title)}</b> · ${where}${s.args.strength ? ` <span class="strength">${esc(s.args.strength)}</span>` : ''}</li>`;
+          const checked = s.args.checked ? ` <span class="checked">${s.args.checked === UNVERIFIED ? 'not opened' : `checked: ${esc(s.args.checked)}`}</span>` : '';
+          return `<li id="src-${esc(s.args.id)}"><b>${esc(s.args.title)}</b> · ${where}${s.args.strength ? ` <span class="strength">${esc(s.args.strength)}</span>` : ''}${checked}</li>`;
         })
         .join('')}</ol></section>`
     : '';

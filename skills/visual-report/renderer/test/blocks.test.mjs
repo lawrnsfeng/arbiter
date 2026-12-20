@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync, symlinkSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, symlinkSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, design, MINIMAL } from './helpers.mjs';
@@ -63,7 +63,12 @@ test('plan: Q and E items render as linkable cards that Needs you links to, deci
   const html = await renderPage(doc, design);
   const needs = html.slice(html.indexOf('<section class="needs"'), html.indexOf('</section>'));
   // fix, then decide, then check; one numbering across all three
-  assert.deepEqual([...needs.matchAll(/<span class="num" aria-hidden="true">(\d+)<\/span><div>(?:<input[^>]*> )?<span class="kind">(\w+)/g)].map((m) => `${m[1]} ${m[2]}`), ['1 fix', '2 decide', '3 check']);
+  assert.deepEqual([...needs.matchAll(/<span class="num" aria-hidden="true">(\d+)<\/span><div>(?:<label class="tick"><input[^>]*><\/label> )?<span class="kind">(\w+)/g)].map((m) => `${m[1]} ${m[2]}`), ['1 fix', '2 decide', '3 check']);
+  // only the check gets a box, inside a label that is its 24×24 px hit area
+  assert.equal([...needs.matchAll(/<label class="tick"><input type="checkbox" id="need-2" aria-label="done: E3\.[^"]*"><\/label>/g)].length, 1);
+  assert.equal([...needs.matchAll(/type="checkbox"/g)].length, 1);
+  const css = readFileSync(new URL('../assets/page.css', import.meta.url), 'utf8');
+  assert.match(css, /\.need \.tick \{[^}]*min-width: 24px; min-height: 24px;/);
   assert.match(needs, /href="#q4">details<\/a>/);
   assert.match(needs, /href="#e3">details<\/a>/);
   // the target cards exist with those ids; the recommended option is listed first and marked
@@ -81,7 +86,7 @@ test('a non-plan report keeps checks before decisions, numbered as one list', as
   const { doc, errors } = check(t);
   assert.deepEqual(errors, [], msgs(errors));
   const html = await renderPage(doc, design);
-  assert.deepEqual([...html.matchAll(/<span class="num" aria-hidden="true">(\d+)<\/span><div>(?:<input[^>]*> )?<span class="kind">(\w+)/g)].map((m) => `${m[1]} ${m[2]}`), ['1 check', '2 decide']);
+  assert.deepEqual([...html.matchAll(/<span class="num" aria-hidden="true">(\d+)<\/span><div>(?:<label class="tick"><input[^>]*><\/label> )?<span class="kind">(\w+)/g)].map((m) => `${m[1]} ${m[2]}`), ['1 check', '2 decide']);
   assert.match(renderTwin(doc, { design }), /> 1\. \[ \] \*\*check:\*\* Free disk before 18:00\.[^\n]*\n> 2\. \[ \] \*\*decide:\*\* Keep the tolerance\?/);
 });
 

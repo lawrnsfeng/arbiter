@@ -5,6 +5,9 @@ recommended ones (warning). Each "Never" rule is tagged **(checked)** when `vr c
 **(not checked)** when only you can catch it. Panel orders follow arbiter's situation research (`research/research-report-situations.md`,
 S1–S8); copy the matching `templates/<kind>.vr.md` and edit it.
 
+In every kind, a conclusion that rests on work you did not run or sources you did not open says so in plain first
+person ("I did not run the e2e suite, so…"), not as a tag at the end (writing rule 11, [RQ-22]) (not checked).
+
 ## implementation: what I built and how far it got (S1 final result + S7 change summary)
 
 Panel order: header with `@status` → `@needs` → `@stats` (≤ 4) → "What changed?" (`@changes`, an optional `@diff`) →
@@ -16,7 +19,8 @@ their results, the command output as a fenced block, an optional `@code`) → "W
 - `@changes` without git: leave `base=` and `head=` out of `@meta` and the rows become a plain list (path and note,
   no `--repo-root`). With `base=` and `head=`, every path must be in that diff and kind and churn come from git.
 - Never:
-  - claim a check you did not run (not checked);
+  - claim a check you did not run (not checked); when the result rests on a check you skipped, the conclusion says
+    "I did not run …" (not checked);
   - `@status state=done` while any `@trace` row is `not-met` (checked, in every kind);
   - a percent-complete number such as "90% complete" (checked).
 
@@ -43,6 +47,8 @@ optional `@bars` with `origin=`) → "What should we do?" (`@options`) → sourc
 - Recommended: `@options` when the reader has to choose.
 - Never:
   - a `@claims` row without a source (checked); a prose claim without a source or an `[INFERENCE]` mark (not checked);
+  - a `primary` claim or a `strength=primary` source resting on a `checked=unverified` source (checked); a `url=`
+    source without `checked=` saying what you read (checked, as a warning) ([RQ-23]);
   - a `@bars` chart without `origin=` (checked); a number in prose without its origin (not checked);
   - more than 4 options (checked, as a warning);
   - options without the no-reply outcome (checked).
