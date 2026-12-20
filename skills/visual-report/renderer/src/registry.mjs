@@ -1,7 +1,7 @@
 // The one source of truth for the draft language: parser, validator, `vr spec` and
 // references/draft-language.md all read this table.
 
-export const KINDS = ['implementation', 'pr', 'research', 'explainer', 'status'];
+export const KINDS = ['implementation', 'pr', 'research', 'explainer', 'status', 'plan'];
 export const STATUS = ['done', 'partial', 'blocked', 'incomplete', 'running'];
 export const TRACE = ['met', 'at-risk', 'not-met', 'check', 'not-measured'];
 export const STAGE = ['done', 'running', 'pending', 'partial', 'blocked', 'incomplete', 'skipped'];
@@ -232,6 +232,10 @@ export const KIND_RULES = {
   status: {
     required: [['@status', (d) => d.uses.status], ['@stages', (d) => d.uses.stages]],
     recommended: [['@needs', (d) => d.uses.needs]],
+  },
+  plan: {
+    required: [['@status', (d) => d.uses.status], ['@needs', (d) => d.uses.needs]],
+    recommended: [['a @graph', (d) => d.uses.graph], ['@trace', (d) => d.uses.trace]],
   },
 };
 

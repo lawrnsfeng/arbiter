@@ -16,7 +16,7 @@ A draft is a Markdown file named `<slug>.vr.md`.
 
 | Directive | Args (`?` = optional) | Rows |
 |---|---|---|
-| `@meta` | `kind` (implementation\|pr\|research\|explainer\|status), `repo`?, `base`?, `head`?, `date`?, `sample`? (true\|false) | none |
+| `@meta` | `kind` (implementation\|pr\|research\|explainer\|status\|plan), `repo`?, `base`?, `head`?, `date`?, `sample`? (true\|false) | none |
 | `@status` | `state` (done\|partial\|blocked\|incomplete\|running), `label`?, `next`? | none |
 | `@needs` | — | `| fix\|check\|decide | instruction | why | anchor? |` |
 | `@stats` | — | `| label | value | note? | state? |` |
@@ -46,6 +46,7 @@ A draft is a Markdown file named `<slug>.vr.md`.
 | research | @claims, at least one @source | @options |
 | explainer | a @graph or @sequence | @steps with diagram= |
 | status | @status, @stages | @needs |
+| plan | @status, @needs | a @graph, @trace |
 
 A PR recap must not contain verdict words (`safe to merge`, `safe`, `low risk`, `mergeable`, `no impact`, `verified pr`): the reviewer owns the verdict.
 

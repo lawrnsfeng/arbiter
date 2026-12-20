@@ -46,7 +46,7 @@ export function validate(doc, design, ctx = {}) {
   const kind = doc.meta?.args.kind;
 
   // structure
-  if (!doc.meta) err(1, '@meta', 'missing', 'start the draft with "@meta kind=<implementation|pr|research|explainer|status>"');
+  if (!doc.meta) err(1, '@meta', 'missing', 'start the draft with "@meta kind=<implementation|pr|research|explainer|status|plan>"');
   else if (!doc.metaFirst) err(doc.meta.line, '@meta', 'not the first block', 'move @meta to the top of the draft');
   const metas = doc.directives.filter((d) => d.name === 'meta');
   for (const m of metas.slice(1)) err(m.line, '@meta', 'given more than once', 'keep one @meta at the top');

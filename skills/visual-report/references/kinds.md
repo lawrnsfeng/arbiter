@@ -58,3 +58,19 @@ Panel order: header with `@status` and `next=` → `@needs` (only what the reade
 - Required: `@status`, `@stages`.
 - Recommended: `@needs`.
 - Never: a percent bar or a single ETA; "almost done"; hiding a failed stage in a fold.
+
+## plan: what a plan will do and what it needs from the owner (S3 decision + S5 handoff)
+
+Panel order: header with `@status` (`state=running` while the planner is asking, `partial` while it waits on the
+owner, `done` once the plan is filed) and `@needs` (open questions as `decide`, veto items not yet kept as `decide`,
+unconfirmed examples as `check`) → "How does it roll out?" (`@graph` with one `requirement` node per intention or
+issue, plus `decision` and `module` nodes; edges are dependency and order) → "What does it touch?" (`@graph` of the
+edited modules with a `change` mark and the affected modules, plus a table of the behaviours at risk, as test paths) →
+"What was decided, and by whom?" (a Markdown table: decision, chosen option, decided by — owner, owner model
+(axis: lean) or recommendation accepted — and the rejected options) → "Which test proves each AC?" (`@trace`: id = the
+AC id, requirement = the AC's test path, status `check` until the tests exist, test = the test path) → "What changed
+since the last round?" (fold) → "What is still unknown?" (fold).
+
+- Required: `@status`, `@needs`.
+- Recommended: a `@graph`; `@trace`.
+- Never: a decision shown as made by the owner when the owner model made it.

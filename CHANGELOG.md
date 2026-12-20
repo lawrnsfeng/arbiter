@@ -21,6 +21,25 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Added
 
+- Planning toolkit: plan-intent skill with intent-planner, impact-scout and plan-judge (PL-02..PL-05, PL-09, PL-11,
+  PL-13, PL-16..PL-19; issue #26). A planning round asks only what the owner model cannot answer, puts the model's
+  decisions to the owner as a veto deck, maps the blast radius before the first question, writes acceptance criteria
+  as test paths, and has a blind judge check the plan before approval. Plans stay in a state directory, never in the
+  repository. **Approach:** value-of-information ask gate `[PI-6]`, impact map before the change `[PI-8]` `[PI-18]`,
+  Spec Kit and Kiro clarification rules `[PI-1]` `[PI-3]`, Shape Up why and appetite `[PI-13]`, Example Mapping
+  `[PI-12]` (research/research-planning-intent.md §3, §7).
+- `arbiter behaviours list|lint` (PL-06..PL-08): a catalog of every Rust, Go, TypeScript and Python test as
+  feature › rule › case, read with tree-sitter in a cache venv, and a lint of the tests a diff adds or changes (ids in
+  names, no rule level, "should"). **Approach:** test names as sentences `[PI-14]`, when/with/without contexts
+  `[PI-15]`, named Go subtests `[PI-16]`, living documentation generated, never stored `[PI-17]`; the field log's
+  383 `ac1` prefixes `[PI-22]` (research/research-planning-intent.md §3.7).
+- `arbiter owner` (PL-01): an owner model per axis (depth, breadth, cost, reversibility) with a seed, recorded
+  answers, a lean learned only from overrides, and word-overlap-ranked preferences. **Approach:** CIPHER's preferences
+  learned from user edits `[PI-7]`; a pick-counting tendency never settled in the field log `[PI-22]`
+  (research/research-planning-intent.md §3.3).
+- visual-report `plan` kind (PL-10): needs-you, rollout and impact graphs, a decisions table, an AC trace, the round
+  diff and the unknowns. **Approach:** structured plans with addressable decisions `[PI-5]` on the report rules
+  `[PI-21]` (research/research-planning-intent.md §3.6).
 - Decisions-aware review and design drift (ledger T-49, T-50; issue #15). `## Decisions` items in linked issues
   (commit refs, the open PR's body, and the new repeatable `--issue N` / `ARBITER_ISSUES`) and in binding specs or
   accepted ADRs become requirements `D1…Dn`; a referenced issue counts only when a repo member wrote it. SPEC checks
@@ -225,6 +244,9 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Changed
 
+- e2e-design test titles carry no obligation ids (PL-07): tests are named feature › rule › case and their obligations
+  live only in the `tests` array of `<slug>.obligations.json`; e2e-judge finds the suite there. **Approach:** ids in
+  names duplicate the map and rot `[PI-22]` (research/research-planning-intent.md §3.7).
 - Every Python file is fully typed under the strictness of `../mint`: mypy with `disallow_untyped_defs`,
   `disallow_untyped_calls`, `disallow_any_generics` and `no_implicit_reexport` over `arbiter`, `tests` and
   `rulebook` (each rule detector checked on its own), `ty check`, and ruff's `ANN` rules. `make typecheck` runs all
