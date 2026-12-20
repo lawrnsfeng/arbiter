@@ -1,5 +1,6 @@
 // GitHub-markdown twin of the report: text only (no images), between stable markers for PR bodies.
-import { STATUS, TRACE, STAGE, CHANGE } from './components.mjs';
+import { STATUS, TRACE, STAGE, CHANGE, EXAMPLE, groupQuestions } from './components.mjs';
+import { needsOrder } from './registry.mjs';
 import { citer, slug } from './page.mjs';
 import { twin as graphTwin } from './paint-graph.mjs';
 import { sequenceTwin } from './paint-sequence.mjs';
@@ -61,6 +62,25 @@ export function renderTwin(doc, ctx = {}) {
         const rows = [...r].sort((a, x) => Number(!!x[2]) - Number(!!a[2]));
         return `${rows.map(([o, c, rec], i) => `${i + 1}. **${txt(o)}**${rec ? ' (recommended)' : ''}: ${txt(c)}`).join('\n')}\n\n**If you don't reply:** ${txt(b.args.noreply)}`;
       }
+      case 'questions':
+        return groupQuestions(b.rows)
+          .map((q) => {
+            const opts = [...q.options].sort((a, x) => Number(!!x[2]) - Number(!!a[2]));
+            const word = q.id[0] === 'V' ? 'decided' : 'recommended';
+            return `**${q.id}. ${txt(q.text)}**${q.axis !== 'none' ? ` (axis: ${q.axis})` : ''}\n${txt(q.why)}\n\n${opts.map(([l, c, rec], i) => `${i + 1}. **${txt(l)}**${rec ? ` (${word})` : ''}: ${txt(c)}`).join('\n')}`;
+          })
+          .join('\n\n');
+      case 'examples':
+        return tbl(['ID', 'Given', 'When', 'Then', 'State'], r.map(([id, g, w, t, s]) => [id, txt(g), txt(w ?? ''), txt(t), `${EXAMPLE[s][0]} ${EXAMPLE[s][1]}`]));
+      case 'json': {
+        if (!b.evidence) return '';
+        // a fence longer than any backtick run in the content keeps it closed
+        const text = JSON.stringify(b.evidence.value, null, 2);
+        const fence = '`'.repeat(Math.max(3, ...(text.match(/`+/g) || []).map((x) => x.length + 1)));
+        return fold(`JSON: ${esc(b.args.title)}${b.args.path ? ` (${esc(b.args.path)})` : ''}`, `${fence}json\n${text}\n${fence}`);
+      }
+      case 'image':
+        return `**Image:** ${esc(b.args.alt)}${b.args.caption ? ` (${txt(b.args.caption)})` : ''}: \`${b.args.path}\``;
       case 'stages':
         return tbl(['Stage', 'State', 'Detail', 'Elapsed'], r.map(([s, st, d, e]) => [txt(s), `${STAGE[st][0]} ${STAGE[st][1]}`, txt(d ?? ''), e ?? '']));
       case 'code':
@@ -101,8 +121,8 @@ export function renderTwin(doc, ctx = {}) {
   if (status?.args.next && kind !== 'pr') parts.push(`**Next:** ${txt(status.args.next)}`);
   const needs = doc.directives.find((d) => d.name === 'needs');
   if (needs) {
-    const order = { fix: 0, check: 1, decide: 2 };
-    const items = [...needs.rows].sort((a, b) => order[a.cells[0]] - order[b.cells[0]]).map(({ cells: [t, w, y] }) => `> - [ ] **${t}:** ${txt(w)}${/[.?!]$/.test(w) ? '' : '.'} ${txt(y)}`);
+    const order = needsOrder(kind);
+    const items = [...needs.rows].sort((a, b) => order[a.cells[0]] - order[b.cells[0]]).map(({ cells: [t, w, y] }, i) => `> ${i + 1}. [ ] **${t}:** ${txt(w)}${/[.?!]$/.test(w) ? '' : '.'} ${txt(y)}`);
     parts.push(`> [!IMPORTANT]\n> **Needs you**\n>\n${items.join('\n')}`);
   }
   const head = blocks(doc.head);

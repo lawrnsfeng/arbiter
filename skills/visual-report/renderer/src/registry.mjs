@@ -9,6 +9,11 @@ export const NODE_KINDS = ['service', 'module', 'file', 'store', 'queue', 'ui', 
 export const CHANGE = ['added', 'modified', 'removed'];
 export const STRENGTH = ['primary', 'secondary', 'vendor', 'inference'];
 export const YES = ['yes', 'recommended', 'true', 'emph'];
+export const AXES = ['depth', 'breadth', 'cost', 'reversibility', 'none'];
+export const EXAMPLE_STATE = ['approved', 'unconfirmed'];
+export const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' };
+// Q4, V2, E3: the item ids of @questions and @examples; @needs rows that start with one must link to it
+export const ITEM = /^([QVE]\d+)\b/;
 
 export const ID = { pattern: /^[a-z][a-z0-9-]*$/, hint: 'lowercase letters, digits and -, starting with a letter' };
 const LINES = { pattern: /^\d+:\d+$/, hint: 'a:b, 1-based and inclusive' };
@@ -43,7 +48,7 @@ export const DIRECTIVES = [
   },
   {
     name: 'needs',
-    describe: 'The single list of what the reader must do: fixes, then checks, then decisions. The anchor is `#<id>` of a panel, diagram, step list or source on the page (a panel without `{#id}` gets its slugged heading).',
+    describe: 'The single list of what the reader must do: fixes, then checks, then decisions (in a plan: fixes, then decisions, then checks), numbered as one list. The anchor is `#<id>` of a panel, diagram, step list or source on the page (a panel without `{#id}` gets its slugged heading), or `#q4` / `#e3` of one @questions or @examples item. A decide or check instruction that starts with an item id (`Q4.`, `V2.`, `E3.`) must link to a block holding that item.',
     args: {},
     rows: [{ shape: 'item', cells: [{ name: 'type', values: ['fix', 'check', 'decide'] }, { name: 'instruction' }, { name: 'why' }, { name: 'anchor', optional: true }] }],
     example: '@needs\n| check | Try checkout on a phone | Layout changed below 400px | #ui |\n| decide | Keep the old cart API? | Two callers still use it |',
@@ -138,6 +143,38 @@ export const DIRECTIVES = [
     args: { path: { required: true }, lines: { required: true, ...LINES } },
     rows: null,
     example: '@diff path=src/cart.ts lines=30:60',
+  },
+  {
+    name: 'questions',
+    describe: 'Questions for the owner, each followed by its option rows; one option per question is marked recommended (for a V item, the option the owner model decided). Each item is linkable as `#<id lowercased>` (`#q4`).',
+    args: {},
+    rows: [
+      { shape: 'question', match: 'first cell is an id Q<n> or V<n>', cells: [{ name: 'id' }, { name: 'question' }, { name: 'axis', values: AXES }, { name: 'why' }] },
+      { shape: 'option', match: 'first cell is "option"', cells: [{ name: 'option', values: ['option'] }, { name: 'label' }, { name: 'consequence' }, { name: 'recommended', optional: true, values: YES }] },
+    ],
+    example: '@questions\n| Q4 | Keep 1 backup per user, or 7? | cost | Seven backups cost about 7x the storage |\n| option | Keep 1 | Smallest storage; no weekly history | recommended |\n| option | Keep 7 | Weekly history; 7x storage |',
+  },
+  {
+    name: 'examples',
+    describe: 'Worked examples, each given / when / then (leave when empty for input → outcome) with its state. Each item is linkable as `#<id lowercased>` (`#e3`).',
+    args: {},
+    rows: [{ shape: 'example', cells: [{ name: 'id' }, { name: 'given' }, { name: 'when', optional: true }, { name: 'then' }, { name: 'state', values: EXAMPLE_STATE }] }],
+    example: '@examples\n| E3 | a user with no backups | the nightly sweep runs | nothing is deleted | unconfirmed |\n| E4 | `retention=0` | | the setting is refused | approved |',
+  },
+  {
+    name: 'json',
+    describe: 'A JSON value shown as a collapsible tree. Either path= (a file under --repo-root) or a fenced ```json block on the lines right after the directive. At most `json-bytes` bytes.',
+    args: { title: { required: true }, path: {} },
+    rows: null,
+    body: 'json',
+    example: '@json title="Saved settings"\n```json\n{"retention": 7, "users": ["ana", "bo"]}\n```',
+  },
+  {
+    name: 'image',
+    describe: 'An image inlined into the page (png, jpg, webp, svg). path= is a file under --repo-root or an absolute path; alt= is required. At most `image-bytes` bytes per image and `page-image-bytes` per page.',
+    args: { path: { required: true }, alt: { required: true }, caption: {} },
+    rows: null,
+    example: '@image path=docs/restore-screen.png alt="Restore screen listing two backups, newest first" caption="Restore screen after the sweep"',
   },
   {
     name: 'stages',
@@ -235,9 +272,12 @@ export const KIND_RULES = {
   },
   plan: {
     required: [['@status', (d) => d.uses.status], ['@needs', (d) => d.uses.needs]],
-    recommended: [['a @graph', (d) => d.uses.graph], ['@trace', (d) => d.uses.trace]],
+    recommended: [['@questions', (d) => d.uses.questions], ['@examples', (d) => d.uses.examples], ['a @graph', (d) => d.uses.graph], ['@trace', (d) => d.uses.trace]],
   },
 };
+
+/** Order of @needs rows: what blocks the work first; a plan asks its questions before its checks. */
+export const needsOrder = (kind) => (kind === 'plan' ? { fix: 0, decide: 1, check: 2 } : { fix: 0, check: 1, decide: 2 });
 
 const cellSig = (c) => (c.optional ? `${c.name}?` : c.values ? c.values.join('\\|') : c.name);
 
@@ -267,7 +307,8 @@ export function spec() {
     '- Prose between directives is Markdown: paragraphs, flat lists, task lists, tables, fenced code, inline code, bold, italic, links. Raw HTML is an error.',
     '- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor`, `source:` and relative `.html` paths (no `..`) render as plain text.',
     '- In table cells (Markdown tables and `@compare`), `{good:text}`, `{caution:text}` and `{bad:text}` render as badges; badge text is plain (no Markdown inside). Use them only on the cells that decide.',
-    '- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources).',
+    '- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources, and the lowercased ids of @questions and @examples items).',
+    '- `@json` may be followed directly by a fenced ```json block, which is its content.',
     '',
     '## Directives',
     '',
@@ -290,7 +331,8 @@ export function spec() {
     out.push(`### @${d.name}`, '', d.describe, '');
     if (d.rows?.length > 1) for (const r of d.rows) out.push(`- ${r.shape}: ${r.match}`);
     if (d.rows?.length > 1) out.push('');
-    out.push('```', d.example, '```', '');
+    const fence = d.example.includes('```') ? '````' : '```';
+    out.push(fence, d.example, fence, '');
   }
   return out.join('\n');
 }

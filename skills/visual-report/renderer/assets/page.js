@@ -173,12 +173,67 @@
     } catch {
       return;
     }
-    const node = h && document.getElementById(h);
+    const node = h ? document.getElementById(h) : null;
     const f = node?.matches('svg.vr-graph g[data-node]') && figs.find((x) => x.fig.contains(node));
     if (f) f.select(node.dataset.node);
   };
   fromHash();
   window.addEventListener('hashchange', fromHash);
+
+  // a link into a fold (a contents entry, a needs "details" link, a #hash) opens that fold and every fold around it
+  const target = (hash) => {
+    try {
+      return hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    } catch {
+      return null;
+    }
+  };
+  const reveal = (el) => {
+    let opened = false;
+    for (let d = el?.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
+      opened ||= !d.open;
+      d.open = true;
+    }
+    return opened;
+  };
+  document.addEventListener(
+    'click',
+    (e) => {
+      const a = e.target.closest('a[href^="#"]');
+      if (a) reveal(target(a.getAttribute('href')));
+    },
+    true,
+  );
+  const revealHash = () => {
+    const el = target(location.hash);
+    if (reveal(el)) el.scrollIntoView();
+  };
+  revealHash();
+  window.addEventListener('hashchange', revealHash);
+
+  // print and PDF show every fold; the reader's open/closed state comes back afterwards
+  let closed = [];
+  window.addEventListener('beforeprint', () => {
+    closed = [...document.querySelectorAll('details:not([open])')];
+    for (const d of closed) d.open = true;
+  });
+  window.addEventListener('afterprint', () => {
+    for (const d of closed) d.open = false;
+    closed = [];
+  });
+
+  // without CSS scroll timelines, mark the tables wider than their box so the scroll hint shows
+  if (!CSS.supports('animation-timeline: scroll()')) {
+    const mark = () => {
+      for (const b of document.querySelectorAll('.tablebox')) {
+        const s = b.querySelector('.scroll');
+        b.classList.toggle('x', s.scrollWidth > s.clientWidth + 1);
+      }
+    };
+    mark();
+    window.addEventListener('resize', mark);
+    document.addEventListener('toggle', mark, true);
+  }
 
   for (const b of document.querySelectorAll('[data-copy]')) {
     b.addEventListener('click', async () => {

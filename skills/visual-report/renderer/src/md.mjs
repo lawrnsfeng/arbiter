@@ -4,6 +4,8 @@ import { esc, safeUrl } from './escape.mjs';
 
 const BADGE = /\{(good|caution|bad):([^}]*)\}/g;
 const BADGE_GLYPH = { good: '✔', caution: '▲', bad: '✖' };
+/** A table that scrolls inside its own box; the hint shows while more of it is off to the right (page.css). */
+export const tableBox = (table) => `<div class="tablebox"><span class="hint" aria-hidden="true">scroll →</span><div class="scroll" tabindex="0">${table}</div></div>`;
 const badgeHtml = (html) => html.replace(BADGE, (_, k, t) => `<span class="badge b-${k}"><span aria-hidden="true">${BADGE_GLYPH[k]}</span> ${t.trim()}</span>`);
 
 /** ctx.cite(id) → citation number (assigned on first use). */
@@ -43,7 +45,7 @@ export function makeMd(ctx, design) {
         const cell = (c, tag) => `<${tag}${c.align ? ` class="al-${c.align}"` : ''}>${inCellDo(() => this.parser.parseInline(c.tokens))}</${tag}>`;
         const head = `<thead><tr>${t.header.map((c) => cell(c, 'th')).join('')}</tr></thead>`;
         const body = (rows) => `<tbody>${rows.map((r) => `<tr>${r.map((c) => cell(c, 'td')).join('')}</tr>`).join('')}</tbody>`;
-        const table = (rows) => `<div class="scroll" tabindex="0"><table>${head}${body(rows)}</table></div>`;
+        const table = (rows) => tableBox(`<table>${head}${body(rows)}</table>`);
         if (t.rows.length <= cap) return table(t.rows);
         return `${table(t.rows.slice(0, cap))}<details class="more"><summary>${t.rows.length - cap} more rows</summary>${table(t.rows.slice(cap))}</details>`;
       },

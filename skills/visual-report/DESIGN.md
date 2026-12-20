@@ -86,6 +86,11 @@ budgets:
   options: 4
   code-lines: 12
   changes-rows: 15
+  # @json content, in bytes (hard)
+  json-bytes: 16384
+  # @image, in bytes, per image and per page (hard); images are inlined, so they set the page size
+  image-bytes: 307200
+  page-image-bytes: 1048576
 ---
 
 # visual-report design
@@ -132,7 +137,7 @@ Purpose: answer "what is this and how did it end". Anatomy: title, status chip (
 The first paragraph, set larger. At most 3 sentences. Then at most 4 reasons as a plain list.
 
 ### Needs-you callout
-The single list of things the reader must do: fixes first, then checks (with checkboxes), then decisions. Each instruction is at most `needs-words` words (`plan-decide-words` for a `decide` row in a plan). When nothing is needed, a one-line "Nothing needs you." replaces it.
+The single list of things the reader must do: fixes first, then checks (with checkboxes), then decisions; a plan puts its decisions before its checks. Every item carries one number from a single sequence, so "answer 3" is never ambiguous. Each instruction is at most `needs-words` words (`plan-decide-words` for a `decide` row in a plan). An item that starts with a question or example id (`Q4.`, `E3.`) links to that item on the page. When nothing is needed, a one-line "Nothing needs you." replaces it.
 
 ### Status chip
 Glyph + word on a tinted left edge: `✔ done`, `▲ partial`, `✖ blocked`, `– incomplete`, `◐ running`. Trace states: `✔ met`, `▲ at risk`, `✖ not met`, `○ check`, `– not measured`.
@@ -156,7 +161,19 @@ Numbered steps. Hovering or focusing a step highlights its diagram node and dims
 Purpose: answer "what is this box, what does it talk to, and what should I ask about it" without hiding the diagram. Sits beside the graph when the figure is at least 46rem wide, under it otherwise. Anatomy: a status line in words ("sends to 2 (…), solid; receives from 1 (…), dashed"), the numbered change list when the graph has change marks, then the selected component: kind tag, name, path, "Sends to" and "Receives from" lists with edge labels, `@about` notes, answered questions, open questions marked `?`, and an "Ask about this" button that copies the entry as a prompt. Without JS every entry shows in order, so print and search see everything. States: nothing selected (hint), selected. Do not float it over the diagram.
 
 ### Trace table
-Requirement → status chip → code → test.
+Requirement → status chip → code → test. Below 600px each row becomes a card: a label beside every cell, empty cells dropped.
+
+### Tables
+Hairlines only. A path or identifier in a cell never breaks mid-word; a table wider than its box scrolls inside it, with the diagram's "scroll →" hint and right-edge fade while more is off to the right.
+
+### Questions and examples (plan)
+Each question is a card: its id in mono, the full question, the axis and why, then its options with the recommended one first and outlined (for a veto item, "Decided"). Each example is a card: id, an `approved`/`unconfirmed` chip, then Given / When / Then (or Input / Outcome). Both are linkable as `#q4` / `#e3`; the linked card is outlined.
+
+### JSON tree
+A value as nested folds in mono on `surface`: the top level open, each object or array summarised (`{ 3 keys }`, `[ 2 items ]`) and opened by click or Tab then Enter. At most `json-bytes` bytes. The twin shows it as a `json` code block.
+
+### Image
+Inlined as a data URI (png, jpg, webp, svg), so the page stays one offline file. Full column width at most, hairline border, optional caption under it. At most `image-bytes` per image and `page-image-bytes` per page; `alt` is required.
 
 ### Claims with sources
 Each claim, its numbered source chips and a strength chip (`primary`, `secondary`, `vendor`, `inference`).
@@ -174,10 +191,10 @@ Each stage with a status chip, a detail and the elapsed time. No percent bar and
 Horizontal bars with the value in mono at the bar's end, at most 2 series. The caption states where the numbers came from.
 
 ### Code excerpt and diff
-Line-numbered, pinned to a commit, at most `code-lines` lines, one marked line.
+Line-numbered, pinned to a commit, at most `code-lines` lines, one marked line. At 600px and below, every code block wraps instead of scrolling, with narrow tabs so indentation still reads.
 
 ### Folds
-`<details>` panels for depth. "Open all" opens every fold, for print and search.
+`<details>` panels for depth. "Open all" opens every fold, for search. A link to a folded panel or to anything inside it (a contents entry, a needs link, a `#hash` in the URL) opens it and every fold around it. Print and PDF show every fold's content.
 
 ## Diagrams
 
@@ -201,7 +218,7 @@ Line-numbered, pinned to a commit, at most `code-lines` lines, one marked line.
 
 ## Responsive
 
-- 390px (phone): one column, tables and diagrams scroll inside their box, stat tiles wrap two per row.
+- 390px (phone): one column, tables and diagrams scroll inside their box, trace rows stack into cards, code wraps, stat tiles wrap two per row.
 - 834px (tablet): one column, stat tiles in one row.
 - 1440px (desktop): diagram and steps side by side, column centred at 1100px.
 

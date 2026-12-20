@@ -56,6 +56,11 @@ $ npm test
 
 @code source=cart language=js mark=5
 
+@json title="Cart the check used (three items)"
+```json
+{"currency": "EUR", "lines": [{"sku": "A-100", "qty": 3, "unit": 0.333, "total": 1.0}, {"sku": "B-200", "qty": 1, "unit": 2.5, "total": 2.5}, {"sku": "C-300", "qty": 2, "unit": 0.125, "total": 0.25}], "total": 3.75, "rounded_per_line": true, "coupon": null}
+```
+
 ## What is not done? {#open fold}
 
 @callout level=warning title="Not measured"

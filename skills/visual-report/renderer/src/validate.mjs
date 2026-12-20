@@ -1,8 +1,8 @@
 // The validate gate: located diagnostics, each with a fix. Errors block rendering; warnings do not.
-import { readFileSync, existsSync, realpathSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+import { readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
+import { resolve, sep, isAbsolute, extname } from 'node:path';
 import { Lexer } from 'marked';
-import { BY_NAME, KIND_RULES, ID } from './registry.mjs';
+import { BY_NAME, KIND_RULES, ID, ITEM, IMAGE_TYPES } from './registry.mjs';
 import { slug } from './page.mjs';
 import * as G from './git.mjs';
 
@@ -14,7 +14,7 @@ const ALMOST = /\balmost (?:done|there|finished|complete)\b/i;
 const ANCHOR = /^#([a-z][a-z0-9-]*)$/;
 // diagram rows are plain text (escaped when painted), not Markdown
 // arguments rendered as Markdown; every other argument is plain text and escaped where it is printed
-const MARKDOWN_ARGS = { status: ['label', 'next'], options: ['noreply'] };
+const MARKDOWN_ARGS = { status: ['label', 'next'], options: ['noreply'], image: ['caption'] };
 const PLAIN = new Set(['graph', 'sequence', 'bars']);
 const CITE = /\]\(source:([^)\s]*)\)/g;
 
@@ -87,9 +87,16 @@ export function validate(doc, design, ctx = {}) {
   if (doc.title?.id) claim(doc.title.id, doc.title.line, 'title');
   for (const p of doc.panels) claim(p.id, p.line, 'panel');
   for (const d of doc.directives) if (d.args.id && BY_NAME[d.name]?.args.id) claim(d.args.id, d.line, `@${d.name}`);
+  // @questions / @examples items: Q4 is reachable as #q4
+  const itemRows = (d) => (d.name === 'questions' || d.name === 'examples' ? d.rows.filter((r) => r.shape !== 'option' && ITEM.test(r.cells[0] ?? '')) : []);
+  for (const d of doc.directives) for (const r of itemRows(d)) claim(r.cells[0].toLowerCase(), r.line, `@${d.name}`);
 
   // what a #link can reach: every claimed id plus the slug a panel without {#id} gets when rendered
   const anchors = new Set([...ids.keys(), ...doc.panels.filter((p) => !p.id).map((p) => slug(p.title))]);
+  // the Q/V/E items each anchor holds: an item's own id, or the panel its block sits in
+  const holds = new Map();
+  for (const d of doc.directives) for (const r of itemRows(d)) holds.set(r.cells[0].toLowerCase(), new Set([r.cells[0]]));
+  for (const p of doc.panels) holds.set(p.id || slug(p.title), new Set(p.blocks.flatMap((b) => (b.type === 'directive' ? itemRows(b).map((r) => r.cells[0]) : []))));
   const sources = new Map(doc.directives.filter((d) => d.name === 'source' && d.args.id).map((d) => [d.args.id, d]));
   const diagrams = new Map(doc.directives.filter((d) => (d.name === 'graph' || d.name === 'sequence') && d.args.id).map((d) => [d.args.id, d]));
   const citeCheck = (text, line, component) => {
@@ -140,6 +147,7 @@ export function validate(doc, design, ctx = {}) {
         if (c.values && !c.values.includes(v)) err(r.line, comp, `${c.name} "${v}" is not allowed`, `use one of ${c.values.join(', ')}`);
         if (c.number && !/^-?\d+(\.\d+)?$/.test(v)) err(r.line, comp, `${c.name} "${v}" is not a number`, 'write a plain number; put the unit in unit=');
       });
+      if (d.name === 'examples' && !/^E\d+$/.test(r.cells[0])) err(r.line, comp, `example id "${r.cells[0]}" is not E<n>`, 'number examples E1, E2, …');
       // code and test may wait until the work exists, which `check` says
       if (d.name === 'trace' && r.cells[2] !== 'check') for (const i of [3, 4]) if (!r.cells[i]) err(r.line, comp, `cell "${shape.cells[i].name}" is empty`, `fill in ${shape.cells[i].name}, or set the status to check`);
       const markdown = !PLAIN.has(d.name);
@@ -226,11 +234,38 @@ export function validate(doc, design, ctx = {}) {
         const max = kind === 'plan' && r.cells[0] === 'decide' ? B['plan-decide-words'] : B['needs-words'];
         if (r.cells[1] && words(r.cells[1]) > max) warn(r.line, comp, `instruction over ${max} words`, 'start with the verb; move detail to the why cell');
         const a = r.cells[3];
-        if (!a) continue;
+        const item = ['decide', 'check'].includes(r.cells[0]) && ITEM.exec(r.cells[1] ?? '')?.[1];
+        if (!a) {
+          if (item) err(r.line, comp, `${item} has no link`, `add #${item.toLowerCase()} in the anchor cell, and the ${item} item to a @${item[0] === 'E' ? 'examples' : 'questions'} block`);
+          continue;
+        }
         const m = ANCHOR.exec(a);
         if (!m) err(r.line, comp, `anchor "${a}" is not a link to this page`, 'write #<id> of a panel, diagram, step list or source on this page');
         else if (!anchors.has(m[1])) err(r.line, comp, `anchor "${a}" points at no id on this page`, `use one of ${[...anchors].map((x) => `#${x}`).join(', ') || '(none: add {#id} to a panel heading)'}`);
+        else if (item && !holds.get(m[1])?.has(item))
+          err(r.line, comp, `anchor "${a}" does not hold ${item}`, holds.has(item.toLowerCase()) ? `link #${item.toLowerCase()}` : `add a row "| ${item} | … |" to a @${item[0] === 'E' ? 'examples' : 'questions'} block and link #${item.toLowerCase()}`);
       }
+    if (d.name === 'questions') {
+      let q = null;
+      const close = () => {
+        if (!q) return;
+        const recs = q.options.filter((o) => o.cells[3]);
+        if (!q.options.length) err(q.line, comp, `${q.cells[0]} has no options`, `add rows "| option | Label | What happens | recommended |" under ${q.cells[0]}`);
+        else if (recs.length !== 1) err(q.line, comp, `${q.cells[0]} has ${recs.length} recommended options`, 'mark exactly one option recommended');
+        if (q.options.length > B.options) warn(q.line, comp, `${q.cells[0]} has ${q.options.length} options; at most ${B.options}`, 'drop the options nobody would pick');
+        if (q.cells[1] && !q.cells[1].trim().endsWith('?')) warn(q.line, comp, `${q.cells[0]} is not a question`, 'write the question in full, ending in ?');
+      };
+      for (const r of d.rows) {
+        if (r.shape === 'question') {
+          close();
+          q = { ...r, options: [] };
+        } else if (r.shape === 'option') {
+          if (q) q.options.push(r);
+          else err(r.line, comp, 'an option before any question', 'start with a question row "| Q1 | The question? | axis | why |"');
+        }
+      }
+      close();
+    }
     if (d.name === 'stats' && d.rows.length > B.stats) warn(d.line, comp, `${d.rows.length} tiles; at most ${B.stats} read at a glance`, 'keep the numbers that decide');
     if (d.name === 'options' && d.rows.length > B.options) warn(d.line, comp, `${d.rows.length} options; at most ${B.options}`, 'drop the options nobody would pick');
     if (['trace', 'compare'].includes(d.name)) {
@@ -295,8 +330,98 @@ export function validate(doc, design, ctx = {}) {
     for (const p of doc.panels) for (const d of p.blocks.filter((b) => b.name === 'graph' || b.name === 'sequence').slice(1)) err(d.line, `@${d.name}`, `a second diagram in the panel "${p.title}"`, 'give each diagram its own question panel');
 
   gitChecks(doc, design, ctx, err, sources);
+  fileChecks(doc, design, ctx, err);
   const seen = new Set();
   return out.filter((d) => !seen.has(`${d.line}|${d.component}|${d.message}`) && seen.add(`${d.line}|${d.component}|${d.message}`)).sort((a, b) => a.line - b.line || (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
+}
+
+/** A file the draft names: relative paths resolve under --repo-root and never leave it, symlinks included. */
+function localFile(root, path, anywhere) {
+  if (isAbsolute(path) && anywhere) return existsSync(path) && statSync(path).isFile() ? { file: path } : { error: `${path} does not exist`, fix: 'fix path=' };
+  if (!root) return { error: 'needs --repo-root', fix: `run vr with --repo-root <checkout>${anywhere ? ', or give an absolute path' : ''}` };
+  const p = resolve(root, path);
+  if (!existsSync(p)) return { error: `${path} does not exist under --repo-root`, fix: 'fix path= (relative to --repo-root)' };
+  const real = realpathSync(p);
+  if (!real.startsWith(realpathSync(root) + sep)) return { error: `${path} is outside --repo-root`, fix: 'point path= at a file inside --repo-root' };
+  return { file: real };
+}
+
+/** Offset of the first JSON error: the shortest prefix that fails for a reason other than ending early (V8 does not always say). */
+function jsonErrorAt(text) {
+  const bad = (k) => {
+    try {
+      JSON.parse(text.slice(0, k));
+      return false;
+    } catch (e) {
+      const at = /position (\d+)/.exec(e.message);
+      return !/end of JSON|Unterminated/.test(e.message) && !(at && Number(at[1]) >= k);
+    }
+  };
+  let lo = 0;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (bad(mid)) hi = mid;
+    else lo = mid + 1;
+  }
+  return Math.max(0, lo - 1);
+}
+
+/** @json and @image content: read, measured against the budgets and attached as `block.evidence`. */
+function fileChecks(doc, design, ctx, err) {
+  const B = design.budgets;
+  let pageBytes = 0;
+  for (const d of doc.directives) {
+    const comp = `@${d.name}`;
+    if (d.name === 'json') {
+      if (!!d.args.path === !!d.body) {
+        err(d.line, comp, d.body ? 'has both path= and a fenced block' : 'has no content', 'give path= or a fenced ```json block right under the directive, not both');
+        continue;
+      }
+      let text;
+      let at = d.line;
+      if (d.body) {
+        text = d.body.text;
+        at = d.body.line;
+      } else {
+        const f = localFile(ctx.repoRoot, d.args.path, false);
+        if (f.error) {
+          err(d.line, comp, f.error, f.fix);
+          continue;
+        }
+        text = readFileSync(f.file, 'utf8');
+      }
+      const bytes = Buffer.byteLength(text);
+      if (bytes > B['json-bytes']) {
+        err(d.line, comp, `${bytes} bytes; at most ${B['json-bytes']}`, 'show the part of the value the text talks about');
+        continue;
+      }
+      try {
+        d.evidence = { value: JSON.parse(text) };
+      } catch (e) {
+        const line = at + (text.slice(0, jsonErrorAt(text)).match(/\n/g) || []).length;
+        err(line, comp, `not valid JSON: ${e.message.replace(/\s+/g, ' ')}`, 'fix the JSON at this line');
+      }
+    }
+    if (d.name === 'image' && d.args.path) {
+      if (d.args.alt !== undefined && !d.args.alt.trim()) err(d.line, comp, 'alt= is empty', 'say what the image shows, for readers who cannot see it');
+      const type = IMAGE_TYPES[extname(d.args.path).slice(1).toLowerCase()];
+      if (!type) {
+        err(d.line, comp, `${d.args.path} is not an image this page can inline`, `use one of ${Object.keys(IMAGE_TYPES).join(', ')}`);
+        continue;
+      }
+      const f = localFile(ctx.repoRoot, d.args.path, true);
+      if (f.error) {
+        err(d.line, comp, f.error, f.fix);
+        continue;
+      }
+      const size = statSync(f.file).size;
+      pageBytes += size;
+      if (size > B['image-bytes']) err(d.line, comp, `${size} bytes; at most ${B['image-bytes']} per image`, 'crop or compress the image (webp or a smaller png)');
+      else if (pageBytes > B['page-image-bytes']) err(d.line, comp, `images reach ${pageBytes} bytes; at most ${B['page-image-bytes']} per page`, 'drop or shrink an image');
+      else d.evidence = { src: `data:${type};base64,${readFileSync(f.file).toString('base64')}` };
+    }
+  }
 }
 
 /**

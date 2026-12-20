@@ -10,7 +10,8 @@ A draft is a Markdown file named `<slug>.vr.md`.
 - Prose between directives is Markdown: paragraphs, flat lists, task lists, tables, fenced code, inline code, bold, italic, links. Raw HTML is an error.
 - Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor`, `source:` and relative `.html` paths (no `..`) render as plain text.
 - In table cells (Markdown tables and `@compare`), `{good:text}`, `{caution:text}` and `{bad:text}` render as badges; badge text is plain (no Markdown inside). Use them only on the cells that decide.
-- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources).
+- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources, and the lowercased ids of @questions and @examples items).
+- `@json` may be followed directly by a fenced ```json block, which is its content.
 
 ## Directives
 
@@ -31,6 +32,10 @@ A draft is a Markdown file named `<slug>.vr.md`.
 | `@compare` | `columns` | `| criterion | one cell per column |` |
 | `@code` | `source`, `language`?, `mark`? | none |
 | `@diff` | `path`, `lines` | none |
+| `@questions` | — | question: `| id | question | depth\|breadth\|cost\|reversibility\|none | why |`<br>option: `| option | label | consequence | recommended? |` |
+| `@examples` | — | `| id | given | when? | then | approved\|unconfirmed |` |
+| `@json` | `title`, `path`? | none |
+| `@image` | `path`, `alt`, `caption`? | none |
 | `@stages` | — | `| stage | done\|running\|pending\|partial\|blocked\|incomplete\|skipped | detail? | elapsed? |` |
 | `@graph` | `id`, `title`, `direction`? (right\|down) | group: `| group <id> | label |`<br>edge: `| a > b | label? | style? |`<br>node: `| id | label | kind? | group? | change? | source? | emph? |` |
 | `@about` | `diagram` | note: `| node | note | text |`<br>ask: `| node | ask | question | answer |`<br>open: `| node | open | question |` |
@@ -46,7 +51,7 @@ A draft is a Markdown file named `<slug>.vr.md`.
 | research | @claims, at least one @source | @options |
 | explainer | a @graph or @sequence | @steps with diagram= |
 | status | @status, @stages | @needs |
-| plan | @status, @needs | a @graph, @trace |
+| plan | @status, @needs | @questions, @examples, a @graph, @trace |
 
 A PR recap must not contain verdict words (`safe to merge`, `safe`, `low risk`, `mergeable`, `no impact`, `verified pr`): the reviewer owns the verdict.
 
@@ -70,7 +75,7 @@ How the work ended: one status chip in the header. Not allowed in a PR recap.
 
 ### @needs
 
-The single list of what the reader must do: fixes, then checks, then decisions. The anchor is `#<id>` of a panel, diagram, step list or source on the page (a panel without `{#id}` gets its slugged heading).
+The single list of what the reader must do: fixes, then checks, then decisions (in a plan: fixes, then decisions, then checks), numbered as one list. The anchor is `#<id>` of a panel, diagram, step list or source on the page (a panel without `{#id}` gets its slugged heading), or `#q4` / `#e3` of one @questions or @examples item. A decide or check instruction that starts with an item id (`Q4.`, `V2.`, `E3.`) must link to a block holding that item.
 
 ```
 @needs
@@ -187,6 +192,49 @@ The diff hunks of one file between base and head that overlap lines=a:b (head nu
 
 ```
 @diff path=src/cart.ts lines=30:60
+```
+
+### @questions
+
+Questions for the owner, each followed by its option rows; one option per question is marked recommended (for a V item, the option the owner model decided). Each item is linkable as `#<id lowercased>` (`#q4`).
+
+- question: first cell is an id Q<n> or V<n>
+- option: first cell is "option"
+
+```
+@questions
+| Q4 | Keep 1 backup per user, or 7? | cost | Seven backups cost about 7x the storage |
+| option | Keep 1 | Smallest storage; no weekly history | recommended |
+| option | Keep 7 | Weekly history; 7x storage |
+```
+
+### @examples
+
+Worked examples, each given / when / then (leave when empty for input → outcome) with its state. Each item is linkable as `#<id lowercased>` (`#e3`).
+
+```
+@examples
+| E3 | a user with no backups | the nightly sweep runs | nothing is deleted | unconfirmed |
+| E4 | `retention=0` | | the setting is refused | approved |
+```
+
+### @json
+
+A JSON value shown as a collapsible tree. Either path= (a file under --repo-root) or a fenced ```json block on the lines right after the directive. At most `json-bytes` bytes.
+
+````
+@json title="Saved settings"
+```json
+{"retention": 7, "users": ["ana", "bo"]}
+```
+````
+
+### @image
+
+An image inlined into the page (png, jpg, webp, svg). path= is a file under --repo-root or an absolute path; alt= is required. At most `image-bytes` bytes per image and `page-image-bytes` per page.
+
+```
+@image path=docs/restore-screen.png alt="Restore screen listing two backups, newest first" caption="Restore screen after the sweep"
 ```
 
 ### @stages

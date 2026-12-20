@@ -86,9 +86,9 @@ const LEGEND = () => {
 export async function renderPage(doc, design, ctx = {}) {
   await prepareDiagrams(doc, design);
   const { order, cite } = citer();
-  const R = { md: makeMd({ cite }, design), design, ctx: { cite } };
   const meta = doc.meta.args;
   const kind = meta.kind;
+  const R = { md: makeMd({ cite }, design), design, ctx: { cite }, kind };
   const status = doc.directives.find((d) => d.name === 'status');
   const g = doc.git;
   const metaLine = [

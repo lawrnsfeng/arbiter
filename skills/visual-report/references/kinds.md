@@ -73,7 +73,10 @@ Panel order: header with `@status` and `next=` → `@needs` (only what the reade
 
 Panel order: header with `@status` (`state=running` while the planner is asking, `partial` while it waits on the
 owner, `done` once the plan is filed) and `@needs` (open questions as `decide`, veto items not yet kept as `decide`,
-unconfirmed examples as `check`) → "How does it roll out?" (`@graph` with one `requirement` node per intention or
+unconfirmed examples as `check`; decisions are listed before checks) → "What do you need to answer?" (`@questions`:
+each open Q and each V not yet kept, with its axis, why and options, the recommended or decided one marked) → "Which
+examples pin the behaviour?" (`@examples`: every example with its given / when / then and `approved` or `unconfirmed`)
+→ "How does it roll out?" (`@graph` with one `requirement` node per intention or
 issue, plus `decision` and `module` nodes; edges are dependency and order) → "What does it touch?" (`@graph` of the
 edited modules with a `change` mark and the affected modules, plus a table of the behaviours at risk, as test paths) →
 "What was decided, and by whom?" (a Markdown table: decision, chosen option, decided by — owner, owner model
@@ -82,7 +85,10 @@ AC id, requirement = the AC's test path, status `check` with code and test left 
 since the last round?" (fold) → "What is still unknown?" (fold).
 
 - Required: `@status`, `@needs`.
-- Recommended: a `@graph`; `@trace`.
-- Each `@needs` row links to the panel that holds its detail (`#decisions`, `#trace`); the link must name an id on the
-  page. A `decide` row may run to 12 words (`plan-decide-words`), because it is the question itself.
+- Recommended: `@questions`; `@examples`; a `@graph`; `@trace`.
+- Each `@needs` row starts with its item id (`Q4.`, `V2.`, `E3.`) and links to that item (`#q4`, `#v2`, `#e3`) or to
+  the panel holding it; a row that starts with an id and links elsewhere, or nowhere, is an error (checked). A
+  `decide` row may run to 12 words (`plan-decide-words`), because it is the question itself.
+- Every question has exactly one option marked recommended (for a V item: the option the owner model decided)
+  (checked).
 - Never: a decision shown as made by the owner when the owner model made it (not checked).

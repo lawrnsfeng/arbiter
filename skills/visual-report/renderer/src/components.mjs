@@ -3,6 +3,8 @@ import { esc } from './escape.mjs';
 import { paintChurn } from './paint-charts.mjs';
 import { changed } from './paint-graph.mjs';
 import { nodeTag } from './layout-elk.mjs';
+import { needsOrder } from './registry.mjs';
+import { tableBox } from './md.mjs';
 
 export const STATUS = { done: ['✔', 'done'], partial: ['▲', 'partial'], blocked: ['✖', 'blocked'], incomplete: ['–', 'incomplete'], running: ['◐', 'running'] };
 export const TRACE = { met: ['✔', 'met', 'done'], 'at-risk': ['▲', 'at risk', 'partial'], 'not-met': ['✖', 'not met', 'blocked'], check: ['○', 'check', 'check'], 'not-measured': ['–', 'not measured', 'none'] };
@@ -16,17 +18,69 @@ export const statusChip = (s) => chip(STATUS[s][0], STATUS[s][1], s);
 const traceChip = (s) => chip(TRACE[s][0], TRACE[s][1], TRACE[s][2]);
 const stageChip = (s) => chip(STAGE[s][0], STAGE[s][1], STAGE_TONE[s] ?? s);
 
+// one numbering for every item; a check also gets a box to tick
 function needs(d, R) {
-  const order = { fix: 0, check: 1, decide: 2 };
+  const order = needsOrder(R.kind);
   const rows = [...d.rows].sort((a, b) => order[a.cells[0]] - order[b.cells[0]]);
   const items = rows.map((r, i) => {
     const [type, what, why, anchor] = r.cells;
-    const box = type === 'check' ? `<input type="checkbox" id="need-${i}" aria-label="done: ${esc(what)}">` : `<span class="num" aria-hidden="true">${i + 1}</span>`;
+    const box = type === 'check' ? `<input type="checkbox" id="need-${i}" aria-label="done: ${esc(what)}"> ` : '';
     const link = anchor && /^#[\w-]+$/.test(anchor) ? ` <a class="more" href="${esc(anchor)}">details</a>` : '';
-    return `<li class="need need-${type}">${box}<div><span class="kind">${esc(type)}</span> <b class="what">${R.md.inline(what)}</b><p class="why">${R.md.inline(why)}${link}</p></div></li>`;
+    return `<li class="need need-${type}"><span class="num" aria-hidden="true">${i + 1}</span><div>${box}<span class="kind">${esc(type)}</span> <b class="what">${R.md.inline(what)}</b><p class="why">${R.md.inline(why)}${link}</p></div></li>`;
   });
   return `<section class="needs" aria-labelledby="needs-h"><h2 id="needs-h">Needs you</h2><ol>${items.join('')}</ol></section>`;
 }
+
+const optionList = (opts, R, word) =>
+  `<ol class="options">${[...opts]
+    .sort((a, b) => Number(!!b[2]) - Number(!!a[2]))
+    .map(([label, then, rec]) => `<li${rec ? ' class="rec"' : ''}><b>${R.md.inline(label)}</b>${rec ? ` <span class="recommended">${word}</span>` : ''}<p>${R.md.inline(then)}</p></li>`)
+    .join('')}</ol>`;
+
+/** Question rows with the option rows under each; a V item's marked option is what the owner model decided. */
+export function groupQuestions(rows) {
+  const qs = [];
+  for (const r of rows) {
+    if (r.shape === 'question') qs.push({ id: r.cells[0], text: r.cells[1], axis: r.cells[2], why: r.cells[3], options: [] });
+    else if (r.shape === 'option' && qs.length) qs.at(-1).options.push(r.cells.slice(1));
+  }
+  return qs;
+}
+
+const questions = (d, R) =>
+  `<ol class="questions">${groupQuestions(d.rows)
+    .map(
+      (q) =>
+        `<li class="q" id="${esc(q.id.toLowerCase())}"><p class="qh"><span class="qid">${esc(q.id)}</span> <b>${R.md.inline(q.text)}</b></p><p class="qmeta">${q.axis !== 'none' ? `<span class="axis">axis: ${esc(q.axis)}</span> · ` : ''}${R.md.inline(q.why)}</p>${optionList(q.options, R, q.id[0] === 'V' ? 'Decided' : 'Recommended')}</li>`,
+    )
+    .join('')}</ol>`;
+
+export const EXAMPLE = { approved: ['✔', 'approved', 'done'], unconfirmed: ['○', 'unconfirmed', 'check'] };
+const examples = (d, R) =>
+  `<ol class="examples">${d.rows
+    .map((r) => r.cells)
+    .map(([id, given, when, then, st]) => {
+      const parts = when ? [['Given', given], ['When', when], ['Then', then]] : [['Input', given], ['Outcome', then]];
+      return `<li class="ex" id="${esc(id.toLowerCase())}"><p class="qh"><span class="qid">${esc(id)}</span> ${chip(...EXAMPLE[st])}</p><dl class="gwt">${parts.map(([k, v]) => `<div><dt>${k}</dt><dd>${R.md.inline(v)}</dd></div>`).join('')}</dl></li>`;
+    })
+    .join('')}</ol>`;
+
+/** A JSON value as nested <details>: native, keyboard-operable, no script; the top level starts open. */
+function jsonNode(key, v, top) {
+  const k = key === null ? '' : typeof key === 'number' ? `<span class="ji">${key}</span> ` : `<span class="jk">${esc(JSON.stringify(key))}</span>: `;
+  if (v === null || typeof v !== 'object') return `<li>${k}<span class="jv j-${v === null ? 'null' : typeof v}">${esc(JSON.stringify(v))}</span></li>`;
+  const arr = Array.isArray(v);
+  const entries = arr ? v.map((x, i) => [i, x]) : Object.entries(v);
+  if (!entries.length) return `<li>${k}<span class="jv">${arr ? '[]' : '{}'}</span></li>`;
+  const n = entries.length;
+  const sum = arr ? `[ ${n} item${n === 1 ? '' : 's'} ]` : `{ ${n} key${n === 1 ? '' : 's'} }`;
+  return `<li><details${top ? ' open' : ''}><summary>${k}<span class="jt">${sum}</span></summary><ul>${entries.map(([ck, cv]) => jsonNode(ck, cv, false)).join('')}</ul></details></li>`;
+}
+const json = (d) =>
+  d.evidence ? `<figure class="json"><figcaption>${esc(d.args.title)}${d.args.path ? ` <code>${esc(d.args.path)}</code>` : ''}</figcaption><ul class="jtree">${jsonNode(null, d.evidence.value, true)}</ul></figure>` : '';
+
+const image = (d, R) =>
+  d.evidence ? `<figure class="image"><img src="${d.evidence.src}" alt="${esc(d.args.alt)}" loading="lazy">${d.args.caption ? `<figcaption>${R.md.inline(d.args.caption)}</figcaption>` : ''}</figure>` : '';
 
 const stats = (d, R) =>
   `<div class="stats">${d.rows
@@ -52,7 +106,7 @@ function changes(d, R) {
   const max = Math.max(1, ...all.map((f) => f.add + f.del));
   const row = (f) => {
     // a plain @changes row (no git range) has no kind or churn
-    if (!f.kind) return `<li class="chg"><code class="p">${esc(f.path)}</code><span class="note">${R.md.inline(f.note)}</span></li>`;
+    if (!f.kind) return `<li class="chg chg-plain"><code class="p">${esc(f.path)}</code><span class="note">${R.md.inline(f.note)}</span></li>`;
     const [g, w] = CHANGE[f.kind];
     const path = f.oldPath ? `${esc(f.oldPath)} → ${esc(f.path)}` : esc(f.path);
     const churn = f.binary ? '<span class="churn-t">binary</span>' : `${paintChurn(f.add, f.del, max)}<span class="churn-t">+${f.add} −${f.del}</span>`;
@@ -77,7 +131,7 @@ function changes(d, R) {
 
 function table(head, rows, R, cls) {
   const cap = R.design.budgets['table-rows'];
-  const t = (rs) => `<div class="scroll" tabindex="0"><table class="${cls}"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rs.join('')}</tbody></table></div>`;
+  const t = (rs) => tableBox(`<table class="${cls}"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rs.join('')}</tbody></table>`);
   if (rows.length <= cap) return t(rows);
   return `${t(rows.slice(0, cap))}<details class="more"><summary>${rows.length - cap} more rows</summary>${t(rows.slice(cap))}</details>`;
 }
@@ -85,7 +139,13 @@ function table(head, rows, R, cls) {
 const trace = (d, R) =>
   table(
     ['ID', 'Requirement', 'Status', 'Code', 'Test'],
-    d.rows.map((r) => r.cells).map(([id, req, st, code, tst]) => `<tr class="tr-${st}"><td><code>${esc(id)}</code></td><td>${R.md.inline(req)}</td><td>${traceChip(st)}</td><td>${R.md.inline(code)}</td><td>${R.md.inline(tst)}</td></tr>`),
+    // data-label names each cell when a phone stacks the row into a card
+    d.rows
+      .map((r) => r.cells)
+      .map(
+        ([id, req, st, code, tst]) =>
+          `<tr class="tr-${st}"><td data-label="ID"><code>${esc(id)}</code></td><td data-label="Requirement">${R.md.inline(req)}</td><td data-label="Status">${traceChip(st)}</td><td data-label="Code"${code ? '' : ' class="empty"'}>${R.md.inline(code)}</td><td data-label="Test"${tst ? '' : ' class="empty"'}>${R.md.inline(tst)}</td></tr>`,
+      ),
     R,
     'trace',
   );
@@ -107,12 +167,7 @@ const claims = (d, R) =>
     })
     .join('')}</ol>`;
 
-const options = (d, R) => {
-  const rows = [...d.rows].sort((a, b) => Number(!!b.cells[2]) - Number(!!a.cells[2]));
-  return `<ol class="options">${rows
-    .map((r) => `<li${r.cells[2] ? ' class="rec"' : ''}><b>${R.md.inline(r.cells[0])}</b>${r.cells[2] ? ' <span class="recommended">Recommended</span>' : ''}<p>${R.md.inline(r.cells[1])}</p></li>`)
-    .join('')}</ol><p class="noreply"><b>If you don't reply:</b> ${R.md.inline(d.args.noreply)}</p>`;
-};
+const options = (d, R) => `${optionList(d.rows.map((r) => r.cells), R, 'Recommended')}<p class="noreply"><b>If you don't reply:</b> ${R.md.inline(d.args.noreply)}</p>`;
 
 function code(d) {
   const ev = d.evidence;
@@ -121,9 +176,10 @@ function code(d) {
     .map((l, i) => {
       const n = ev.start + i;
       const line = `<span class="ln" aria-hidden="true">${n}</span>${esc(l)}`;
-      return n === ev.mark ? `<mark>${line}</mark>` : line;
+      // one block per line, so a wrapped line hangs past its number on a phone
+      return n === ev.mark ? `<mark class="cl">${line}</mark>` : `<span class="cl">${line}</span>`;
     })
-    .join('\n');
+    .join('');
   return `<figure class="excerpt"><figcaption><code>${esc(ev.label)}</code> lines ${ev.start}–${ev.start + ev.lines.length - 1}</figcaption><div class="codeblock"><pre><code${d.args.language ? ` data-lang="${esc(d.args.language)}"` : ''}>${body}</code></pre></div></figure>`;
 }
 
@@ -135,10 +191,10 @@ function diff(d) {
   const body = ev.hunks
     .map(
       (h) =>
-        `<span class="hunk">@@ line ${h.newStart} @@</span>\n` +
-        h.lines.map((l) => `<span class="${cls[l.t]}"><span class="ln" aria-hidden="true">${l.new ?? ''}</span><span class="sg">${sign[l.t]}</span>${esc(l.text)}</span>`).join('\n'),
+        `<span class="cl hunk">@@ line ${h.newStart} @@</span>` +
+        h.lines.map((l) => `<span class="cl ${cls[l.t]}"><span class="ln" aria-hidden="true">${l.new ?? ''}</span><span class="sg">${sign[l.t]}</span>${esc(l.text)}</span>`).join(''),
     )
-    .join('\n');
+    .join('');
   return `<figure class="excerpt diff"><figcaption><code>${esc(ev.path)}</code> base → head</figcaption><div class="codeblock"><pre><code>${body}</code></pre></div></figure>`;
 }
 
@@ -206,4 +262,4 @@ export function figure(d, R) {
   return `<figure class="diagram fig-${d.name}" id="fig-${esc(id)}"><figcaption>${esc(title)}</figcaption>${body}${caption}<details class="twin"><summary>Text version</summary><ul>${d.twinLines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details></figure>`;
 }
 
-export const RENDER = { needs, stats, facts, callout, steps, changes, trace, compare, claims, options, code, diff, stages, graph: figure, sequence: figure, bars: figure, source: () => '', meta: () => '', status: () => '', about: () => '' };
+export const RENDER = { needs, stats, facts, callout, steps, changes, trace, compare, claims, options, questions, examples, json, image, code, diff, stages, graph: figure, sequence: figure, bars: figure, source: () => '', meta: () => '', status: () => '', about: () => '' };

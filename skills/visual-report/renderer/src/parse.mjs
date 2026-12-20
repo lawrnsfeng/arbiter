@@ -71,7 +71,8 @@ function sequenceRow(cells) {
 }
 
 const aboutRow = (cells) => (['note', 'ask', 'open'].includes(cells[1]) ? cells[1] : null);
-const ROW_SHAPE = { graph: graphRow, sequence: sequenceRow, about: aboutRow };
+const questionRow = (cells) => (cells[0] === 'option' ? 'option' : /^[QV]\d+$/.test(cells[0] ?? '') ? 'question' : null);
+const ROW_SHAPE = { graph: graphRow, sequence: sequenceRow, about: aboutRow, questions: questionRow };
 
 /** Build the graph / sequence IR from rows (shape errors are reported by the validator). */
 function buildDiagram(b) {
@@ -169,6 +170,16 @@ export function parse(text, file = 'draft.vr.md') {
       while (i + 1 < lines.length && lines[i + 1].trim().startsWith('|')) {
         i++;
         block.rows.push({ cells: splitRow(lines[i]), line: i + 1 });
+      }
+      // a directive with a body takes the fenced block right under it as its content
+      const bf = BY_NAME[name]?.body && !block.rows.length && i + 1 < lines.length && FENCE.exec(lines[i + 1]);
+      if (bf) {
+        const close = bf[1][0].repeat(3);
+        const start = ++i;
+        while (i + 1 < lines.length && !lines[i + 1].trim().startsWith(close)) i++;
+        block.body = { text: lines.slice(start + 1, i + 1).join('\n'), line: start + 2 };
+        if (i + 1 >= lines.length) err(start + 1, `@${name}`, 'a fenced code block is not closed', `close it with ${close}`);
+        else i++;
       }
       if (!BY_NAME[name]) {
         err(n, `@${name}`, `unknown directive "@${name}"`, 'run `vr spec` for the list of directives');

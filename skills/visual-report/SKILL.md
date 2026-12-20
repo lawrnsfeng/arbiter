@@ -22,7 +22,8 @@ the draft has errors.
    `SKILL/references/writing.md` and `SKILL/references/draft-language.md`. Copy `SKILL/templates/<kind>.vr.md` to a work
    directory as `<slug>.vr.md`. Delete the template's `sample=true` and its made-up content.
 3. **Write the draft.** Conclusion first, then `@status` (every kind but `pr`), then `@needs` for anything the reader
-   must do, then panels titled as questions. Each `@needs` link is `#<id>` of a panel or block on the page.
+   must do, then panels titled as questions. Each `@needs` link is `#<id>` of a panel or block on the page; a row
+   that starts with a question or example id (`Q4.`, `E3.`) links to that `@questions` / `@examples` item (`#q4`).
    Use a diagram only where the text would need more than three sentences to say the same thing.
 4. **Render.** On a fresh checkout, first run `npm ci --prefix SKILL/renderer` once.
 

@@ -43,7 +43,7 @@ test('@changes without @meta base/head is a plain list: no git, no --repo-root, 
   assert.match(md, /\| File \| Note \|/);
   assert.match(md, /`docs\/not-in-git\.md` \| Rounds per line\./);
   const html = await renderPage(doc, design);
-  assert.match(html, /<li class="chg"><code class="p">docs\/not-in-git\.md<\/code><span class="note">Rounds per line\.<\/span><\/li>/);
+  assert.match(html, /<li class="chg chg-plain"><code class="p">docs\/not-in-git\.md<\/code><span class="note">Rounds per line\.<\/span><\/li>/);
 });
 
 test('every git prerequisite is reported in one run: half a range, no --repo-root, @diff without a range', () => {
