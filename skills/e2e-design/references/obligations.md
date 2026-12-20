@@ -11,8 +11,9 @@ The designer writes the obligations and then the tests. The judge re-derives the
 - `EN<n>`: entry point: one way a user reaches the behaviour (route or screen element, command, deep link, notification, retry, back/undo, second device).
 - `M<n>`: code mutant (judge only).
 - `SM<n>`: spec mutant (judge only).
-- Test titles start with the obligation IDs they cover, joined by `+`, then a colon. Runners whose test names must be identifiers (pytest, Go, Rust) use `test_o7_o8_<summary>` / `TestO7O8_<Summary>` instead:
-  `O7+O8: expired card returns 402 and creates no order`.
+- Test names follow feature › rule › case, as defined in `skills/plan-intent/references/ac-grammar.md`, for example `checkout › when the card is expired › returns 402 and creates no order`.
+- Test names never carry obligation, AC or example IDs.
+- Each test's obligations are recorded only in the `tests` array of `<slug>.obligations.json` (`file`, `title` = the full test path, and `obligations`).
   - One test covers **at most one** invalid or unhappy obligation (no masking).
   - It may cover several valid ones.
 

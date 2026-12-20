@@ -104,6 +104,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("eval").add_argument("rest", nargs=argparse.REMAINDER)
     lg = sub.add_parser("ledger", help="decision ledger: list, show ID, render, check")
     lg.add_argument("rest", nargs=argparse.REMAINDER)
+    bh = sub.add_parser("behaviours", help="test-name catalog (list) and diff-scoped test-name lint (lint)")
+    bh.add_argument("rest", nargs=argparse.REMAINDER)
     return ap
 
 
@@ -213,6 +215,10 @@ def _dispatch(a: argparse.Namespace) -> int:
             from .ledger import main as ledger_main
 
             return ledger_main(a.rest)
+        case "behaviours":
+            from .behaviours import main as behaviours_main
+
+            return behaviours_main(a.rest)
     run = RunDir(a.run)
     p = _plan(run)
     match a.cmd:
