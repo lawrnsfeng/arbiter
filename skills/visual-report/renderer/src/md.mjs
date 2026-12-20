@@ -8,7 +8,7 @@ const PHASE = /\{phase:(\d+)\/(\d+)(?:\s+([^}]*))?\}/g;
 /** A table that scrolls inside its own box; the hint shows while more of it is off to the right (page.css). */
 export const tableBox = (table) => `<div class="tablebox"><span class="hint" aria-hidden="true">scroll →</span><div class="scroll" tabindex="0">${table}</div></div>`;
 /** n of N pips, the current one ringed, then "n of N: name" as text (counted units, never a percent); the pips only repeat the words. */
-export const phaseHtml = (n, total, name) =>
+const phaseHtml = (n, total, name) =>
   `<span class="phase"><span class="pips" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i${i + 1 < n ? ' class="on"' : i + 1 === n ? ' class="cur"' : ''}></i>`).join('')}</span> <span class="pn">${n} of ${total}${name ? `: ${name.trim()}` : ''}</span></span>`;
 const badgeHtml = (html) =>
   html

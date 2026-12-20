@@ -21,6 +21,10 @@ the draft has errors.
 2. **Pick the kind**: `implementation`, `pr`, `research`, `explainer`, `status` or `plan`. Read `SKILL/references/kinds.md`,
    `SKILL/references/writing.md` and `SKILL/references/draft-language.md`. Copy `SKILL/templates/<kind>.vr.md` to a work
    directory as `<slug>.vr.md`. Delete the template's `sample=true` and its made-up content.
+   The `implementation` and `pr` templates cite `base=main head=feature` and `src/cart.js`, which exist only in the
+   renderer's throwaway fixture repo, so `vr check` on them fails in any other checkout. To see every template
+   rendered, run `node SKILL/renderer/gallery.mjs --out <dir>`: it builds the fixture repo and renders all kinds
+   against it.
 3. **Write the draft.** Conclusion first, then `@status` (every kind but `pr`), then `@needs` for anything the reader
    must do, then panels titled as questions. Each `@needs` link is `#<id>` of a panel or block on the page; a row
    that starts with a question or example id (`Q4.`, `E3.`) links to that `@questions` / `@examples` item (`#q4`).

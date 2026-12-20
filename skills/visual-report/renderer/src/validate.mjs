@@ -333,7 +333,9 @@ export function validate(doc, design, ctx = {}) {
       if (t.type === 'table') {
         if (t.header.length > B['table-cols']) warn(t.line, 'table', `${t.header.length} columns; over ${B['table-cols']} is hard to read`, 'split the table');
         if (t.rows.length > B['table-rows'] && !b.folded) warn(t.line, 'table', `${t.rows.length} rows; rows past ${B['table-rows']} fold under "N more"`, 'put the rows that matter first, or move the table into a fold');
-        for (const c of [...t.header, ...t.rows.flat()]) phaseCheck(c.text, t.line, 'table');
+        // header on t.line, the delimiter row under it, then one line per row
+        for (const c of t.header) phaseCheck(c.text, t.line, 'table');
+        t.rows.forEach((r, j) => r.forEach((c) => phaseCheck(c.text, t.line + 2 + j, 'table')));
       }
       if (t.type === 'paragraph') for (const s of sentences(t.text)) if (words(s) > B['sentence-words']) warn(t.line, 'prose', `sentence of ${words(s)} words (limit ${B['sentence-words']})`, 'split it in two');
     }
@@ -412,6 +414,7 @@ function localFile(root, path, anywhere) {
   if (!existsSync(p)) return { error: `${path} does not exist under --repo-root`, fix: 'fix path= (relative to --repo-root)' };
   const real = realpathSync(p);
   if (!real.startsWith(realpathSync(root) + sep)) return { error: `${path} is outside --repo-root`, fix: 'point path= at a file inside --repo-root' };
+  if (!statSync(real).isFile()) return { error: `${path} is not a file`, fix: 'point path= at a file, not a directory' };
   return { file: real };
 }
 
@@ -456,6 +459,12 @@ function fileChecks(doc, design, ctx, err) {
         const f = localFile(ctx.repoRoot, d.args.path, false);
         if (f.error) {
           err(d.line, comp, f.error, f.fix);
+          continue;
+        }
+        // measure before reading, so a huge file is refused without loading it
+        const size = statSync(f.file).size;
+        if (size > B['json-bytes']) {
+          err(d.line, comp, `${size} bytes; at most ${B['json-bytes']}`, 'show the part of the value the text talks about');
           continue;
         }
         text = readFileSync(f.file, 'utf8');

@@ -107,10 +107,10 @@ test('table cells: state chips and a phase indicator, as text in the twin', asyn
   assert.match(md, /\| a \| ◐ running \| phase 3 of 7: edge hunt \|/);
 });
 
-test('a phase past its count is an error at the table', () => {
-  const t = `${MINIMAL.status}\n## Items {#items}\n\n| Item | Phase |\n|---|---|\n| a | {phase:8/7 ship} |\n`;
+test('a phase past its count is an error at its row, not the header', () => {
+  const t = `${MINIMAL.status}\n## Items {#items}\n\n| Item | Phase |\n|---|---|\n| a | {phase:1/7 plan} |\n| b | {phase:8/7 ship} |\n`;
   const { errors } = check(t);
-  assert.deepEqual(errors.map((e) => [e.line, e.component]), [[lineOf(t, '| Item | Phase |'), 'table']]);
+  assert.deepEqual(errors.map((e) => [e.line, e.component]), [[lineOf(t, '| b |'), 'table']]);
   // an escaped brace is quoted text, not a phase
   assert.deepEqual(check(t.replace('{phase:8/7 ship}', '\\{phase:8/7 ship}')).errors, []);
 });

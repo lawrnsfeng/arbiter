@@ -26,7 +26,7 @@ function needs(d, R) {
     const [type, what, why, anchor] = r.cells;
     // the label around the box is the 24×24 px hit area (WCAG 2.5.8)
     const box = type === 'check' ? `<label class="tick"><input type="checkbox" id="need-${i}" aria-label="done: ${esc(what)}"></label> ` : '';
-    const link = anchor && /^#[\w-]+$/.test(anchor) ? ` <a class="more" href="${esc(anchor)}">details</a>` : '';
+    const link = anchor && /^#[\w-]+$/.test(anchor) ? ` <a class="more" href="#${esc(R.ctx.anchor(anchor.slice(1)))}">details</a>` : '';
     return `<li class="need need-${type}"><span class="num" aria-hidden="true">${i + 1}</span><div>${box}<span class="kind">${esc(type)}</span> <b class="what">${R.md.inline(what)}</b><p class="why">${R.md.inline(why)}${link}</p></div></li>`;
   });
   return `<section class="needs" aria-labelledby="needs-h"><h2 id="needs-h">Needs you</h2><ol>${items.join('')}</ol></section>`;

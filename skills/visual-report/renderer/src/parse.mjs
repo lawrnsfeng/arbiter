@@ -203,9 +203,11 @@ export function parse(text, file = 'draft.vr.md') {
       // a directive with a body takes the fenced block right under it as its content
       const bf = BY_NAME[name]?.body && !block.rows.length && i + 1 < lines.length && FENCE.exec(lines[i + 1]);
       if (bf) {
-        const close = bf[1][0].repeat(3);
+        // closes on the opener's character, at least as many of it, and nothing after (CommonMark)
+        const closes = new RegExp(`^\\s{0,3}\\${bf[1][0]}{${bf[1].length},}\\s*$`);
+        const close = bf[1];
         const start = ++i;
-        while (i + 1 < lines.length && !lines[i + 1].trim().startsWith(close)) i++;
+        while (i + 1 < lines.length && !closes.test(lines[i + 1])) i++;
         block.body = { text: lines.slice(start + 1, i + 1).join('\n'), line: start + 2 };
         if (i + 1 >= lines.length) err(start + 1, `@${name}`, 'a fenced code block is not closed', `close it with ${close}`);
         else i++;

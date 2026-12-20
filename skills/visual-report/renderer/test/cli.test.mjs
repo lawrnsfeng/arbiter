@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, utimesSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, utimesSync, symlinkSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attach } from '../bin/vr.mjs';
@@ -83,4 +83,22 @@ test('render with a missing --copy-to directory writes nothing', () => {
   const r = run('render', good, '--out-dir', join(dir, 'out'), '--copy-to', join(dir, 'nope'));
   assert.equal(r.status, 2);
   assert.equal(existsSync(join(dir, 'out')), false);
+});
+
+test('--keep-days never prunes through a symlinked kind folder', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vr-cli-'));
+  const good = join(dir, 'good.vr.md');
+  writeFileSync(good, MINIMAL.explainer);
+  const reports = join(dir, 'reports');
+  const ext = join(dir, 'ext');
+  mkdirSync(reports);
+  mkdirSync(ext);
+  const outside = join(ext, 'e.html');
+  writeFileSync(outside, 'x');
+  const old = new Date(Date.now() - 31 * 86_400_000);
+  utimesSync(outside, old, old);
+  symlinkSync(ext, join(reports, 'plan'));
+  const r = run('render', good, '--out-dir', join(dir, 'out'), '--copy-to', reports, '--keep-days', '30');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(readdirSync(ext), ['e.html']);
 });

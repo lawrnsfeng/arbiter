@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // vr: validate and render visual-report drafts; attach the markdown twin to a GitHub PR.
 import { parseArgs } from 'node:util';
-import { realpathSync, readFileSync, writeFileSync, renameSync, mkdirSync, copyFileSync, existsSync, mkdtempSync, rmSync, readdirSync, statSync } from 'node:fs';
+import { realpathSync, readFileSync, writeFileSync, renameSync, mkdirSync, copyFileSync, existsSync, mkdtempSync, rmSync, readdirSync, statSync, lstatSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -95,7 +95,8 @@ function prune(root, days) {
   const cutoff = Date.now() - days * 86_400_000;
   for (const kind of KINDS) {
     const dir = join(root, kind);
-    if (!existsSync(dir)) continue;
+    // a symlinked kind folder points outside <copy-to>: never prune through it
+    if (!existsSync(dir) || !lstatSync(dir).isDirectory()) continue;
     for (const f of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, f.name);
       if (f.isFile() && f.name.endsWith('.html') && statSync(p).mtimeMs < cutoff) rmSync(p);

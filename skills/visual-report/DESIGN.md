@@ -197,15 +197,18 @@ Criteria as rows, options as columns. Badges `good`, `caution`, `bad` only on th
 Each stage with a status chip, a detail and the elapsed time. No percent bar and no single ETA.
 
 ### Table chips and phase indicator
-In a table cell, `{kind:text}` is a pill with a glyph and the text: `good` ✔, `caution` ▲, `bad` ✖, `run` ◐, `wait` ○,
-`off` –, `info` ℹ. One per row for a row's state (an item's status, a finding's severity). `{phase:n/N name}` draws N
-small squares, the done ones filled and the current one ringed, then `n/N name` as text.
+In a table cell, `{kind:text}` is a pill with a glyph and the text: `good` ✔, `caution` ▲, `bad` ✖, `run` ◐, `wait` ○
+(at most 5 states; any other kind stays literal text). One per row for a row's state (an item's status, a finding's
+severity). `{phase:n/N name}` draws N small squares, the done ones filled and the current one ringed, then
+"n of N: name" as text.
 
 ### Gauges
-Bullet graphs (Stephen Few), never dials: per row the label, a horizontal bar on a `surface` track, and the number
-with a state chip (`✔ ok`, `▲ high`, `✖ critical`) when thresholds are given. Warn and crit are tick marks on the
-bar (warn dashed) and are also written out under it. Segment rows turn the bar into one stacked bar with a text
-legend (swatch, name, amount). Higher is worse. Below 600px the bar takes its own row under the label and number.
+Bullet graphs (Stephen Few), never dials: per row the label, a horizontal bar in `ink` inside an `ink-muted` outline,
+and the number with a state chip (`✔ ok`, `▲ high`, `✖ critical`) when thresholds are given. Behind the bar, up to
+three bands of one grey split at warn and crit, each darker than the last, so the ranges never rest on hue; the
+thresholds are also written out under the bar ("high from …", "critical from …"). Segment rows turn the bar into one
+stacked bar with a text legend (swatch, name, amount). Higher is worse. Below 600px the bar takes its own row under
+the label and number.
 
 ### Event log
 A table of time, level chip (`ℹ info`, `✔ done`, `▲ warn`, `✖ fail`), subject and text, newest first, every row

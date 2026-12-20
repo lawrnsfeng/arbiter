@@ -19,6 +19,8 @@ before(() => {
   writeFileSync(join(dir, 'docs/big.png'), Buffer.alloc(design.budgets['image-bytes'] + 1));
   writeFileSync(join(dir, 'docs/settings.json'), '{"retention": 7, "users": ["ana", "bo"], "nested": {"deep": {"x": null}}}');
   writeFileSync(join(dir, 'docs/bad.json'), '{\n  "a": 1,\n  "b": \n}');
+  mkdirSync(join(dir, 'docs/d.json'));
+  mkdirSync(join(dir, 'docs/dir.png'));
   writeFileSync(join(outside, 'secret.json'), '{"token": "s3cret"}');
   symlinkSync(join(outside, 'secret.json'), join(dir, 'docs/link.json'));
 });
@@ -175,4 +177,34 @@ test('@trace cells carry their column label for the phone card layout; empty cod
   const html = await renderPage(doc, design);
   assert.match(html, /<td data-label="ID"><code>AC1<\/code><\/td><td data-label="Requirement">Keeps the newest<\/td><td data-label="Status">.*?<\/td><td data-label="Code" class="empty"><\/td><td data-label="Test" class="empty"><\/td>/);
   assert.match(html, /<div class="tablebox"><span class="hint" aria-hidden="true">scroll →<\/span><div class="scroll" tabindex="0"><table class="trace cards">/);
+});
+
+test('a path= naming a directory is an error on its line, and the run keeps its other diagnostics', () => {
+  const t = MINIMAL.plan.replace('@needs', '@json title="T" path=docs/d.json\n\n@image path=docs/dir.png alt="Dir"\n\n@needs\n| fix | Restore it | x | #nowhere |');
+  const e = check(t, { repoRoot: dir }).errors;
+  assert.deepEqual(e.filter((x) => /is not a file/.test(x.message)).map((x) => [x.line, x.component, x.message]), [
+    [lineOf(t, '@json'), '@json', 'docs/d.json is not a file'],
+    [lineOf(t, '@image'), '@image', 'docs/dir.png is not a file'],
+  ]);
+  assert.match(msgs(e), /anchor "#nowhere" points at no id/);
+});
+
+test('@needs links to a diagram or a source land on the ids the page renders', async () => {
+  const t = MINIMAL.explainer.replace('## What are the parts?', `@needs
+| check | Read the parts diagram | It moved | #parts |
+| check | Open the paper | Cited | #p97 |
+| check | Walk the tour | Steps | #tour |
+
+@source id=p97 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 checked="abstract"
+
+[Purchase](source:p97) found it.
+
+## What are the parts?`);
+  const { doc, errors } = check(t);
+  assert.deepEqual(errors, [], msgs(errors));
+  const html = await renderPage(doc, design);
+  const needs = html.slice(html.indexOf('<section class="needs"'), html.indexOf('</section>'));
+  const hrefs = [...needs.matchAll(/class="more" href="#([\w-]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(hrefs, ['fig-parts', 'src-p97', 'tour']);
+  for (const id of hrefs) assert.match(html, new RegExp(`id="${id}"`), `#${id} has no target`);
 });

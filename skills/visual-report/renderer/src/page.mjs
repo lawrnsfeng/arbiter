@@ -93,7 +93,9 @@ export async function renderPage(doc, design, ctx = {}) {
   const { order, cite } = citer();
   const meta = doc.meta.args;
   const kind = meta.kind;
-  const R = { md: makeMd({ cite }, design), design, ctx: { cite }, kind };
+  // a diagram renders as #fig-<id> and a source as #src-<id>; a @needs link names the bare id
+  const prefixed = new Map(doc.directives.filter((d) => d.args.id && ['graph', 'sequence', 'bars', 'source'].includes(d.name)).map((d) => [d.args.id, `${d.name === 'source' ? 'src' : 'fig'}-${d.args.id}`]));
+  const R = { md: makeMd({ cite }, design), design, ctx: { cite, anchor: (id) => prefixed.get(id) ?? id }, kind };
   const status = doc.directives.find((d) => d.name === 'status');
   const g = doc.git;
   const metaLine = [

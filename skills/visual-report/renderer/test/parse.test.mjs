@@ -69,3 +69,10 @@ test('a second title and an unknown directive are reported at their lines', () =
   const { diagnostics } = parse('@meta kind=status\n\n# One\n\nx.\n\n# Two\n\n@nope a=1\n');
   assert.deepEqual(diagnostics.map((d) => [d.line, d.component]), [[7, 'title'], [9, '@nope']]);
 });
+
+test('a directive body fence closes only on the same character, at least as long as the opener', () => {
+  const t = '@meta kind=plan\n\n# T\n\nA.\n\n@json title="T"\n````json\n```\n~~~~\n````\n\nAfter.\n';
+  const { doc, diagnostics } = parse(t);
+  assert.deepEqual(diagnostics, []);
+  assert.equal(doc.directives.find((d) => d.name === 'json').body.text, '```\n~~~~');
+});
