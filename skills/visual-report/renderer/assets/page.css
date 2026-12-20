@@ -117,7 +117,25 @@ thead th { font-weight: 600; color: var(--c-ink-muted); border-bottom: 1px solid
 figure.diagram figcaption, figure.excerpt figcaption { font-size: var(--t-small-size); color: var(--c-ink-muted); margin-bottom: var(--s-xs); font-weight: 600; }
 figure.diagram .scroll { border: 1px solid var(--c-hairline); border-radius: var(--r-md); padding: var(--s-sm); }
 figure.diagram svg { display: block; max-width: none; height: auto; margin: 0 auto; }
-figure.fig-bars svg { max-width: 100%; }
+/* phones get a graph's top-down variant when its chosen layout runs left to right */
+figure.diagram svg.vr-narrow { display: none; }
+@media (max-width: 600px) {
+  figure.diagram svg.vr-wide { display: none; }
+  figure.diagram svg.vr-narrow { display: block; }
+}
+/* a diagram wider than its box scrolls (never shrinks): the caption says so and the right edge fades until the end */
+figure.diagram figcaption::after { content: 'scroll →'; content: 'scroll →' / ''; float: right; font-weight: 400; color: var(--c-accent); opacity: 0; }
+@supports (animation-timeline: scroll()) {
+  figure.diagram { timeline-scope: --vr-x; }
+  figure.diagram > .scroll, figure.diagram > .fig-body > .scroll { scroll-timeline: --vr-x inline; animation: vr-fade linear both; animation-timeline: --vr-x; }
+  figure.diagram figcaption::after { animation: vr-hint linear both; animation-timeline: --vr-x; }
+}
+@keyframes vr-fade { from, 96% { mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); } to { mask-image: none; } }
+@keyframes vr-hint { from, 96% { opacity: 1; } to { opacity: 0; } }
+/* without scroll timelines, a phone shows the hint whenever the visible diagram is wider than the phone column */
+@supports not (animation-timeline: scroll()) {
+  @media (max-width: 600px) { figure.diagram:has(svg.vr-x:not(.vr-wide)) figcaption::after { opacity: 1; } }
+}
 /* graph + component panel: side by side when the figure is wide enough, else the panel goes under */
 figure.fig-graph { container-type: inline-size; }
 .fig-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-sm); }
@@ -131,8 +149,8 @@ html:not(.js) .js-only { display: none; }
 .insp-status { color: var(--c-ink-muted); }
 .ledger, .comp-dir, .inspector .open { list-style: none; padding: 0; }
 .ledger li { display: grid; grid-template-columns: 1.5rem auto minmax(0, 1fr); gap: 0 var(--s-xs); align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--c-hairline); }
-.ledger .num { width: 1.3rem; height: 1.3rem; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: .85em; background: var(--tone); }
-.ledger .ch-added { --tone: var(--c-added); } .ledger .ch-modified { --tone: var(--c-modified); } .ledger .ch-removed { --tone: var(--c-removed); }
+.ledger .num { width: 1.3rem; height: 1.3rem; border-radius: 50%; display: grid; place-items: center; color: var(--c-canvas); font-weight: 700; font-size: .85em; background: var(--tone); }
+.ledger .ch-added { --tone: var(--c-added-ink); } .ledger .ch-modified { --tone: var(--c-modified-ink); } .ledger .ch-removed { --tone: var(--c-removed-ink); }
 .ledger .k { font-weight: 600; white-space: nowrap; } .ledger .k .g { color: var(--tone); }
 .ledger .lnote { grid-column: 2 / -1; color: var(--c-ink-muted); }
 .comp-dir { display: grid; gap: var(--s-sm); }
@@ -161,7 +179,7 @@ html:not(.js) .comp .ask { display: none; }
 .changes ul { list-style: none; padding: 0; }
 .chg { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 2px var(--s-sm); align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--c-hairline); }
 .chg .k { font-weight: 600; white-space: nowrap; }
-.chg-added .k .g { color: var(--c-added); } .chg-modified .k .g { color: var(--c-modified); } .chg-removed .k .g { color: var(--c-removed); } .chg-renamed .k .g { color: var(--c-accent); }
+.chg-added .k .g { color: var(--c-added-ink); } .chg-modified .k .g { color: var(--c-modified-ink); } .chg-removed .k .g { color: var(--c-removed-ink); } .chg-renamed .k .g { color: var(--c-accent); }
 .chg .p { background: none; border: 0; padding: 0; }
 .chg .ch { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .churn-t { font-family: var(--t-mono); color: var(--c-ink-muted); }

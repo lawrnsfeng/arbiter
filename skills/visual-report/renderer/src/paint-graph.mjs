@@ -1,6 +1,7 @@
 // Paints an engine layout as SVG in the house look. Colour comes only from classes resolved by page CSS.
 import { esc } from './escape.mjs';
 import { edgeId } from './layout-elk.mjs';
+import { PHONE_WIDTH } from './measure.mjs';
 
 const px = (v) => Number.parseFloat(v) || 0;
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -125,11 +126,21 @@ function nodeText(n, b, fs) {
 /** Changed nodes in row order; their 1-based position is the number on the node and in the change list. */
 export const changed = (g) => g.nodes.filter((n) => n.change);
 
+/**
+ * The graph's SVG; a layout carrying a `narrow` (top-down) variant paints both, `vr-wide` and `vr-narrow`, and page
+ * CSS shows one by screen width. The narrow copy suffixes its element ids with `-n`, so ids stay unique.
+ */
 export function paintGraph(layout, g, design) {
+  if (!layout.narrow) return paintOne(layout, g, design, '', '');
+  return paintOne(layout, g, design, '', ' vr-wide') + paintOne(layout.narrow, g, design, '-n', ' vr-narrow');
+}
+
+function paintOne(layout, g, design, suffix, variant) {
   const d = design.diagram;
   const fs = d['font-size'];
   const rad = px(design.radius.md);
-  const gid = g.id || 'g';
+  const nid = g.id || 'g';
+  const gid = nid + suffix;
   const marked = changed(g);
   const changing = marked.length > 0;
   const number = new Map(marked.map((n, i) => [n.id, i + 1]));
@@ -138,13 +149,14 @@ export function paintGraph(layout, g, design) {
   for (const e of g.edges) if (number.has(e.from) || number.has(e.to)) near.add(e.from).add(e.to);
   const counts = Object.fromEntries(['added', 'modified', 'removed'].map((c) => [c, marked.filter((n) => n.change === c).length]));
   const legendH = changing ? 30 : 0;
-  const W = Math.ceil(layout.width);
+  // the legend's 110px slots may be wider than a narrow layout
+  const W = Math.ceil(Math.max(layout.width, Object.values(counts).filter(Boolean).length * 110));
   const H = Math.ceil(layout.height) + legendH;
   const parts = [];
   parts.push(
     // role=group, not img: page.js makes the nodes buttons, and an img hides its children from screen readers
-    `<svg xmlns="http://www.w3.org/2000/svg" class="vr-graph${changing ? ' changing' : ''}" role="group" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-labelledby="${esc(gid)}-t ${esc(gid)}-d">`,
-    `<title id="${esc(gid)}-t">${esc(g.title || gid)}</title><desc id="${esc(gid)}-d">${esc(twin(g).join('; '))}</desc>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" class="vr-graph${changing ? ' changing' : ''}${variant}${W > PHONE_WIDTH ? ' vr-x' : ''}" role="group" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-labelledby="${esc(gid)}-t ${esc(gid)}-d">`,
+    `<title id="${esc(gid)}-t">${esc(g.title || nid)}</title><desc id="${esc(gid)}-d">${esc(twin(g).join('; '))}</desc>`,
     `<defs><marker id="${esc(gid)}-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0 L10 5 L0 10 Z"/></marker>` +
       `<marker id="${esc(gid)}-ahe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow em" d="M0 0 L10 5 L0 10 Z"/></marker></defs>`,
   );
@@ -185,7 +197,7 @@ export function paintGraph(layout, g, design) {
       const by = b.y + 2;
       badge = `<circle class="badge" cx="${r1(bx)}" cy="${r1(by)}" r="8"/><text class="badge-t" x="${r1(bx)}" y="${r1(by + 4)}" text-anchor="middle">${number.get(n.id)}</text>`;
     }
-    parts.push(`<g id="${esc(gid)}-${esc(n.id)}" data-node="${esc(n.id)}" class="${cls}">${shape(n, b, rad)}${nodeText(n, b, fs)}${badge}</g>`);
+    parts.push(`<g id="${esc(nid)}${suffix}-${esc(n.id)}" data-node="${esc(n.id)}" class="${cls}">${shape(n, b, rad)}${nodeText(n, b, fs)}${badge}</g>`);
   }
   parts.push(...labels); // after nodes, so a label overlapping a node shows instead of hiding
   if (changing) {

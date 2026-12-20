@@ -1,4 +1,7 @@
 /* Diagram look. Every colour is a DESIGN.md token. */
+/* change-mark text: the mark colour pulled halfway to the ink reads at >= 5.5:1 on canvas and on tinted boxes in both
+   themes; the bright mark colours stay on fills and borders only */
+:root { --c-added-ink: color-mix(in srgb, var(--c-added) 50%, var(--c-ink)); --c-modified-ink: color-mix(in srgb, var(--c-modified) 50%, var(--c-ink)); --c-removed-ink: color-mix(in srgb, var(--c-removed) 50%, var(--c-ink)); }
 svg text { font-family: var(--t-sans); fill: var(--c-ink); }
 .vr-graph .box { fill: var(--c-canvas); stroke: var(--c-ink); stroke-width: var(--d-stroke); }
 .vr-graph .box.dashed { stroke-dasharray: 5 3; }
@@ -29,13 +32,13 @@ svg text { font-family: var(--t-sans); fill: var(--c-ink); }
 .vr-graph .ch-added .box { stroke: var(--c-added); stroke-width: 2; fill: color-mix(in srgb, var(--c-added) 10%, var(--c-canvas)); }
 .vr-graph .ch-modified .box { stroke: var(--c-modified); stroke-width: 2; fill: color-mix(in srgb, var(--c-modified) 10%, var(--c-canvas)); }
 .vr-graph .ch-removed .box { stroke: var(--c-removed); stroke-width: 2; stroke-dasharray: 2 3; }
-.vr-graph .ch-removed { opacity: .55; }
-.vr-graph .legend.ch-removed { opacity: 1; }
-.vr-graph .ch-added .ktag { fill: var(--c-added); } .vr-graph .ch-modified .ktag { fill: var(--c-modified); } .vr-graph .ch-removed .ktag { fill: var(--c-removed); }
-.ch-added .badge { fill: var(--c-added); }
-.ch-modified .badge { fill: var(--c-modified); }
-.ch-removed .badge { fill: var(--c-removed); }
-.badge-t { fill: #fff; font-size: calc(var(--d-font-size) - 1px); font-weight: 700; }
+.vr-graph .ch-removed .box { opacity: .55; }
+.vr-graph .ch-removed .label { fill: var(--c-ink-muted); }
+.vr-graph .ch-added .ktag { fill: var(--c-added-ink); } .vr-graph .ch-modified .ktag { fill: var(--c-modified-ink); } .vr-graph .ch-removed .ktag { fill: var(--c-removed-ink); }
+.ch-added .badge { fill: var(--c-added-ink); }
+.ch-modified .badge { fill: var(--c-modified-ink); }
+.ch-removed .badge { fill: var(--c-removed-ink); }
+.badge-t { fill: var(--c-canvas); font-size: calc(var(--d-font-size) - 1px); font-weight: 700; }
 .legend-t { font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); }
 /* step hover: highlight one node, dim the rest */
 .vr-graph .n, .vr-seq .actor { transition: opacity .15s; }

@@ -27,15 +27,21 @@ export function citer() {
   return { order, cite };
 }
 
-/** Layout and paint every diagram once; attaches d.svg and d.twinLines, and to graphs their @about rows and node paths. */
+/**
+ * Layout and paint every diagram once; attaches d.svg and d.twinLines, and to graphs their @about rows and node paths.
+ * Layout warnings (a lost direction=, a graph over the width limit) land in doc.layoutDiagnostics as validate-shaped warnings.
+ */
 export async function prepareDiagrams(doc, design) {
+  doc.layoutDiagnostics = [];
   const sources = new Map(doc.directives.filter((d) => d.name === 'source').map((d) => [d.args.id, d]));
   const about = doc.directives.filter((d) => d.name === 'about');
   for (const d of doc.directives) {
     if (d.graph) {
       for (const n of d.graph.nodes) n.sub = sources.get(n.source)?.args.path;
       d.graph.about = about.filter((a) => a.args.diagram === d.args.id).flatMap((a) => a.rows);
-      d.svg = paintGraph(await layoutGraph(d.graph, design), d.graph, design);
+      const layout = await layoutGraph(d.graph, design);
+      for (const w of layout.warnings) doc.layoutDiagnostics.push({ file: doc.file, line: d.line, severity: 'warning', component: '@graph', ...w });
+      d.svg = paintGraph(layout, d.graph, design);
       d.twinLines = twin(d.graph);
     } else if (d.sequence) {
       d.svg = paintSequence(d.sequence, design);

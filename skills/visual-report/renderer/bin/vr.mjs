@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from '../src/parse.mjs';
 import { validate, format } from '../src/validate.mjs';
 import { loadDesign, DEFAULT_DESIGN } from '../src/tokens.mjs';
-import { renderPage } from '../src/page.mjs';
+import { renderPage, prepareDiagrams } from '../src/page.mjs';
 import { renderTwin, START, END } from '../src/twin.mjs';
 import { spec, KINDS } from '../src/registry.mjs';
 
@@ -69,6 +69,7 @@ async function render(file, opts) {
   const outDir = resolve(opts['out-dir'] || join(base, 'visual-report', `${doc.meta.args.kind}-${slug}-${stamp}`));
   mkdirSync(outDir, { recursive: true });
   const html = await renderPage(doc, design);
+  for (const d of doc.layoutDiagnostics) console.error(format(d));
   const md = renderTwin(doc, { design });
   const htmlPath = join(outDir, `${slug}.html`);
   const mdPath = join(outDir, `${slug}.md`);
@@ -102,8 +103,14 @@ function prune(root, days) {
   }
 }
 
-function checkCmd(file, opts) {
-  const { all, errors } = load(file, opts);
+async function checkCmd(file, opts) {
+  const { doc, design, all, errors } = load(file, opts);
+  // layout warnings need a valid draft; with errors, the draft is not laid out
+  if (!errors.length) {
+    await prepareDiagrams(doc, design);
+    all.push(...doc.layoutDiagnostics);
+    all.sort((a, b) => a.line - b.line);
+  }
   for (const d of all) console.error(format(d));
   console.error(errors.length ? `vr: ${errors.length} error${errors.length > 1 ? 's' : ''}` : 'vr: ok');
   return errors.length ? 1 : 0;

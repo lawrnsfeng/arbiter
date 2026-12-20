@@ -32,13 +32,14 @@
 
   for (const list of document.querySelectorAll('ol.steps[data-diagram]')) {
     const id = list.dataset.diagram;
-    const svg = document.getElementById(`fig-${id}`)?.querySelector('svg');
-    if (!svg) continue;
+    // a wide graph ships a phone copy too: highlight in every copy, CSS shows one
+    const svgs = [...(document.getElementById(`fig-${id}`)?.querySelectorAll('svg') ?? [])];
+    if (!svgs.length) continue;
     const set = (node, on) => {
-      const el = node && document.getElementById(`${id}-${node}`);
-      if (!el) return;
-      el.classList.toggle('hl', on);
-      svg.classList.toggle('hl-on', on);
+      const els = node ? svgs.flatMap((s) => [...s.querySelectorAll(`[data-node="${CSS.escape(node)}"]`)]) : [];
+      if (!els.length) return;
+      for (const el of els) el.classList.toggle('hl', on);
+      for (const s of svgs) s.classList.toggle('hl-on', on);
     };
     for (const li of list.querySelectorAll('li[data-node]')) {
       const on = () => {
@@ -59,14 +60,15 @@
   // graph selection: a node shows its links (outgoing solid, incoming dashed), its panel entry and a status line
   const figs = [];
   for (const fig of document.querySelectorAll('figure.fig-graph')) {
-    const svg = fig.querySelector('svg.vr-graph');
-    if (!svg) continue;
+    const svgs = [...fig.querySelectorAll('svg.vr-graph')];
+    if (!svgs.length) continue;
     const gid = fig.id.slice(4);
     const status = fig.querySelector('.insp-status');
     const hint = status ? status.textContent : '';
-    const nodes = [...svg.querySelectorAll('g[data-node]')];
-    const links = [...svg.querySelectorAll('[data-from]')];
-    const edges = links.filter((l) => l.classList.contains('edge'));
+    const nodes = svgs.flatMap((s) => [...s.querySelectorAll('g[data-node]')]);
+    const links = svgs.flatMap((s) => [...s.querySelectorAll('[data-from]')]);
+    // the copies hold the same edges; describe from one so no name is listed twice
+    const edges = [...svgs[0].querySelectorAll('.edge[data-from]')];
     const name = (id) => fig.querySelector(`.comp[data-node="${CSS.escape(id)}"] h3`)?.lastChild?.textContent ?? id;
     let current = null;
     const describe = (id) => {
@@ -92,7 +94,7 @@
         n.classList.toggle('nb', near.has(n.dataset.node));
         n.setAttribute('aria-pressed', String(on));
       }
-      svg.classList.toggle('sel-on', id !== null);
+      for (const s of svgs) s.classList.toggle('sel-on', id !== null);
       fig.classList.toggle('has-sel', id !== null);
       for (const c of fig.querySelectorAll('.comp')) c.classList.toggle('on', c.dataset.node === id);
       if (status) status.textContent = id === null ? hint : describe(id);
@@ -123,7 +125,8 @@
       if (a) {
         e.preventDefault();
         commit(a.dataset.select);
-        svg.querySelector(`[data-node="${CSS.escape(a.dataset.select)}"]`)?.focus({ preventScroll: true });
+        const shown = svgs.find((s) => s.getBoundingClientRect().width > 0) ?? svgs[0];
+        shown.querySelector(`[data-node="${CSS.escape(a.dataset.select)}"]`)?.focus({ preventScroll: true });
         return;
       }
       const b = e.target.closest('[data-ask]');

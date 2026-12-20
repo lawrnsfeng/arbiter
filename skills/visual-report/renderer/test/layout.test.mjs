@@ -78,7 +78,7 @@ test('change marks fade unchanged nodes and draw a legend only for the states pr
   assert.doesNotMatch(svg, /legend ch-modified/);
 });
 
-test('a layout wider than 1000px with no direction set is retried top-down; an explicit direction is kept', async () => {
+test('a layout wider than 1000px is retried top-down, even against direction=, which then warns', async () => {
   const chain = {
     id: 'chain',
     nodes: Array.from({ length: 12 }, (_, i) => ({ id: `n${i}`, label: `Stage number ${i}` })),
@@ -87,9 +87,31 @@ test('a layout wider than 1000px with no direction set is retried top-down; an e
   const auto = await layoutGraph(chain, design);
   assert.equal(auto.direction, 'down');
   assert.ok(auto.width <= 1000, `width ${auto.width}`);
-  const kept = await layoutGraph({ ...chain, direction: 'right' }, design);
-  assert.equal(kept.direction, 'right');
-  assert.ok(kept.width > 1000);
+  assert.deepEqual(auto.warnings, []);
+  const lost = await layoutGraph({ ...chain, direction: 'right' }, design);
+  assert.equal(lost.direction, 'down');
+  assert.ok(lost.width <= 1000, `width ${lost.width}`);
+  assert.equal(lost.warnings.length, 1);
+  assert.match(lost.warnings[0].message, /^direction=right lays out \d+px wide, over 1000px; drawn down \(\d+px\) instead$/);
+  assert.match(lost.warnings[0].fix, /drop direction=right/);
+});
+
+test('direction= is kept when neither direction fits 1000px, with a width warning', async () => {
+  // 7 parallel 7-stage chains: wide both left to right and top down
+  const nodes = [];
+  const edges = [];
+  for (let i = 0; i < 7; i++)
+    for (let j = 0; j < 7; j++) {
+      nodes.push({ id: `n${i}_${j}`, label: `Pipeline stage ${i}.${j}` });
+      if (j) edges.push({ from: `n${i}_${j - 1}`, to: `n${i}_${j}` });
+    }
+  const l = await layoutGraph({ id: 'grid', nodes, edges, direction: 'right' }, design);
+  assert.equal(l.direction, 'right');
+  assert.ok(l.width > 1000);
+  assert.deepEqual(
+    l.warnings.map((w) => w.message),
+    [`${l.width}px wide in either direction, over 1000px; readers must scroll`],
+  );
 });
 
 test('change marks number the changed nodes in row order, tag them in words and count them in the legend', async () => {

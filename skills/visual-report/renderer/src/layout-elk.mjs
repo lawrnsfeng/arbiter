@@ -1,7 +1,7 @@
 // ELK layered layout behind the engine contract every painter consumes:
 // { width, height, nodes:{id:{x,y,w,h,lines}}, groups:{id:{x,y,w,h}}, edges:{id:{points:[[x,y]...], label}} }
 import ELK from 'elkjs/lib/elk.bundled.js';
-import { textWidth, wrap } from './measure.mjs';
+import { textWidth, wrap, PHONE_WIDTH } from './measure.mjs';
 
 const elk = new ELK();
 export const GROUP_TOP = 36;
@@ -66,27 +66,49 @@ const VARIANTS = [
   { 'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF' },
 ];
 
+const less = (a, b) => {
+  const i = a.findIndex((x, k) => x !== b[k]);
+  return i >= 0 && a[i] < b[i];
+};
+
 /**
- * Lay out every option set in the author's direction (both directions when none is given) and keep the best:
- * fits MAX_WIDTH, then fewest crossings, then inside the aspect budget, then fewest bends, then smallest area.
+ * Lay out every option set in both directions and keep, per direction, the best: fits MAX_WIDTH, then fewest
+ * crossings, then inside the aspect budget, then fewest bends, then smallest area. An author's direction= wins unless
+ * its layout is over MAX_WIDTH and the other direction fits; without one, the better of the two wins.
+ * A left-to-right result wider than the phone column carries the top-down layout as `narrow` for small screens.
+ * `warnings` holds [{message, fix}] for a lost direction= and for a result still over MAX_WIDTH.
  */
 export async function layoutGraph(g, design) {
   const pref = g.direction || design.diagram.direction;
-  const dirs = g.direction ? [pref] : [pref, pref === 'down' ? 'right' : 'down'];
+  const other = pref === 'down' ? 'right' : 'down';
   const maxAspect = design.diagram['aspect-max'];
-  let best = null;
-  let bestKey = null;
-  for (const dir of dirs)
+  const best = {};
+  for (const dir of [pref, other])
     for (const v of VARIANTS) {
       const l = await layoutOnce(g, design, dir, v);
       const { crossings, bends } = cost(l);
       const aspect = Math.max(l.width / l.height, l.height / l.width);
-      const key = [g.direction || l.width <= MAX_WIDTH ? 0 : 1, crossings, aspect > maxAspect ? 1 : 0, bends, l.width * l.height];
-      const i = bestKey ? key.findIndex((x, k) => x !== bestKey[k]) : 0;
-      if (!bestKey || (i >= 0 && key[i] < bestKey[i])) [best, bestKey] = [l, key];
+      l.key = [l.width <= MAX_WIDTH ? 0 : 1, crossings, aspect > maxAspect ? 1 : 0, bends, l.width * l.height];
+      if (!best[dir] || less(l.key, best[dir].key)) best[dir] = l;
     }
-  bands(best, g);
-  return best;
+  const [a, b] = [best[pref], best[other]];
+  const pick = g.direction ? (a.key[0] && !b.key[0] ? b : a) : less(b.key, a.key) ? b : a;
+  const warnings = [];
+  if (g.direction && pick !== a)
+    warnings.push({
+      message: `direction=${g.direction} lays out ${a.width}px wide, over ${MAX_WIDTH}px; drawn ${other} (${b.width}px) instead`,
+      fix: `drop direction=${g.direction}, or split the diagram`,
+    });
+  if (pick.width > MAX_WIDTH) warnings.push({ message: `${pick.width}px wide in either direction, over ${MAX_WIDTH}px; readers must scroll`, fix: 'split the diagram or shorten the labels' });
+  for (const l of [a, b]) delete l.key;
+  bands(pick, g);
+  pick.warnings = warnings;
+  const narrow = best.down;
+  if (pick.direction === 'right' && pick.width > PHONE_WIDTH && narrow.width < pick.width) {
+    bands(narrow, g);
+    pick.narrow = narrow;
+  }
+  return pick;
 }
 
 /** Drop repeated and collinear points, so bends count real turns. */

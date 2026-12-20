@@ -1,4 +1,7 @@
 // Text width estimate for layout: no DOM, no font files. Widths in em per character class.
+/** Room a diagram gets in the 390px phone column (page, scroll box padding and border taken off). */
+export const PHONE_WIDTH = 356;
+
 const NARROW = new Set("ilj.,:;'|!".split(''));
 const WIDE = new Set('mwMW@'.split(''));
 
