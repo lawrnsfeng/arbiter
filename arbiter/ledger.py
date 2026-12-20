@@ -26,6 +26,7 @@ AREAS = {
     "rules": "5. Learned rules from past PRs and MRs",
     "tools": "6. External tools and platforms",
     "eval": "7. Evaluation and process",
+    "planning": "7b. Planning with a human",
     "rejected": "8. Rejected approaches",
 }
 AREA_INTRO: dict[str, str] = {
@@ -41,6 +42,8 @@ AREA_INTRO: dict[str, str] = {
     "suppression and validated deterministic checks; rule text in prompts is the weakest part.",
     "tools": "Evaluation: `research/research-code-quality-platforms.md`.",
     "eval": "",
+    "planning": "Techniques for planning a change with its owner: intent, questions, blast radius, ACs as test paths, "
+    "the plan report. Design and evidence: `research/research-planning-intent.md`.",
     "rejected": "Every dropped idea, with where it came from and why that source uses it. "
     "Rows keep their original IDs.",
 }

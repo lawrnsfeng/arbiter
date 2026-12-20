@@ -34,6 +34,11 @@ EPHEMERAL = {
     # GitHub Actions linters for changed workflows (ledger T-75)
     "actionlint": ("go", "github.com/rhysd/actionlint/cmd/actionlint@latest"),
     "zizmor": ("uv", "zizmor"),
+    # test-name reader for `arbiter behaviours` (ledger PL-08); venv: the pinned packages
+    "testnames": (
+        "venv",
+        "tree-sitter==0.27.0 tree-sitter-rust==0.24.2 tree-sitter-go==0.25.0 tree-sitter-typescript==0.23.2",
+    ),
     # SMT solver for the state gate's symbolic rungs (ledger T-43); the release keeps libz3 beside the binary.
     # zip: "<url> <sha256>", the digest GitHub lists for the asset
     "z3": (

@@ -28,8 +28,7 @@ References:
 - **`$OUT`:** `--out`, else `/tmp/e2e-judge/<slug>-<UTC %Y%m%dT%H%M%S>`. Create `$OUT/raw/`.
 - **Suite:**
   - `--suite` paths;
-  - else the files whose test titles start with `O<n>` (`O<n>:`, `test_o<n>_`, `TestO<n>`);
-  - else the repo's e2e directories (Playwright `testDir`, `tests/e2e`, `e2e/`, the integration tier).
+  - else the files named in the designer's `<slug>.obligations.json` `tests` array; with neither, stop and ask for `--suite`.
 - **Base:**
   - `--base`;
   - else the merge-base with `git symbolic-ref refs/remotes/origin/HEAD`, falling back to `master`, then `main`.

@@ -44,6 +44,7 @@ Skills and agent prompts:
 - Language skills, each with `references/` (canon, tools, idioms, design, severity, security, cookbook): [python-review](skills/python-review/), [go-review](skills/go-review/), [rust-review](skills/rust-review/), [ts-review](skills/ts-review/)
 - [skills/e2e-design/](skills/e2e-design/) and [skills/e2e-judge/](skills/e2e-judge/): design a ground-truth e2e suite from requirements and their approved examples, judge it before the change exists (`--stage design`, which freezes the suite), then prove the change with one evidence record per obligation (`--stage evidence`, [evidence ladder](skills/e2e-judge/references/evidence.md)); [agents/](agents/) runs each as a subagent (`e2e-designer`, `e2e-judge`)
 - [skills/python-refactor/](skills/python-refactor/SKILL.md) and the `refactorer` agent: apply the rulebook and perform the refactors, behaviour-preserving (tests green before and after, never commits); scope defaults to uncommitted changes, `--scope branch` or `all` on request. Review stays on behaviour: when a review's `report.json` has `refactor.needed` (clean-code findings on Python files), the review skills hand off to the refactorer
+- [skills/plan-intent/](skills/plan-intent/SKILL.md): plan a change with the owner in the loop - an owner model that decides what the owner's leans already answer, a blast-radius scout before the first question, gated questions with an explain-deeper ladder, a veto deck, acceptance criteria as test paths (feature › rule › case), a blind plan judge and a visual plan report; [agents/](agents/) runs its parts (`intent-planner`, `impact-scout`, `plan-judge`)
 - [skills/visual-report/](skills/visual-report/SKILL.md): turn agent work (implementation report, PR recap, research answer, explainer, status page) into one offline HTML report with its own diagrams plus a GitHub-markdown twin; the agent writes a `*.vr.md` draft and `vr render` refuses to write while it has errors. The look is set in [DESIGN.md](skills/visual-report/DESIGN.md); needs Node 22+
 
 | File | Contents |
@@ -71,7 +72,7 @@ make check            # ruff, mypy and the unit tests (no network, no LLM)
 make uninstall        # removes the tool and only the symlinks that point into this checkout
 ```
 
-Skills: `arbiter-review` (core launcher), `python-review`, `go-review`, `rust-review`, `ts-review`, `python-refactor`, `e2e-design`, `e2e-judge`. Agents: `refactorer`, `e2e-designer`, `e2e-judge`.
+Skills: `arbiter-review` (core launcher), `python-review`, `go-review`, `rust-review`, `ts-review`, `python-refactor`, `e2e-design`, `e2e-judge`, `plan-intent`. Agents: `refactorer`, `e2e-designer`, `e2e-judge`, `intent-planner`, `impact-scout`, `plan-judge`.
 
 Claude Code can load the same skills and agents as a plugin instead of `make install-claude` (use one or the other, or each appears twice): `claude plugin marketplace add lawrnsfeng/arbiter`, then `claude plugin install arbiter@arbiter`. Plugin components are namespaced (`arbiter:e2e-judge`). The review skills still need the CLI from `make install`. From a checkout, `claude --plugin-dir .` loads it without installing.
 
@@ -176,6 +177,11 @@ Every `run` takes `--effort`, `--harness`, `--model`, `--verify-model`, `--decom
 
 The decision ledger is `docs/decisions.jsonl`; `docs/decisions.md` is rendered from it. `arbiter ledger list
 [--status S] [--area A] [--since DATE]`, `show ID`, `render` and `check` (rows valid and render current).
+
+`arbiter behaviours list [PATH...] [--json]` prints every Rust, Go, TypeScript and Python test as feature › rule ›
+case; `arbiter behaviours lint [--base REF] [--format text|github]` checks the tests a diff adds or changes (no ids in
+names, a rule level, no "should") and exits 1 on a problem. `arbiter owner seed|record|prefer|show|lean|path` keeps the
+owner model the plan-intent skill consults (`$XDG_STATE_HOME/arbiter/owner-model.json`).
 
 | Exit | Meaning |
 |---|---|

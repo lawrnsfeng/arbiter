@@ -101,4 +101,15 @@ A review runs finders, then a verifier, then writes the report.
 @needs
 | check | Free disk before 18:00 | 5 GB left |
 `,
+  plan: `@meta kind=plan
+
+# Backup retention plan waits on one answer
+
+The plan keeps the newest backups per user. One retention question is open.
+
+@status state=partial
+
+@needs
+| decide | Keep one backup or seven? | Changes storage cost |
+`,
 };

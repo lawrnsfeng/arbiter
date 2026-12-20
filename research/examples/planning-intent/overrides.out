@@ -1,0 +1,230 @@
+# 76 answers that did not take the recommended option (R = recommended, P = picked; OTHER = free text). Labels cut to 110/160 chars.
+
+R: A) No; links keep the order you entered them, new ones at the bottom (Recommended). Up/down buttons can be add
+P: C) Drag by a grip, plus ▲/▼.
+
+R: A) One-click only; the row is unchanged (topic, currency, amount) (Recommended). Remedy only, one PR.
+P: B) Also show the expense date. remembrance adds it to the link, so this becomes a boundary change.
+
+R: B) Text plus a chat-screenshot gallery (Recommended, changed after R1). Upload screenshots right in the chat s
+P: OTHER: then nah, just chat screenshot only and it could be counted as just snapshot
+
+R: A) Clear the seller on those items too (Recommended). Same as people_ids today; the chat stays and the chip di
+P: OTHER: nah drop it
+
+R: A) No, same as Notes (Recommended). Screenshots would not be searchable anyway.
+P: OTHER: no, drop it
+
+R: A) One rich-text chat field (Recommended). A new
+P: OTHER: there are many kinds of chat platform but I often go with facebook, check if the api allow us to fetch the chat? if no, it could be only screenshots of t
+
+R: A) No, chat only (Recommended). The name stays in the chat; People linking already exists.
+P: C) Seller as a linked person profile, shown as a chip on the chat card.
+
+R: (Recommended) A new
+P: OTHER: we might NOT need the import functionalities any more, since we'll do it from agent like this. even backfill could be no more needed
+
+R: (Recommended) A new
+P: OTHER: we might NOT need the import functionalities any more, since we'll do it from agent like this. even backfill could be no more needed
+
+R: (Recommended) Always Hán-Việt, in all three formats. All 5 samples from your data are Hán-Việt
+P: OTHER: only Han Viet if the text is kanji
+
+R: (Recommended) A new reading system
+P: OTHER: only do this if we are able to parse from thivien website
+
+R: (Recommended) Always Hán-Việt, in all three formats. All 5 samples from your data are Hán-Việt
+P: OTHER: only Han Viet if the text is kanji
+
+R: (Recommended) A new reading system
+P: OTHER: only do this if we are able to parse from thivien website
+
+R: A) Detect it (fetch 501): /json gains truncated:bool, the page warns above the table, and CSV/XLSX/Sheet expor
+P: OTHER: this should have no cap, all expenses involved should be exported
+
+R: A) New tab per export, e.g. "phuong 2026-12-06 16:40", in the configured spreadsheet (Recommended): touches no
+P: B) Overwrite one fixed tab, as the legacy writer did: always current, but wipes user edits, so Export needs a confirm modal
+
+R: B (Recommended) zoom-in cursor + hover/focus ring + a small expand badge in the corner (always on touch), new 
+P: OTHER: thr image preview should be reused as much as possible, similar to what in assets or snapshot preview. then add more if needed onto it
+
+R: A (Recommended) One vector per item: title, caption, tags, summary, filename, then the excerpt/OCR cut at ~2K 
+P: B Chunks of ~512 tokens, up to 8 per item; an item scores as its best chunk (up to 8× the vectors and CPU)
+
+R: Keep D5: M4A default, Opus stays selectable in Settings (Recommended)
+P: Opus default + AAC fallback rendition (bigger, multi-PR)
+
+R: B (Recommended) Pin 128 kbps CBR for m4a only (matches YouTube AAC; FFmpeg calls its AAC VBR experimental; ~3.
+P: C Pin 192 kbps CBR (~50% larger, counts against offline cap)
+
+R: Low (Recommended) — quality gain, nothing broken
+P: Medium
+
+R: A (Recommended) In Mongo, per-tenant collection, cosine scan in Go; shortcut note to upgrade past ~50k vectors
+P: OTHER: research more on vector database option
+
+R: B (Recommended) Gemini gemini-embedding-001, 768 dims; no Gemini credential → keyword-only
+P: OTHER: research more on which embedding model could work. i have only claude subscription
+
+R: A (Recommended) No — Android, Windows, Chrome only; no fallback needed
+P: B Yes — needs MP3/M4A fallback or rules Opus out
+
+R: B (Recommended) Extend Activity in place, make it findable; gets whatever Q2–Q4 pick. One list, one dataset.
+P: OTHER: B for sure, and also we should be able to export the mail as .eml directly
+
+R: A) Live flashcards only (Recommended: word shown once, matches your dedupe)
+P: B) Plus a collapsed "Graduated · n" group
+
+R: A) All batch flashcards from the header, with a count confirm (Recommended: simplest)
+P: C) All batch flashcards from the header, plus one word from its row (both actions)
+
+R: A) "Continue study" right after Continue, in the shared function, so Home gets it too; drawn only while a flas
+P: OTHER: continue review, continue study all has (n)
+
+R: A) Two sections "Study" and "Review", each with its due count, button and its own Batch/Queue/Retained groups 
+P: OTHER: I think we should have an option to blend study into review, typically once the study session is finished and the learner think he is ready to review. sh
+
+R: A) Live flashcards only; graduated words are in the Review list (Recommended: no new state or large list) [sim
+P: OTHER: explain: what is graduated?
+
+R: Message only: the inbox item and the logs are the record (Recommended). Nothing in remedy would read a history
+P: A history collection
+
+R: Your stored R2/B2 credentials, chosen by ID in env (Recommended). Reuses the encrypted credential path, so no 
+P: New R2 keys in backup-worker env. Works even if the founder account is broken, but adds a second secret path.
+
+R: A) One device setting for all word cards, default fill-the-blank (Recommended: no migration, no store change; 
+P: C) A separate flashcard item f:&lt;word&gt; so a word can have both, each with its own schedule (about 8 w: call sites and the synced store change) [richer]
+
+R: B) Three places: the Study page, the focus Options strip and the normal Review kind row, one shared setting (R
+P: OTHER: somehow I still think study mode and review mode should be separated. review is something you used to advance into the next chapter, and it could have fi
+
+R: Use the exact 30-character cut "Xi'an (a subprovincial city, t" (Recommended: the rule is 30 characters; the e
+P: Keep the example's wording (then the rule is not 30)
+
+R: A) Word plus tone-marked reading, one file fetched whole on the first pinyin query: ~2.55 MB raw (1.03 MB gz).
+P: B) A plus a first meaning cut to 30 chars: ~4.7 MB raw (~2.1 MB gz). Budget total 80 to 86 MB, pinyin limit 6 MB (rows read at once; doubles download, spends th
+
+R: A) Word cards get Wubi code and Strokes sections, off by default; other kinds keep their back apart from Pinyi
+P: C) A plus Wubi/Strokes per character on sentence and passage cards (long, slow backs) [richer]
+
+R: A) Pinyin toggleable (D2), meaning always on (Recommended: a back is never empty to grade against) [simpler]
+P: B) Both toggleable (full control; a back can be empty; lets you hide the meaning for recall tests) [richer]
+
+R: A) Yes, one set of settings for both modes; the strip also exists on normal Review (Recommended: one rule, sam
+P: OTHER: B, also, I think in the normal word details, the wubi section should only show if wubi checkbox is ticked
+
+R: A) HSK 1-7 lists only, scanning the vocab files already shipped (Recommended: no data change, small download; 
+P: B) Every dictionary word: a new pinyin-to-word shard index built by the Python export plus library fetch code (full coverage; new data artifact, pipeline work) 
+
+R: A) Pinyin only while on; English look-up is off until the toggle goes off (Recommended: one predictable rule; 
+P: C) Both on one page: suggestions first, English results below (nothing lost; restructures the page) [richer]
+
+R: B) Prefix: exact match first, then frequency order; capped at 50 with "Show 50 more" (Recommended: suggestions
+P: C) Substring as matches_word does today (noisy: "ni" matches "xiangni") [richer]
+
+R: A) A Study toggle on each suggestion row, one click, reusing study::toggle and vocab_face_for (Recommended: di
+P: C) A Study toggle on the hanzi look-up page for the picked word as well (also changes the hanzi page) [richer]
+
+R: A) The existing top bar as is (Recommended: literal reading of your ask; no new settings; some checkboxes do n
+P: B) A slim strip of toggles that act on the card: Hán Việt plus a new persisted "Pinyin on the answer" (default on) [richer]
+
+R: A) Yes, only on tap, Close removes it (Recommended: user-triggered; no removal work) [simpler]
+P: OTHER: should be B, btw on the back if it's the card's detail that's find, we might need to enable user to configure what sections to show on the card's back, a
+
+R: A. A "Review this group as a session" button on the track (Recommended). Review asks only that group's cards, 
+P: C. Both, at about twice the work.
+
+R: A. A short note on every answer, right or wrong, for key-root forms, e.g. "忄 is a root on N (51, 已)" (Recommen
+P: B. After every answer, show the key's card (roots and rhyme) with a Next button. One extra click per card, HSK Wubi cards included.
+
+R: A. One row per radical (214), grouped by Kangxi stroke count. The simplified and variant forms sit in the same
+P: B. One row per written form (about 295), sorted by the form's own strokes: 讠 at 2, 氵 at 3. Closer to what you write, but needs per-form stroke counts.
+
+R: A. Queued Wubi cards (spaced repetition) (Recommended). A button adds the cards in list order. The study batch
+P: C. A study-path track, "Radicals in Wubi", with one unit per stroke group and Continue/streak. The biggest change.
+
+R: Ledger and roadmap update, plus wave 1 code: the cheap recall fixes (T-12, snippet anchoring T-13/T-18), maint
+P: OTHER: option 1, but run for just some samples, 1 ours was best and 1 ours was worst from the last run, then 1 from alibaba's new benchmark (also run the old ap
+
+R: A) Same as Files (Recommended): the shared Pagination bar, 50 per page, jump to page p sends skip=(p−1)×50, wi
+P: B) Load more plus a "Go to page" box (unlike Files).
+
+R: A) Page plus filters in AssetListState; Back re-asks that one page (Recommended): one request with fresh rows,
+P: C) Page and filters in the URL (/assets?page=6&amp;kind=…): bookmarkable; changes the AssetList route and its callers; no other list does it.
+
+R: A) Show the kept rows instantly, with no request (Recommended); Refresh reloads page 1. Nothing on a row can b
+P: C) A, plus re-fetch the one file you opened.
+
+R: A) Make the feed generic (Recommended): feed.rs pages any row type, so Files, Photos, Albums and Ledger share 
+P: B) A separate ledger feed: a second ~150-line copy; Files and Photos are untouched, but fixes must be made twice.
+
+R: medium (Recommended): the console spend limit covers the risk meanwhile
+P: high
+
+R: All five high (Recommended): the broken import and the MUST search span all five; the build order still follow
+P: All five medium
+
+R: B) A token meter plus estimated cost from a price table, and a monthly USD budget per key; a ring turns amber 
+P: OTHER: for now I only need to know my current quota so I don't exceed it, no need anything fine graied
+
+R: A) Every call now, including the receipt/photo image path (Recommended): image calls are the most expensive
+P: OTHER: nah
+
+R: A) The UTC calendar, with reset times shown in your local time (Recommended): matches the providers' monthly c
+P: B) Your timezone
+
+R: high (Recommended): you can't use biblio for reading today
+P: medium
+
+R: A) Everything you wrote, plus dictionary headwords; kana and width folding; one list with kind chips (Recommen
+P: OTHER: A, but need to categorize them into search result section, so I know why the search result has this entry, and need an order of prioritizing like exact m
+
+R: A) One fixed list: claim, example/case study, definition, relation, summary, background, narrative (Recommende
+P: OTHER: should be A, but later on I can define more role
+
+R: medium (Recommended): in step with #869
+P: high: it's how you triage the backlog
+
+R: A) Expense, laurel and item only (Recommended): your three targets
+P: B) Any record link, including memo and location
+
+R: A) Widen search: a hash-shaped term also matches hash prefixes, OR-ed with the path match (Recommended): one b
+P: B) A new hash query parameter; remedy decides which to send
+
+R: A) Files tab only (Recommended): the box you named
+P: B) Files and Photos
+
+R: low (Recommended): a convenience on top of #872
+P: medium
+
+R: B) Asset History plus the two expense metadata blocks (Recommended): JSON shown one way everywhere
+P: OTHER: technically everywhere showing a json
+
+R: A) It's in a snapshot (Recommended): your word, and the field already exists
+P: C) Three states: not stored / in a snapshot / used in a record
+
+R: Not now (Recommended): you asked to see hashes
+P: Server-side prefix search (needs a remembrance issue)
+
+R: Opens a new laurel form with the file attached (Recommended): one prefill, no picker
+P: Asks whether to make a new laurel or add to an existing one
+
+R: Attaches the file to an existing item picked by search (Recommended): uses a route that exists
+P: Existing item, or "New item…" that creates one and then links the file
+
+R: Two PRs: #869 expense + laurel, #870 item (Recommended): the item picker is the only new UI
+P: One PR with all three targets
+
+R: A) The detail page and the Photos panel (Recommended): every asset, in the places you open one
+P: B) A, plus an 8-character prefix in list rows
+
+R: A) Yes, as a text-only call (Recommended): works on any provider
+P: B) No, only alongside an image
+
+R: B) The server downloads the file: images as images, PDFs as documents (Recommended): covers documents, Drive a
+P: Explain deeper first: Not sure yet: explain in more depth with the hardest cases, then ask again.
+
+R: A) A preview in the Photos side panel; click it to zoom (Recommended): keeps the tile behaviour and covers alb
+P: OTHER: should be a modal like expense snapshot
+

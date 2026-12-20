@@ -27,6 +27,11 @@ function oneError(text, line, re, ctx = { repoRoot: repo.dir }) {
 
 const lineOf = (text, needle) => text.split('\n').findIndex((l) => l.includes(needle)) + 1;
 
+test('a plan draft without @needs is an error', () => {
+  const t = MINIMAL.plan.replace(/@needs\n.*\n/, '');
+  oneError(t, 1, /needs @needs/);
+});
+
 test('unknown directive', () => {
   const t = MINIMAL.research.replace('@claims', '@claimz');
   const { errors } = check(t);
