@@ -1,24 +1,24 @@
-@meta kind=status date=2026-12-11
+@meta kind=status date=2026-12-11 sample=true
 
-# Benchmark: 16 of 20 PRs reviewed in both arms
+# Example run: stage 2 of 4 is running
 
-Both arms are on langflow 6044, the largest Python PR. Disk ran low and was freed; nothing has failed.
+The example run is in its review stage on both arms. Disk ran low once and was freed; nothing has failed.
 
-@status state=running label="16 of 20 PRs per arm" next="Rescore both arms together when the last PR finishes"
+@status state=running label="Stage 2 of 4: review" next="Start the joint rescore when both review arms finish"
 
 @needs
-| check | Keep 10 GB free on / | Each Python review copies the repo twice |
+| check | Keep enough disk free on / | Each review copies the repository twice |
 
 ## Where is each stage? {#stages}
 
 @stages
-| Fetch snapshots | done | 13 repositories | 6 min |
-| Review, new arm | running | 16 of 20 PRs | 3 h 50 min |
-| Review, old arm | running | 17 of 20 PRs | 3 h 45 min |
+| Fetch inputs | done | every example repository | 5 min |
+| Review, arm A | running | N of M items | 1 h |
+| Review, arm B | running | N of M items | 1 h |
 | Joint rescore | pending | one judge for both arms | |
 | Report | pending | | |
 
 ## What happened so far? {#log fold}
 
 @callout level=warning title="Low disk"
-| Free space fell to 4.5 GB during langflow 6044. The Go build cache (8.6 GB, rebuildable) was deleted; 14 GB is free now. |
+| Free space fell below the safe level during one large item. A rebuildable cache was deleted; the run continued. |

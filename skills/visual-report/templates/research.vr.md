@@ -1,4 +1,4 @@
-@meta kind=research date=2026-12-11
+@meta kind=research date=2026-12-11 sample=true
 
 # Diagrams read best with no crossings and straight, orthogonal edges
 

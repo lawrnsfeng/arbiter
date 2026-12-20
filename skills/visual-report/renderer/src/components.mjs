@@ -51,6 +51,8 @@ function changes(d, R) {
   const all = [...ev.rows, ...ev.others];
   const max = Math.max(1, ...all.map((f) => f.add + f.del));
   const row = (f) => {
+    // a plain @changes row (no git range) has no kind or churn
+    if (!f.kind) return `<li class="chg"><code class="p">${esc(f.path)}</code><span class="note">${R.md.inline(f.note)}</span></li>`;
     const [g, w] = CHANGE[f.kind];
     const path = f.oldPath ? `${esc(f.oldPath)} → ${esc(f.path)}` : esc(f.path);
     const churn = f.binary ? '<span class="churn-t">binary</span>' : `${paintChurn(f.add, f.del, max)}<span class="churn-t">+${f.add} −${f.del}</span>`;

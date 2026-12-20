@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Renders the five templates against a fixture repo: `node gallery.mjs [--out DIR] [--copy-to DIR]`.
+// Renders every kind's template against a fixture repo: `node gallery.mjs [--out DIR] [--copy-to DIR]`.
 import { parseArgs } from 'node:util';
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { makeFixtureRepo } from './test/fixture-repo.mjs';
+import { KINDS } from './src/registry.mjs';
 
 const { values } = parseArgs({ options: { out: { type: 'string', default: '/tmp/vr-gallery' }, 'copy-to': { type: 'string' } } });
 const out = resolve(values.out);
@@ -18,7 +19,7 @@ try {
   const sha = (rev) => execFileSync('git', ['rev-parse', rev], { cwd: repo.dir, encoding: 'utf8' }).trim();
   const [base, head] = [sha(repo.base), sha(repo.head)];
   mkdirSync(out, { recursive: true });
-  for (const kind of ['implementation', 'pr', 'research', 'explainer', 'status']) {
+  for (const kind of KINDS) {
     let text = readFileSync(join(templates, `${kind}.vr.md`), 'utf8');
     text = text.replace(/^(@meta .*?)\bbase=\S+/m, `$1base=${base}`).replace(/^(@meta .*?)\bhead=\S+/m, `$1head=${head}`);
     const draft = join(drafts, `${kind}.vr.md`);

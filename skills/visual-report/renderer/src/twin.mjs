@@ -42,6 +42,7 @@ export function renderTwin(doc, ctx = {}) {
         return r.map(([t, d], i) => `${i + 1}. **${txt(t)}**: ${txt(d)}`).join('\n');
       case 'changes': {
         if (!b.evidence) return '';
+        if (b.evidence.plain) return tbl(['File', 'Note'], b.evidence.rows.map((f) => [`\`${f.path}\``, txt(f.note)]));
         const row = (f) => [`\`${f.oldPath ? `${f.oldPath} → ` : ''}${f.path}\``, `${CHANGE[f.kind][0]} ${CHANGE[f.kind][1]}`, f.binary ? 'binary' : `+${f.add} −${f.del}`, txt(f.note ?? '')];
         const head = ['File', 'Change', '+/−', 'Note'];
         const rows = b.evidence.rows.map(row);
@@ -101,7 +102,7 @@ export function renderTwin(doc, ctx = {}) {
   const needs = doc.directives.find((d) => d.name === 'needs');
   if (needs) {
     const order = { fix: 0, check: 1, decide: 2 };
-    const items = [...needs.rows].sort((a, b) => order[a.cells[0]] - order[b.cells[0]]).map(({ cells: [t, w, y] }) => `> - [ ] **${t}:** ${txt(w)}. ${txt(y)}`);
+    const items = [...needs.rows].sort((a, b) => order[a.cells[0]] - order[b.cells[0]]).map(({ cells: [t, w, y] }) => `> - [ ] **${t}:** ${txt(w)}${/[.?!]$/.test(w) ? '' : '.'} ${txt(y)}`);
     parts.push(`> [!IMPORTANT]\n> **Needs you**\n>\n${items.join('\n')}`);
   }
   const head = blocks(doc.head);

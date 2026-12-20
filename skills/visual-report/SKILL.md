@@ -1,6 +1,6 @@
 ---
 name: visual-report
-description: "Turn agent work into a readable visual report: implementation report, PR/MR recap, research report, documentation/explainer page, or status page. Writes a Markdown draft in a small directive language and renders one offline HTML file (own SVG diagrams, light/dark) plus a GitHub-markdown twin, after a validate gate that checks budgets, references and git evidence. Use when asked for a report, recap, write-up, explainer page, visual summary or PR description."
+description: "Turn agent work into a readable visual report: implementation report, PR/MR recap, research report, documentation/explainer page, status page, or plan report. Writes a Markdown draft in a small directive language and renders one offline HTML file (own SVG diagrams, light/dark) plus a GitHub-markdown twin, after a validate gate that checks budgets, references and git evidence. Use when asked for a report, recap, write-up, explainer page, visual summary or PR description."
 ---
 
 # visual-report
@@ -18,10 +18,11 @@ the draft has errors.
 
 1. **Gather facts first.** Note the git range (`git merge-base`, `git diff --stat base..head`), and the commands you
    actually ran with their real results. A report states only what you observed.
-2. **Pick the kind**: `implementation`, `pr`, `research`, `explainer` or `status`. Read `SKILL/references/kinds.md`,
+2. **Pick the kind**: `implementation`, `pr`, `research`, `explainer`, `status` or `plan`. Read `SKILL/references/kinds.md`,
    `SKILL/references/writing.md` and `SKILL/references/draft-language.md`. Copy `SKILL/templates/<kind>.vr.md` to a work
    directory as `<slug>.vr.md`. Delete the template's `sample=true` and its made-up content.
-3. **Write the draft.** Conclusion first, then `@needs` for anything the reader must do, then panels titled as questions.
+3. **Write the draft.** Conclusion first, then `@status` (every kind but `pr`), then `@needs` for anything the reader
+   must do, then panels titled as questions. Each `@needs` link is `#<id>` of a panel or block on the page.
    Use a diagram only where the text would need more than three sentences to say the same thing.
 4. **Render.** On a fresh checkout, first run `npm ci --prefix SKILL/renderer` once.
 
@@ -31,7 +32,8 @@ the draft has errors.
      --copy-to /mnt/c/Users/ThinkPad/Downloads/agent-reports --keep-days 30
    ```
 
-   - `--repo-root` is needed when the draft uses `@changes`, `@code`, `@diff` or `@source path=`.
+   - `--repo-root` is needed when the draft uses `@code`, `@diff`, `@source path=`, or `@changes` with `@meta base=`
+     and `head=`. Work outside git: leave `base=`/`head=` out and `@changes` lists the paths plainly.
    - Pass `--copy-to` only when the Downloads folder exists. The HTML lands in `<copy-to>/<kind>/<slug>.html`; give
      the reader that path in Windows form (`C:\Users\ThinkPad\Downloads\agent-reports\<kind>\<slug>.html`).
    - `--keep-days 30` deletes `.html` reports older than 30 days from the `<copy-to>/<kind>/` folders (one per kind),

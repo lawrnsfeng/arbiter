@@ -2,13 +2,16 @@
 import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { Lexer } from 'marked';
-import { BY_NAME, KIND_RULES } from './registry.mjs';
+import { BY_NAME, KIND_RULES, ID } from './registry.mjs';
+import { slug } from './page.mjs';
 import * as G from './git.mjs';
 
 export const format = (d) => `${d.file}:${d.line}: ${d.severity}: ${d.component}: ${d.message}. Fix: ${d.fix}`;
 
 const VERDICT = /(?<![\w-])(safe to merge|safe|low risk|mergeable|no impact|verified pr)(?![\w-])/i;
-const ID = /^[a-z][a-z0-9-]*$/;
+const PERCENT = /\b\d{1,3}(?:\.\d+)?\s?%\s+(?:complete|completed|done|finished)\b/i;
+const ALMOST = /\balmost (?:done|there|finished|complete)\b/i;
+const ANCHOR = /^#([a-z][a-z0-9-]*)$/;
 // diagram rows are plain text (escaped when painted), not Markdown
 // arguments rendered as Markdown; every other argument is plain text and escaped where it is printed
 const MARKDOWN_ARGS = { status: ['label', 'next'], options: ['noreply'] };
@@ -36,6 +39,19 @@ const hasHtml = (text) => {
   return found;
 };
 
+/** Every piece of reader-visible text with its line: [text, line, component]. */
+function* texts(doc) {
+  if (doc.title) yield [doc.title.text, doc.title.line, 'title'];
+  if (doc.conclusion) yield [doc.conclusion.text, doc.conclusion.line, 'conclusion'];
+  for (const r of doc.reasons) yield [r.text, r.line, 'reasons'];
+  for (const p of doc.panels) yield [p.title, p.line, 'panel'];
+  for (const b of doc.proses) for (const t of b.tokens) yield [t.raw, t.line, 'prose'];
+  for (const d of doc.directives) {
+    for (const [k, v] of Object.entries(d.args)) if (['title', 'label', 'next', 'noreply'].includes(k)) yield [v, d.line, `@${d.name}`];
+    for (const r of d.rows) yield [r.cells.join(' '), r.line, `@${d.name}`];
+  }
+}
+
 export function validate(doc, design, ctx = {}) {
   const B = design.budgets;
   const out = [];
@@ -59,14 +75,21 @@ export function validate(doc, design, ctx = {}) {
   const ids = new Map();
   const claim = (id, line, what) => {
     if (!id) return;
-    if (!ID.test(id)) return err(line, what, `id "${id}" is not valid`, 'use lowercase letters, digits and -, starting with a letter');
-    if (ids.has(id)) return err(line, what, `duplicate id "${id}" (first at line ${ids.get(id)})`, 'give each panel, diagram, step list and source its own id');
-    ids.set(id, line);
+    if (!ID.pattern.test(id)) return err(line, what, `id "${id}" is not valid`, 'use lowercase letters, digits and -, starting with a letter');
+    const first = ids.get(id);
+    if (first) {
+      const other = first.what === 'panel' ? `the panel heading {#${id}}` : first.what === 'title' ? 'the title' : `${first.what} id=${id}`;
+      const fix = what === 'panel' || what === 'title' ? `{#${id}-${what}}` : `id=${id}-${what.slice(1)}`;
+      return err(line, what, `duplicate id "${id}": ${other} at line ${first.line} already uses it`, `ids share one namespace across panels, diagrams, step lists and sources; rename this one, e.g. ${fix}`);
+    }
+    ids.set(id, { line, what });
   };
   if (doc.title?.id) claim(doc.title.id, doc.title.line, 'title');
   for (const p of doc.panels) claim(p.id, p.line, 'panel');
   for (const d of doc.directives) if (d.args.id && BY_NAME[d.name]?.args.id) claim(d.args.id, d.line, `@${d.name}`);
 
+  // what a #link can reach: every claimed id plus the slug a panel without {#id} gets when rendered
+  const anchors = new Set([...ids.keys(), ...doc.panels.filter((p) => !p.id).map((p) => slug(p.title))]);
   const sources = new Map(doc.directives.filter((d) => d.name === 'source' && d.args.id).map((d) => [d.args.id, d]));
   const diagrams = new Map(doc.directives.filter((d) => (d.name === 'graph' || d.name === 'sequence') && d.args.id).map((d) => [d.args.id, d]));
   const citeCheck = (text, line, component) => {
@@ -117,6 +140,8 @@ export function validate(doc, design, ctx = {}) {
         if (c.values && !c.values.includes(v)) err(r.line, comp, `${c.name} "${v}" is not allowed`, `use one of ${c.values.join(', ')}`);
         if (c.number && !/^-?\d+(\.\d+)?$/.test(v)) err(r.line, comp, `${c.name} "${v}" is not a number`, 'write a plain number; put the unit in unit=');
       });
+      // code and test may wait until the work exists, which `check` says
+      if (d.name === 'trace' && r.cells[2] !== 'check') for (const i of [3, 4]) if (!r.cells[i]) err(r.line, comp, `cell "${shape.cells[i].name}" is empty`, `fill in ${shape.cells[i].name}, or set the status to check`);
       const markdown = !PLAIN.has(d.name);
       for (const c of r.cells) {
         if (markdown && hasHtml(c)) err(r.line, comp, 'raw HTML is not allowed', 'write Markdown; use `code` for literal tags');
@@ -132,7 +157,7 @@ export function validate(doc, design, ctx = {}) {
       const g = d.graph;
       const nodes = new Map();
       for (const n of g.nodes) {
-        if (!ID.test(n.id)) err(n.line, comp, `node id "${n.id}" is not valid`, 'use lowercase letters, digits and -');
+        if (!ID.pattern.test(n.id)) err(n.line, comp, `node id "${n.id}" is not valid`, 'use lowercase letters, digits and -');
         if (nodes.has(n.id)) err(n.line, comp, `duplicate node "${n.id}"`, 'give each node its own id');
         nodes.set(n.id, n);
       }
@@ -196,7 +221,16 @@ export function validate(doc, design, ctx = {}) {
       if (series.length > 2) err(d.line, comp, 'more than 2 series', 'keep at most 2 series');
       if (d.rows.some((r) => r.cells[2]) && series.length < 2) err(d.line, comp, 'rows have a second value but series= names fewer than 2 series', 'add series="Before,After"');
     }
-    if (d.name === 'needs') for (const r of d.rows) if (r.cells[1] && words(r.cells[1]) > B['needs-words']) warn(r.line, comp, `instruction over ${B['needs-words']} words`, 'start with the verb; move detail to the why cell');
+    if (d.name === 'needs')
+      for (const r of d.rows) {
+        const max = kind === 'plan' && r.cells[0] === 'decide' ? B['plan-decide-words'] : B['needs-words'];
+        if (r.cells[1] && words(r.cells[1]) > max) warn(r.line, comp, `instruction over ${max} words`, 'start with the verb; move detail to the why cell');
+        const a = r.cells[3];
+        if (!a) continue;
+        const m = ANCHOR.exec(a);
+        if (!m) err(r.line, comp, `anchor "${a}" is not a link to this page`, 'write #<id> of a panel, diagram, step list or source on this page');
+        else if (!anchors.has(m[1])) err(r.line, comp, `anchor "${a}" points at no id on this page`, `use one of ${[...anchors].map((x) => `#${x}`).join(', ') || '(none: add {#id} to a panel heading)'}`);
+      }
     if (d.name === 'stats' && d.rows.length > B.stats) warn(d.line, comp, `${d.rows.length} tiles; at most ${B.stats} read at a glance`, 'keep the numbers that decide');
     if (d.name === 'options' && d.rows.length > B.options) warn(d.line, comp, `${d.rows.length} options; at most ${B.options}`, 'drop the options nobody would pick');
     if (['trace', 'compare'].includes(d.name)) {
@@ -245,39 +279,51 @@ export function validate(doc, design, ctx = {}) {
     for (const [what, has] of rules.recommended) if (!has(doc)) warn(at, `kind ${kind}`, `usually has ${what}`, `add ${what} if it helps the reader`);
   }
 
-  // PR recaps carry no verdict
-  if (kind === 'pr') {
-    const hit = (text, line, comp) => {
-      const m = VERDICT.exec(plain(text || ''));
-      if (m) err(line, comp, `verdict words "${m[1]}" in a PR recap`, 'describe what changed and what to check; the reviewer owns the verdict');
-    };
-    if (doc.title) hit(doc.title.text, doc.title.line, 'title');
-    if (doc.conclusion) hit(doc.conclusion.text, doc.conclusion.line, 'conclusion');
-    for (const r of doc.reasons) hit(r.text, r.line, 'reasons');
-    for (const p of doc.panels) hit(p.title, p.line, 'panel');
-    for (const b of doc.proses) for (const t of b.tokens) hit(t.raw, t.line, 'prose');
-    for (const d of doc.directives) {
-      for (const [k, v] of Object.entries(d.args)) if (['title', 'label', 'next', 'noreply'].includes(k)) hit(v, d.line, `@${d.name}`);
-      for (const r of d.rows) hit(r.cells.join(' '), r.line, `@${d.name}`);
+  // the kinds.md "Never" rules a machine can check (tagged "(checked)" there)
+  const PHRASES = { pr: [VERDICT, 'verdict words', 'describe what changed and what to check; the reviewer owns the verdict'], implementation: [PERCENT, 'a percent-complete number', 'say what is done and what is left'], status: [PERCENT, 'a percent-complete number', 'say what is done and what is left'] };
+  for (const [re, what, fix] of [PHRASES[kind], kind === 'status' && [ALMOST, '"almost done"', 'name the stages still running and what they wait on']].filter(Boolean))
+    for (const [text, line, comp] of texts(doc)) {
+      const m = re.exec(plain(text || ''));
+      if (m) err(line, comp, `${what} "${m[1] ?? m[0]}" in a ${kind} report`, fix);
     }
-  }
+  if (doc.directives.find((d) => d.name === 'status')?.args.state === 'done')
+    for (const t of doc.directives.filter((d) => d.name === 'trace')) for (const r of t.rows) if (r.cells[2] === 'not-met') err(r.line, '@status', `state=done while ${r.cells[0]} is not-met`, 'set @status state=partial, or meet the requirement first');
+  if (kind === 'status')
+    for (const p of doc.panels.filter((x) => x.fold))
+      for (const d of p.blocks.filter((b) => b.name === 'stages')) for (const r of d.rows) if (['blocked', 'incomplete'].includes(r.cells[1])) err(r.line, '@stages', `${r.cells[1]} stage "${r.cells[0]}" hidden in a folded panel`, 'move @stages to an open panel; a failed stage must be seen');
+  if (kind === 'explainer')
+    for (const p of doc.panels) for (const d of p.blocks.filter((b) => b.name === 'graph' || b.name === 'sequence').slice(1)) err(d.line, `@${d.name}`, `a second diagram in the panel "${p.title}"`, 'give each diagram its own question panel');
 
-  gitChecks(doc, design, ctx, err);
+  gitChecks(doc, design, ctx, err, sources);
   const seen = new Set();
   return out.filter((d) => !seen.has(`${d.line}|${d.component}|${d.message}`) && seen.add(`${d.line}|${d.component}|${d.message}`)).sort((a, b) => a.line - b.line || (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
 }
 
-/** Resolve git evidence and attach it to the blocks (`block.evidence`) for the renderer. */
-function gitChecks(doc, design, ctx, err) {
-  const ev = doc.directives.filter((d) => ['changes', 'code', 'diff'].includes(d.name) || (d.name === 'source' && d.args.path));
-  if (!ev.length) return;
-  const root = ctx.repoRoot;
-  if (!root) {
-    for (const d of ev) err(d.line, `@${d.name}`, 'needs --repo-root', 'run vr with --repo-root <git checkout>');
-    return;
-  }
+/**
+ * Resolve git evidence and attach it to the blocks (`block.evidence`) for the renderer.
+ * `@changes` is checked against git only when @meta names base= or head=; otherwise its rows are a plain list.
+ * Every missing prerequisite (--repo-root, base=/head=) is reported in the same run.
+ */
+function gitChecks(doc, design, ctx, err, sources) {
   const meta = doc.meta?.args || {};
   const at = doc.meta?.line ?? 1;
+  const ranged = !!(meta.base || meta.head);
+  for (const d of doc.directives) if (d.name === 'changes' && !ranged) d.evidence = { plain: true, rows: d.rows.map((r) => ({ path: r.cells[0], note: r.cells[1] })), others: [] };
+  const ev = doc.directives.filter((d) => (d.name === 'changes' && ranged) || ['code', 'diff'].includes(d.name) || (d.name === 'source' && d.args.path));
+  if (!ev.length) return;
+  const root = ctx.repoRoot;
+  let blocked = !root;
+  if (!root) for (const d of ev) err(d.line, `@${d.name}`, 'needs --repo-root', 'run vr with --repo-root <git checkout>');
+  if (ranged && !(meta.base && meta.head) && ev.some((d) => d.name === 'changes' || d.name === 'diff')) {
+    err(at, '@meta', `${meta.base ? 'base=' : 'head='} without ${meta.base ? 'head=' : 'base='}`, 'give both base= and head=, or neither to list @changes without git');
+    blocked = true;
+  }
+  for (const d of ev)
+    if (d.name === 'diff' && !ranged) {
+      err(d.line, '@diff', 'needs @meta base= and head=', 'add base=<rev> head=<rev> to @meta');
+      blocked = true;
+    }
+  if (blocked) return;
   let head = null;
   let base = null;
   let mb = null;
@@ -291,13 +337,7 @@ function gitChecks(doc, design, ctx, err) {
     return;
   }
   doc.git = { root, base, head, mergeBase: mb };
-  const needRange = (d) => {
-    if (mb) return true;
-    err(d.line, `@${d.name}`, 'needs @meta base= and head=', 'add base=<rev> head=<rev> to @meta');
-    return false;
-  };
   let files = null;
-  const sources = new Map(doc.directives.filter((d) => d.name === 'source' && d.args.id).map((d) => [d.args.id, d]));
   const readSource = (s) => {
     const path = s.args.path;
     if (head) {
@@ -315,7 +355,6 @@ function gitChecks(doc, design, ctx, err) {
     const comp = `@${d.name}`;
     try {
       if (d.name === 'changes') {
-        if (!needRange(d)) continue;
         files ??= G.changedFiles(root, mb, head);
         const by = new Map(files.map((f) => [f.path, f]));
         const listed = new Set();
@@ -360,7 +399,6 @@ function gitChecks(doc, design, ctx, err) {
         if (mark && (mark < a || mark > b)) err(d.line, comp, `mark=${mark} is outside lines ${a}:${b}`, 'mark a line inside the range');
         d.evidence = { path: s.args.path, label: got.label, start: a, lines: all.slice(a - 1, b), mark };
       } else if (d.name === 'diff' && d.args.lines && d.args.path) {
-        if (!needRange(d)) continue;
         const [a, b] = d.args.lines.split(':').map(Number);
         const hunks = G.diffHunks(root, mb, head, d.args.path).filter((h) => h.newStart <= b && Math.max(h.newEnd, h.newStart) >= a);
         if (!hunks.length) err(d.line, comp, `no change in ${d.args.path}:${a}-${b} between base and head`, 'point lines= at changed lines (head numbering)');

@@ -54,7 +54,7 @@ radius:
 diagram:
   # engine: the layout engine (elk is the only one shipped)
   engine: elk
-  # direction: right or down; a diagram's own direction= wins
+  # direction: right or down; a diagram's direction= is a preference: it loses when over 1000px wide and the other direction fits (vr check warns)
   direction: right
   font-size: 13
   node-padding: 12
@@ -79,6 +79,8 @@ budgets:
   table-cols: 5
   table-rows: 10
   needs-words: 8
+  # a plan's decide rows are questions, which run longer
+  plan-decide-words: 12
   sentence-words: 28
   stats: 4
   options: 4
@@ -130,7 +132,7 @@ Purpose: answer "what is this and how did it end". Anatomy: title, status chip (
 The first paragraph, set larger. At most 3 sentences. Then at most 4 reasons as a plain list.
 
 ### Needs-you callout
-The single list of things the reader must do: fixes first, then checks (with checkboxes), then decisions. Each instruction is at most `needs-words` words. When nothing is needed, a one-line "Nothing needs you." replaces it.
+The single list of things the reader must do: fixes first, then checks (with checkboxes), then decisions. Each instruction is at most `needs-words` words (`plan-decide-words` for a `decide` row in a plan). When nothing is needed, a one-line "Nothing needs you." replaces it.
 
 ### Status chip
 Glyph + word on a tinted left edge: `✔ done`, `▲ partial`, `✖ blocked`, `– incomplete`, `◐ running`. Trace states: `✔ met`, `▲ at risk`, `✖ not met`, `○ check`, `– not measured`.
@@ -145,7 +147,7 @@ Label/value pairs in two columns; stacks on a phone.
 `note`, `warning`, `question`. A left rule and a glyph; never a filled block.
 
 ### Change map
-Changed files grouped by directory. Kind glyph (`+ added`, `~ modified`, `− removed`, `→ renamed`), mono path, churn bar, note. Rows past `changes-rows` fold.
+Changed files grouped by directory. Kind glyph (`+ added`, `~ modified`, `− removed`, `→ renamed`), mono path, churn bar, note. Rows past `changes-rows` fold. Without a git range the list shows path and note only.
 
 ### Steps beside a diagram
 Numbered steps. Hovering or focusing a step highlights its diagram node and dims the rest.
@@ -182,7 +184,7 @@ Line-numbered, pinned to a commit, at most `code-lines` lines, one marked line.
 - Node anatomy, top to bottom: a small-caps tag (change word, then kind: `~ CHANGED · MODULE`), the name (at most two lines), and the path in mono when the node cites a `@source path=` (cut from the start so the file name stays).
 - Node kinds and shapes: `service`, `module`, `file` rounded rectangle; `store` cylinder; `queue` rectangle with inner rules; `ui` rectangle with a top bar; `external` dashed border; `actor` rectangle with a head glyph; `decision` diamond; `state` pill; `requirement` rectangle with a left accent bar; `test` rectangle with a check glyph. Decision and state shapes carry no kind tag.
 - Edges are orthogonal with rounded corners (`edge-radius`), arrowheads always. `dashed` for optional or async, `emphasis` for the path the text talks about. Edge labels sit on flat `surface` plates beside the line.
-- Layout: the renderer tries several ELK option sets, in both directions when the diagram gives none, and keeps the one that fits 1000px, then has the fewest crossings, then stays inside `aspect-max`, then has the fewest bends.
+- Layout: the renderer tries several ELK option sets, in both directions when the diagram gives none (a given direction= is a preference that loses when over 1000px wide and the other direction fits; `vr check` warns), and keeps the one that fits 1000px, then has the fewest crossings, then stays inside `aspect-max`, then has the fewest bends.
 - Groups are tinted `surface` boxes with a small muted label. A group that is alone on its stretch of the main axis widens to a full band.
 - Change marks: `added`, `modified`, `removed` boxes are tinted, tagged in words and numbered in row order; the numbers match the change list in the component panel. The legend counts each mark. Nodes more than one link from a change fade.
 - Selection: click a box, or Tab to it and press Enter. Its outgoing links turn solid and heavy, its incoming links dashed and heavy, its neighbours stay and the rest dims, so direction never rests on colour. Esc clears. The URL gets `#<graph>-<node>`, and opening that link selects the node again.

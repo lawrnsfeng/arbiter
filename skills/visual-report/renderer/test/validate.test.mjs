@@ -48,7 +48,7 @@ test('unknown argument and bad enum value', () => {
 
 test('a row with too few cells names its line and the expected count', () => {
   const t = MINIMAL.implementation.replace('| R1 | Round per line | met | `cart.js:5` | `cart.test.js` |', '| R1 | Round per line |');
-  oneError(t, lineOf(t, '| R1 |'), /req row has 2 cells, expected 5/);
+  oneError(t, lineOf(t, '| R1 |'), /req row has 2 cells, expected 3 to 5/);
 });
 
 test('a graph edge to an unknown node', () => {

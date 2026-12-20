@@ -7,13 +7,13 @@ The plan keeps the newest backups per user and deletes the rest nightly. One cos
 @status state=partial label="Round 3: 1 question, 1 example open" next="Answer Q4, then confirm E3"
 
 @needs
-| decide | Q4. Keep 1 or 7 backups? | Seven backups cost about 7x the storage | #decisions |
+| decide | Q4. Keep 1 backup per user, or 7 for weekly history? | Seven backups cost about 7x the storage | #decisions |
 | decide | V2. Keep the 03:00 UTC nightly sweep? | The owner model decided it (depth: richer) | #decisions |
 | check | E3. No backups: nothing deleted | Unconfirmed example from the planner | #trace |
 
 ## How does it roll out? {#rollout}
 
-@graph id=rollout-graph title="Rollout order" direction=right
+@graph id=rollout-graph title="Rollout order"
 | retention | Retention setting | requirement |
 | sweep | Nightly sweep | requirement |
 | keep | Keep N newest? | decision |
@@ -47,8 +47,8 @@ The plan keeps the newest backups per user and deletes the rest nightly. One cos
 ## Which test proves each AC? {#trace}
 
 @trace
-| AC1 | TestBackup › when retention is 1 › keeps only the newest | check | `internal/backup/sweep.go` | `internal/backup/sweep_test.go` |
-| AC2 | TestBackup › when the user has no backups › deletes nothing | check | `internal/backup/sweep.go` | `internal/backup/sweep_test.go` |
+| AC1 | TestBackup › when retention is 1 › keeps only the newest | check |
+| AC2 | TestBackup › when the user has no backups › deletes nothing | check |
 
 ## What changed since the last round? {#round-diff fold}
 

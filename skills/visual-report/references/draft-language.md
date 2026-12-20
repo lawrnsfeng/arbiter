@@ -8,7 +8,7 @@ A draft is a Markdown file named `<slug>.vr.md`.
 - `## Heading {#id}` starts a panel; `{#id fold}` renders it closed. Title panels as the question they answer. `###` is allowed inside panels.
 - A directive is one line `@name key=value key="quoted value"` followed by pipe rows `| a | b |` up to a blank line, the next `@` line or a heading. Write `\|` for a literal pipe. Optional cells may be left empty or dropped from the end.
 - Prose between directives is Markdown: paragraphs, flat lists, task lists, tables, fenced code, inline code, bold, italic, links. Raw HTML is an error.
-- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor` and `source:` render as plain text.
+- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor`, `source:` and relative `.html` paths (no `..`) render as plain text.
 - In table cells (Markdown tables and `@compare`), `{good:text}`, `{caution:text}` and `{bad:text}` render as badges; badge text is plain (no Markdown inside). Use them only on the cells that decide.
 - Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources).
 
@@ -24,7 +24,7 @@ A draft is a Markdown file named `<slug>.vr.md`.
 | `@callout` | `level` (note\|warning\|question), `title`? | `| text |` |
 | `@steps` | `id`?, `diagram`? | `| title | detail | node? |` |
 | `@changes` | — | `| path | note |` |
-| `@trace` | — | `| id | requirement | met\|at-risk\|not-met\|check\|not-measured | code | test |` |
+| `@trace` | — | `| id | requirement | met\|at-risk\|not-met\|check\|not-measured | code? | test? |` |
 | `@source` | `id`, `title`, `url`?, `path`?, `lines`?, `strength`? (primary\|secondary\|vendor\|inference) | none |
 | `@claims` | — | `| claim | sources | strength? |` |
 | `@options` | `noreply` | `| option | consequence | recommended? |` |
@@ -50,6 +50,8 @@ A draft is a Markdown file named `<slug>.vr.md`.
 
 A PR recap must not contain verdict words (`safe to merge`, `safe`, `low risk`, `mergeable`, `no impact`, `verified pr`): the reviewer owns the verdict.
 
+Also errors: `@status state=done` while a `@trace` row is `not-met`; a percent-complete number ("90% complete") in an implementation or status report; "almost done" or a blocked/incomplete stage inside a folded panel in a status report; two diagrams in one explainer panel. In a plan, a `decide` instruction may run to `plan-decide-words` words instead of `needs-words`.
+
 ### @meta
 
 Report kind and provenance. Must be the first block of the draft.
@@ -68,7 +70,7 @@ How the work ended: one status chip in the header. Not allowed in a PR recap.
 
 ### @needs
 
-The single list of what the reader must do: fixes, then checks, then decisions.
+The single list of what the reader must do: fixes, then checks, then decisions. The anchor is `#<id>` of a panel, diagram, step list or source on the page (a panel without `{#id}` gets its slugged heading).
 
 ```
 @needs
@@ -117,7 +119,7 @@ Numbered steps. With diagram=, it sits beside that diagram and each step highlig
 
 ### @changes
 
-Changed files with a note each. Kind and churn come from git (needs --repo-root and @meta base/head).
+Changed files with a note each. When @meta names base= and head=, every path must be in that git diff and kind and churn come from git (needs --repo-root). When @meta names neither, the rows are a plain list: no git, no kind or churn.
 
 ```
 @changes
@@ -127,7 +129,7 @@ Changed files with a note each. Kind and churn come from git (needs --repo-root 
 
 ### @trace
 
-Requirement trace: each requirement, its status, the code and the test that show it.
+Requirement trace: each requirement, its status, the code and the test that show it. Code and test may stay empty only while the status is check.
 
 ```
 @trace
