@@ -63,7 +63,8 @@ References, read in this order:
    `## Round log` line and run another round. The plan is approved only after a judge report with zero gaps
    (`VERDICT: CLEAR`).
 5. **Report.** After every round, write `<state-dir>/plan-<slug>.vr.md` as `references/report.md` says. Render it with
-   the visual-report skill: `node <visual-report>/renderer/bin/vr.mjs render <draft> [--copy-to DIR]`. On a render
+   the visual-report skill: `node <visual-report>/renderer/bin/vr.mjs render <draft> [--copy-to DIR --keep-days 30]`
+   (the HTML lands in `DIR/plan/`). On a render
    error, fix the draft from the diagnostics and render again before asking the owner anything.
 6. **Hand-off.**
    - Without a host file: print the DRAFT.

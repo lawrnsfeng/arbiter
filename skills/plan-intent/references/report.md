@@ -2,7 +2,7 @@
 
 After every round, write the state file as a visual-report draft of kind `plan` (visual-report
 `references/kinds.md`, template `templates/plan.vr.md`) at `<state-dir>/plan-<slug>.vr.md`, and render it, passing
-`--copy-to` through.
+`--copy-to` (with `--keep-days 30`) through.
 
 | Report part | From the state file |
 |---|---|

@@ -21,6 +21,10 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Added
 
+- `vr render --copy-to DIR` now writes the HTML to `DIR/<kind>/<slug>.html`, and the new `--keep-days N` deletes
+  `.html` reports older than N days from those kind folders. The skills copy reports to `Downloads\agent-reports\`
+  instead of loose into Downloads. **Approach:** reports piled up loose in Downloads with nothing removing them;
+  one dedicated folder per kind keeps pruning away from the reader's own files.
 - Planning toolkit: plan-intent skill with intent-planner, impact-scout and plan-judge (PL-02..PL-05, PL-09, PL-11,
   PL-13, PL-16..PL-19; issue #26). A planning round asks only what the owner model cannot answer, puts the model's
   decisions to the owner as a veto deck, maps the blast radius before the first question, writes acceptance criteria

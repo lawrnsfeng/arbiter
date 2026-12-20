@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attach } from '../bin/vr.mjs';
@@ -45,6 +45,35 @@ test('attach refuses a body whose markers are unpaired or repeated, instead of e
   const block = '<!-- visual-report:start -->\nv2\n<!-- visual-report:end -->';
   assert.equal(attach('Intro\n<!-- visual-report:start --> stray\nIMPORTANT USER TEXT', block), null);
   assert.equal(attach(`${block}\n${block}`, block), null);
+});
+
+test('render copies into the kind folder and --keep-days prunes only old reports there', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vr-cli-'));
+  const good = join(dir, 'good.vr.md');
+  writeFileSync(good, MINIMAL.explainer);
+  const reports = join(dir, 'reports');
+  mkdirSync(join(reports, 'plan'), { recursive: true });
+  const old = new Date(Date.now() - 31 * 86_400_000);
+  const files = { oldHtml: join(reports, 'plan', 'old.html'), newHtml: join(reports, 'plan', 'new.html'),
+    oldOther: join(reports, 'plan', 'notes.txt'), oldTop: join(reports, 'top.html'),
+    oldDeck: join(reports, 'decks', 'deck.html') };
+  mkdirSync(join(reports, 'decks'));
+  for (const f of Object.values(files)) writeFileSync(f, 'x');
+  for (const f of [files.oldHtml, files.oldOther, files.oldTop, files.oldDeck]) utimesSync(f, old, old);
+  const r = run('render', good, '--out-dir', join(dir, 'out'), '--copy-to', reports, '--keep-days', '30');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim().split('\n').at(-1), join(reports, 'explainer', 'good.html'));
+  assert.equal(existsSync(files.oldHtml), false);
+  assert.ok(existsSync(files.newHtml) && existsSync(files.oldOther) && existsSync(files.oldTop) && existsSync(files.oldDeck));
+});
+
+test('--keep-days without --copy-to, or not a whole number, is a usage error', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vr-cli-'));
+  const good = join(dir, 'good.vr.md');
+  writeFileSync(good, MINIMAL.explainer);
+  assert.equal(run('render', good, '--out-dir', join(dir, 'a'), '--keep-days', '30').status, 2);
+  assert.equal(run('render', good, '--out-dir', join(dir, 'b'), '--copy-to', dir, '--keep-days', '0').status, 2);
+  assert.equal(existsSync(join(dir, 'a')) || existsSync(join(dir, 'b')), false);
 });
 
 test('render with a missing --copy-to directory writes nothing', () => {

@@ -26,11 +26,17 @@ the draft has errors.
 4. **Render.** On a fresh checkout, first run `npm ci --prefix SKILL/renderer` once.
 
    ```bash
-   node SKILL/renderer/bin/vr.mjs render <slug>.vr.md --repo-root <repo> --copy-to /mnt/c/Users/ThinkPad/Downloads
+   mkdir -p /mnt/c/Users/ThinkPad/Downloads/agent-reports   # only when /mnt/c/Users/ThinkPad/Downloads exists
+   node SKILL/renderer/bin/vr.mjs render <slug>.vr.md --repo-root <repo> \
+     --copy-to /mnt/c/Users/ThinkPad/Downloads/agent-reports --keep-days 30
    ```
 
    - `--repo-root` is needed when the draft uses `@changes`, `@code`, `@diff` or `@source path=`.
-   - Pass `--copy-to` only when that directory exists.
+   - Pass `--copy-to` only when the Downloads folder exists. The HTML lands in `<copy-to>/<kind>/<slug>.html`; give
+     the reader that path in Windows form (`C:\Users\ThinkPad\Downloads\agent-reports\<kind>\<slug>.html`).
+   - `--keep-days 30` deletes `.html` reports older than 30 days from the `<copy-to>/<kind>/` folders (one per kind),
+     nothing else.
+     Never point `--copy-to` at Downloads itself.
    - Output goes to `~/.local/share/visual-report/<kind>-<slug>-<time>/` unless you pass `--out-dir`.
 5. **On exit 1**, fix each diagnostic at its `file:line` (each one names its fix) and run render again. Use
    `vr check <draft>` for a dry run. Treat warnings as advice.
