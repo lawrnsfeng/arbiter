@@ -98,20 +98,6 @@ def _groups(files: list[DiffFile], tree: set[str]) -> list[Group]:
     return merged
 
 
-def _unskipped(x: Piece, files: list[DiffFile], skip: Ranges) -> Piece | None:
-    """The piece without its hunks whose added lines all lie in `skip` (moves, renames); None when none is left."""
-    spans = skip.get(x["path"])
-    if not spans or not x["hunks"]:
-        return x
-    f = next(f for f in files if f["path"] == x["path"])
-    keep = [
-        i
-        for i in x["hunks"]
-        if not (added := f["hunks"][i]["added"]) or not all(any(a <= n <= b for a, b in spans) for n, _ in added)
-    ]
-    return None if not keep else x if keep == x["hunks"] else _piece(f, keep)
-
-
 def build(
     files: list[DiffFile],
     tree: set[str],
@@ -128,8 +114,6 @@ def build(
     ordered = sorted(files, key=lambda f: f["path"])
     if mode == Decompose.OCR or read is None:
         groups = _groups(ordered, tree)
-        if skip:
-            groups = [[y for x in g if (y := _unskipped(x, ordered, skip))] for g in groups]
     else:
         from . import decompose  # local import: decompose builds on this module's pieces and groups
 

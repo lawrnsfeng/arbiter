@@ -7,11 +7,10 @@ from pathlib import Path, PurePosixPath
 from typing import TypedDict
 
 from . import ArbiterExit, lang
-from .model import DiffFile, Hunk, Range, Ranges
+from .model import DiffFile, Hunk, Range
 
 MAX_FILES = 500
 MAX_LINES = 8000
-MOVE_MIN_LINES = 5  # a moved block shorter than this is too likely to match by chance
 
 LOCKFILES = (
     "uv.lock",
@@ -43,27 +42,6 @@ class Change(TypedDict):
 
 def hunk_ranges(hunks: list[Hunk]) -> list[Range]:
     return [(h["new_start"], h["new_start"] + max(h["new_count"], 1) - 1) for h in hunks]
-
-
-def moved_spans(files: list[DiffFile]) -> Ranges:
-    """Head ranges of hunks that add, word for word (indentation and blank lines aside), what another hunk of the
-    diff removes: code moved or copied unchanged within the change (T-74)."""
-
-    def key(lines: list[str]) -> tuple[str, ...]:
-        return tuple(s for ln in lines if (s := ln.strip()))
-
-    removed: dict[tuple[str, ...], set[tuple[str, int]]] = {}
-    for f in files:
-        for i, h in enumerate(f["hunks"]):
-            if len(k := key(h["removed"])) >= MOVE_MIN_LINES:
-                removed.setdefault(k, set()).add((f["path"], i))
-    out: Ranges = {}
-    for f in files:
-        for i, h in enumerate(f["hunks"]):
-            k = key([t for _, t in h["added"]])
-            if len(k) >= MOVE_MIN_LINES and removed.get(k, set()) - {(f["path"], i)}:
-                out.setdefault(f["path"], []).append((h["added"][0][0], h["added"][-1][0]))
-    return out
 
 
 def git(repo: Repo, *args: str, check: bool = True, stdin: str | None = None) -> str:
