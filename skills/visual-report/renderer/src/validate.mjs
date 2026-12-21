@@ -16,6 +16,15 @@ const ALMOST = /\balmost (?:done|there|finished|complete)\b/i;
 const FILLER = /^(?:there (?:is|are|was|were)|this is|these are|it is|note that|in order to|please)\b/i;
 // promotional words: objective text read 27% better (writing.md 4)
 const PROMO = /\b(seamless(?:ly)?|robust(?:ly)?|powerful|cutting[- ]edge|blazing(?:ly)?|world[- ]class|best[- ]in[- ]class|effortless(?:ly)?|revolutionary|game[- ]changing|successfully)\b/i;
+// copy tells ported from unslop-anything reference/tells.md §7 (MIT), ledger A-28; PROMO above owns the
+// promotional words both lists share (seamless, effortless, cutting-edge, world-class, best-in-class, game-changing)
+const COPY_TELLS = [
+  ['buzzword', /(?<![\w-])(supercharge[sd]?|unlock (?:your|the) (?:full )?potential|game[- ]changer|all in one place|delve)(?![\w-])/i, 'name the concrete effect'],
+  ['narrated', /\b((?:click|tap|use) the (?:button|form|link) (?:below|above)|this (?:chart|table|diagram|section|report) (?:shows|describes))\b/i, 'state the fact itself'],
+  ['oops', /\b(oops|something went wrong)\b/i, 'name what failed and what to do next'],
+  ['em-dash', /\S ?(\u2014) ?\S/, 'join the phrases with a period, comma, colon or parentheses'],
+  ['exclamation', /\w(!)(?=\s|$)/, 'state it plainly'],
+];
 const ANCHOR = /^#([a-z][a-z0-9-]*)$/;
 // diagram rows are plain text (escaped when painted), not Markdown
 // arguments rendered as Markdown; every other argument is plain text and escaped where it is printed
@@ -417,6 +426,10 @@ export function validate(doc, design, ctx = {}) {
     if (['@log', '@source', 'code'].includes(comp)) continue; // a quote, a cited title or code is not our wording
     const m = PROMO.exec(plain(text || ''));
     if (m) warn(line, comp, `promotional word "${m[1]}"`, 'state the measured fact instead (what, how much, compared with what)');
+    for (const [id, re, fix] of COPY_TELLS) {
+      const t = re.exec(plain(text || ''));
+      if (t) warn(line, comp, `copy tell "${t[1]}" (${id})`, fix);
+    }
   }
   if (doc.directives.find((d) => d.name === 'status')?.args.state === 'done')
     for (const t of doc.directives.filter((d) => d.name === 'trace')) for (const r of t.rows) if (r.cells[2] === 'not-met') err(r.line, '@status', `state=done while ${r.cells[0]} is not-met`, 'set @status state=partial, or meet the requirement first');
