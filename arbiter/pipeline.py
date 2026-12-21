@@ -1205,7 +1205,6 @@ def proofs(run: RunDir, p: Plan) -> list[Finding]:
                 "RUN": str(run.path),
                 # the exact interpreter running this review, so the proof agent needs no install or path guess
                 "SANDBOX": f"{sys.executable} -P -m arbiter.cli sandbox exec {run.path}",
-                "REPEATS": os.environ.get("ARBITER_PROOF_REPEATS", "1"),
                 "ALLOWED_RUNGS": " ".join(sorted(allowed)),
                 "FINDING_ID": f["id"],
                 "EFFORT": effort,

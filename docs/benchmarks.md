@@ -826,10 +826,12 @@ code, so both scorings were identical: tp 0, fp 4, fn 9, and one judge failure o
 |---|---|---|---|
 | T-70 proof repeats | 0 (0 of 28 proofs flaky) | 0 | delete: it pays for reruns with no effect |
 | T-71 test diff | down: 3 findings, 0 matched | 0 (no regression on 63 items) | delete |
-| T-72 uncovered lines | down: 0.14 per finding against 0.253 | +1 reference (0.223 → 0.233) | stays off; retest as a verifier hint |
+| T-72 uncovered lines | down: 0.14 per finding against 0.253 | +1 reference (0.223 → 0.233) | kept, off by default; retest as a verifier hint |
 | T-73 API check | down: 1 of 8 matched | 0 new | delete |
 | T-74 moves | 0 (no finding in moved code) | 0 | delete: fires on 9 of 1,188 PRs and changes nothing |
 | T-75 CI lint | down: 56 findings, 0 matched; 3 clean PRs flawed | 0 | delete |
+
+The five deleted switches were removed from the code on 2026-12-21; only T-72 (`ARBITER_DIFFCOV=1`) remains.
 
 ## 4. Verdict-level view (r2)
 

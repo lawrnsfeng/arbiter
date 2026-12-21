@@ -207,15 +207,7 @@ def plan(
     budget = decompose.budget() if mode != Decompose.OCR else units.CHUNK
     code = decompose.Code(tree, read)
     syms = decompose.manifest(repo, base, included, code) if mode == Decompose.HIER else []
-    skip = decompose.rename_spans(syms)
-    moves = os.environ.get("ARBITER_MOVES") == "1"
-    if moves:  # T-74: pure moves and renames leave the units in every mode
-        renames = decompose.rename_spans(
-            syms if mode == Decompose.HIER else decompose.manifest(repo, base, included, code)
-        )
-        moved = diff.moved_spans(included)
-        skip = {k: [*renames.get(k, []), *moved.get(k, [])] for k in renames.keys() | moved.keys()}
-    us = units.build(included, tree, mode=mode, read=read, budget=budget, skip=skip)
+    us = units.build(included, tree, mode=mode, read=read, budget=budget, skip=decompose.rename_spans(syms))
     by_path = {f["path"]: f for f in d["files"]}
     for u in us:
         u["triggers"] = [] if eff == Effort.QUICK else triggers.for_unit(u, by_path, d["commits"])
@@ -232,12 +224,6 @@ def plan(
     for f in included:
         changed.setdefault(f["lang"], []).append(f["path"])
     specs = tools.detect(tree, read, changed, _affected(repo, [f["path"] for f in included]))
-    # every changed workflow, --lang and exclusions aside; added after `roots`, which drive dependency fetches
-    ci = (
-        tools.ci_specs([f["path"] for f in d["files"] if f["path"] in tree])
-        if os.environ.get("ARBITER_CI_LINT") == "1"
-        else []
-    )
     maint = [] if eff == Effort.QUICK else maintain.facts(repo, base, included, read)
     run.path.mkdir(parents=True, exist_ok=True)
     rules, blocking = _rules(read, tree, notes)
@@ -253,7 +239,7 @@ def plan(
         units=us,
         supply=supply,
         schedule=schedule(us, eff, supply, max_agents, notes, contract=contract, passes=passes),
-        tools=specs + ci,
+        tools=specs,
         threat_model=next((t for t in THREAT_MODELS if t in tree), None),
         notes=notes,
         roots=sorted({s.get("root", "") for s in specs} or {""}),
@@ -290,8 +276,6 @@ def plan(
         maint_facts=len(maint),
         excluded=[{"path": f["path"], "reason": f["excluded"]} for f in d["files"] if f["excluded"]],
     )
-    if moves:
-        run.cov(moved=[{"path": k, "start": a, "end": b} for k, rs in sorted(skip.items()) for a, b in rs])
     return p
 
 

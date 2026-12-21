@@ -1,6 +1,5 @@
 """Schemas (hand-written validators), merge and dedup, the vote tally, and the evidence gate."""
 
-import os
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
@@ -17,7 +16,6 @@ from .model import (
     Placement,
     Proof,
     ProofResult,
-    ProofRun,
     Range,
     Ranges,
     Rung,
@@ -204,10 +202,6 @@ def validate_proof(raw: object) -> Proof:
             _need(v.get("oracle_source"), "oracle_source required for E4/E6")
         if v["rung"] == Rung.E4:
             _need(isinstance(v.get("after"), dict) and v["after"].get("exec_id"), "after.exec_id required for E4")
-    for side in ("before", "after"):
-        if isinstance(r := v.get(side), dict) and "repeats" in r:
-            ids = r["repeats"]
-            _need(isinstance(ids, list) and all(isinstance(x, str) for x in ids), f"{side}.repeats must be strings")
     return cast("Proof", v)
 
 
@@ -276,39 +270,10 @@ def check_proof(proof: Proof, exec_record: ExecLookup) -> str | None:
     if (sig := RUNG_SIGNAL.get(proof["rung"])) and not sig.search(f"{before['stdout_tail']}\n{before['stderr_tail']}"):
         what = "dynamic-checker report" if proof["rung"] == Rung.E5 else "counterexample"
         return f"{proof['rung']} run output shows no {what}"
-    if (n := int(os.environ.get("ARBITER_PROOF_REPEATS", "1"))) > 1:
-        sides = [("before", run_before, before, sig)] + ([("after", proof["after"], after, None)] if after else [])
-        for side, claimed, rec, side_sig in sides:
-            if bad := _repeats(side, claimed, rec, n=n, exec_record=exec_record, sig=side_sig):
-                return bad
     # the agent's claimed commands and exit codes are replaced by arbiter's own record
     run_before["exit_code"], run_before["cmd"] = before["exit_code"], before["cmd"]
     if after:
         proof["after"]["exit_code"], proof["after"]["cmd"] = after["exit_code"], after["cmd"]
-    return None
-
-
-def _outcome(r: ExecRecord) -> str:
-    return "timeout" if r["timed_out"] else "pass" if r["exit_code"] == 0 else "fail"
-
-
-def _repeats(
-    side: str, claimed: ProofRun, first: ExecRecord, *, n: int, exec_record: ExecLookup, sig: re.Pattern[str] | None
-) -> str | None:
-    """T-70: the side's command reran n-1 more times with the same outcome (and checker signal); else the error."""
-    ids = claimed.get("repeats", [])
-    if len(ids) < n - 1:
-        return f"proof needs {n} runs of each command, got {1 + len(ids)}"
-    recs = []
-    for x in ids:
-        if not (r := exec_record(x)):
-            return f"unknown exec_id {x}"
-        if (r["argv"], r["cwd"], r["base"]) != (first["argv"], first["cwd"], first["base"]):
-            return f"{side} repeat {x} is not the same command"
-        recs.append(r)
-    same = all(_outcome(r) == _outcome(first) for r in recs)
-    if not same or (sig and not all(sig.search(f"{r['stdout_tail']}\n{r['stderr_tail']}") for r in recs)):
-        return f"flaky: {side} exit codes {[first['exit_code'], *(r['exit_code'] for r in recs)]}"
     return None
 
 
