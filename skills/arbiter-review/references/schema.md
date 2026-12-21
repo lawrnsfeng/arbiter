@@ -70,7 +70,7 @@ The proof agent P replies with one Proof object. arbiter re-reads exit codes fro
 |---|---|---|---|
 | `rung` | string | yes | `E1` … `E9`; must be in the run's ALLOWED_RUNGS. |
 | `oracle_source` | string | E4, E6 | `path:line` of the spec, docstring, type or caller that defines correct behaviour, or a spec quote. |
-| `before` | object | yes | `{"exec_id": str, "cmd": str, "exit_code": int, "output_excerpt": str}` from `arbiter sandbox exec`. When `REPEATS` > 1, `repeats` lists the exec_ids of the other runs of the same command. |
+| `before` | object | yes | `{"exec_id": str, "cmd": str, "exit_code": int, "output_excerpt": str}` from `arbiter sandbox exec`. |
 | `after` | object | E4 | Same shape; the run with the minimal fix applied. |
 | `artifact` | string | no | Path of the proof file or log under `RUN/proofs/` or `RUN/wt/arbiter_proofs/`. |
 | `result` | string | yes | `confirmed`, `not_reproduced` or `error`. |
@@ -79,7 +79,7 @@ The proof agent P replies with one Proof object. arbiter re-reads exit codes fro
 ```json
 {"rung": "E4", "oracle_source": "src/pager.py:12 docstring: returns at most size items",
  "before": {"exec_id": "x0007", "cmd": "uv run pytest -q arbiter_proofs/test_arbiter_proof_f03.py", "exit_code": 1, "output_excerpt": "AssertionError: assert 4 == 3"},
- "after": {"exec_id": "x0008", "cmd": "uv run pytest -q arbiter_proofs/test_arbiter_proof_f03.py", "exit_code": 0, "output_excerpt": "1 passed", "repeats": ["x0009", "x0010"]},
+ "after": {"exec_id": "x0008", "cmd": "uv run pytest -q arbiter_proofs/test_arbiter_proof_f03.py", "exit_code": 0, "output_excerpt": "1 passed"},
  "artifact": "RUN/wt/arbiter_proofs/test_arbiter_proof_f03.py", "result": "confirmed"}
 ```
 
