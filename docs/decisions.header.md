@@ -31,4 +31,5 @@ Source keys (`[DV-S4]`, `[DH-D10]`, `[AT-…]`, `[LR-…]`, `[CQ-…]`, `[LD1]`)
 | OB, MT, FF, CN | `research/research-{observability-rollout-traces,metrics-slo,feature-flags,canary-releases}.md` |
 | VR | `research/research-visual-report.md` (§4 is the engine bake-off in `research/visual-report/bakeoff/`) |
 | EG | `research/research-elephant-goldfish.md` |
+| SI | `research/research-rsi.md` (self-improvement loop, ledger row E-25) |
 | PI | `research/research-planning-intent.md` (ledger rows PL-01..PL-22) |
