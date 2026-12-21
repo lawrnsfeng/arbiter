@@ -263,6 +263,17 @@ def _typescript(p: Project) -> list[ToolSpec]:
             cmd = [pm, "test"]
         out.append(_spec(f"{pm} test", ToolKind.TEST, cmd))
     out.append(_semgrep(Lang.TYPESCRIPT, p.changed))
+    if options.value("unslop") == "1" and (ui := [f for f in p.changed if not TS_TEST_FILE.search(f)]):
+        # T-76: the UI detector; it skips files it cannot read (plain .ts modules)
+        out.append(
+            _spec(
+                "unslop-anything",
+                ToolKind.LINT,
+                ["unslop-anything", "--json", *ui],
+                needs="unslop-anything",
+                parse="unslop",
+            )
+        )
     for s in out:
         s.setdefault("pm", pm)
     return out
@@ -504,6 +515,15 @@ def diagnostics(spec: ToolSpec, stdout: str, stderr: str, wt: str) -> list[Diagn
                 for m in f.get("messages", [])
             ]
         except (json.JSONDecodeError, TypeError, KeyError):
+            return []
+    if spec.get("parse") == "unslop":
+        try:
+            return [
+                diag(f["file"], f["line"], f"{f['message']} Fix: {f['fix']}", f["rule"])
+                for f in json.loads(stdout or "{}").get("findings", [])
+                if f.get("severity") in ("critical", "noticeable")
+            ]
+        except (json.JSONDecodeError, TypeError, KeyError, AttributeError):
             return []
     out = []
     for ln in (*stdout.splitlines(), *stderr.splitlines()):

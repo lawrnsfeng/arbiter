@@ -1,5 +1,5 @@
 """Slop checks from pinned upstream tools (docs/upstream.json): deslop-please structural findings new in the PR
-(ledger MA-10)."""
+(ledger MA-10) and unslop-anything's wiring record of changed TS/JS UI files (ledger T-76)."""
 
 import json
 import re
@@ -9,7 +9,7 @@ from typing import Any
 
 from . import options, tools
 from .gates import gate_finding
-from .model import Axis, Lang, Rung, Severity, ToolKind, ToolSpec
+from .model import Axis, DiffFile, Lang, Rung, Severity, ToolKind, ToolSpec
 from .plan import Plan
 from .rundir import RunDir
 
@@ -119,3 +119,96 @@ def deslop(run: RunDir, p: Plan) -> None:
             n_reported += 1
     run.save("gates.json", g)
     run.cov(deslop={"roots": len(roots), "head": n_head, "new": n_new, "reported": n_reported})
+
+
+def wiring_anchor(files: list[DiffFile], was: str, root: str) -> tuple[str, int] | None:
+    """Where a removed wiring entry lands in the PR: `was` is `<root-relative path>:<base line>`; the result is the
+    file's HEAD path and the new start of the hunk covering that base line (else of its first hunk)."""
+    rel, _, line = was.rpartition(":")
+    path, n = f"{root}/{rel}" if root else rel, int(line)
+    if (f := next((f for f in files if (f["old_path"] or f["path"]) == path), None)) is None:
+        return None
+    for h in f["hunks"]:
+        if h["old_start"] <= n < h["old_start"] + max(h["old_count"], 1):
+            return f["path"], max(h["new_start"], 1)
+    return f["path"], f["hunks"][0]["new_start"] if f["hunks"] else 1
+
+
+def _ts_root(path: str, roots: set[str]) -> str:
+    return max((r for r in roots if r and path.startswith(f"{r}/")), key=len, default="")
+
+
+def wiring(run: RunDir, p: Plan) -> None:
+    """T-76 (ARBITER_UNSLOP=1): unslop-anything records the links, form fields, handlers, test ids, ids and routes of
+    the changed TS/JS files on base and checks HEAD still has them; each one gone is a should-fix gate finding."""
+    if options.value("unslop") != "1":
+        return
+    exe = tools.BIN / "unslop-wiring"
+    if not exe.exists():
+        run.cov(notes=["unslop: not installed (arbiter tools install unslop-anything)"])
+        return
+    wt, wt_base = run / "wt", run / "wt-base"
+    if run.worktree is None or not wt_base.is_dir():
+        run.cov(notes=["unslop: no base worktree"])
+        return
+    roots = {s.get("root", "") for s in p["tools"] if s.get("lang") == Lang.TYPESCRIPT}
+    by_root: dict[str, list[DiffFile]] = {}
+    for f in p["files"]:
+        if not f["excluded"] and f["lang"] == Lang.TYPESCRIPT and not tools.TS_TEST_FILE.search(f["path"]):
+            by_root.setdefault(_ts_root(f["path"], roots), []).append(f)
+    g = run.load("gates.json", {"findings": [], "preexisting": [], "results": [], "analyzer_hits": []})
+    n_missing = 0
+    for root, fs in sorted(by_root.items()):
+
+        def rel(path: str, root: str = root) -> str:
+            return path.removeprefix(f"{root}/") if root else path
+
+        store = tools.CACHE / "wiring" / f"{run.path.name}-{root.replace('/', '_') or 'root'}.json"
+        store.parent.mkdir(parents=True, exist_ok=True)
+        base_files = sorted({b for f in fs if (wt_base / root / (b := rel(f["old_path"] or f["path"]))).is_file()})
+        head_files = sorted({h for f in fs if (wt / root / (h := rel(f["path"]))).is_file()})
+        if not base_files:
+            continue
+        record = [str(exe), "--json", "--file", str(store), *base_files]
+        check = [str(exe), "--check", "--json", "--file", str(store), *head_files]
+        try:
+            r = subprocess.run(record, cwd=wt_base / root, capture_output=True, text=True, timeout=300)
+            if r.returncode == 0:
+                r = subprocess.run(check, cwd=wt / root, capture_output=True, text=True, timeout=300)
+            missing = json.loads(r.stdout)["missing"] if r.returncode == 2 else []
+            why = r.stderr.strip()[:200] if r.returncode not in (0, 2) else ""
+        except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, KeyError) as e:
+            missing, why = [], str(e)[:200]
+        if why:
+            run.cov(notes=[f"unslop wiring {root or '.'}: {why}"])
+            continue
+        spec = ToolSpec(name="unslop-wiring", kind=ToolKind.ANALYZER, cmd=check)
+        for m in missing:
+            if m["kind"] == "file" or (at := wiring_anchor(p["files"], m["was"][0], root)) is None:
+                continue
+            rec = {
+                "exec_id": "",
+                "cmd": " ".join(check),
+                "exit_code": 2,
+                "stdout_tail": f"{m['kind']} {m['value']}: {m['before']} on base, {m['after']} on HEAD",
+                "stderr_tail": "",
+                "timed_out": False,
+            }
+            g["findings"].append(
+                gate_finding(
+                    len(g["findings"]) + 1,
+                    spec,
+                    rec,
+                    path=at[0],
+                    line=at[1],
+                    claim=f"the PR removes {m['kind']} `{m['value']}` (was {', '.join(m['was'])}); "
+                    "restore it or confirm the removal",
+                    axis=Axis.API,
+                    sev=Severity.SHOULD_FIX,
+                    rung=Rung.E1,
+                    rule=f"unslop-wiring-{m['kind']}",
+                )
+            )
+            n_missing += 1
+    run.save("gates.json", g)
+    run.cov(unslop_wiring={"roots": len(by_root), "missing": n_missing})

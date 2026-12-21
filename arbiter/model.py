@@ -263,7 +263,7 @@ class ToolSpec(TypedDict):
     root: NotRequired[str]
     source: NotRequired[str]  # project | installed | ephemeral
     needs: NotRequired[str]  # ephemeral binary name under the tool cache
-    parse: NotRequired[str]  # semgrep | bandit | gosec | eslint | raw
+    parse: NotRequired[str]  # semgrep | bandit | gosec | eslint | unslop | raw
     net: NotRequired[bool]  # needs network, so runs outside the sandbox (never executes repo code)
     pm: NotRequired[str]
     available: NotRequired[bool]
