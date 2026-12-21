@@ -61,6 +61,15 @@ svg text { font-family: var(--t-sans); fill: var(--c-ink); }
 .vr-seq .msg { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
 .vr-seq .msg.dashed { stroke-dasharray: 5 3; }
 .vr-seq .mlabel { font-size: calc(var(--d-font-size) - 1px); }
+.vr-seq .m .hit { fill: none; stroke: transparent; stroke-width: 24; pointer-events: stroke; }
+.js .vr-seq .actor, .js .vr-seq .m { cursor: pointer; outline: none; }
+.vr-seq .m { transition: opacity .15s; }
+.vr-seq .actor:focus-visible rect, .vr-seq .actor.sel rect { stroke: var(--c-accent); stroke-width: 3; }
+.vr-seq .m:focus-visible .msg { stroke: var(--c-accent); stroke-width: calc(var(--d-stroke) * 2); }
+.vr-seq.sel-on .actor:not(.sel):not(.nb), .vr-seq.sel-on .m:not(.on) { opacity: .2; }
+.vr-seq .m.on .msg { stroke: var(--c-ink); stroke-width: calc(var(--d-stroke) * 2); }
+.vr-seq .m.on.sel .msg { stroke: var(--c-accent); }
+.vr-seq .m.on .mlabel { fill: var(--c-ink); font-weight: 600; }
 .vr-seq .phase rect { fill: var(--c-surface); }
 .vr-seq .phase text { font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); font-weight: 600; }
 /* charts */

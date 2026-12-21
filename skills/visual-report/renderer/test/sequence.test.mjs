@@ -33,6 +33,15 @@ test('three actors and four messages give four message paths, returns dashed wit
   assert.doesNotMatch(svg, /style=/);
 });
 
+test('an async message is a solid line with an open head; every message carries its ends, kind and number for selection', () => {
+  const a = { ...s, items: [...s.items, { type: 'msg', from: 'api', to: 'db', label: 'audit', style: 'async' }] };
+  const svg = paintSequence(a, design);
+  assert.match(svg, /<g class="m" data-from="api" data-to="db" data-kind="async" data-n="5"><path class="hit"[^>]*\/><path class="msg" [^>]*-ao\)"/);
+  assert.equal((svg.match(/<g class="m" /g) || []).length, 5);
+  // the lifeline sits inside its actor, so selecting the actor highlights its lifeline too
+  assert.match(svg, /<g class="actor" data-node="db"[^>]*><path class="lifeline"/);
+});
+
 test('the text twin keeps message order and marks returns', () => {
   assert.deepEqual(sequenceTwin(s), ['Browser → API: POST /login', '— Check password —', 'API → Database: select user', 'Database → API: row (return)', 'API → Browser: set cookie (return)']);
 });

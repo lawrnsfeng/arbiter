@@ -315,7 +315,7 @@ Notes and questions on the components of a @graph. Selecting a node shows them i
 
 ### @sequence
 
-A sequence diagram. Rows are actors, phases or messages, top to bottom.
+A sequence diagram in UML 2.5.1 message notation. Rows are actors, phases or messages, top to bottom. style: call (default; solid line, filled head: the sender waits), async (solid line, open head: no wait), return (dashed line, open head: the reply). On the page a reader selects an actor to see its messages, or a message to see its ends and kind.
 
 - actor: first cell starts with "actor "
 - phase: first cell is "phase"

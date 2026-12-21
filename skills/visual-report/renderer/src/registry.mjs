@@ -249,7 +249,8 @@ export const DIRECTIVES = [
   },
   {
     name: 'sequence',
-    describe: 'A sequence diagram. Rows are actors, phases or messages, top to bottom.',
+    describe:
+      'A sequence diagram in UML 2.5.1 message notation. Rows are actors, phases or messages, top to bottom. style: call (default; solid line, filled head: the sender waits), async (solid line, open head: no wait), return (dashed line, open head: the reply). On the page a reader selects an actor to see its messages, or a message to see its ends and kind.',
     args: { id: { required: true, ...ID }, title: { required: true } },
     rows: [
       { shape: 'actor', match: 'first cell starts with "actor "', cells: [{ name: 'actor <id>' }, { name: 'label' }] },

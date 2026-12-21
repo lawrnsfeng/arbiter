@@ -178,6 +178,64 @@
     });
     figs.push({ fig, select });
   }
+
+  // sequence selection: an actor shows the messages it sends and receives; a message shows its two ends and its kind
+  const KIND = { call: 'call, the sender waits for the reply', async: 'async, the sender does not wait', return: 'reply' };
+  for (const fig of document.querySelectorAll('figure.fig-sequence')) {
+    const svg = fig.querySelector('svg.vr-seq');
+    if (!svg) continue;
+    const status = fig.querySelector('.insp-status');
+    const hint = status ? status.textContent : '';
+    const actors = [...svg.querySelectorAll('g.actor')];
+    const msgs = [...svg.querySelectorAll('g.m')];
+    const name = (id) => svg.querySelector(`g.actor[data-node="${CSS.escape(id)}"] > text`)?.textContent ?? id;
+    const label = (m) => m.querySelector('.mlabel')?.textContent ?? '';
+    const list = (ms) => ms.map((m) => `${m.dataset.n}. ${label(m)}`).join(', ');
+    let current = null;
+    const describe = (el) => {
+      if (el.classList.contains('m')) {
+        const d = el.dataset;
+        return `Message ${d.n} of ${msgs.length}: ${name(d.from)} → ${name(d.to)}, "${label(el)}" (${KIND[d.kind] ?? d.kind}). Esc clears.`;
+      }
+      const id = el.dataset.node;
+      const out = msgs.filter((m) => m.dataset.from === id);
+      const inc = msgs.filter((m) => m.dataset.to === id && m.dataset.from !== id);
+      return `${name(id)}: sends ${out.length ? list(out) : 'nothing'}; receives ${inc.length ? list(inc) : 'nothing'}. Esc clears.`;
+    };
+    const select = (el) => {
+      current = el;
+      const id = el?.classList.contains('actor') ? el.dataset.node : null;
+      const near = new Set();
+      for (const m of msgs) {
+        const on = m === el || (id !== null && (m.dataset.from === id || m.dataset.to === id));
+        m.classList.toggle('on', on);
+        m.classList.toggle('sel', m === el);
+        if (on) near.add(m.dataset.from).add(m.dataset.to);
+      }
+      for (const a of actors) {
+        a.classList.toggle('sel', a === el);
+        a.classList.toggle('nb', near.has(a.dataset.node));
+      }
+      for (const x of [...actors, ...msgs]) x.setAttribute('aria-pressed', String(x === el));
+      svg.classList.toggle('sel-on', el !== null);
+      if (status) status.textContent = el === null ? hint : describe(el);
+    };
+    for (const x of [...actors, ...msgs]) {
+      x.setAttribute('tabindex', '0');
+      x.setAttribute('role', 'button');
+      x.setAttribute('aria-pressed', 'false');
+      const act = () => select(current === x ? null : x);
+      x.addEventListener('click', act);
+      x.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        act();
+      });
+    }
+    fig.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && current !== null) select(null);
+    });
+  }
   // the hash is the node's element id, so getElementById finds exactly one node in exactly one graph
   const fromHash = () => {
     let h;

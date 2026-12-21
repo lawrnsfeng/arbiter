@@ -1,4 +1,6 @@
 // Sequence diagram with fixed geometry: actor columns, dashed lifelines, top-down messages.
+// Message notation follows UML 2.5.1 §17.4.4: call = solid line, filled head; async = solid line, open head;
+// return = dashed line, open head.
 import { esc } from './escape.mjs';
 import { textWidth, PHONE_WIDTH } from './measure.mjs';
 
@@ -36,7 +38,8 @@ export function paintSequence(s, design) {
   const W = Math.ceil(Math.max(xs.at(-1) + headW.at(-1) / 2 + 16, selfRight));
   const H = Math.ceil(HEAD_H + 24 + s.items.length * STEP + 16);
   const out = [
-    `<svg xmlns="http://www.w3.org/2000/svg" class="vr-seq${W > PHONE_WIDTH ? ' vr-x' : ''}" role="img" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-labelledby="${esc(sid)}-t ${esc(sid)}-d">`,
+    // role=group, not img: page.js makes actors and messages buttons, and an img hides its children from screen readers
+    `<svg xmlns="http://www.w3.org/2000/svg" class="vr-seq${W > PHONE_WIDTH ? ' vr-x' : ''}" role="group" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-labelledby="${esc(sid)}-t ${esc(sid)}-d">`,
     `<title id="${esc(sid)}-t">${esc(s.title || sid)}</title><desc id="${esc(sid)}-d">${esc(sequenceTwin(s).join('; '))}</desc>`,
     `<defs><marker id="${esc(sid)}-af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="arrow" d="M0 0 L10 5 L0 10 Z"/></marker>` +
       `<marker id="${esc(sid)}-ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="arrow-open" d="M1 1 L9 5 L1 9"/></marker></defs>`,
@@ -44,6 +47,7 @@ export function paintSequence(s, design) {
   let y = HEAD_H + 24;
   const body = [];
   const bands = [];
+  let n = 0;
   for (const it of s.items) {
     y += STEP;
     if (it.type === 'phase') {
@@ -57,22 +61,21 @@ export function paintSequence(s, design) {
     const style = it.style || 'call';
     const cls = `msg ${style === 'return' ? 'dashed' : ''}`.trim();
     const marker = style === 'call' ? 'af' : 'ao';
-    if (it.from === it.to) {
-      body.push(
-        `<path class="${cls}" d="M${r1(x1)} ${r1(y - 12)} H${r1(x1 + 36)} V${r1(y + 4)} H${r1(x1 + 2)}" marker-end="url(#${esc(sid)}-${marker})"/><text class="mlabel" x="${r1(x1 + 42)}" y="${r1(y - 2)}">${esc(it.label)}</text>`,
-      );
-      continue;
-    }
+    const self = it.from === it.to;
     const dir = x2 > x1 ? 1 : -1;
+    const d = self ? `M${r1(x1)} ${r1(y - 12)} H${r1(x1 + 36)} V${r1(y + 4)} H${r1(x1 + 2)}` : `M${r1(x1)} ${r1(y)} H${r1(x2 - dir * 2)}`;
+    const text = self
+      ? `<text class="mlabel" x="${r1(x1 + 42)}" y="${r1(y - 2)}">${esc(it.label)}</text>`
+      : `<text class="mlabel" x="${r1((x1 + x2) / 2)}" y="${r1(y - 6)}" text-anchor="middle">${esc(it.label)}</text>`;
+    // the wide transparent .hit copy gives the thin line a 24px tap target
     body.push(
-      `<path class="${cls}" d="M${r1(x1)} ${r1(y)} H${r1(x2 - dir * 2)}" marker-end="url(#${esc(sid)}-${marker})"/><text class="mlabel" x="${r1((x1 + x2) / 2)}" y="${r1(y - 6)}" text-anchor="middle">${esc(it.label)}</text>`,
+      `<g class="m" data-from="${esc(it.from)}" data-to="${esc(it.to)}" data-kind="${esc(style)}" data-n="${++n}"><path class="hit" d="${d}"/><path class="${cls}" d="${d}" marker-end="url(#${esc(sid)}-${marker})"/>${text}</g>`,
     );
   }
   s.actors.forEach((a, i) => {
     const x = xs[i];
     out.push(
-      `<path class="lifeline" d="M${r1(x)} ${HEAD_H + 8} V${H - 8}"/>`,
-      `<g class="actor" data-node="${esc(a.id)}" id="${esc(sid)}-${esc(a.id)}"><rect x="${r1(x - headW[i] / 2)}" y="8" width="${r1(headW[i])}" height="${HEAD_H}" rx="6"/><text x="${r1(x)}" y="${r1(8 + HEAD_H / 2 + fs * 0.35)}" text-anchor="middle">${esc(a.label || a.id)}</text></g>`,
+      `<g class="actor" data-node="${esc(a.id)}" id="${esc(sid)}-${esc(a.id)}"><path class="lifeline" d="M${r1(x)} ${HEAD_H + 8} V${H - 8}"/><rect x="${r1(x - headW[i] / 2)}" y="8" width="${r1(headW[i])}" height="${HEAD_H}" rx="6"/><text x="${r1(x)}" y="${r1(8 + HEAD_H / 2 + fs * 0.35)}" text-anchor="middle">${esc(a.label || a.id)}</text></g>`,
     );
   });
   out.splice(3, 0, ...bands);
