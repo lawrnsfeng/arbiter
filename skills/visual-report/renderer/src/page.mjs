@@ -9,6 +9,7 @@ import { layoutGraph } from './layout-elk.mjs';
 import { paintGraph, twin } from './paint-graph.mjs';
 import { paintSequence, sequenceTwin } from './paint-sequence.mjs';
 import { paintBars } from './paint-charts.mjs';
+import { UNVERIFIED } from './registry.mjs';
 
 const asset = (name) => readFileSync(new URL(`../assets/${name}`, import.meta.url), 'utf8');
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('base64');
@@ -27,15 +28,21 @@ export function citer() {
   return { order, cite };
 }
 
-/** Layout and paint every diagram once; attaches d.svg and d.twinLines, and to graphs their @about rows and node paths. */
+/**
+ * Layout and paint every diagram once; attaches d.svg and d.twinLines, and to graphs their @about rows and node paths.
+ * Layout warnings (a lost direction=, a graph over the width limit) land in doc.layoutDiagnostics as validate-shaped warnings.
+ */
 export async function prepareDiagrams(doc, design) {
+  doc.layoutDiagnostics = [];
   const sources = new Map(doc.directives.filter((d) => d.name === 'source').map((d) => [d.args.id, d]));
   const about = doc.directives.filter((d) => d.name === 'about');
   for (const d of doc.directives) {
     if (d.graph) {
       for (const n of d.graph.nodes) n.sub = sources.get(n.source)?.args.path;
       d.graph.about = about.filter((a) => a.args.diagram === d.args.id).flatMap((a) => a.rows);
-      d.svg = paintGraph(await layoutGraph(d.graph, design), d.graph, design);
+      const layout = await layoutGraph(d.graph, design);
+      for (const w of layout.warnings) doc.layoutDiagnostics.push({ file: doc.file, line: d.line, severity: 'warning', component: '@graph', ...w });
+      d.svg = paintGraph(layout, d.graph, design);
       d.twinLines = twin(d.graph);
     } else if (d.sequence) {
       d.svg = paintSequence(d.sequence, design);
@@ -56,7 +63,11 @@ function blocks(list, R) {
   const paired = new Map(list.filter((b) => b.name === 'steps' && diagrams.has(b.args.diagram)).map((b) => [b.args.diagram, b]));
   for (const b of list) {
     if (b.type === 'prose') {
-      if (b.tokens.length) out.push(R.md.block(b.tokens));
+      if (b.tokens.length) out.push(R.md.block(b.tokens, b.folded));
+      continue;
+    }
+    if (b.type === 'fold') {
+      out.push(`<details class="subfold"${b.id ? ` id="${esc(b.id)}"` : ''}><summary><h3>${R.md.inline(b.title)}</h3></summary><div class="pbody">${blocks(b.blocks, R)}</div></details>`);
       continue;
     }
     if (b.name === 'steps' && paired.get(b.args.diagram) === b) continue;
@@ -80,9 +91,11 @@ const LEGEND = () => {
 export async function renderPage(doc, design, ctx = {}) {
   await prepareDiagrams(doc, design);
   const { order, cite } = citer();
-  const R = { md: makeMd({ cite }, design), design, ctx: { cite } };
   const meta = doc.meta.args;
   const kind = meta.kind;
+  // a diagram renders as #fig-<id> and a source as #src-<id>; a @needs link names the bare id
+  const prefixed = new Map(doc.directives.filter((d) => d.args.id && ['graph', 'sequence', 'bars', 'source'].includes(d.name)).map((d) => [d.args.id, `${d.name === 'source' ? 'src' : 'fig'}-${d.args.id}`]));
+  const R = { md: makeMd({ cite }, design), design, ctx: { cite, anchor: (id) => prefixed.get(id) ?? id }, kind };
   const status = doc.directives.find((d) => d.name === 'status');
   const g = doc.git;
   const metaLine = [
@@ -91,11 +104,16 @@ export async function renderPage(doc, design, ctx = {}) {
     meta.date && esc(meta.date),
     esc(kind),
   ].filter(Boolean);
+  // when the data was read, with its age (page.js) so a page opened later reads as old
+  const gen = meta.updated;
+  const zone = gen?.slice(16).replace(/^:\d\d/, '');
+  const updated = gen ? `<p class="updated">Updated <time datetime="${esc(gen)}">${esc(gen.slice(0, 16).replace('T', ' '))}${zone ? ` ${esc(zone)}` : ''}</time><span class="age" data-age></span></p>` : '';
 
   const header = [
     meta.sample === 'true' ? '<p class="sample">Sample data: made up to show the layout, not a real result.</p>' : '',
     '<div class="topbar"><p class="metaline">' + metaLine.join(' · ') + '</p><div class="tools"><button type="button" data-open-all>Open all</button><button type="button" data-theme-toggle>Theme: auto</button></div></div>',
     `<h1${doc.title.id ? ` id="${esc(doc.title.id)}"` : ''}>${R.md.inline(doc.title.text)}</h1>`,
+    updated,
     status && kind !== 'pr'
       ? `<p class="status">${statusChip(status.args.state)}${status.args.label ? ` <span class="slabel">${R.md.inline(status.args.label)}</span>` : ''}${status.args.next ? `<span class="next"><b>Next:</b> ${R.md.inline(status.args.next)}</span>` : ''}</p>`
       : '',
@@ -129,7 +147,8 @@ export async function renderPage(doc, design, ctx = {}) {
         .map((s) => {
           const u = s.args.url && safeUrl(s.args.url);
           const where = u ? `<a href="${esc(u)}" rel="noopener noreferrer">${esc(u)}</a>` : `<code>${esc(s.evidence?.label ?? s.args.path)}${s.args.lines ? `:${esc(s.args.lines)}` : ''}</code>`;
-          return `<li id="src-${esc(s.args.id)}"><b>${esc(s.args.title)}</b> · ${where}${s.args.strength ? ` <span class="strength">${esc(s.args.strength)}</span>` : ''}</li>`;
+          const checked = s.args.checked ? ` <span class="checked">${s.args.checked === UNVERIFIED ? 'not opened' : `checked: ${esc(s.args.checked)}`}</span>` : '';
+          return `<li id="src-${esc(s.args.id)}"><b>${esc(s.args.title)}</b> · ${where}${s.args.strength ? ` <span class="strength">${esc(s.args.strength)}</span>` : ''}${checked}</li>`;
         })
         .join('')}</ol></section>`
     : '';

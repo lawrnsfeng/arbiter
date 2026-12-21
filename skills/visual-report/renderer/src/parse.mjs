@@ -4,6 +4,9 @@ import { BY_NAME } from './registry.mjs';
 
 const DIRECTIVE = /^@([a-z][a-z0-9-]*)(?:\s+(.*))?$/;
 const HEADING = /^(#{1,2})\s+(.*?)\s*(?:\{#([^}\s]*)((?:\s+[a-z]+)*)\})?\s*$/;
+// `### Title {fold}` or `### Title {#id fold}`: a fold inside a panel; a plain `### ` ends it
+const SUBFOLD = /^###\s+(.*?)\s*\{(?:#([^}\s]*)\s+)?fold\}\s*$/;
+const H3 = /^###\s/;
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
 
 export function splitRow(line) {
@@ -71,7 +74,12 @@ function sequenceRow(cells) {
 }
 
 const aboutRow = (cells) => (['note', 'ask', 'open'].includes(cells[1]) ? cells[1] : null);
-const ROW_SHAPE = { graph: graphRow, sequence: sequenceRow, about: aboutRow };
+const questionRow = (cells) => (cells[0] === 'option' ? 'option' : /^[QV]\d+$/.test(cells[0] ?? '') ? 'question' : null);
+const gaugeRow = (cells) => (cells[0] === 'segment' ? 'segment' : 'gauge');
+const ROW_SHAPE = { graph: graphRow, sequence: sequenceRow, about: aboutRow, questions: questionRow, gauges: gaugeRow };
+
+/** A panel's blocks with the blocks of its folds in place. */
+export const flat = (blocks) => blocks.flatMap((b) => (b.type === 'fold' ? flat(b.blocks) : [b]));
 
 /** Build the graph / sequence IR from rows (shape errors are reported by the validator). */
 function buildDiagram(b) {
@@ -106,8 +114,10 @@ export function parse(text, file = 'draft.vr.md') {
   const diagnostics = [];
   const err = (line, component, message, fix) => diagnostics.push({ file, line, severity: 'error', component, message, fix });
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const doc = { file, meta: null, title: null, conclusion: null, reasons: [], head: [], panels: [], directives: [], proses: [], uses: {} };
+  const doc = { file, meta: null, title: null, conclusion: null, reasons: [], head: [], panels: [], folds: [], directives: [], proses: [], uses: {} };
   let target = doc.head;
+  let panel = null;
+  let folded = false; // inside a folded panel or a fold: the reader opened it, so long tables show whole
   let prose = null; // {start, lines[]}
   let fence = null;
   let firstBlock = null;
@@ -117,7 +127,7 @@ export function parse(text, file = 'draft.vr.md') {
     const body = prose.lines.join('\n');
     if (body.trim()) {
       const tokens = lexWithLines(body, prose.start).filter((t) => t.type !== 'space');
-      const block = { type: 'prose', tokens, line: tokens[0]?.line ?? prose.start };
+      const block = { type: 'prose', tokens, line: tokens[0]?.line ?? prose.start, folded };
       target.push(block);
       doc.proses.push(block);
       firstBlock ??= block;
@@ -140,6 +150,25 @@ export function parse(text, file = 'draft.vr.md') {
       fence = f[1][0].repeat(3);
       continue;
     }
+    const sf = SUBFOLD.exec(line);
+    if (sf) {
+      flushProse();
+      if (!panel) {
+        err(n, 'fold', 'a "### … {fold}" outside a panel', 'put it under a "## " panel heading');
+        continue;
+      }
+      const fold = { type: 'fold', title: sf[1], id: sf[2], line: n, blocks: [] };
+      panel.blocks.push(fold);
+      target = fold.blocks;
+      folded = true;
+      doc.folds.push(fold);
+      continue;
+    }
+    if (H3.test(line) && panel && target !== panel.blocks) {
+      flushProse();
+      target = panel.blocks;
+      folded = panel.fold;
+    }
     const h = HEADING.exec(line);
     if (h) {
       flushProse();
@@ -154,9 +183,10 @@ export function parse(text, file = 'draft.vr.md') {
       if (!doc.title) err(n, 'panel', 'a panel before the "# " title', 'put "# Title" before the first "## " panel');
       const bad = flags.filter((x) => x !== 'fold');
       if (bad.length) err(n, 'panel', `unknown panel flag "${bad[0]}"`, 'the only flag is fold, as in {#id fold}');
-      const panel = { id, title: h[2], fold: flags.includes('fold'), line: n, blocks: [] };
+      panel = { id, title: h[2], fold: flags.includes('fold'), line: n, blocks: [] };
       doc.panels.push(panel);
       target = panel.blocks;
+      folded = panel.fold;
       continue;
     }
     const d = DIRECTIVE.exec(line);
@@ -164,11 +194,23 @@ export function parse(text, file = 'draft.vr.md') {
       flushProse();
       const name = d[1];
       const { args, error } = parseArgs(d[2]);
-      const block = { type: 'directive', name, args, rows: [], line: n };
+      const block = { type: 'directive', name, args, rows: [], line: n, folded };
       if (error) err(n, `@${name}`, error, 'quote values that contain spaces: key="two words"');
       while (i + 1 < lines.length && lines[i + 1].trim().startsWith('|')) {
         i++;
         block.rows.push({ cells: splitRow(lines[i]), line: i + 1 });
+      }
+      // a directive with a body takes the fenced block right under it as its content
+      const bf = BY_NAME[name]?.body && !block.rows.length && i + 1 < lines.length && FENCE.exec(lines[i + 1]);
+      if (bf) {
+        // closes on the opener's character, at least as many of it, and nothing after (CommonMark)
+        const closes = new RegExp(`^\\s{0,3}\\${bf[1][0]}{${bf[1].length},}\\s*$`);
+        const close = bf[1];
+        const start = ++i;
+        while (i + 1 < lines.length && !closes.test(lines[i + 1])) i++;
+        block.body = { text: lines.slice(start + 1, i + 1).join('\n'), line: start + 2 };
+        if (i + 1 >= lines.length) err(start + 1, `@${name}`, 'a fenced code block is not closed', `close it with ${close}`);
+        else i++;
       }
       if (!BY_NAME[name]) {
         err(n, `@${name}`, `unknown directive "@${name}"`, 'run `vr spec` for the list of directives');

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // vr: validate and render visual-report drafts; attach the markdown twin to a GitHub PR.
 import { parseArgs } from 'node:util';
-import { realpathSync, readFileSync, writeFileSync, renameSync, mkdirSync, copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { realpathSync, readFileSync, writeFileSync, renameSync, mkdirSync, copyFileSync, existsSync, mkdtempSync, rmSync, readdirSync, statSync, lstatSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -9,12 +9,12 @@ import { fileURLToPath } from 'node:url';
 import { parse } from '../src/parse.mjs';
 import { validate, format } from '../src/validate.mjs';
 import { loadDesign, DEFAULT_DESIGN } from '../src/tokens.mjs';
-import { renderPage } from '../src/page.mjs';
+import { renderPage, prepareDiagrams } from '../src/page.mjs';
 import { renderTwin, START, END } from '../src/twin.mjs';
-import { spec } from '../src/registry.mjs';
+import { spec, KINDS } from '../src/registry.mjs';
 
 const USAGE = `usage:
-  vr render <draft.vr.md> [--repo-root DIR] [--out-dir DIR] [--design PATH] [--copy-to DIR]
+  vr render <draft.vr.md> [--repo-root DIR] [--out-dir DIR] [--design PATH] [--copy-to DIR [--keep-days N]]
   vr check <draft.vr.md> [--repo-root DIR] [--design PATH]
   vr spec
   vr pr-attach <pr-number> --md <file> [--repo OWNER/NAME] [--dry-run]`;
@@ -59,12 +59,17 @@ async function render(file, opts) {
   }
   const copyTo = opts['copy-to'] && resolve(opts['copy-to']);
   if (copyTo && !existsSync(copyTo)) die(`no such directory: ${copyTo}`);
+  const keepDays = opts['keep-days'] === undefined ? undefined : Number(opts['keep-days']);
+  if (keepDays !== undefined && (!copyTo || !Number.isInteger(keepDays) || keepDays < 1)) {
+    die('--keep-days needs --copy-to and a whole number of days, at least 1');
+  }
   const slug = slugOf(file);
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   const base = process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share');
   const outDir = resolve(opts['out-dir'] || join(base, 'visual-report', `${doc.meta.args.kind}-${slug}-${stamp}`));
   mkdirSync(outDir, { recursive: true });
   const html = await renderPage(doc, design);
+  for (const d of doc.layoutDiagnostics) console.error(format(d));
   const md = renderTwin(doc, { design });
   const htmlPath = join(outDir, `${slug}.html`);
   const mdPath = join(outDir, `${slug}.md`);
@@ -75,15 +80,38 @@ async function render(file, opts) {
   console.log(htmlPath);
   console.log(mdPath);
   if (copyTo) {
-    const target = join(copyTo, `${slug}.html`);
+    const kindDir = join(copyTo, doc.meta.args.kind);
+    mkdirSync(kindDir, { recursive: true });
+    const target = join(kindDir, `${slug}.html`);
     atomicWrite(target, html);
     console.log(target);
+    if (keepDays !== undefined) prune(copyTo, keepDays);
   }
   return 0;
 }
 
-function checkCmd(file, opts) {
-  const { all, errors } = load(file, opts);
+/** Delete the .html reports older than `days` in the copy-to dir's kind folders (KINDS only); nothing else is touched. */
+function prune(root, days) {
+  const cutoff = Date.now() - days * 86_400_000;
+  for (const kind of KINDS) {
+    const dir = join(root, kind);
+    // a symlinked kind folder points outside <copy-to>: never prune through it
+    if (!existsSync(dir) || !lstatSync(dir).isDirectory()) continue;
+    for (const f of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, f.name);
+      if (f.isFile() && f.name.endsWith('.html') && statSync(p).mtimeMs < cutoff) rmSync(p);
+    }
+  }
+}
+
+async function checkCmd(file, opts) {
+  const { doc, design, all, errors } = load(file, opts);
+  // layout warnings need a valid draft; with errors, the draft is not laid out
+  if (!errors.length) {
+    await prepareDiagrams(doc, design);
+    all.push(...doc.layoutDiagnostics);
+    all.sort((a, b) => a.line - b.line);
+  }
   for (const d of all) console.error(format(d));
   console.error(errors.length ? `vr: ${errors.length} error${errors.length > 1 ? 's' : ''}` : 'vr: ok');
   return errors.length ? 1 : 0;
@@ -148,6 +176,7 @@ async function main(argv) {
       'out-dir': { type: 'string' },
       design: { type: 'string' },
       'copy-to': { type: 'string' },
+      'keep-days': { type: 'string' },
       md: { type: 'string' },
       repo: { type: 'string' },
       'dry-run': { type: 'boolean' },

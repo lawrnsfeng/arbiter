@@ -1,6 +1,6 @@
 // Sequence diagram with fixed geometry: actor columns, dashed lifelines, top-down messages.
 import { esc } from './escape.mjs';
-import { textWidth } from './measure.mjs';
+import { textWidth, PHONE_WIDTH } from './measure.mjs';
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const STEP = 36;
@@ -36,7 +36,7 @@ export function paintSequence(s, design) {
   const W = Math.ceil(Math.max(xs.at(-1) + headW.at(-1) / 2 + 16, selfRight));
   const H = Math.ceil(HEAD_H + 24 + s.items.length * STEP + 16);
   const out = [
-    `<svg xmlns="http://www.w3.org/2000/svg" class="vr-seq" role="img" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-labelledby="${esc(sid)}-t ${esc(sid)}-d">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" class="vr-seq${W > PHONE_WIDTH ? ' vr-x' : ''}" role="img" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-labelledby="${esc(sid)}-t ${esc(sid)}-d">`,
     `<title id="${esc(sid)}-t">${esc(s.title || sid)}</title><desc id="${esc(sid)}-d">${esc(sequenceTwin(s).join('; '))}</desc>`,
     `<defs><marker id="${esc(sid)}-af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="arrow" d="M0 0 L10 5 L0 10 Z"/></marker>` +
       `<marker id="${esc(sid)}-ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="arrow-open" d="M1 1 L9 5 L1 9"/></marker></defs>`,

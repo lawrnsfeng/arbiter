@@ -22,6 +22,19 @@
     } catch {}
   });
 
+  // how old the data is, so a page opened hours later does not pass for live
+  const age = document.querySelector('[data-age]');
+  const born = Date.parse(document.querySelector('.updated time')?.getAttribute('datetime') ?? '');
+  if (age && !Number.isNaN(born)) {
+    const tick = () => {
+      const m = Math.max(0, Math.round((Date.now() - born) / 60000));
+      age.textContent = ` · ${m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`}`;
+      age.classList.toggle('old', m >= 60);
+    };
+    tick();
+    setInterval(tick, 60000);
+  }
+
   const openAll = document.querySelector('[data-open-all]');
   openAll?.addEventListener('click', () => {
     const all = [...document.querySelectorAll('details')];
@@ -32,13 +45,14 @@
 
   for (const list of document.querySelectorAll('ol.steps[data-diagram]')) {
     const id = list.dataset.diagram;
-    const svg = document.getElementById(`fig-${id}`)?.querySelector('svg');
-    if (!svg) continue;
+    // a wide graph ships a phone copy too: highlight in every copy, CSS shows one
+    const svgs = [...(document.getElementById(`fig-${id}`)?.querySelectorAll('svg') ?? [])];
+    if (!svgs.length) continue;
     const set = (node, on) => {
-      const el = node && document.getElementById(`${id}-${node}`);
-      if (!el) return;
-      el.classList.toggle('hl', on);
-      svg.classList.toggle('hl-on', on);
+      const els = node ? svgs.flatMap((s) => [...s.querySelectorAll(`[data-node="${CSS.escape(node)}"]`)]) : [];
+      if (!els.length) return;
+      for (const el of els) el.classList.toggle('hl', on);
+      for (const s of svgs) s.classList.toggle('hl-on', on);
     };
     for (const li of list.querySelectorAll('li[data-node]')) {
       const on = () => {
@@ -59,14 +73,15 @@
   // graph selection: a node shows its links (outgoing solid, incoming dashed), its panel entry and a status line
   const figs = [];
   for (const fig of document.querySelectorAll('figure.fig-graph')) {
-    const svg = fig.querySelector('svg.vr-graph');
-    if (!svg) continue;
+    const svgs = [...fig.querySelectorAll('svg.vr-graph')];
+    if (!svgs.length) continue;
     const gid = fig.id.slice(4);
     const status = fig.querySelector('.insp-status');
     const hint = status ? status.textContent : '';
-    const nodes = [...svg.querySelectorAll('g[data-node]')];
-    const links = [...svg.querySelectorAll('[data-from]')];
-    const edges = links.filter((l) => l.classList.contains('edge'));
+    const nodes = svgs.flatMap((s) => [...s.querySelectorAll('g[data-node]')]);
+    const links = svgs.flatMap((s) => [...s.querySelectorAll('[data-from]')]);
+    // the copies hold the same edges; describe from one so no name is listed twice
+    const edges = [...svgs[0].querySelectorAll('.edge[data-from]')];
     const name = (id) => fig.querySelector(`.comp[data-node="${CSS.escape(id)}"] h3`)?.lastChild?.textContent ?? id;
     let current = null;
     const describe = (id) => {
@@ -92,7 +107,7 @@
         n.classList.toggle('nb', near.has(n.dataset.node));
         n.setAttribute('aria-pressed', String(on));
       }
-      svg.classList.toggle('sel-on', id !== null);
+      for (const s of svgs) s.classList.toggle('sel-on', id !== null);
       fig.classList.toggle('has-sel', id !== null);
       for (const c of fig.querySelectorAll('.comp')) c.classList.toggle('on', c.dataset.node === id);
       if (status) status.textContent = id === null ? hint : describe(id);
@@ -123,7 +138,8 @@
       if (a) {
         e.preventDefault();
         commit(a.dataset.select);
-        svg.querySelector(`[data-node="${CSS.escape(a.dataset.select)}"]`)?.focus({ preventScroll: true });
+        const shown = svgs.find((s) => s.getBoundingClientRect().width > 0) ?? svgs[0];
+        shown.querySelector(`[data-node="${CSS.escape(a.dataset.select)}"]`)?.focus({ preventScroll: true });
         return;
       }
       const b = e.target.closest('[data-ask]');
@@ -170,12 +186,67 @@
     } catch {
       return;
     }
-    const node = h && document.getElementById(h);
+    const node = h ? document.getElementById(h) : null;
     const f = node?.matches('svg.vr-graph g[data-node]') && figs.find((x) => x.fig.contains(node));
     if (f) f.select(node.dataset.node);
   };
   fromHash();
   window.addEventListener('hashchange', fromHash);
+
+  // a link into a fold (a contents entry, a needs "details" link, a #hash) opens that fold and every fold around it
+  const target = (hash) => {
+    try {
+      return hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    } catch {
+      return null;
+    }
+  };
+  const reveal = (el) => {
+    let opened = false;
+    for (let d = el?.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
+      opened ||= !d.open;
+      d.open = true;
+    }
+    return opened;
+  };
+  document.addEventListener(
+    'click',
+    (e) => {
+      const a = e.target.closest('a[href^="#"]');
+      if (a) reveal(target(a.getAttribute('href')));
+    },
+    true,
+  );
+  const revealHash = () => {
+    const el = target(location.hash);
+    if (reveal(el)) el.scrollIntoView();
+  };
+  revealHash();
+  window.addEventListener('hashchange', revealHash);
+
+  // print and PDF show every fold; the reader's open/closed state comes back afterwards
+  let closed = [];
+  window.addEventListener('beforeprint', () => {
+    closed = [...document.querySelectorAll('details:not([open])')];
+    for (const d of closed) d.open = true;
+  });
+  window.addEventListener('afterprint', () => {
+    for (const d of closed) d.open = false;
+    closed = [];
+  });
+
+  // without CSS scroll timelines, mark the tables wider than their box so the scroll hint shows
+  if (!CSS.supports('animation-timeline: scroll()')) {
+    const mark = () => {
+      for (const b of document.querySelectorAll('.tablebox')) {
+        const s = b.querySelector('.scroll');
+        b.classList.toggle('x', s.scrollWidth > s.clientWidth + 1);
+      }
+    };
+    mark();
+    window.addEventListener('resize', mark);
+    document.addEventListener('toggle', mark, true);
+  }
 
   for (const b of document.querySelectorAll('[data-copy]')) {
     b.addEventListener('click', async () => {

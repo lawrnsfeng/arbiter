@@ -70,7 +70,7 @@ test('twin: markers, IMPORTANT alert for needs, no glyph on a PR title', async (
   const md = renderTwin(doc, { design });
   assert.ok(md.startsWith(`${START}\n`) && md.trimEnd().endsWith(END));
   assert.match(md, /> \[!IMPORTANT\]\n> \*\*Needs you\*\*/);
-  assert.match(md, /> - \[ \] \*\*check:\*\* Free disk before 18:00/);
+  assert.match(md, /> 1\. \[ \] \*\*check:\*\* Free disk before 18:00/);
   assert.match(md, /^### ◐ running: Benchmark is running$/m);
   const pr = renderTwin((await render(MINIMAL.pr)).doc, { design });
   assert.match(pr, /^### Cart rounding per line$/m);

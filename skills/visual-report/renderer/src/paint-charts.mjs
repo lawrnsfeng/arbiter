@@ -1,6 +1,6 @@
 // Horizontal bars (at most two series) and the inline churn bar of the change map.
 import { esc } from './escape.mjs';
-import { textWidth } from './measure.mjs';
+import { textWidth, PHONE_WIDTH } from './measure.mjs';
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const fmt = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100));
@@ -19,7 +19,7 @@ export function paintBars({ id, title, rows, series, unit, origin }, design) {
   const W = Math.ceil(labelW + barMax + valW + 8);
   const H = Math.ceil(legendH + rows.length * rowH + 4);
   const out = [
-    `<svg xmlns="http://www.w3.org/2000/svg" class="vr-bars" role="img" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-labelledby="${esc(id)}-t ${esc(id)}-d">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" class="vr-bars${W > PHONE_WIDTH ? ' vr-x' : ''}" role="img" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-labelledby="${esc(id)}-t ${esc(id)}-d">`,
     `<title id="${esc(id)}-t">${esc(title || id)}</title><desc id="${esc(id)}-d">${esc(
       rows.map((r) => `${r.label}: ${r.values.map((v, i) => `${series[i] ? `${series[i]} ` : ''}${fmt(v)}${unit ? ` ${unit}` : ''}`).join(', ')}`).join('; '),
     )}. Origin: ${esc(origin)}</desc>`,

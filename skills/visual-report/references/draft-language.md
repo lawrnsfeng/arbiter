@@ -6,17 +6,20 @@ A draft is a Markdown file named `<slug>.vr.md`.
 
 - `@meta` comes first. Then `# Title`, then the conclusion paragraph (at most 3 sentences), then optionally a flat list of at most 4 reasons.
 - `## Heading {#id}` starts a panel; `{#id fold}` renders it closed. Title panels as the question they answer. `###` is allowed inside panels.
+- Inside a panel, `### Heading {fold}` (or `{#id fold}`) starts a fold within it, up to the next `###` or `##`. Tables in a folded panel or fold show every row; elsewhere rows past `table-rows` fold under "N more".
 - A directive is one line `@name key=value key="quoted value"` followed by pipe rows `| a | b |` up to a blank line, the next `@` line or a heading. Write `\|` for a literal pipe. Optional cells may be left empty or dropped from the end.
 - Prose between directives is Markdown: paragraphs, flat lists, task lists, tables, fenced code, inline code, bold, italic, links. Raw HTML is an error.
-- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor` and `source:` render as plain text.
-- In table cells (Markdown tables and `@compare`), `{good:text}`, `{caution:text}` and `{bad:text}` render as badges; badge text is plain (no Markdown inside). Use them only on the cells that decide.
-- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources).
+- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor`, `source:` and relative `.html` paths (no `..`) render as plain text.
+- In table cells (Markdown tables and `@compare`), `{kind:text}` renders as a chip with a glyph and the text; kinds: `good` ✔, `caution` ▲, `bad` ✖, `run` ◐, `wait` ○. Chip text is plain (no Markdown inside), a short adjective. Use them only on the cells that decide, or for a per-row state.
+- In table cells, `{phase:n/N name}` renders a phase indicator: "n of N: name" in counted phases (N at most 12), never a percent.
+- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources, and the lowercased ids of @questions and @examples items).
+- `@json` may be followed directly by a fenced ```json block, which is its content.
 
 ## Directives
 
 | Directive | Args (`?` = optional) | Rows |
 |---|---|---|
-| `@meta` | `kind` (implementation\|pr\|research\|explainer\|status\|plan), `repo`?, `base`?, `head`?, `date`?, `sample`? (true\|false) | none |
+| `@meta` | `kind` (implementation\|pr\|research\|explainer\|status\|plan), `repo`?, `base`?, `head`?, `date`?, `updated`?, `sample`? (true\|false) | none |
 | `@status` | `state` (done\|partial\|blocked\|incomplete\|running), `label`?, `next`? | none |
 | `@needs` | — | `| fix\|check\|decide | instruction | why | anchor? |` |
 | `@stats` | — | `| label | value | note? | state? |` |
@@ -24,14 +27,20 @@ A draft is a Markdown file named `<slug>.vr.md`.
 | `@callout` | `level` (note\|warning\|question), `title`? | `| text |` |
 | `@steps` | `id`?, `diagram`? | `| title | detail | node? |` |
 | `@changes` | — | `| path | note |` |
-| `@trace` | — | `| id | requirement | met\|at-risk\|not-met\|check\|not-measured | code | test |` |
-| `@source` | `id`, `title`, `url`?, `path`?, `lines`?, `strength`? (primary\|secondary\|vendor\|inference) | none |
+| `@trace` | — | `| id | requirement | met\|at-risk\|not-met\|check\|not-measured | code? | test? |` |
+| `@source` | `id`, `title`, `url`?, `path`?, `lines`?, `strength`? (primary\|secondary\|vendor\|inference), `checked`? | none |
 | `@claims` | — | `| claim | sources | strength? |` |
 | `@options` | `noreply` | `| option | consequence | recommended? |` |
 | `@compare` | `columns` | `| criterion | one cell per column |` |
 | `@code` | `source`, `language`?, `mark`? | none |
 | `@diff` | `path`, `lines` | none |
+| `@questions` | — | question: `| id | question | depth\|breadth\|cost\|reversibility\|none | why |`<br>option: `| option | label | consequence | recommended? |` |
+| `@examples` | — | `| id | given | when? | then | approved\|unconfirmed |` |
+| `@json` | `title`, `path`? | none |
+| `@image` | `path`, `alt`, `caption`? | none |
 | `@stages` | — | `| stage | done\|running\|pending\|partial\|blocked\|incomplete\|skipped | detail? | elapsed? |` |
+| `@gauges` | `title`? | segment: `| segment | name | value |`<br>gauge: `| label | value | max | unit? | warn? | crit? | note? |` |
+| `@log` | — | `| time | info\|done\|warn\|fail | subject? | text |` |
 | `@graph` | `id`, `title`, `direction`? (right\|down) | group: `| group <id> | label |`<br>edge: `| a > b | label? | style? |`<br>node: `| id | label | kind? | group? | change? | source? | emph? |` |
 | `@about` | `diagram` | note: `| node | note | text |`<br>ask: `| node | ask | question | answer |`<br>open: `| node | open | question |` |
 | `@sequence` | `id`, `title` | actor: `| actor <id> | label |`<br>phase: `| phase | label |`<br>message: `| a > b | label | style? |` |
@@ -45,14 +54,18 @@ A draft is a Markdown file named `<slug>.vr.md`.
 | pr | @changes, @steps | a @graph with a change mark |
 | research | @claims, at least one @source | @options |
 | explainer | a @graph or @sequence | @steps with diagram= |
-| status | @status, @stages | @needs |
-| plan | @status, @needs | a @graph, @trace |
+| status | @status, @stages, @meta updated= (time and zone) | @needs |
+| plan | @status, @needs | @questions, @examples, a @graph, @trace |
 
 A PR recap must not contain verdict words (`safe to merge`, `safe`, `low risk`, `mergeable`, `no impact`, `verified pr`): the reviewer owns the verdict.
 
+Warnings in every kind: promotional words (`seamless`, `robust`, `powerful`, `cutting-edge`, `blazing`, `world-class`, `best-in-class`, `effortless`, `revolutionary`, `game-changing`, `successfully`; @log rows, @source titles and code are exempt); a heading, `@needs` instruction or `@stages` name opening with filler (`There is`, `This is`, `It is`, `Note that`, `In order to`, `Please`); a sentence over `sentence-words` words, or a `why` cell sentence over `why-words`; more than `pre-needs-words` words of prose before `@needs`.
+
+Also errors: `@status state=done` while a `@trace` row is `not-met`; a primary `@claims` row citing a `checked=unverified` source; a percent-complete number ("90% complete") in an implementation or status report (`@log` rows are a record and exempt); "almost done" or a blocked/incomplete stage inside a folded panel in a status report; two diagrams in one explainer panel. In a plan, a `decide` instruction may run to `plan-decide-words` words instead of `needs-words`.
+
 ### @meta
 
-Report kind and provenance. Must be the first block of the draft.
+Report kind and provenance. Must be the first block of the draft. updated= is when the data was read, with its zone: the header shows it with its age, so a stale page reads as stale. A status page requires it.
 
 ```
 @meta kind=implementation repo=acme/shop base=main head=feat/cart date=2026-12-11
@@ -68,7 +81,7 @@ How the work ended: one status chip in the header. Not allowed in a PR recap.
 
 ### @needs
 
-The single list of what the reader must do: fixes, then checks, then decisions.
+The single list of what the reader must do: fixes, then checks, then decisions (in a plan: fixes, then decisions, then checks), numbered as one list. The anchor is `#<id>` of a panel, diagram, step list or source on the page (a panel without `{#id}` gets its slugged heading), or `#q4` / `#e3` of one @questions or @examples item. A decide or check instruction that starts with an item id (`Q4.`, `V2.`, `E3.`) must link to a block holding that item.
 
 ```
 @needs
@@ -78,7 +91,7 @@ The single list of what the reader must do: fixes, then checks, then decisions.
 
 ### @stats
 
-Up to four headline numbers as tiles.
+Headline numbers as tiles: up to `stats` (a status page: `status-stats`).
 
 ```
 @stats
@@ -117,7 +130,7 @@ Numbered steps. With diagram=, it sits beside that diagram and each step highlig
 
 ### @changes
 
-Changed files with a note each. Kind and churn come from git (needs --repo-root and @meta base/head).
+Changed files with a note each. When @meta names base= and head=, every path must be in that git diff and kind and churn come from git (needs --repo-root). When @meta names neither, the rows are a plain list: no git, no kind or churn.
 
 ```
 @changes
@@ -127,7 +140,7 @@ Changed files with a note each. Kind and churn come from git (needs --repo-root 
 
 ### @trace
 
-Requirement trace: each requirement, its status, the code and the test that show it.
+Requirement trace: each requirement, its status, the code and the test that show it. Code and test may stay empty only while the status is check.
 
 ```
 @trace
@@ -136,10 +149,10 @@ Requirement trace: each requirement, its status, the code and the test that show
 
 ### @source
 
-A source to cite as [text](source:id). Either url= or path= (+ lines=a:b, checked against head).
+A source to cite as [text](source:id). Either url= or path= (+ lines=a:b, checked against head). checked= says what you read in it (a quote, table or section; shown in the sources list); a url= source without it warns. checked=unverified marks a source you did not open: it cannot be strength=primary or back a primary claim (error).
 
 ```
-@source id=vr1 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary
+@source id=vr1 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary checked="abstract only"
 ```
 
 ### @claims
@@ -187,6 +200,49 @@ The diff hunks of one file between base and head that overlap lines=a:b (head nu
 @diff path=src/cart.ts lines=30:60
 ```
 
+### @questions
+
+Questions for the owner, each followed by its option rows; one option per question is marked recommended (for a V item, the option the owner model decided). Each item is linkable as `#<id lowercased>` (`#q4`).
+
+- question: first cell is an id Q<n> or V<n>
+- option: first cell is "option"
+
+```
+@questions
+| Q4 | Keep 1 backup per user, or 7? | cost | Seven backups cost about 7x the storage |
+| option | Keep 1 | Smallest storage; no weekly history | recommended |
+| option | Keep 7 | Weekly history; 7x storage |
+```
+
+### @examples
+
+Worked examples, each given / when / then (leave when empty for input → outcome) with its state. Each item is linkable as `#<id lowercased>` (`#e3`).
+
+```
+@examples
+| E3 | a user with no backups | the nightly sweep runs | nothing is deleted | unconfirmed |
+| E4 | `retention=0` | | the setting is refused | approved |
+```
+
+### @json
+
+A JSON value shown as a collapsible tree. Either path= (a file under --repo-root) or a fenced ```json block on the lines right after the directive. At most `json-bytes` bytes.
+
+````
+@json title="Saved settings"
+```json
+{"retention": 7, "users": ["ana", "bo"]}
+```
+````
+
+### @image
+
+An image inlined into the page (png, jpg, webp, svg). path= is a file under --repo-root or an absolute path; alt= is required. At most `image-bytes` bytes per image and `page-image-bytes` per page.
+
+```
+@image path=docs/restore-screen.png alt="Restore screen listing two backups, newest first" caption="Restore screen after the sweep"
+```
+
 ### @stages
 
 Stages of a long run, each with its state, a detail and the time spent. No percent bar.
@@ -195,6 +251,33 @@ Stages of a long run, each with its state, a detail and the time spent. No perce
 @stages
 | Fetch | done | 3 repos | 40 s |
 | Review | running | 12 of 20 PRs | 2 h 10 min |
+```
+
+### @gauges
+
+Resource use against capacity as bullet graphs (never dials): one horizontal bar per gauge on up to three grey bands split at warn and crit (same unit as the value, higher is worse), the number and a state chip (ok, high, critical) beside it. Segment rows under a gauge split its bar into a stacked bar with a text legend; the segments must not add up past max. Load, not progress: never a percent-complete bar.
+
+- segment: first cell is "segment"
+- gauge: any other row
+
+```
+@gauges title="Machine"
+| Memory committed | 22.1 | 31.2 | GB | | | 9.1 GB free |
+| segment | in use | 12.1 |
+| segment | promised | 6 |
+| segment | reserve | 4 |
+| CPU pressure | 3.2 | 100 | % | 25 | 50 | avg10 |
+| Load | 5.1 | 32 | | 16 | 24 | 16 cores |
+```
+
+### @log
+
+An event log: time, level, an optional subject and what happened. Write the newest events first, at most `log-rows`; the page lists fail rows first, then warn rows, then the rest. Put it in a folded panel.
+
+```
+@log
+| 12-20 10:38 | warn | #40 | Disk below 10 GB; cache cleared |
+| 12-20 10:12 | done | #38 | Merged |
 ```
 
 ### @graph

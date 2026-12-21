@@ -1,4 +1,4 @@
-@meta kind=explainer repo=arbiter date=2026-12-11
+@meta kind=explainer repo=arbiter date=2026-12-11 sample=true
 
 # How an arbiter review runs
 

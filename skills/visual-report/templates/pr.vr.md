@@ -21,7 +21,7 @@ This PR moves rounding from the cart total to each line and adds the checkout st
 
 ## How does a total flow now? {#flow}
 
-@graph id=total title="Cart total, before and after" direction=right
+@graph id=total title="Cart total, before and after"
 | group cart | Cart module |
 | page | Cart page | ui |
 | cart | cart.js | module | cart | modified | | yes |

@@ -8,26 +8,39 @@ export const STAGE = ['done', 'running', 'pending', 'partial', 'blocked', 'incom
 export const NODE_KINDS = ['service', 'module', 'file', 'store', 'queue', 'ui', 'external', 'actor', 'decision', 'state', 'requirement', 'test'];
 export const CHANGE = ['added', 'modified', 'removed'];
 export const STRENGTH = ['primary', 'secondary', 'vendor', 'inference'];
+// @source checked=unverified: a source not opened; it cannot back a primary claim
+export const UNVERIFIED = 'unverified';
 export const YES = ['yes', 'recommended', 'true', 'emph'];
+export const AXES = ['depth', 'breadth', 'cost', 'reversibility', 'none'];
+export const EXAMPLE_STATE = ['approved', 'unconfirmed'];
+export const LOG_LEVEL = ['info', 'done', 'warn', 'fail'];
+// table-cell chips: {kind:text}; a glyph and a word, colour only repeats them; at most 5 states (Few, GOV.UK Tag)
+export const BADGES = { good: '✔', caution: '▲', bad: '✖', run: '◐', wait: '○' };
+// {phase:3/7 build}: a phase indicator in a table cell, at most this many phases
+export const PHASE_MAX = 12;
+export const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' };
+// Q4, V2, E3: the item ids of @questions and @examples; @needs rows that start with one must link to it
+export const ITEM = /^([QVE]\d+)\b/;
 
-const ID = { pattern: /^[a-z][a-z0-9-]*$/, hint: 'lowercase letters, digits and -, starting with a letter' };
+export const ID = { pattern: /^[a-z][a-z0-9-]*$/, hint: 'lowercase letters, digits and -, starting with a letter' };
 const LINES = { pattern: /^\d+:\d+$/, hint: 'a:b, 1-based and inclusive' };
 
 /**
- * args: { key: { required?, values?, pattern?, hint?, ref?: 'source'|'diagram' } }
- * rows: null (no rows) | [{ shape, match?, cells: [{ name, optional?, values?, ref? }] , rest? }]
+ * args: { key: { required?, values?, pattern?, hint? } }
+ * rows: null (no rows) | [{ shape, match?, cells: [{ name, optional?, values?, number? }] , rest? }]
  * notKinds: kinds where the directive is an error.
  */
 export const DIRECTIVES = [
   {
     name: 'meta',
-    describe: 'Report kind and provenance. Must be the first block of the draft.',
+    describe: 'Report kind and provenance. Must be the first block of the draft. updated= is when the data was read, with its zone: the header shows it with its age, so a stale page reads as stale. A status page requires it.',
     args: {
       kind: { required: true, values: KINDS },
       repo: {},
       base: { hint: 'a git revision; resolved once' },
       head: { hint: 'a git revision; resolved once' },
       date: { pattern: /^\d{4}-\d{2}-\d{2}$/, hint: 'YYYY-MM-DD' },
+      updated: { pattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/, hint: 'an ISO time with its zone, YYYY-MM-DDTHH:MM[:SS]Z or ±HH:MM' },
       sample: { values: ['true', 'false'] },
     },
     rows: null,
@@ -43,14 +56,14 @@ export const DIRECTIVES = [
   },
   {
     name: 'needs',
-    describe: 'The single list of what the reader must do: fixes, then checks, then decisions.',
+    describe: 'The single list of what the reader must do: fixes, then checks, then decisions (in a plan: fixes, then decisions, then checks), numbered as one list. The anchor is `#<id>` of a panel, diagram, step list or source on the page (a panel without `{#id}` gets its slugged heading), or `#q4` / `#e3` of one @questions or @examples item. A decide or check instruction that starts with an item id (`Q4.`, `V2.`, `E3.`) must link to a block holding that item.',
     args: {},
     rows: [{ shape: 'item', cells: [{ name: 'type', values: ['fix', 'check', 'decide'] }, { name: 'instruction' }, { name: 'why' }, { name: 'anchor', optional: true }] }],
     example: '@needs\n| check | Try checkout on a phone | Layout changed below 400px | #ui |\n| decide | Keep the old cart API? | Two callers still use it |',
   },
   {
     name: 'stats',
-    describe: 'Up to four headline numbers as tiles.',
+    describe: 'Headline numbers as tiles: up to `stats` (a status page: `status-stats`).',
     args: {},
     rows: [{ shape: 'stat', cells: [{ name: 'label' }, { name: 'value' }, { name: 'note', optional: true }, { name: 'state', optional: true, values: STATUS }] }],
     example: '@stats\n| Tests | 212 passed | 0 failed | done |\n| Files changed | 14 |',
@@ -72,27 +85,27 @@ export const DIRECTIVES = [
   {
     name: 'steps',
     describe: 'Numbered steps. With diagram=, it sits beside that diagram and each step highlights its node.',
-    args: { id: ID, diagram: { ref: 'diagram' } },
-    rows: [{ shape: 'step', cells: [{ name: 'title' }, { name: 'detail' }, { name: 'node', optional: true, ref: 'node' }] }],
+    args: { id: ID, diagram: {} },
+    rows: [{ shape: 'step', cells: [{ name: 'title' }, { name: 'detail' }, { name: 'node', optional: true }] }],
     example: '@steps id=tour diagram=flow\n| Request arrives | The API validates the cart id. | api |\n| Stock is reserved | One row per item, in one transaction. | db |',
   },
   {
     name: 'changes',
-    describe: 'Changed files with a note each. Kind and churn come from git (needs --repo-root and @meta base/head).',
+    describe: 'Changed files with a note each. When @meta names base= and head=, every path must be in that git diff and kind and churn come from git (needs --repo-root). When @meta names neither, the rows are a plain list: no git, no kind or churn.',
     args: {},
     rows: [{ shape: 'change', cells: [{ name: 'path' }, { name: 'note' }] }],
     example: '@changes\n| src/cart.ts | Totals now round per line. |\n| src/old-cart.ts | Removed; no callers left. |',
   },
   {
     name: 'trace',
-    describe: 'Requirement trace: each requirement, its status, the code and the test that show it.',
+    describe: 'Requirement trace: each requirement, its status, the code and the test that show it. Code and test may stay empty only while the status is check.',
     args: {},
-    rows: [{ shape: 'req', cells: [{ name: 'id' }, { name: 'requirement' }, { name: 'status', values: TRACE }, { name: 'code' }, { name: 'test' }] }],
+    rows: [{ shape: 'req', cells: [{ name: 'id' }, { name: 'requirement' }, { name: 'status', values: TRACE }, { name: 'code', optional: true }, { name: 'test', optional: true }] }],
     example: '@trace\n| R1 | Totals round per line | met | `cart.ts:40` | `cart.test.ts` |',
   },
   {
     name: 'source',
-    describe: 'A source to cite as [text](source:id). Either url= or path= (+ lines=a:b, checked against head).',
+    describe: 'A source to cite as [text](source:id). Either url= or path= (+ lines=a:b, checked against head). checked= says what you read in it (a quote, table or section; shown in the sources list); a url= source without it warns. checked=unverified marks a source you did not open: it cannot be strength=primary or back a primary claim (error).',
     args: {
       id: { required: true, ...ID },
       title: { required: true },
@@ -100,15 +113,16 @@ export const DIRECTIVES = [
       path: {},
       lines: LINES,
       strength: { values: STRENGTH },
+      checked: {},
     },
     rows: null,
-    example: '@source id=vr1 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary',
+    example: '@source id=vr1 title="Purchase 1997" url=https://link.springer.com/chapter/10.1007/3-540-63938-1_67 strength=primary checked="abstract only"',
   },
   {
     name: 'claims',
     describe: 'Claims, each with the sources that back it and an optional strength.',
     args: {},
-    rows: [{ shape: 'claim', cells: [{ name: 'claim' }, { name: 'sources', hint: 'comma list of source ids', ref: 'sources' }, { name: 'strength', optional: true, values: STRENGTH }] }],
+    rows: [{ shape: 'claim', cells: [{ name: 'claim' }, { name: 'sources' }, { name: 'strength', optional: true, values: STRENGTH }] }],
     example: '@claims\n| Edge crossings hurt reading most. | vr1 | primary |',
   },
   {
@@ -128,7 +142,7 @@ export const DIRECTIVES = [
   {
     name: 'code',
     describe: 'A code excerpt read from git at head, via a @source with path= and lines=.',
-    args: { source: { required: true, ref: 'source' }, language: {}, mark: { pattern: /^\d+$/, hint: 'one line number inside the range' } },
+    args: { source: { required: true }, language: {}, mark: { pattern: /^\d+$/, hint: 'one line number inside the range' } },
     rows: null,
     example: '@code source=cart language=ts mark=42',
   },
@@ -140,11 +154,64 @@ export const DIRECTIVES = [
     example: '@diff path=src/cart.ts lines=30:60',
   },
   {
+    name: 'questions',
+    describe: 'Questions for the owner, each followed by its option rows; one option per question is marked recommended (for a V item, the option the owner model decided). Each item is linkable as `#<id lowercased>` (`#q4`).',
+    args: {},
+    rows: [
+      { shape: 'question', match: 'first cell is an id Q<n> or V<n>', cells: [{ name: 'id' }, { name: 'question' }, { name: 'axis', values: AXES }, { name: 'why' }] },
+      { shape: 'option', match: 'first cell is "option"', cells: [{ name: 'option', values: ['option'] }, { name: 'label' }, { name: 'consequence' }, { name: 'recommended', optional: true, values: YES }] },
+    ],
+    example: '@questions\n| Q4 | Keep 1 backup per user, or 7? | cost | Seven backups cost about 7x the storage |\n| option | Keep 1 | Smallest storage; no weekly history | recommended |\n| option | Keep 7 | Weekly history; 7x storage |',
+  },
+  {
+    name: 'examples',
+    describe: 'Worked examples, each given / when / then (leave when empty for input → outcome) with its state. Each item is linkable as `#<id lowercased>` (`#e3`).',
+    args: {},
+    rows: [{ shape: 'example', cells: [{ name: 'id' }, { name: 'given' }, { name: 'when', optional: true }, { name: 'then' }, { name: 'state', values: EXAMPLE_STATE }] }],
+    example: '@examples\n| E3 | a user with no backups | the nightly sweep runs | nothing is deleted | unconfirmed |\n| E4 | `retention=0` | | the setting is refused | approved |',
+  },
+  {
+    name: 'json',
+    describe: 'A JSON value shown as a collapsible tree. Either path= (a file under --repo-root) or a fenced ```json block on the lines right after the directive. At most `json-bytes` bytes.',
+    args: { title: { required: true }, path: {} },
+    rows: null,
+    body: 'json',
+    example: '@json title="Saved settings"\n```json\n{"retention": 7, "users": ["ana", "bo"]}\n```',
+  },
+  {
+    name: 'image',
+    describe: 'An image inlined into the page (png, jpg, webp, svg). path= is a file under --repo-root or an absolute path; alt= is required. At most `image-bytes` bytes per image and `page-image-bytes` per page.',
+    args: { path: { required: true }, alt: { required: true }, caption: {} },
+    rows: null,
+    example: '@image path=docs/restore-screen.png alt="Restore screen listing two backups, newest first" caption="Restore screen after the sweep"',
+  },
+  {
     name: 'stages',
     describe: 'Stages of a long run, each with its state, a detail and the time spent. No percent bar.',
     args: {},
     rows: [{ shape: 'stage', cells: [{ name: 'stage' }, { name: 'state', values: STAGE }, { name: 'detail', optional: true }, { name: 'elapsed', optional: true }] }],
     example: '@stages\n| Fetch | done | 3 repos | 40 s |\n| Review | running | 12 of 20 PRs | 2 h 10 min |',
+  },
+  {
+    name: 'gauges',
+    describe: 'Resource use against capacity as bullet graphs (never dials): one horizontal bar per gauge on up to three grey bands split at warn and crit (same unit as the value, higher is worse), the number and a state chip (ok, high, critical) beside it. Segment rows under a gauge split its bar into a stacked bar with a text legend; the segments must not add up past max. Load, not progress: never a percent-complete bar.',
+    args: { title: {} },
+    rows: [
+      { shape: 'segment', match: 'first cell is "segment"', cells: [{ name: 'segment', values: ['segment'] }, { name: 'name' }, { name: 'value', number: true }] },
+      {
+        shape: 'gauge',
+        match: 'any other row',
+        cells: [{ name: 'label' }, { name: 'value', number: true }, { name: 'max', number: true }, { name: 'unit', optional: true }, { name: 'warn', optional: true, number: true }, { name: 'crit', optional: true, number: true }, { name: 'note', optional: true }],
+      },
+    ],
+    example: '@gauges title="Machine"\n| Memory committed | 22.1 | 31.2 | GB | | | 9.1 GB free |\n| segment | in use | 12.1 |\n| segment | promised | 6 |\n| segment | reserve | 4 |\n| CPU pressure | 3.2 | 100 | % | 25 | 50 | avg10 |\n| Load | 5.1 | 32 | | 16 | 24 | 16 cores |',
+  },
+  {
+    name: 'log',
+    describe: 'An event log: time, level, an optional subject and what happened. Write the newest events first, at most `log-rows`; the page lists fail rows first, then warn rows, then the rest. Put it in a folded panel.',
+    args: {},
+    rows: [{ shape: 'event', cells: [{ name: 'time' }, { name: 'level', values: LOG_LEVEL }, { name: 'subject', optional: true }, { name: 'text' }] }],
+    example: '@log\n| 12-20 10:38 | warn | #40 | Disk below 10 GB; cache cleared |\n| 12-20 10:12 | done | #38 | Merged |',
   },
   {
     name: 'graph',
@@ -160,9 +227,9 @@ export const DIRECTIVES = [
           { name: 'id' },
           { name: 'label' },
           { name: 'kind', optional: true, values: NODE_KINDS },
-          { name: 'group', optional: true, ref: 'group' },
+          { name: 'group', optional: true },
           { name: 'change', optional: true, values: CHANGE },
-          { name: 'source', optional: true, ref: 'source' },
+          { name: 'source', optional: true },
           { name: 'emph', optional: true, values: YES },
         ],
       },
@@ -172,11 +239,11 @@ export const DIRECTIVES = [
   {
     name: 'about',
     describe: 'Notes and questions on the components of a @graph. Selecting a node shows them in the panel beside the diagram, where "Ask about this" copies them as a prompt.',
-    args: { diagram: { required: true, ref: 'diagram' } },
+    args: { diagram: { required: true } },
     rows: [
-      { shape: 'note', match: 'second cell is "note"', cells: [{ name: 'node', ref: 'node' }, { name: 'note', values: ['note'] }, { name: 'text' }] },
-      { shape: 'ask', match: 'second cell is "ask"', cells: [{ name: 'node', ref: 'node' }, { name: 'ask', values: ['ask'] }, { name: 'question' }, { name: 'answer' }] },
-      { shape: 'open', match: 'second cell is "open"', cells: [{ name: 'node', ref: 'node' }, { name: 'open', values: ['open'] }, { name: 'question' }] },
+      { shape: 'note', match: 'second cell is "note"', cells: [{ name: 'node' }, { name: 'note', values: ['note'] }, { name: 'text' }] },
+      { shape: 'ask', match: 'second cell is "ask"', cells: [{ name: 'node' }, { name: 'ask', values: ['ask'] }, { name: 'question' }, { name: 'answer' }] },
+      { shape: 'open', match: 'second cell is "open"', cells: [{ name: 'node' }, { name: 'open', values: ['open'] }, { name: 'question' }] },
     ],
     example: '@about diagram=flow\n| api | note | Validates the cart, then reserves stock. |\n| api | ask | Why not reserve stock in the browser? | Stock must be checked in one transaction. |\n| db | open | Should old orders move to cold storage? |',
   },
@@ -230,14 +297,17 @@ export const KIND_RULES = {
     recommended: [['@steps with diagram=', (d) => d.directives.some((x) => x.name === 'steps' && x.args.diagram)]],
   },
   status: {
-    required: [['@status', (d) => d.uses.status], ['@stages', (d) => d.uses.stages]],
+    required: [['@status', (d) => d.uses.status], ['@stages', (d) => d.uses.stages], ['@meta updated= (time and zone)', (d) => !!d.meta?.args.updated]],
     recommended: [['@needs', (d) => d.uses.needs]],
   },
   plan: {
     required: [['@status', (d) => d.uses.status], ['@needs', (d) => d.uses.needs]],
-    recommended: [['a @graph', (d) => d.uses.graph], ['@trace', (d) => d.uses.trace]],
+    recommended: [['@questions', (d) => d.uses.questions], ['@examples', (d) => d.uses.examples], ['a @graph', (d) => d.uses.graph], ['@trace', (d) => d.uses.trace]],
   },
 };
+
+/** Order of @needs rows: what blocks the work first; a plan asks its questions before its checks. */
+export const needsOrder = (kind) => (kind === 'plan' ? { fix: 0, decide: 1, check: 2 } : { fix: 0, check: 1, decide: 2 });
 
 const cellSig = (c) => (c.optional ? `${c.name}?` : c.values ? c.values.join('\\|') : c.name);
 
@@ -263,11 +333,14 @@ export function spec() {
     '',
     '- `@meta` comes first. Then `# Title`, then the conclusion paragraph (at most 3 sentences), then optionally a flat list of at most 4 reasons.',
     '- `## Heading {#id}` starts a panel; `{#id fold}` renders it closed. Title panels as the question they answer. `###` is allowed inside panels.',
+    '- Inside a panel, `### Heading {fold}` (or `{#id fold}`) starts a fold within it, up to the next `###` or `##`. Tables in a folded panel or fold show every row; elsewhere rows past `table-rows` fold under "N more".',
     '- A directive is one line `@name key=value key="quoted value"` followed by pipe rows `| a | b |` up to a blank line, the next `@` line or a heading. Write `\\|` for a literal pipe. Optional cells may be left empty or dropped from the end.',
     '- Prose between directives is Markdown: paragraphs, flat lists, task lists, tables, fenced code, inline code, bold, italic, links. Raw HTML is an error.',
-    '- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor` and `source:` render as plain text.',
-    '- In table cells (Markdown tables and `@compare`), `{good:text}`, `{caution:text}` and `{bad:text}` render as badges; badge text is plain (no Markdown inside). Use them only on the cells that decide.',
-    '- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources).',
+    '- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor`, `source:` and relative `.html` paths (no `..`) render as plain text.',
+    `- In table cells (Markdown tables and \`@compare\`), \`{kind:text}\` renders as a chip with a glyph and the text; kinds: ${Object.entries(BADGES).map(([k, g]) => `\`${k}\` ${g}`).join(', ')}. Chip text is plain (no Markdown inside), a short adjective. Use them only on the cells that decide, or for a per-row state.`,
+    `- In table cells, \`{phase:n/N name}\` renders a phase indicator: "n of N: name" in counted phases (N at most ${PHASE_MAX}), never a percent.`,
+    '- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources, and the lowercased ids of @questions and @examples items).',
+    '- `@json` may be followed directly by a fenced ```json block, which is its content.',
     '',
     '## Directives',
     '',
@@ -283,12 +356,17 @@ export function spec() {
     '',
     'A PR recap must not contain verdict words (`safe to merge`, `safe`, `low risk`, `mergeable`, `no impact`, `verified pr`): the reviewer owns the verdict.',
     '',
+    'Warnings in every kind: promotional words (`seamless`, `robust`, `powerful`, `cutting-edge`, `blazing`, `world-class`, `best-in-class`, `effortless`, `revolutionary`, `game-changing`, `successfully`; @log rows, @source titles and code are exempt); a heading, `@needs` instruction or `@stages` name opening with filler (`There is`, `This is`, `It is`, `Note that`, `In order to`, `Please`); a sentence over `sentence-words` words, or a `why` cell sentence over `why-words`; more than `pre-needs-words` words of prose before `@needs`.',
+    '',
+    'Also errors: `@status state=done` while a `@trace` row is `not-met`; a primary `@claims` row citing a `checked=unverified` source; a percent-complete number ("90% complete") in an implementation or status report (`@log` rows are a record and exempt); "almost done" or a blocked/incomplete stage inside a folded panel in a status report; two diagrams in one explainer panel. In a plan, a `decide` instruction may run to `plan-decide-words` words instead of `needs-words`.',
+    '',
   ];
   for (const d of DIRECTIVES) {
     out.push(`### @${d.name}`, '', d.describe, '');
     if (d.rows?.length > 1) for (const r of d.rows) out.push(`- ${r.shape}: ${r.match}`);
     if (d.rows?.length > 1) out.push('');
-    out.push('```', d.example, '```', '');
+    const fence = d.example.includes('```') ? '````' : '```';
+    out.push(fence, d.example, fence, '');
   }
   return out.join('\n');
 }

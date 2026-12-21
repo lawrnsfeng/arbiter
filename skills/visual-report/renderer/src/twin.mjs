@@ -1,5 +1,6 @@
 // GitHub-markdown twin of the report: text only (no images), between stable markers for PR bodies.
-import { STATUS, TRACE, STAGE, CHANGE } from './components.mjs';
+import { STATUS, TRACE, STAGE, CHANGE, EXAMPLE, GAUGE, LOG, groupQuestions, groupGauges, gaugeState, gaugeText } from './components.mjs';
+import { needsOrder, BADGES, UNVERIFIED } from './registry.mjs';
 import { citer, slug } from './page.mjs';
 import { twin as graphTwin } from './paint-graph.mjs';
 import { sequenceTwin } from './paint-sequence.mjs';
@@ -8,7 +9,7 @@ import { esc } from './escape.mjs';
 export const START = '<!-- visual-report:start -->';
 export const END = '<!-- visual-report:end -->';
 export const LIMIT = 60000;
-const BADGE = { good: '✔', caution: '▲', bad: '✖' };
+const BADGE = new RegExp(`(?<!\\\\)\\{(${Object.keys(BADGES).join('|')}):([^}]*)\\}`, 'g');
 
 const cellText = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const tbl = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map(cellText).join(' | ')} |`)].join('\n');
@@ -21,7 +22,8 @@ export function renderTwin(doc, ctx = {}) {
   const txt = (s) =>
     String(s ?? '')
       .replace(/\[([^\]]*)\]\(source:([^)\s]*)\)/g, (_, t, id) => `${t ? `${t} ` : ''}[${cite(id)}]`)
-      .replace(/\{(good|caution|bad):([^}]*)\}/g, (_, k, t) => `${BADGE[k]} ${t.trim()}`);
+      .replace(BADGE, (_, k, t) => `${BADGES[k]} ${t.trim()}`)
+      .replace(/(?<!\\)\{phase:(\d+)\/(\d+)(?:\s+([^}]*))?\}/g, (_, n, total, name) => `phase ${n} of ${total}${name ? `: ${name.trim()}` : ''}`);
   const kind = doc.meta.args.kind;
   const status = doc.directives.find((d) => d.name === 'status');
   const cap = design?.budgets['changes-rows'] ?? 15;
@@ -30,6 +32,7 @@ export function renderTwin(doc, ctx = {}) {
 
   const block = (b) => {
     if (b.type === 'prose') return b.tokens.map((t) => txt(t.raw).trim()).join('\n\n');
+    if (b.type === 'fold') return fold(txt(b.title), blocks(b.blocks));
     const r = b.rows.map((x) => x.cells);
     switch (b.name) {
       case 'stats':
@@ -42,6 +45,7 @@ export function renderTwin(doc, ctx = {}) {
         return r.map(([t, d], i) => `${i + 1}. **${txt(t)}**: ${txt(d)}`).join('\n');
       case 'changes': {
         if (!b.evidence) return '';
+        if (b.evidence.plain) return tbl(['File', 'Note'], b.evidence.rows.map((f) => [`\`${f.path}\``, txt(f.note)]));
         const row = (f) => [`\`${f.oldPath ? `${f.oldPath} → ` : ''}${f.path}\``, `${CHANGE[f.kind][0]} ${CHANGE[f.kind][1]}`, f.binary ? 'binary' : `+${f.add} −${f.del}`, txt(f.note ?? '')];
         const head = ['File', 'Change', '+/−', 'Note'];
         const rows = b.evidence.rows.map(row);
@@ -60,6 +64,35 @@ export function renderTwin(doc, ctx = {}) {
         const rows = [...r].sort((a, x) => Number(!!x[2]) - Number(!!a[2]));
         return `${rows.map(([o, c, rec], i) => `${i + 1}. **${txt(o)}**${rec ? ' (recommended)' : ''}: ${txt(c)}`).join('\n')}\n\n**If you don't reply:** ${txt(b.args.noreply)}`;
       }
+      case 'questions':
+        return groupQuestions(b.rows)
+          .map((q) => {
+            const opts = [...q.options].sort((a, x) => Number(!!x[2]) - Number(!!a[2]));
+            const word = q.id[0] === 'V' ? 'decided' : 'recommended';
+            return `**${q.id}. ${txt(q.text)}**${q.axis !== 'none' ? ` (axis: ${q.axis})` : ''}\n${txt(q.why)}\n\n${opts.map(([l, c, rec], i) => `${i + 1}. **${txt(l)}**${rec ? ` (${word})` : ''}: ${txt(c)}`).join('\n')}`;
+          })
+          .join('\n\n');
+      case 'examples':
+        return tbl(['ID', 'Given', 'When', 'Then', 'State'], r.map(([id, g, w, t, s]) => [id, txt(g), txt(w ?? ''), txt(t), `${EXAMPLE[s][0]} ${EXAMPLE[s][1]}`]));
+      case 'json': {
+        if (!b.evidence) return '';
+        // a fence longer than any backtick run in the content keeps it closed
+        const text = JSON.stringify(b.evidence.value, null, 2);
+        const fence = '`'.repeat(Math.max(3, ...(text.match(/`+/g) || []).map((x) => x.length + 1)));
+        return fold(`JSON: ${esc(b.args.title)}${b.args.path ? ` (${esc(b.args.path)})` : ''}`, `${fence}json\n${text}\n${fence}`);
+      }
+      case 'image':
+        return `**Image:** ${esc(b.args.alt)}${b.args.caption ? ` (${txt(b.args.caption)})` : ''}: \`${b.args.path}\``;
+      case 'gauges':
+        return `${b.args.title ? `**${esc(b.args.title)}**\n\n` : ''}${groupGauges(b.rows)
+          .map(({ cells, segs }) => {
+            const s = gaugeState(Number(cells[1]), cells[4], cells[5]);
+            const extra = [...segs.map(([n, v]) => `${txt(n)} ${v}`), cells[4] && `high from ${cells[4]}`, cells[5] && `critical from ${cells[5]}`, cells[6] && txt(cells[6])].filter(Boolean);
+            return `- **${txt(cells[0])}:** ${gaugeText(cells)}${s ? ` ${GAUGE[s][0]} ${GAUGE[s][1]}` : ''}${extra.length ? ` (${extra.join(' · ')})` : ''}`;
+          })
+          .join('\n')}`;
+      case 'log':
+        return capRows(['Time', 'Level', 'Subject', 'What happened'], r.map(([t, lv, s, x]) => [t, `${LOG[lv][0]} ${LOG[lv][1]}`, txt(s ?? ''), txt(x)]));
       case 'stages':
         return tbl(['Stage', 'State', 'Detail', 'Elapsed'], r.map(([s, st, d, e]) => [txt(s), `${STAGE[st][0]} ${STAGE[st][1]}`, txt(d ?? ''), e ?? '']));
       case 'code':
@@ -93,15 +126,15 @@ export function renderTwin(doc, ctx = {}) {
   const glyph = status && kind !== 'pr' ? `${STATUS[status.args.state][0]} ${STATUS[status.args.state][1]}: ` : '';
   parts.push(`### ${glyph}${txt(doc.title.text)}`);
   const g = doc.git;
-  const meta = [doc.meta.args.repo && esc(doc.meta.args.repo), g?.base && g?.head ? `\`${g.base.slice(0, 8)}..${g.head.slice(0, 8)}\`` : '', doc.meta.args.date, kind].filter(Boolean);
+  const meta = [doc.meta.args.repo && esc(doc.meta.args.repo), g?.base && g?.head ? `\`${g.base.slice(0, 8)}..${g.head.slice(0, 8)}\`` : '', doc.meta.args.date, doc.meta.args.updated && `updated ${doc.meta.args.updated}`, kind].filter(Boolean);
   parts.push(`<sub>${meta.join(' · ')}${doc.meta.args.sample === 'true' ? ' · sample data' : ''}</sub>`);
   parts.push(txt(doc.conclusion.text));
   if (doc.reasons.length) parts.push(doc.reasons.map((r) => `- ${txt(r.text)}`).join('\n'));
   if (status?.args.next && kind !== 'pr') parts.push(`**Next:** ${txt(status.args.next)}`);
   const needs = doc.directives.find((d) => d.name === 'needs');
   if (needs) {
-    const order = { fix: 0, check: 1, decide: 2 };
-    const items = [...needs.rows].sort((a, b) => order[a.cells[0]] - order[b.cells[0]]).map(({ cells: [t, w, y] }) => `> - [ ] **${t}:** ${txt(w)}. ${txt(y)}`);
+    const order = needsOrder(kind);
+    const items = [...needs.rows].sort((a, b) => order[a.cells[0]] - order[b.cells[0]]).map(({ cells: [t, w, y] }, i) => `> ${i + 1}. [ ] **${t}:** ${txt(w)}${/[.?!]$/.test(w) ? '' : '.'} ${txt(y)}`);
     parts.push(`> [!IMPORTANT]\n> **Needs you**\n>\n${items.join('\n')}`);
   }
   const head = blocks(doc.head);
@@ -118,7 +151,12 @@ export function renderTwin(doc, ctx = {}) {
   const byId = new Map(sources.map((s) => [s.args.id, s]));
   const src = order.length
     ? `#### Sources\n\n${order
-        .map((id, i) => byId.get(id) && `${i + 1}. ${esc(byId.get(id).args.title)}: ${byId.get(id).args.url ?? `\`${byId.get(id).evidence?.label ?? byId.get(id).args.path}${byId.get(id).args.lines ? `:${byId.get(id).args.lines}` : ''}\``}`)
+        .map((id, i) => {
+          const s = byId.get(id);
+          if (!s) return null;
+          const checked = s.args.checked ? ` (${s.args.checked === UNVERIFIED ? 'not opened' : `checked: ${esc(s.args.checked)}`})` : '';
+          return `${i + 1}. ${esc(s.args.title)}: ${s.args.url ?? `\`${s.evidence?.label ?? s.args.path}${s.args.lines ? `:${s.args.lines}` : ''}\``}${checked}`;
+        })
         .filter(Boolean)
         .join('\n')}`
     : '';

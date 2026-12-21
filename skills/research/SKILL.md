@@ -42,7 +42,8 @@ Run them in order; each ends with its output on disk.
    (inlines the shared CSS, JetBrains Mono and navigation; highlights with Pygments) until it reports no errors:
    no code line wider than its column, so nothing scrolls sideways; trim long output with `...` lines, never edit it.
    Then look at every slide in a browser at 1440x900 and 390x844 (no overflow, no clipped or empty-looking slides,
-   SVG labels inside their boxes, no console errors) and copy the deck to `/mnt/c/Users/ThinkPad/Downloads/`.
+   SVG labels inside their boxes, no console errors) and copy the deck to
+   `/mnt/c/Users/ThinkPad/Downloads/agent-reports/decks/` (`mkdir -p` it first; vr never prunes that folder).
 6. **Review.** One fresh reviewer (a subagent given only the research file, the examples and the deck, not the
    conversation) reports: claims without a key, examples whose output does not match the file, stages of the matrix
    left vague, and anything a newcomer could not follow. Then a decisions check against the topic card and the owner's
