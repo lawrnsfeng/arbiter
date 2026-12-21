@@ -108,6 +108,10 @@ def _parser() -> argparse.ArgumentParser:
     bh.add_argument("rest", nargs=argparse.REMAINDER)
     ow = sub.add_parser("owner", help="owner model: seed, record, prefer, show, lean, path")
     ow.add_argument("rest", nargs=argparse.REMAINDER)
+    tl = sub.add_parser("tools", help="install NAME...: install pinned ephemeral tools now")
+    tl.add_argument("rest", nargs=argparse.REMAINDER)
+    up = sub.add_parser("upstream", help="check: pinned upstream tools against their latest releases")
+    up.add_argument("rest", nargs=argparse.REMAINDER)
     return ap
 
 
@@ -225,6 +229,14 @@ def _dispatch(a: argparse.Namespace) -> int:
             from .owner import main as owner_main
 
             return owner_main(a.rest)
+        case "tools":
+            from .tools import main as tools_main
+
+            return tools_main(a.rest)
+        case "upstream":
+            from .upstream import main as upstream_main
+
+            return upstream_main(a.rest)
     run = RunDir(a.run)
     p = _plan(run)
     match a.cmd:
