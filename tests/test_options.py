@@ -101,3 +101,7 @@ def test_options_every_arbiter_variable_in_the_code_is_an_option_or_internal() -
     known = {o.env for o in options.OPTIONS.values()} | options.INTERNAL
     found = {m for f in (HOME / "arbiter").rglob("*.py") for m in re.findall(r"ARBITER_[A-Z_]+", f.read_text())}
     assert found - known == set()
+
+
+def test_options_tables_in_readme_and_review_skill_match_the_registry() -> None:
+    assert options.main(["check"]) == 0

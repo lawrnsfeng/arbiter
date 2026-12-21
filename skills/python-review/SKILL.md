@@ -1,7 +1,7 @@
 ---
 name: python-review
 description: Python code review by arbiter against PEP 8/20/257/3134/695/698/742/765, Google pyguide, Effective Python 3e, python-patterns.guide. Autonomous, evidence-gated: correctness, security, idiom, design and clean code; every blocking finding is proven. Runs unattended; use when reviewing Python changes.
-argument-hint: "[base-ref] [--effort quick|standard|deep]"
+argument-hint: "[base-ref] [--effort quick|standard|deep] [--preset NAME]"
 ---
 
 1. Never ask the user anything. Never edit the reviewed repo.
@@ -17,5 +17,7 @@ argument-hint: "[base-ref] [--effort quick|standard|deep]"
 6. If `RUN/report.json` has `refactor.needed: true` and you can launch agents, launch the `refactorer` agent with
    the repo, `--scope branch --base <refactor.base>` and the path of `RUN/report.json`, then relay its report after
    the review's. Otherwise the report's "Refactor needed" line is the handoff. The review itself never refactors.
+
+Options and presets: `arbiter options` (table in the arbiter-review skill).
 
 References for this language live in `references/` and are loaded by arbiter automatically.
