@@ -17,6 +17,8 @@ levels above this skill's real path (`dirname "$(dirname "$(readlink -f <this sk
 `${CLAUDE_PLUGIN_ROOT}/rulebook` under Claude Code. It holds `scan.py`, `README.md` and `python/R*/rule.md` with
 `bad.py` / `good.py` examples. Run its scripts with `python3` (stdlib only, Python ≥ 3.12). Never edit `RB`.
 `RUN=$(mktemp -d)` holds the scan JSON, snapshots and any equivalence harness, outside the repo.
+`DS=$(arbiter tools install deslop-please)` (the pinned structural linter). If that fails, skip every deslop step and
+list `deslop-please not installed` under "What was not checked".
 
 ## 1. Scope
 
@@ -64,6 +66,13 @@ report names the rule it breaks.
    none is skimmed. Record each violation with `path:line` and the clause id.
 4. Check every candidate against the rule text and `good.py` look-alikes; drop false hits with the reason in the
    ledger.
+5. From the repo root run
+   `"$DS" --lang python --json --ignore wide-directory,long-file > "$RUN/deslop-before.json"`.
+   - Exit codes: 0 clean, 1 findings, 2 error (list it under "What was not checked").
+   - A diagnostic is in scope when its `file` or a `notes` entry's `path:line:col:` path is a key of `scan.json`
+     `changed`. For `--scope all`, that means a file under the PATHs.
+   - Ledger one row per in-scope diagnostic, id `DS:<lint>`, note `<key>`.
+   - Read `$RB/deslop.md` before fixing one.
 
 ## 4. Fix, one rule at a time
 
@@ -71,6 +80,9 @@ Order: structural moves (new classes, modules, hierarchies) before local edits. 
 settles another rule's candidate (a new enum → a `match` → its fallback), fix them in that dependency order and ledger
 each one. A compound fix (extract then move, move then rename) is split into single steps, each one taken through
 steps 1–5 below on its own; compound refactorings fail far more often than single ones (SWE-Refactor: 39% vs 83%).
+
+Fix `DS:` rows after the structural rulebook moves and before the local edits, following `$RB/deslop.md`. Step 3's
+check for a `DS:` row: rerun the §3.5 command; the row's key is gone and no new in-scope key appears.
 
 Keep `$RUN/progress.md` and rewrite it after every step: the step just finished and its outcome, the files touched,
 the steps left. Before each step, read it instead of relying on memory of earlier steps; agents that kept such a
@@ -111,14 +123,25 @@ were unless every caller is updated within the rules above.
 ## 5. Verify and report
 
 1. Rerun §3.1 on the same scope and the full test command from §2: both must hold (no hit the ledger calls `fixed`,
-   tests green).
-2. Outcomes: `fixed`, `model-found` (fixed, detector missed it), `reverted`, `needs-owner`, `clean` (the rule's subject
+   tests green). Rerun the §3.5 command: every `DS:` key ledgered `fixed` is gone, and no in-scope key absent from
+   `deslop-before.json` appears.
+2. Fresh look. If you can launch a subagent, give it only `git diff` of the files you touched and one sentence on
+   what the code does.
+   - Ask which lines read as machine-written: comments that narrate the code, checks for states that cannot happen,
+     wrappers that only forward, vague names (`data`, `result`, `helper`, `manager`), docstrings that repeat the
+     signature. Also ask which modules look shallow.
+   - Act on the answer in one fix batch through §4 steps 1–5, then one confirming look. Nothing more.
+   - Ledger each change as `FL:<n>` with outcome `fixed`/`reverted`.
+   - No subagent: list `fresh look not run` under "What was not checked".
+3. Outcomes: `fixed`, `model-found` (fixed, detector missed it), `reverted`, `needs-owner`, `clean` (the rule's subject
    occurs in scope and complies), `n/a` (the subject does not occur in scope). A row whose clauses split takes the
-   worst outcome (`needs-owner` > `reverted` > `fixed`); its note lists each clause's outcome.
-3. Report, in this order:
+   worst outcome (`needs-owner` > `reverted` > `fixed`); its note lists each clause's outcome. `DS:` and `FL:` rows
+   take the same outcomes.
+4. Report, in this order:
    - `Refactor: <scope> · <n> fixed · <n> model-found · <n> reverted · <n> needs-owner · <n> clean · <n> n/a` and the
      test command with its before/after result.
-   - Ledger table, one row per rule: `id | title | outcome | path:line (where applicable) | note`.
+   - Ledger table, one row per rule: `id | title | outcome | path:line (where applicable) | note`; the `DS:` and
+     `FL:` rows follow the R rows.
    - The `needs-owner` questions, numbered.
    - Files changed (`git diff --stat` limited to files you touched) and any characterization tests added.
    - What was not checked: detector errors, unparsable files, excluded paths, skipped lint/type checks, detector gaps
