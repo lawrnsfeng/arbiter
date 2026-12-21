@@ -5,14 +5,13 @@ Analyzer output is never shown to finders (SAST in prompts cut precision to 2.8%
 it is attached later as E2 supporting evidence.
 """
 
-import os
 import re
 import subprocess
 import time
 from pathlib import Path
 from typing import Any, TypedDict
 
-from . import ArbiterExit, sandbox, tools
+from . import ArbiterExit, options, sandbox, tools
 from .model import (
     Axis,
     ExecRecord,
@@ -171,7 +170,7 @@ def gate_finding(
 
 
 def gates(run: RunDir, p: Plan) -> Gates:
-    mode = os.environ.get("ARBITER_GATES", "enforce")
+    mode = options.value("gates")
     if mode not in GATES_MODES:
         raise ArbiterExit(2, "arbiter: ARBITER_GATES must be enforce or report")
     added = {f["path"]: {n for h in f["hunks"] for n, _ in h["added"]} for f in p["files"] if not f["excluded"]}

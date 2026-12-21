@@ -8,7 +8,6 @@ file that does not parse, keeps today's hunk chunking.
 import ast
 import copy
 import json
-import os
 import re
 import subprocess
 from collections.abc import Iterable
@@ -16,10 +15,9 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from . import ArbiterExit, diff, units
+from . import ArbiterExit, diff, options, units
 from .model import DiffFile, Lang, Piece, Range, Ranges, Symbol, SymbolChange, Unit
 
-BUDGET = 150  # churn per unit, the existing cap (units.CHUNK); ARBITER_UNIT_BUDGET sets the §5 B=75 arm
 FLOOR = 40  # a unit under this merges into a sibling that can absorb it within the budget
 AFFINITY = 4 / 3  # a definition and its in-diff call sites stay together up to this multiple of the budget
 CALLERS_CAP = 10
@@ -39,7 +37,7 @@ type Group = list[Piece]
 
 
 def budget() -> int:
-    raw = os.environ.get("ARBITER_UNIT_BUDGET", str(BUDGET))
+    raw = options.value("unit_budget")
     if not raw.isdigit() or int(raw) < 1:
         raise ArbiterExit(2, f"arbiter: ARBITER_UNIT_BUDGET must be a positive integer, got {raw!r}")
     return int(raw)

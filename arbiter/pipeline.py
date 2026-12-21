@@ -19,7 +19,20 @@ from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
-from . import ArbiterExit, agents, decisions, decompose, harness, maintain, report, sandbox, statecheck, tools, triggers
+from . import (
+    ArbiterExit,
+    agents,
+    decisions,
+    decompose,
+    harness,
+    maintain,
+    options,
+    report,
+    sandbox,
+    statecheck,
+    tools,
+    triggers,
+)
 from . import findings as F
 from . import lang as langmod
 from .gates import AnalyzerHit, gate_finding, gates
@@ -317,7 +330,7 @@ def intent(run: RunDir, p: Plan) -> dict[str, Any]:
 def _base_input(run: RunDir) -> dict[str, str]:
     """T-19 (switch ARBITER_BASE_READS=1): the base worktree, so agents can read what callers relied on before."""
     wt_base = run / "wt-base"
-    on = os.environ.get("ARBITER_BASE_READS") == "1" and wt_base.is_dir()
+    on = options.value("base_reads") == "1" and wt_base.is_dir()
     return {BASE_INPUT: str(wt_base.resolve()) if on else ""}
 
 
@@ -849,7 +862,7 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
     """The state-machine gate: model every changed Python and TypeScript/JavaScript target, check every reachable
     state, trace the tests (Python) or read their line coverage (TypeScript), and check the Python models against the
     traced runs."""
-    mode = os.environ.get("ARBITER_STATE", "enforce")
+    mode = options.value("state")
     if mode not in STATE_MODES:
         raise ArbiterExit(2, "arbiter: ARBITER_STATE must be enforce, report or off")
     if mode == "off":
@@ -1016,7 +1029,7 @@ def _runs(ns: list[int], hit: set[int]) -> list[tuple[int, int]]:
 def diff_coverage(run: RunDir, p: Plan) -> None:
     """T-72 (ARBITER_DIFFCOV=1): changed executable lines no test runs, one nit per run of such lines. Python lines
     come from the pytest line tracer, TypeScript from the runner's lcov report."""
-    if os.environ.get("ARBITER_DIFFCOV") != "1":
+    if options.value("diffcov") != "1":
         return
     if run.worktree is None:
         run.cov(notes=["diff coverage: no worktree"])
@@ -1086,7 +1099,7 @@ def merge(run: RunDir, p: Plan) -> list[Finding]:
         symbols=p.get("manifest", []) if hier else (),
         added={f["path"]: [(n, t) for h in f["hunks"] for n, t in h["added"]] for f in p["files"] if not f["excluded"]},
     )
-    sast_raw = _sast_candidates(run, p, merged) if os.environ.get("ARBITER_SAST_CANDIDATES") == "1" else []
+    sast_raw = _sast_candidates(run, p, merged) if options.value("sast_candidates") == "1" else []
     sast, sast_rejected = F.merge(sast_raw, {"run": pr_ranges(p)}, set())
     merged += sast
     # like the SAST hits: a violation an agent already reported at the same place is one issue, not two. Only a finding
@@ -1461,6 +1474,7 @@ def run_all(
         models={"finder": f"{s.model} ({s.model_source})", "verify": f"{s.verify_model} ({s.verify_source})"},
         effort=effort,
     )
+    run.cov(options=options.applied())
     try:
         prepare(run, p)
         gates(run, p)
@@ -1472,7 +1486,7 @@ def run_all(
         verify(run, p, it, jobs)
         proofs(run, p)
         allf = final_gate(run, p)
-        if os.environ.get("ARBITER_DECIDE") == "1":
+        if options.value("decide") == "1":
             allf = decide(run, p, it, allf)
     finally:
         sandbox.clean(run.path, Path(p["repo"]))

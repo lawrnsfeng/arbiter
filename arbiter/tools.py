@@ -14,11 +14,11 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, TypedDict, Unpack
 
-from . import HOME, ArbiterExit
+from . import HOME, ArbiterExit, options
 from .model import Lang, ToolKind, ToolSpec
 from .units import project_root
 
-CACHE = Path(os.environ.get("ARBITER_CACHE", Path.home() / ".cache" / "arbiter"))
+CACHE = Path(options.value("cache"))
 BIN = CACHE / "bin"
 SEMGREP_RULES = CACHE / "semgrep"
 # pinned upstream tools (docs/upstream.json; `arbiter upstream check` reports drift)

@@ -4,7 +4,6 @@ Also renders the numbered diffs that agent prompts show.
 """
 
 import functools
-import os
 import random
 import re
 import subprocess
@@ -12,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
-from . import ArbiterExit, cochange, decompose, diff, maintain, tools, triggers, units
+from . import ArbiterExit, cochange, decompose, diff, maintain, options, tools, triggers, units
 from .diff import hunk_ranges
 from .findings import rule_key
 from .model import Decompose, DiffFile, Effort, Lang, MaintFact, Range, Ranges, Symbol, ToolSpec, Unit
@@ -89,7 +88,7 @@ def _order(u: Unit, k: int) -> list[int]:
 
 def finder_passes() -> int:
     """ARBITER_FINDER_PASSES: how often each per-unit finder runs at quick/standard effort (2 default, or 1)."""
-    raw = os.environ.get("ARBITER_FINDER_PASSES", "2")
+    raw = options.value("finder_passes")
     if raw not in ("1", "2"):
         raise ArbiterExit(2, "arbiter: ARBITER_FINDER_PASSES must be 1 or 2")
     return int(raw)
@@ -250,7 +249,7 @@ def plan(
         maint=maint,
         blocking_rules=blocking,
         cochange=cochange.neighbours(repo, [f["path"] for f in included], tree)
-        if eff != Effort.QUICK and os.environ.get("ARBITER_COCHANGE") == "1"
+        if eff != Effort.QUICK and options.value("cochange") == "1"
         else {},
         finder_passes=passes,
     )

@@ -19,6 +19,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .. import options
+
 CONFIG = Path.home() / ".config" / "arbiter" / "cloudflare.env"  # KEY=VALUE lines, mode 600, outside any repo
 USAGE = Path.home() / ".cache" / "arbiter" / "clef-usage.json"  # UTC day -> neurons spent by arbiter
 NEURONS_PER_M = {"clef": 21_818, "clef-flash": 3_455}  # Workers AI pricing page, input tokens; output is free
@@ -62,18 +64,18 @@ def _today() -> str:
 
 
 def model() -> str:
-    m = os.environ.get("ARBITER_CLEF_MODEL", "clef")
+    m = options.value("clef_model")
     return m if m in NEURONS_PER_M else "clef"
 
 
 def min_confidence() -> float:
     # 0.8: on 166 wave-2a pairs Clef agreed with Sonnet on all 148 at or above it; its 3 misses were below 0.5
-    return float(os.environ.get("ARBITER_CLEF_MIN_CONF", "0.8"))
+    return float(options.value("clef_min_conf"))
 
 
 def ask(finding: str, reference: str) -> dict[str, Any] | None:
     """Clef's raw answer {choice, probabilities, confidence} inside the free budget, else None."""
-    if os.environ.get("ARBITER_JUDGE", "auto") == "sonnet":
+    if options.value("judge") == "sonnet":
         return None
     if not (creds := _creds()):
         STATS["no_credentials"] += 1

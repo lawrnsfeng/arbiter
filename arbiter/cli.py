@@ -7,7 +7,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from . import ArbiterExit, harness, report, sandbox
+from . import ArbiterExit, harness, options, report, sandbox
 from . import findings as F
 from . import pipeline as P
 from .lang import REVIEWED
@@ -18,6 +18,8 @@ from .rundir import RunDir
 EFFORTS = [e.value for e in Effort]
 DECOMPOSE = [d.value for d in Decompose]
 STAGES = ("gates", "merge", "tally", "gate", "report")
+# subcommands with their own parser: they get every argument after the name (REMAINDER drops a leading --flag)
+PASSTHROUGH = ("eval", "ledger", "behaviours", "owner", "tools", "upstream", "options", "preset")
 EXEC_KEYS = ("exec_id", "cmd", "exit_code", "stdout_tail", "stderr_tail", "duration_s", "timed_out")
 
 
@@ -35,23 +37,39 @@ def _decompose(text: str) -> str:
     return text
 
 
-def _decompose_arg(p: argparse.ArgumentParser) -> None:
+def _effort(text: str) -> str:
+    """argparse type, applied to the ARBITER_EFFORT default too: a bad effort is a usage error (exit 2)."""
+    if text not in EFFORTS:
+        raise argparse.ArgumentTypeError(f"expected one of {', '.join(EFFORTS)}, got {text!r}")
+    return text
+
+
+def _shared_args(p: argparse.ArgumentParser) -> None:
+    """Flags `run` and `plan` share: effort, decompose and the preset."""
+    p.add_argument(
+        "--effort",
+        type=_effort,
+        default=options.value("effort"),
+        help=f"{' | '.join(EFFORTS)} (default standard, or ARBITER_EFFORT)",
+    )
     p.add_argument(
         "--decompose",
         type=_decompose,
-        default=os.environ.get("ARBITER_DECOMPOSE", Decompose.OCR.value),
+        default=options.value("decompose"),
         help=f"review units: {' | '.join(DECOMPOSE)} (default ocr, or ARBITER_DECOMPOSE)",
     )
+    p.add_argument("--preset", help=options.OPTIONS["preset"].help)
 
 
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="arbiter")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("run", help="full review pipeline")
+    # run and plan list every run option below their flags
+    epilog, raw = options.epilog(), argparse.RawDescriptionHelpFormatter
+    r = sub.add_parser("run", help="full review pipeline", epilog=epilog, formatter_class=raw)
     r.add_argument("base_pos", nargs="?", help=argparse.SUPPRESS)
     r.add_argument("--repo", default=".")
     r.add_argument("--base")
-    r.add_argument("--effort", choices=EFFORTS, default=Effort.STANDARD.value)
     r.add_argument("--lang", help="comma list: python,go,rust,typescript")
     r.add_argument("--harness", choices=harness.HARNESSES)
     r.add_argument("--model", help="finders, A0 and SPEC (default: Haiku)")
@@ -82,17 +100,16 @@ def _parser() -> argparse.ArgumentParser:
         help="issue whose Decisions section and acceptance criteria bind this change (repeatable; ARBITER_ISSUES)",
     )
     r.add_argument("--out", type=Path)
-    r.add_argument("--jobs", type=_positive, default=os.environ.get("ARBITER_JOBS", "8"), help="agent calls at once")
+    r.add_argument("--jobs", type=_positive, default=options.value("jobs"), help="agent calls at once")
     r.add_argument("--max-agents", type=int, default=300)
-    _decompose_arg(r)
-    pl = sub.add_parser("plan", help="plan only (writes RUN/plan.json)")
+    _shared_args(r)
+    pl = sub.add_parser("plan", help="plan only (writes RUN/plan.json)", epilog=epilog, formatter_class=raw)
     pl.add_argument("run", type=Path)
     pl.add_argument("--repo", default=".")
     pl.add_argument("--base")
-    pl.add_argument("--effort", choices=EFFORTS, default=Effort.STANDARD.value)
     pl.add_argument("--lang")
     pl.add_argument("--max-agents", type=int, default=300)
-    _decompose_arg(pl)
+    _shared_args(pl)
     for name in STAGES:
         sub.add_parser(name).add_argument("run", type=Path)
     sb = sub.add_parser("sandbox")
@@ -112,12 +129,28 @@ def _parser() -> argparse.ArgumentParser:
     tl.add_argument("rest", nargs=argparse.REMAINDER)
     up = sub.add_parser("upstream", help="check: pinned upstream tools against their latest releases")
     up.add_argument("rest", nargs=argparse.REMAINDER)
+    op = sub.add_parser("options", help="every option with its current value and source; render, check")
+    op.add_argument("rest", nargs=argparse.REMAINDER)
+    ps = sub.add_parser("preset", help="named presets: list, show, save, use, delete")
+    ps.add_argument("rest", nargs=argparse.REMAINDER)
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
-    a = _parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
     try:
+        if argv[:1] in (["run"], ["plan"]):  # presets become ARBITER_* defaults before the parser reads them
+            pre = argparse.ArgumentParser(add_help=False)
+            pre.add_argument("--preset")
+            pre.add_argument("--repo", default=".")
+            k, _ = pre.parse_known_args(argv[1:])
+            options.apply(k.preset, Path(k.repo))
+        ap = _parser()
+        a, extra = ap.parse_known_args(argv)
+        if a.cmd in PASSTHROUGH:
+            a.rest = argv[1:]
+        elif extra:
+            ap.error(f"unrecognized arguments: {' '.join(extra)}")
         return _dispatch(a)
     except ArbiterExit as e:
         print(e.message, file=sys.stderr)
@@ -171,7 +204,7 @@ def _dispatch(a: argparse.Namespace) -> int:
     match a.cmd:
         case "run":
             _export_run_env(a)
-            if os.environ.get("ARBITER_DECIDE") == "1":  # a bad decide model or cap is a usage error before any work
+            if options.value("decide") == "1":  # a bad decide model or cap is a usage error before any work
                 harness.decide_model()
                 harness.decide_max_usd()
             # resolve models (cost ceiling included) and check each one answers, before any review work
@@ -237,6 +270,10 @@ def _dispatch(a: argparse.Namespace) -> int:
             from .upstream import main as upstream_main
 
             return upstream_main(a.rest)
+        case "options":
+            return options.main(a.rest)
+        case "preset":
+            return options.preset_main(a.rest)
     run = RunDir(a.run)
     p = _plan(run)
     match a.cmd:

@@ -10,7 +10,7 @@ from enum import StrEnum
 from functools import cache
 from pathlib import Path
 
-from . import HOME, ArbiterExit
+from . import HOME, ArbiterExit, options
 
 
 class Tools(StrEnum):
@@ -36,15 +36,12 @@ FALLBACK_MODELS = {
     "claude": ("haiku", "sonnet"),
     "fake": ("fake", "fake"),
 }
-DEFAULT_BLOCKED = "opus,fable"  # cost ceiling: Sonnet-class is the most expensive model arbiter calls by default
 # finders, A0 and SPEC are read-only and make most of the calls: never Sonnet-class or above (owner rule 2026-12-03)
 FINDER_BLOCKED = ("sonnet",)
 THINKING_SUFFIXES = frozenset({"off", "minimal", "low", "medium", "high", "xhigh", "max", "auto", "inherit"})
 ROLE_DEPTH = 5
 OVERLAY = Path(__file__).with_name("omp-overlay.yml")
 DECIDE = "decide"
-DECIDE_MODEL = "anthropic/claude-opus-5-5"
-DECIDE_MAX_USD = "1.00"
 DECIDE_MAX_USD_LIMIT = 5.0
 
 
@@ -142,13 +139,8 @@ def _resolve(harness: str, model: str, verify_model: str, blocked: str) -> Setti
 
 def settings() -> Settings:
     """Models for this run: flag or environment, else an omp role, else Haiku (finders) and Sonnet (verify)."""
-    env = os.environ.get
-    return _resolve(
-        env("ARBITER_HARNESS", "omp"),
-        env("ARBITER_MODEL", ""),
-        env("ARBITER_VERIFY_MODEL", ""),
-        env("ARBITER_BLOCKED_MODELS", DEFAULT_BLOCKED),
-    )
+    v = options.value
+    return _resolve(v("harness"), v("model"), v("verify_model"), v("blocked_models"))
 
 
 PREFLIGHT_TIMEOUT_S = 300
@@ -190,16 +182,16 @@ def preflight(s: Settings) -> None:
 
 def decide_model() -> str:
     """The one model allowed above the cost ceiling, for the single decide call: an Opus model through omp."""
-    if os.environ.get("ARBITER_HARNESS", "omp") == "claude":
+    if options.value("harness") == "claude":
         raise ArbiterExit(2, "arbiter: --decide needs --harness omp (it enforces a cost cap)")
-    m = os.environ.get("ARBITER_DECIDE_MODEL", DECIDE_MODEL)
+    m = options.value("decide_model")
     if "opus" not in m.lower() or "fable" in m.lower():
         raise ArbiterExit(2, f"arbiter: decide model {m} is not allowed (only an opus model)")
     return m
 
 
 def decide_max_usd() -> str:
-    raw = os.environ.get("ARBITER_DECIDE_MAX_USD", DECIDE_MAX_USD)
+    raw = options.value("decide_max_usd")
     try:
         ok = 0 < float(raw) <= DECIDE_MAX_USD_LIMIT
     except ValueError:
