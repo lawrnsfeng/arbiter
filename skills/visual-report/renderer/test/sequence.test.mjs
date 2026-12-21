@@ -255,7 +255,51 @@ test('alt with a guardless else, opt and loop nested two deep pass', () => {
 test('fragment rows count toward the message budget', () => {
   const rows = Array.from({ length: 7 }, () => '| opt | x |\n| a > b | go |\n| end |').join('\n');
   const { warnings } = check(seqErrors(rows).text);
-  assert.ok(warnings.some((w) => /14 messages and fragment rows is over the budget/.test(w.message)) === false);
+  assert.equal(
+    warnings.some((w) => /14 messages and fragment rows is over the budget/.test(w.message)),
+    false,
+  );
   const more = Array.from({ length: 8 }, () => '| opt | x |\n| a > b | go |\n| end |').join('\n');
   assert.ok(check(seqErrors(more).text).warnings.some((w) => /16 messages and fragment rows is over the budget/.test(w.message)));
+});
+
+test('a call left unanswered in one alt operand ends at the else separator, not in the next operand', () => {
+  const svg = paintSequence(seq('| actor a | A |\n| actor b | B |\n| actor c | C |\n| alt | x |\n| a > b | c |\n| else | y |\n| a > c | x |\n| end |'), design);
+  const sep = num(/<path class="sep" d="M[\d.]+ ([\d.]+)/, svg);
+  const [b] = bars(svg, 'b');
+  assert.equal(b.y + b.h, sep + 2);
+  assert.ok(b.y + b.h < msg(svg, 2).y - 2, 'the bar stops above the else operand');
+});
+
+test('a return inside an opt reopens the caller\'s bar after the opt, so a later return still leaves the bar', () => {
+  const svg = paintSequence(seq('| actor a | A |\n| actor b | B |\n| a > b | go |\n| opt | cached |\n| b > a | hit | return |\n| end |\n| b > a | fresh | return |'), design);
+  const bs = bars(svg, 'b');
+  assert.equal(bs.length, 1);
+  assert.equal(bs[0].y + bs[0].h, msg(svg, 3).y + 2);
+  near(msg(svg, 3).x1, lifeline(svg, 'b') - 5);
+});
+
+test('a loop body that returns does not end the caller\'s bar for good', () => {
+  const svg = paintSequence(seq('| actor a | A |\n| actor b | B |\n| a > b | go |\n| loop | each page |\n| b > a | page | return |\n| end |\n| b > a | done | return |'), design);
+  const [b] = bars(svg, 'b');
+  assert.equal(b.y + b.h, msg(svg, 3).y + 2);
+});
+
+test('each guard sits on a canvas plate as wide as its text, so a bar never shows through it', () => {
+  const svg = paintSequence(nested, design);
+  const plates = [...svg.matchAll(/<rect class="guard-bg" x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="[\d.]+"\/><text class="guard" x="([\d.]+)"[^>]*>([^<]+)</g)];
+  assert.deepEqual(
+    plates.map((m) => m[4]),
+    ['[each candidate]', '[ok]', '[rejected]'],
+  );
+  for (const m of plates) assert.ok(+m[1] < +m[3] && +m[2] > 10);
+});
+
+test('a guard over label-chars warns at its row', () => {
+  const long = 'x'.repeat(design.budgets['label-chars'] + 1);
+  const { text } = seqErrors(`| opt | ${long} |\n| a > b | go |\n| end |`);
+  const { warnings, errors } = check(text);
+  assert.deepEqual(errors.map(format), []);
+  const w = warnings.find((x) => /guard over/.test(x.message));
+  assert.equal(w.line, lineOf(text, '| opt |'));
 });

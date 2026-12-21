@@ -79,8 +79,9 @@ svg text { font-family: var(--t-sans); fill: var(--c-ink); }
 .vr-seq .frag-label .op { fill: var(--c-surface); stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
 .vr-seq .frag-label text { font-size: calc(var(--d-font-size) - 1px); }
 .vr-seq .frag-label .opname { font-weight: 600; }
-/* the halo keeps a guard readable where a lifeline crosses it */
-.vr-seq .frag-label .guard { fill: var(--c-ink-muted); paint-order: stroke; stroke: var(--c-canvas); stroke-width: 4px; stroke-linejoin: round; }
+/* a canvas plate keeps a guard readable where a lifeline or activation bar crosses it */
+.vr-seq .frag-label .guard-bg { fill: var(--c-canvas); }
+.vr-seq .frag-label .guard { fill: var(--c-ink-muted); }
 /* charts */
 .vr-bars .s1 { fill: var(--c-series-1); }
 .vr-bars .s2 { fill: var(--c-series-2); }

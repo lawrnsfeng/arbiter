@@ -56,20 +56,25 @@ function rows(items) {
  * nests one step right. A call with no return ends when the caller sends again (or the diagram ends), at the last
  * message the receiver sent or received meanwhile, else at the next message after the call. A self-call with no return
  * is a short nested bar on its own row. Async messages start no bar. Each operand of an alt starts from the
- * activations open when the alt began, so a bar answered in every operand ends at the last answer.
+ * activations open when the alt began, so a bar answered in every operand ends at the last answer. An opt or loop
+ * body may not run, so after its end the activations open when it began are open again; a bar the body opened and
+ * left unanswered ends at the operand's last touch, else at the separator or bottom edge.
  * Returns the bars and, per message, the bar level at each end (-1 = the bare lifeline).
  */
 function activations(items, ys) {
   const clone = (o) => Object.fromEntries(Object.entries(o).map(([a, st]) => [a, [...st]]));
-  // walk the rows, restoring the per-lifeline stacks at each else to the state the enclosing alt began with
+  // walk the rows, restoring the per-lifeline stacks at each else (to the state the alt began with) and at the end
+  // of an opt or loop; y is the separator or bottom edge (14px below the row top, as fragments() draws them)
   const walk = (state, onMsg) => {
     const snaps = [];
     let k = 0;
     items.forEach((it, i) => {
-      if (it.type === 'frag') snaps.push(it.op === 'alt' ? clone(state.s) : null);
-      else if (it.type === 'else' && snaps.at(-1)) state.restore(snaps.at(-1));
-      else if (it.type === 'end') snaps.pop();
-      else if (it.type === 'msg') onMsg(it, ys[i], k++);
+      if (it.type === 'frag') snaps.push({ op: it.op, s: clone(state.s) });
+      else if (it.type === 'else' && snaps.length) state.restore(snaps.at(-1).s, ys[i] + 14);
+      else if (it.type === 'end' && snaps.length) {
+        const snap = snaps.pop();
+        if (snap.op !== 'alt') state.restore(snap.s, ys[i] + 14);
+      } else if (it.type === 'msg') onMsg(it, ys[i], k++);
     });
   };
   const answer = new Map(); // return index → index of the call it answers
@@ -93,10 +98,10 @@ function activations(items, ys) {
   const lapse = (b) => close(b, b.touch ?? msgYs[b.k + 1] ?? b.start + UNREPLIED);
   const st = {
     s: {},
-    restore: (snap) => {
-      // bars opened in the previous operand and still open end there; bars open at the alt's start reopen
+    restore: (snap, y) => {
+      // bars opened in the operand and still open end inside it; bars open when the fragment began reopen
       const keep = new Set(Object.values(snap).flat());
-      for (const b of bars) if (b.end === undefined && !keep.has(b)) lapse(b);
+      for (const b of bars) if (b.end === undefined && !keep.has(b)) close(b, b.touch ?? y);
       for (const b of keep) if (b.end !== undefined) [b.prev, b.end] = [Math.max(b.prev ?? -Infinity, b.end), undefined];
       st.s = clone(snap);
     },
@@ -234,9 +239,13 @@ export function paintSequence(s, design) {
     const { left: l, right: r, top: t } = f;
     const seps = f.operands.slice(1).map((o) => `<path class="sep" d="M${r1(l)} ${r1(o.y + 14)} H${r1(r)}"/>`);
     out.push(`<g class="frag" data-op="${esc(f.it.op)}"><rect x="${r1(l)}" y="${r1(t)}" width="${r1(r - l)}" height="${r1(f.bottom - t)}"/>${seps.join('')}</g>`);
+    // a canvas plate under each guard, so a lifeline or activation bar never shows through the text
     const guards = f.operands.map((o, j) => {
       const g = guardText(o.it);
-      return g ? `<text class="guard" x="${r1(l + 8)}" y="${r1(j ? o.y + 30 : t + 32)}">${esc(g)}</text>` : '';
+      const y = j ? o.y + 30 : t + 32;
+      return g
+        ? `<rect class="guard-bg" x="${r1(l + 6)}" y="${r1(y - fs + 1)}" width="${r1(textWidth(g, fs - 1) + 4)}" height="${fs + 2}"/><text class="guard" x="${r1(l + 8)}" y="${r1(y)}">${esc(g)}</text>`
+        : '';
     });
     frameLabels.push(
       `<g class="frag-label"><path class="op" d="M${r1(l)} ${r1(t)} H${r1(l + f.pw)} V${r1(t + 12)} L${r1(l + f.pw - 6)} ${r1(t + 18)} H${r1(l)} Z"/><text class="opname" x="${r1(l + 6)}" y="${r1(t + 13)}">${esc(f.it.op)}</text>${guards.join('')}</g>`,
