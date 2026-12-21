@@ -26,6 +26,7 @@ Keys used in [methodology.md](methodology.md) and [benchmarks.md](benchmarks.md)
 | `RS` | `research/research-report-render-stack.md` (2026-11-26) | §1 (RS1–RS39) |
 | `RM` | `research/research-report-components.md` (2026-11-26) | its source table; synthesis in `research/research-report-ux.md`, session log in `research/research-report-log.md` |
 | `RA` | `research/research-report-situations.md` (2026-11-26) | its source table (RA1–RA57); how an agent reports per situation S1–S8 |
+| `SI-` | `research/research-rsi.md` (2026-12-21) | §3 (H1–H9 and H-A1 harness RSI, P1–P15 prompt optimisation and eval statistics, M1–M17 memory and evaluation gaming); design §5, acceptance arithmetic §6 |
 | `VR` | `research/research-visual-report.md` (2026-12-11) | §2 (VR1–VR33); diagram engine bake-off §4, readability evidence §4a |
 | own keys per file | `research/research-e2e-{design,adequacy,unhappy,current,prior-art}.md` (2026-11-25), synthesised in `research/research-e2e-best-practices.md` | each file's source table; cited from `skills/e2e-design/references/` and `skills/e2e-judge/references/` |
 | `GT` `PB` `FZ` `CT` `MU` | `research/research-{golden-tests,property-tests,fuzzing,contract-tests,mutation-testing}.md` (2026-12-12, ledger T-51..T-55) | §9 of each file; examples in `research/examples/<slug>/` |
