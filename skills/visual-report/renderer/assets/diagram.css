@@ -72,6 +72,15 @@ svg text { font-family: var(--t-sans); fill: var(--c-ink); }
 .vr-seq .m.on .mlabel { fill: var(--c-ink); font-weight: 600; }
 .vr-seq .phase rect { fill: var(--c-surface); }
 .vr-seq .phase text { font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); font-weight: 600; }
+/* combined fragments: frames and labels never take a click, so messages inside stay selectable */
+.vr-seq .frag, .vr-seq .frag-label { pointer-events: none; }
+.vr-seq .frag rect, .vr-seq .frag .sep { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
+.vr-seq .frag .sep { stroke-dasharray: 5 3; }
+.vr-seq .frag-label .op { fill: var(--c-surface); stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
+.vr-seq .frag-label text { font-size: calc(var(--d-font-size) - 1px); }
+.vr-seq .frag-label .opname { font-weight: 600; }
+/* the halo keeps a guard readable where a lifeline crosses it */
+.vr-seq .frag-label .guard { fill: var(--c-ink-muted); paint-order: stroke; stroke: var(--c-canvas); stroke-width: 4px; stroke-linejoin: round; }
 /* charts */
 .vr-bars .s1 { fill: var(--c-series-1); }
 .vr-bars .s2 { fill: var(--c-series-2); }

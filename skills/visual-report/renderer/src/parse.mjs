@@ -69,6 +69,8 @@ function sequenceRow(cells) {
   const c0 = cells[0] ?? '';
   if (/^actor\s+/.test(c0)) return 'actor';
   if (c0 === 'phase') return 'phase';
+  if (['alt', 'loop', 'opt'].includes(c0)) return 'fragment';
+  if (c0 === 'else' || c0 === 'end') return c0;
   if (c0.includes(' > ')) return 'message';
   return null;
 }
@@ -101,6 +103,10 @@ function buildDiagram(b) {
       const c = r.cells;
       if (r.shape === 'actor') s.actors.push({ id: c[0].replace(/^actor\s+/, '').trim(), label: c[1], line: r.line });
       else if (r.shape === 'phase') s.items.push({ type: 'phase', label: c[1], line: r.line });
+      // a guard written with its brackets keeps one pair
+      else if (r.shape === 'fragment') s.items.push({ type: 'frag', op: c[0], guard: v(c[1]?.replace(/^\[(.*)\]$/, '$1').trim()), line: r.line });
+      else if (r.shape === 'else') s.items.push({ type: 'else', guard: v(c[1]?.replace(/^\[(.*)\]$/, '$1').trim()), line: r.line });
+      else if (r.shape === 'end') s.items.push({ type: 'end', line: r.line });
       else if (r.shape === 'message') {
         const [from, to] = c[0].split(' > ').map((x) => x.trim());
         s.items.push({ type: 'msg', from, to, label: c[1] ?? '', style: v(c[2]) ?? 'call', line: r.line });

@@ -179,7 +179,8 @@
     figs.push({ fig, select });
   }
 
-  // sequence selection: an actor shows the messages it sends and receives; a message shows its two ends and its kind
+  // sequence selection: an actor shows the messages it sends and receives (its activation bars sit inside it);
+  // a message shows its two ends, its kind and the fragments around it
   const KIND = { call: 'call, the sender waits for the reply', async: 'async, the sender does not wait', return: 'reply' };
   for (const fig of document.querySelectorAll('figure.fig-sequence')) {
     const svg = fig.querySelector('svg.vr-seq');
@@ -195,7 +196,7 @@
     const describe = (el) => {
       if (el.classList.contains('m')) {
         const d = el.dataset;
-        return `Message ${d.n} of ${msgs.length}: ${name(d.from)} → ${name(d.to)}, "${label(el)}" (${KIND[d.kind] ?? d.kind}). Esc clears.`;
+        return `Message ${d.n} of ${msgs.length}: ${name(d.from)} → ${name(d.to)}, "${label(el)}" (${KIND[d.kind] ?? d.kind})${d.in ? `, inside ${d.in}` : ''}. Esc clears.`;
       }
       const id = el.dataset.node;
       const out = msgs.filter((m) => m.dataset.from === id);

@@ -250,14 +250,18 @@ export const DIRECTIVES = [
   {
     name: 'sequence',
     describe:
-      'A sequence diagram in UML 2.5.1 message notation. Rows are actors, phases or messages, top to bottom. style: call (default; solid line, filled head: the sender waits), async (solid line, open head: no wait), return (dashed line, open head: the reply). On the page a reader selects an actor to see its messages, or a message to see its ends and kind.',
+      'A sequence diagram in UML 2.5.1 notation. Rows are actors, phases, messages and fragment rows, top to bottom. style: call (default; solid line, filled head: the sender waits), async (solid line, open head: no wait), return (dashed line, open head: the reply). Activation bars come from the messages, no syntax: a call starts a bar on the receiver, the return from the receiver to the caller ends it, and a call made while the receiver is already active (a self-call too) nests one step right. A call with no return ends when the caller sends again or the diagram ends, at the last message the receiver sent or received meanwhile, else at the next message after the call; a self-call with no return is a short bar on its own row. async starts no bar. Fragments: `| alt | guard |` … `| else | guard? |` … `| end |` (alternatives), `| opt | guard |` … `| end |` (optional), `| loop | guard |` … `| end |` (repeated); the guard is the condition, shown as [guard] and required on alt, opt and loop; else without a guard reads [else]. Every operand holds a message; fragments nest up to `seq-fragment-depth`; a phase may not sit inside a fragment. On the page a reader selects an actor to see its messages and bars, or a message to see its ends, kind and the fragments around it.',
     args: { id: { required: true, ...ID }, title: { required: true } },
     rows: [
       { shape: 'actor', match: 'first cell starts with "actor "', cells: [{ name: 'actor <id>' }, { name: 'label' }] },
       { shape: 'phase', match: 'first cell is "phase"', cells: [{ name: 'phase' }, { name: 'label' }] },
       { shape: 'message', match: 'first cell contains " > "', cells: [{ name: 'a > b' }, { name: 'label' }, { name: 'style', optional: true, values: ['call', 'return', 'async'] }] },
+      { shape: 'fragment', match: 'first cell is "alt", "opt" or "loop"', cells: [{ name: 'operator', values: ['alt', 'opt', 'loop'] }, { name: 'guard', optional: true }] },
+      { shape: 'else', match: 'first cell is "else" (inside an alt)', cells: [{ name: 'else', values: ['else'] }, { name: 'guard', optional: true }] },
+      { shape: 'end', match: 'first cell is "end"', cells: [{ name: 'end', values: ['end'] }] },
     ],
-    example: '@sequence id=login title="Sign in"\n| actor u | Browser |\n| actor api | API |\n| u > api | POST /login |\n| api > u | session cookie | return |',
+    example:
+      '@sequence id=login title="Sign in"\n| actor u | Browser |\n| actor api | API |\n| actor db | Database |\n| u > api | POST /login |\n| api > db | find user |\n| db > api | user row | return |\n| alt | password matches |\n| api > u | session cookie | return |\n| else | wrong password |\n| api > u | 401 | return |\n| end |',
   },
   {
     name: 'bars',
