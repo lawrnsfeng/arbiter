@@ -261,6 +261,8 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | A-25 | PR recaps carry no verdict: verdict words (`safe`, `low risk`, `mergeable`, `no impact`, `verified pr`, `safe to merge`) and `@status` are validate errors in kind `pr` | adopted |
 | A-26 | visual-report graphs are selectable: a node shows its links in both directions, its `@about` notes and questions in a side panel, and an Ask button that copies a grounded prompt | adopted: owner chose side panel, answered + open questions, Ask button (2026-12-13) |
 | A-27 | visual-report node anatomy and PR marks: kind/change tag, name, mono path; changed nodes tinted and numbered to match a change list; nodes more than one link from a change fade | adopted |
+| A-28 | Copy tells as visual-report validate warnings | adopted |
+| A-29 | One option registry: help, `arbiter options`, skill tables; named presets, repo `.arbiter.toml`, arbiter-setup skill | adopted |
 | M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24; enforced 2026-12-03: a Sonnet-class finder model is refused (owner rule, after a Sonnet-finder SWR run used most of the usage window) |
 | M-03 | Resolve models from omp roles (`arbiter-finder` or `smol`; `arbiter-verify`) | adopted |
 | M-04 | Cost ceiling `ARBITER_BLOCKED_MODELS` (default `opus,fable`) applied to the resolved model | adopted |
@@ -305,6 +307,9 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | MA-03 | Deterministic maintainability facts (Python `ast`, base vs head): complexity, nesting, length, params, file crossing 1,000 lines | adopted: wave 1 |
 | MA-04 | A6d readability agent: names, dead code, complexity, nesting, magic numbers, flag arguments | adopted: wave 1, open concern |
 | MA-05 | Blocking policy: a maintainability finding may block only with a block-eligible measured fact or a repo rule heading marked `[block]`; otherwise should-fix (user decision, 2026-11-24) | adopted: wave 1 |
+| MA-10 | deslop-please structural findings new in the PR (module-cycle, tangle, field-leak, shallow-module, time-in-test), should-fix, on by default | adopted: on by default since 2026-12-22; earlier benchmark runs had no deslop findings |
+| MA-11 | python-refactor runs deslop-please and fixes in-scope diagnostics holistically | adopted |
+| MA-12 | Fresh-context slop look after a refactor (unslop U11 / Hallmark) | adopted |
 <!-- techniques:end -->
 
 ## Models
