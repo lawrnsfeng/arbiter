@@ -29,6 +29,7 @@ from . import (
     options,
     report,
     sandbox,
+    slop,
     statecheck,
     tools,
     triggers,
@@ -1482,6 +1483,7 @@ def run_all(
         finders(run, p, it, jobs)
         state(run, p, jobs)
         diff_coverage(run, p)
+        slop.deslop(run, p)
         merge(run, p)
         verify(run, p, it, jobs)
         proofs(run, p)
