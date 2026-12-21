@@ -43,15 +43,21 @@ A review starts at the CLI, runs finder agents over review units, checks every c
 
 ## How does one finding get verified? {#one-finding}
 
-@sequence id=verify title="One candidate through the verifier"
+@sequence id=verify title="Each candidate through the verifier"
 | actor f | Finder |
 | actor t | Tally |
 | actor v | Verifier |
-| f > t | candidate at file:line |
+| f > t | candidates at file:line | async |
 | phase | Evidence |
+| loop | each candidate |
 | t > v | ask for a vote |
 | v > v | read code around the line |
+| alt | the code shows the problem |
 | v > t | TRUE_POSITIVE + reason | return |
+| else | no evidence |
+| v > t | FALSE_POSITIVE + reason | return |
+| end |
+| end |
 
 ## Words used here {#glossary fold}
 

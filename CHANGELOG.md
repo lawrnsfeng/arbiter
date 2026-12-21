@@ -44,6 +44,16 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
   **Approach:** the audit found `vr` had never produced a real report and that wide diagrams, unanswerable plan
   questions and low-contrast labels were what a phone reader hit first; each rule cites the study behind it
   (BLUF and scanning `[RQ-]`, WCAG 2.2 contrast and reflow, Few's bullet graphs over dials, Cleveland & McGill).
+- visual-report `@sequence` in UML 2.5.1 notation: a reader selects an actor to see its messages and activation
+  bars, or a message to see its ends, its kind (call, async, reply) and the fragments around it. New rows
+  `| alt | guard |` … `| else | guard |` … `| end |`, `| opt | guard |` and `| loop | guard |` draw combined
+  fragments (pentagon operator, `[guard]`, dashed alt operands), nested up to `seq-fragment-depth` (2), checked at
+  their row (stray `else`/`end`, unclosed, empty operand, missing or long guard, phase inside). Activation bars come
+  from calls and returns with no new syntax, nested calls and self-calls offset right. The text version indents
+  fragment bodies. **Approach:** a flat list of messages could not show which ones are conditional or repeated, or
+  how long each participant stays busy; the notation follows UML 2.5.1 messages (§17.4),
+  execution specifications (§17.2) and combined fragments (§17.6), the notation readers already know, and bars are
+  derived so a draft cannot contradict its own calls and returns.
 - Planning toolkit: plan-intent skill with intent-planner, impact-scout and plan-judge (PL-02..PL-05, PL-09, PL-11,
   PL-13, PL-16..PL-19; issue #26). A planning round asks only what the owner model cannot answer, puts the model's
   decisions to the owner as a veto deck, maps the blast radius before the first question, writes acceptance criteria

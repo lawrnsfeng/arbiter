@@ -75,7 +75,10 @@ budgets:
   hard-edges: 40
   label-chars: 32
   seq-actors: 6
+  # messages plus fragment rows (alt, opt, loop, else) in one @sequence
   seq-messages: 14
+  # alt/opt/loop frames inside frames; a third level is unreadable on a phone
+  seq-fragment-depth: 2
   table-cols: 5
   table-rows: 10
   needs-words: 8
@@ -238,6 +241,8 @@ an "older" list, raw readings). A table inside any fold shows every row, since t
 - Groups are tinted `surface` boxes with a small muted label. A group that is alone on its stretch of the main axis widens to a full band.
 - Change marks: `added`, `modified`, `removed` boxes are tinted, tagged in words and numbered in row order; the numbers match the change list in the component panel. The legend counts each mark. Nodes more than one link from a change fade.
 - Selection: click a box, or Tab to it and press Enter. Its outgoing links turn solid and heavy, its incoming links dashed and heavy, its neighbours stay and the rest dims, so direction never rests on colour. Esc clears. The URL gets `#<graph>-<node>`, and opening that link selects the node again.
+- Sequence diagrams follow UML 2.5.1. Messages: call solid with a filled head, async solid with an open head, return dashed with an open head. Activation bars (10px, execution specifications) come from the messages: a call starts one on the receiver, the return to the caller ends it, and a call into an already active lifeline, a self-call too, nests 5px right. A call with no return ends when the caller sends again or the diagram ends, at the last message the receiver sent or received meanwhile, else at the next message after the call; a self-call with no return is a short bar on its own row. Async starts no bar. Messages start and end at the bar edge. Fragment bodies may not run, so bars follow them: each `alt` operand starts from the bars open when the `alt` began, and after an `opt` or `loop` those bars are open again; a call left unanswered inside an operand ends at its last touch, else at the separator or bottom edge.
+- Combined fragments `alt`, `opt`, `loop` are frames around the lifelines their messages touch, with the operator in a top-left pentagon and the guard as `[guard]` under it; `alt` operands are split by dashed lines, each with its own guard. A guard is required on all three (the reader needs the condition; write `[each candidate]` or `[until done]` for a loop); `else` without one reads `[else]`; a guard over `label-chars` warns, and each sits on a canvas plate so lifelines and bars never show through it. Every operand holds a message, nesting stops at `seq-fragment-depth`, and a phase never sits inside a fragment (its band spans the whole diagram). Fragment operand rows count toward `seq-messages`. Frames take no clicks; selecting a message inside one names the fragments in the status line, and selecting an actor highlights its bars. The text version indents fragment bodies (`loop [each candidate]:` … `end loop`).
 - Every diagram has a title, a text version in a fold, and stays inside the budgets.
 
 ## Do's and Don'ts

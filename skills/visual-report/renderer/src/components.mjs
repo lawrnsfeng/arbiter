@@ -314,7 +314,11 @@ export function figure(d, R) {
   const scroll = `<div class="scroll" tabindex="0" role="region" aria-label="${esc(title)}">${d.svg}</div>`;
   // beside the graph only when both fit the 1100px column; a wider graph keeps the full width and the panel goes under it
   const wide = Number(/width="(\d+)"/.exec(d.svg)?.[1] ?? 0) > PANEL_BESIDE_MAX;
-  const body = d.graph ? `<div class="fig-body${wide ? ' stacked' : ''}">${scroll}${inspector(d, R)}</div>` : scroll;
+  const body = d.graph
+    ? `<div class="fig-body${wide ? ' stacked' : ''}">${scroll}${inspector(d, R)}</div>`
+    : d.sequence
+      ? `${scroll}<p class="insp-status js-only" aria-live="polite">Select an actor to see its messages, or a message to see who sends it and what kind it is.</p>`
+      : scroll;
   return `<figure class="diagram fig-${d.name}" id="fig-${esc(id)}"><figcaption>${esc(title)}</figcaption>${body}${caption}<details class="twin"><summary>Text version</summary><ul>${d.twinLines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details></figure>`;
 }
 

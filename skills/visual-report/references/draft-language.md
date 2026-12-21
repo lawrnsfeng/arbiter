@@ -43,7 +43,7 @@ A draft is a Markdown file named `<slug>.vr.md`.
 | `@log` | — | `| time | info\|done\|warn\|fail | subject? | text |` |
 | `@graph` | `id`, `title`, `direction`? (right\|down) | group: `| group <id> | label |`<br>edge: `| a > b | label? | style? |`<br>node: `| id | label | kind? | group? | change? | source? | emph? |` |
 | `@about` | `diagram` | note: `| node | note | text |`<br>ask: `| node | ask | question | answer |`<br>open: `| node | open | question |` |
-| `@sequence` | `id`, `title` | actor: `| actor <id> | label |`<br>phase: `| phase | label |`<br>message: `| a > b | label | style? |` |
+| `@sequence` | `id`, `title` | actor: `| actor <id> | label |`<br>phase: `| phase | label |`<br>message: `| a > b | label | style? |`<br>fragment: `| alt\|opt\|loop | guard? |`<br>else: `| else | guard? |`<br>end: `| end |` |
 | `@bars` | `id`, `title`, `unit`?, `series`?, `origin` | `| label | value | value2? |` |
 
 ## Per kind
@@ -315,18 +315,28 @@ Notes and questions on the components of a @graph. Selecting a node shows them i
 
 ### @sequence
 
-A sequence diagram. Rows are actors, phases or messages, top to bottom.
+A sequence diagram in UML 2.5.1 notation. Rows are actors, phases, messages and fragment rows, top to bottom. style: call (default; solid line, filled head: the sender waits), async (solid line, open head: no wait), return (dashed line, open head: the reply). Activation bars come from the messages, no syntax: a call starts a bar on the receiver, the return from the receiver to the caller ends it, and a call made while the receiver is already active (a self-call too) nests one step right. A call with no return ends when the caller sends again or the diagram ends, at the last message the receiver sent or received meanwhile, else at the next message after the call; a self-call with no return is a short bar on its own row. async starts no bar. Fragments: `| alt | guard |` … `| else | guard? |` … `| end |` (alternatives), `| opt | guard |` … `| end |` (optional), `| loop | guard |` … `| end |` (repeated); the guard is the condition, shown as [guard] and required on alt, opt and loop; else without a guard reads [else]. Every operand holds a message; fragments nest up to `seq-fragment-depth`; a phase may not sit inside a fragment. On the page a reader selects an actor to see its messages and bars, or a message to see its ends, kind and the fragments around it.
 
 - actor: first cell starts with "actor "
 - phase: first cell is "phase"
 - message: first cell contains " > "
+- fragment: first cell is "alt", "opt" or "loop"
+- else: first cell is "else" (inside an alt)
+- end: first cell is "end"
 
 ```
 @sequence id=login title="Sign in"
 | actor u | Browser |
 | actor api | API |
+| actor db | Database |
 | u > api | POST /login |
+| api > db | find user |
+| db > api | user row | return |
+| alt | password matches |
 | api > u | session cookie | return |
+| else | wrong password |
+| api > u | 401 | return |
+| end |
 ```
 
 ### @bars

@@ -209,10 +209,35 @@ export function validate(doc, design, ctx = {}) {
         for (const end of [m.from, m.to]) if (!actors.has(end)) err(m.line, comp, `message refers to unknown actor "${end}"`, `add "| actor ${end} | Label |" or fix the id`);
         if (m.label.length > B['label-chars']) warn(m.line, comp, `message over ${B['label-chars']} characters`, 'shorten the message');
       }
-      if (s.actors.length > 2 * B['seq-actors'] || msgs.length > 2 * B['seq-messages'])
-        err(d.line, comp, `${s.actors.length} actors / ${msgs.length} messages is over twice the budget (${B['seq-actors']} / ${B['seq-messages']})`, 'split the sequence into phases');
-      else if (s.actors.length > B['seq-actors'] || msgs.length > B['seq-messages'])
-        warn(d.line, comp, `${s.actors.length} actors / ${msgs.length} messages is over the budget (${B['seq-actors']} / ${B['seq-messages']})`, 'consider splitting the sequence');
+      // fragments: alt/opt/loop … else … end, each operand holding a message, nested at most seq-fragment-depth deep
+      const open = [];
+      for (const it of s.items) {
+        if (it.type === 'frag') {
+          if ((it.guard || '').length > B['label-chars']) warn(it.line, comp, `guard over ${B['label-chars']} characters`, 'shorten the condition');
+          if (!it.guard) err(it.line, comp, `${it.op} has no guard`, `write its condition: | ${it.op} | ${it.op === 'loop' ? 'each candidate' : 'token is valid'} |`);
+          if (open.length >= B['seq-fragment-depth'])
+            err(it.line, comp, `${it.op} nests ${open.length + 1} fragments deep (budget ${B['seq-fragment-depth']})`, 'move the inner fragment into its own sequence, or describe it in the message label');
+          open.push({ it, operands: [{ it, msgs: 0 }] });
+        } else if (it.type === 'else') {
+          if ((it.guard || '').length > B['label-chars']) warn(it.line, comp, `guard over ${B['label-chars']} characters`, 'shorten the condition');
+          if (open.at(-1)?.it.op === 'alt') open.at(-1).operands.push({ it, msgs: 0 });
+          else err(it.line, comp, `else outside an alt${open.length ? ` (inside ${open.at(-1).it.op})` : ''}`, 'start the alternatives with | alt | guard | above it, or remove the else row');
+        } else if (it.type === 'end') {
+          const f = open.pop();
+          if (!f) err(it.line, comp, 'end closes no fragment', 'remove it, or open one above with | alt | guard |, | opt | guard | or | loop | guard |');
+          else for (const o of f.operands) if (!o.msgs) err(o.it.line, comp, `${o.it.type === 'else' ? 'else' : f.it.op} operand holds no message`, 'add a message row under it, or remove the operand');
+        } else if (it.type === 'phase') {
+          if (open.length) err(it.line, comp, `phase inside ${open.at(-1).it.op}`, 'put the phase row before the fragment opens or after its | end |');
+        } else for (const f of open) f.operands.at(-1).msgs++;
+      }
+      for (const f of open) err(f.it.line, comp, `${f.it.op} is never closed`, 'add | end | after its last message');
+      // a fragment row takes about a message row of height, so operand rows count toward the message budget
+      const rowCount = msgs.length + s.items.filter((x) => x.type === 'frag' || x.type === 'else').length;
+      const what = rowCount > msgs.length ? `${rowCount} messages and fragment rows` : `${msgs.length} messages`;
+      if (s.actors.length > 2 * B['seq-actors'] || rowCount > 2 * B['seq-messages'])
+        err(d.line, comp, `${s.actors.length} actors / ${what} is over twice the budget (${B['seq-actors']} / ${B['seq-messages']})`, 'split the sequence into phases');
+      else if (s.actors.length > B['seq-actors'] || rowCount > B['seq-messages'])
+        warn(d.line, comp, `${s.actors.length} actors / ${what} is over the budget (${B['seq-actors']} / ${B['seq-messages']})`, 'consider splitting the sequence');
     }
     if (d.name === 'steps' && d.args.diagram) {
       const target = diagrams.get(d.args.diagram);
