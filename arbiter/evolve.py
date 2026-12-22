@@ -15,9 +15,11 @@ import random
 import re
 import statistics
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from itertools import product
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -466,15 +468,47 @@ def _drop(c: dict[str, Any], reason: str) -> None:
     c["status"], c["reason"] = "dropped", reason
 
 
+OPS = ("replace", "add", "delete")
+FIELDS = ("brief", "op", "find", "text", "hypothesis")
+
+
+def candidate(n: int, raw: object) -> dict[str, Any]:
+    """A proposed edit with its fields checked: anything malformed (not an object, a field that is not a string,
+    an unknown op, no brief or no hypothesis) is dropped here, before any worktree or branch exists."""
+    c: dict[str, Any] = {"n": n, "status": "proposed", "runs": {}}
+    if not isinstance(raw, dict):
+        _drop(c, "malformed")
+        return c
+    fields = {k: raw.get(k, "" if k in ("find", "text") else None) for k in FIELDS}
+    c |= {k: v for k, v in fields.items() if isinstance(v, str)}
+    if len(c) - 3 < len(FIELDS) or c["op"] not in OPS or not c["brief"] or not c["hypothesis"].strip():
+        _drop(c, "malformed")
+    return c
+
+
+def _sync(wt: Path) -> None:
+    try:
+        _run(["uv", "sync", "--frozen"], cwd=wt)
+    except ArbiterExit as e:  # the lockfile moved on this branch
+        print(f"arbiter: uv sync --frozen failed in {wt}: {e.message}; retrying without --frozen", file=sys.stderr)
+        _run(["uv", "sync"], cwd=wt)
+
+
 def _worktree(cycle: str, c: dict[str, Any], head: str) -> Path:
-    """A synced checkout at the cycle's HEAD with the candidate's edit applied, for ARBITER_REVIEW_FROM."""
+    """A synced checkout at the cycle's HEAD with the candidate's edit applied, for ARBITER_REVIEW_FROM. A
+    checkout whose sync never finished is removed and rebuilt; a candidate never runs in an unsynced one."""
     wt = CACHE / cycle / str(c["n"])
-    if not wt.exists():
+    if not c.get("synced"):
+        if wt.exists():  # left by an interrupted run
+            _run(["git", "worktree", "remove", "--force", str(wt)])
         _run(["git", "worktree", "add", "--detach", str(wt), head])
         try:
-            _run(["uv", "sync", "--frozen"], cwd=wt)
-        except ArbiterExit:  # the lockfile moved on this branch
-            _run(["uv", "sync"], cwd=wt)
+            _sync(wt)
+        except ArbiterExit:
+            print(f"arbiter: candidate {c['n']}: uv sync failed; removed {wt} so a resume rebuilds it", file=sys.stderr)
+            _run(["git", "worktree", "remove", "--force", str(wt)])
+            raise
+        c["synced"] = True
     (wt / c["brief"]).write_text(c["new"])
     return wt
 
@@ -483,98 +517,114 @@ def _summed(run: Run, urls: list[str], f: Callable[[dict[str, Any] | None], int]
     return sum(f(run.get(u)) for u in urls)
 
 
-def cycle(a: argparse.Namespace) -> int:
-    state: dict[str, Any]
+def _open(a: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
+    """The cycle's directory and state: resumed, or new once the stop rules allow it."""
     if a.resume:
         d = EVOLVE_DIR / a.resume
-        if (loaded := _load(d)) is None:
+        if (state := _load(d)) is None:
             raise ArbiterExit(2, f"arbiter: no cycle state in {d}")
-        state = loaded
-    else:
-        _stop_rules()
-        name = f"c{common.stamp()}"
-        d = EVOLVE_DIR / name
-        state = {
-            "cycle": name,
-            "head": _run(["git", "rev-parse", "HEAD"]).strip(),
-            "control": a.control,
-            "candidates": [],
-        }
+        return d, state
+    _stop_rules()
+    name = f"c{common.stamp()}"
+    head = _run(["git", "rev-parse", "HEAD"]).strip()
+    return EVOLVE_DIR / name, {"cycle": name, "head": head, "control": a.control, "candidates": []}
 
-    def save() -> None:
-        _save(d, state)
 
-    name = state["cycle"]
+@dataclass
+class _Cycle:
+    """One cycle's steps over its candidates; every step saves the state, so a resume skips what is done."""
+
+    a: argparse.Namespace
+    d: Path
+    state: dict[str, Any]
+    aa_file: dict[str, Any]
+    dev: list[dict[str, Any]]
+    heldout: list[dict[str, Any]]
+
+    def __post_init__(self) -> None:
+        self.name = self.state["cycle"]
+        self.urls = [i["githubPrUrl"] for i in self.dev]
+        self.base = self.aa_file["rows"]
+        self.base_cov = statistics.fmean(_summed(r, self.urls, covered) for r in self.base)
+        self.base_fp = statistics.fmean(_summed(r, self.urls, fp) for r in self.base)
+
+    def save(self) -> None:
+        _save(self.d, self.state)
+
+    def propose(self) -> None:
+        if "proposal" in self.state:
+            return
+        self.state["proposal"] = propose(_feedback(self.a), self.a.candidates, self.d)
+        self.state["probed"] = len(self.state["proposal"]["candidates"])
+        self.state["candidates"] = [candidate(n, c) for n, c in enumerate(self.state["proposal"]["candidates"], 1)]
+        self.save()
+
+    def prescreen(self, c: dict[str, Any], ids: re.Pattern[str]) -> None:
+        reason, new = prescreen(c, briefs(), ids)
+        if reason:
+            _drop(c, reason)
+            c["hypothesis"] = ids.sub("<id>", c["hypothesis"])
+        else:
+            c["new"], c["status"] = new, "screen"
+        self.save()
+
+    def _arm(self, c: dict[str, Any], k: str, wt: Path) -> Run:
+        with _review_from(wt):
+            out = common.RESULTS / "aacr" / f"{self.name}-{c['n']}-{k}"
+            return _arm(self.dev, self.a.effort, out, c["runs"].setdefault(k, {}), self.save)
+
+    def screen(self, c: dict[str, Any], wt: Path) -> None:
+        run = self._arm(c, "0", wt)
+        if _summed(run, self.urls, covered) <= self.base_cov and _summed(run, self.urls, fp) >= self.base_fp:
+            _drop(c, "screen")
+        else:
+            c["status"] = "gate"
+        self.save()
+
+    def gate(self, c: dict[str, Any], wt: Path, probed: int) -> None:
+        runs = [c["runs"]["0"], self._arm(c, "1", wt), self._arm(c, "2", wt)]
+        c["gate"] = gate(self.base, runs, self.urls, self.aa_file["fp_spread"], self.a.alpha) | {"probed": probed}
+        if c["gate"]["accepted"]:
+            c["status"] = "accepted"
+        else:
+            _drop(c, "gate")
+        self.save()
+
+    def advance(self, c: dict[str, Any], ids: re.Pattern[str], probed: int) -> None:
+        if c["status"] == "proposed":
+            self.prescreen(c, ids)
+        if c["status"] not in ("screen", "gate", "accepted"):
+            return
+        wt = _worktree(self.name, c, self.state["head"])
+        self.save()
+        if c["status"] == "screen":
+            self.screen(c, wt)
+        if c["status"] == "gate":
+            self.gate(c, wt, probed)
+        if c["status"] == "accepted":
+            _confirm(self.a, self.state, c, heldout=self.heldout, wt=wt, aa_file=self.aa_file, save=self.save)
+
+
+def cycle(a: argparse.Namespace) -> int:
+    d, state = _open(a)
     aa_file = _newest_aa()
     _require_comparable(aa_file, {"provenance": common.provenance("aacr")})
     state.setdefault("baseline", aa_file["stamp"])
     state.setdefault("heldout_scorings", [])
-    save()
+    _save(d, state)
     common.apply_models(a)
     dev = _items("dev")
-    urls = [i["githubPrUrl"] for i in dev]
-    base = aa_file["rows"]
     if state.get("control") == "best-of-n":
         return _best_of_n(a, state, d, dev=dev, aa_file=aa_file)
-    if "proposal" not in state:
-        state["proposal"] = propose(_feedback(a), a.candidates, d)
-        state["probed"] = len(state["proposal"]["candidates"])
-        proposed: list[dict[str, Any]] = [
-            {"n": n, **c, "status": "proposed", "runs": {}} for n, c in enumerate(state["proposal"]["candidates"], 1)
-        ]
-        state["candidates"] = proposed
-        save()
-    probed = sum(s.get("probed", 0) for s in _cycles() if s["cycle"] != name) + state["probed"]
-    texts = briefs()
-    heldout = _items("heldout")
-    ids = id_pattern(dev + heldout, splits.members("feedback", "seeded"))
-    base_cov = statistics.fmean(_summed(r, urls, covered) for r in base)
-    base_fp = statistics.fmean(_summed(r, urls, fp) for r in base)
+    cy = _Cycle(a, d, state, aa_file, dev, _items("heldout"))
+    cy.propose()
+    probed = sum(s.get("probed", 0) for s in _cycles() if s["cycle"] != cy.name) + state["probed"]
+    ids = id_pattern(dev + cy.heldout, splits.members("feedback", "seeded"))
     for c in state["candidates"]:
-        if c["status"] == "proposed":
-            reason, new = prescreen(c, texts, ids)
-            if reason:
-                _drop(c, reason)
-                c["hypothesis"] = ids.sub("<id>", c.get("hypothesis") or "")
-            else:
-                c["new"], c["status"] = new, "screen"
-            save()
-        if c["status"] not in ("screen", "gate", "accepted"):
-            continue
-        wt = _worktree(name, c, state["head"])
-        if c["status"] == "screen":
-            run = c["runs"].setdefault("0", {})
-            with _review_from(wt):
-                _arm(dev, a.effort, common.RESULTS / "aacr" / f"{name}-{c['n']}-0", run, save)
-            if _summed(run, urls, covered) <= base_cov and _summed(run, urls, fp) >= base_fp:
-                _drop(c, "screen")
-            else:
-                c["status"] = "gate"
-            save()
-        if c["status"] == "gate":
-            with _review_from(wt):
-                for k in ("1", "2"):
-                    _arm(
-                        dev,
-                        a.effort,
-                        common.RESULTS / "aacr" / f"{name}-{c['n']}-{k}",
-                        c["runs"].setdefault(k, {}),
-                        save,
-                    )
-            c["gate"] = gate(base, [c["runs"][k] for k in ("0", "1", "2")], urls, aa_file["fp_spread"], a.alpha)
-            c["gate"]["probed"] = probed
-            if c["gate"]["accepted"]:
-                c["status"] = "accepted"
-            else:
-                _drop(c, "gate")
-            save()
-        if c["status"] == "accepted":
-            _confirm(a, state, c, heldout=heldout, wt=wt, aa_file=aa_file, save=save)
-    _publish(state, aa_file, d, save)
+        cy.advance(c, ids, probed)
+    _publish(state, aa_file, cy.save)
     for c in state["candidates"]:
-        print(
-            f"candidate {c['n']} {c.get('brief')}: {c['status']}{' (' + c['reason'] + ')' if c.get('reason') else ''}"
-        )
+        print(f"candidate {c['n']} {c.get('brief')}: {c['status']}{f' ({c["reason"]})' if c.get('reason') else ''}")
     return 0
 
 
@@ -688,14 +738,16 @@ def _changelog(text: str, line: str) -> str:
     return f"{text[:end].rstrip()}\n\n### Changed\n\n{line}\n\n{text[end:].lstrip()}"
 
 
-def _branch(state: dict[str, Any], branch: str, d: Path) -> Path:
+def _branch(state: dict[str, Any], branch: str) -> Path:
     wt = CACHE / state["cycle"] / branch.replace("/", "-")
     if not wt.exists():
         _run(["git", "fetch", "origin", "master"])
         _run(["git", "worktree", "add", "-b", branch, str(wt), "origin/master"])
-    # the cycle's evidence travels with the branch, without the text of any failed edit
-    public = json.loads((d / "state.json").read_text())
-    public.pop("proposal", None)
+    # the cycle's evidence travels with the branch, without the text of any failed edit or the publishing
+    # bookkeeping (so a resumed publish writes the same file and has nothing new to commit)
+    public = json.loads(json.dumps(state))
+    for k in ("proposal", "published", "next_id"):
+        public.pop(k, None)
     for c in public["candidates"]:
         if c["status"] == "dropped":
             for k in ("find", "text", "new"):
@@ -705,71 +757,89 @@ def _branch(state: dict[str, Any], branch: str, d: Path) -> Path:
 
 
 def _ship(wt: Path, branch: str, rows: list[dict[str, str]], *, subject: str, title: str, body: str) -> str:
+    """Ledger rows, render, signed commit, push and PR; each step is skipped when a resumed publish finds it done
+    (row id already in the ledger, nothing to commit, a PR already open for the branch)."""
     ledger = wt / "docs" / "decisions.jsonl"
     ledger.parent.mkdir(parents=True, exist_ok=True)
+    lines = ledger.read_text().splitlines() if ledger.exists() else []
+    have = {json.loads(x)["id"] for x in lines if x.strip()}
     with ledger.open("a") as f:
-        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows if r["id"] not in have)
     _run(["uv", "run", "arbiter", "ledger", "render"], cwd=wt)
-    _run(["git", "add", "-A"], cwd=wt)
-    _run(["git", "commit", "-S", "-q", "-m", subject], cwd=wt)
+    if _run(["git", "status", "--porcelain"], cwd=wt).strip():
+        _run(["git", "add", "-A"], cwd=wt)
+        _run(["git", "commit", "-S", "-q", "-m", subject], cwd=wt)
     _run(["git", "push", "-u", "origin", branch], cwd=wt)
-    return _run(
-        ["gh", "pr", "create", "--base", "master", "--head", branch, "--title", title, "--body", body], cwd=wt
-    ).strip()
+    pr_list = ["gh", "pr", "list", "--head", branch, "--state", "all", "--json", "url", "--jq", ".[0].url // empty"]
+    if url := _run(pr_list, cwd=wt).strip():
+        return url
+    pr_create = ["gh", "pr", "create", "--base", "master", "--head", branch, "--title", title, "--body", body]
+    return _run(pr_create, cwd=wt).strip()
 
 
 def _stamps(c: dict[str, Any], cycle: str) -> str:
     return ", ".join(f"{cycle}-{c['n']}-{k}" for k in sorted(c.get("runs", {})))
 
 
-def _publish(state: dict[str, Any], aa_file: dict[str, Any], d: Path, save: Callable[[], None]) -> None:
+def _ledger_id(obj: dict[str, Any], ids: Iterator[str]) -> str:
+    """A ledger id fixed on first use and kept in the state, so a resumed publish writes the same rows."""
+    if "ledger_id" not in obj:
+        obj["ledger_id"] = next(ids)
+    return obj["ledger_id"]
+
+
+def _publish_edit(state: dict[str, Any], c: dict[str, Any], aa_file: dict[str, Any], ids: Iterator[str]) -> None:
+    """The PR for one confirmed edit; an edit that no longer applies on origin/master is dropped and reported."""
+    name, brief = state["cycle"], c["brief"]
+    _run(["git", "fetch", "origin", "master"])
+    if (new := apply_edit(_run(["git", "show", f"origin/master:{brief}"]), c)) is None:
+        print(
+            f"arbiter: candidate {c['n']} ({brief}): the confirmed edit no longer applies on origin/master; "
+            "recorded as dropped (apply failed)",
+            file=sys.stderr,
+        )
+        _drop(c, "apply failed")
+        return
+    rid = _ledger_id(c, ids)
+    branch = f"evolve/{name}-{Path(brief).stem}"
+    wt = _branch(state, branch)
+    (wt / brief).write_text(new)
+    (wt / "eval" / "scores").mkdir(parents=True, exist_ok=True)
+    (wt / "eval" / "scores" / f"aa-{aa_file['stamp']}.json").write_text(json.dumps(aa_file, indent=2))
+    g = c["gate"]
+    evidence = f"sign-flip p={g['p']:.4f} after {g['probed']} probed; d={json.dumps(g['d'])}; runs {_stamps(c, name)}"
+    row = _row(rid, c["hypothesis"], "adopted", note=f"evolve cycle {name}", evidence=evidence, where=f"`{brief}`")
+    cl, line = wt / "CHANGELOG.md", f"- **{brief}** ({rid}): {c['hypothesis']}"
+    if cl.exists() and line not in (text := cl.read_text()):
+        cl.write_text(_changelog(text, line))
+    table = "\n".join(
+        f"| {u.split('github.com/')[-1]} | {[covered(r.get(u)) for r in aa_file['rows']]} | "
+        f"{[covered(c['runs'][k].get(u)) for k in ('0', '1', '2')]} | {g['d'][u]} |"
+        for u in g["d"]
+    )
+    body = (
+        f"{c['hypothesis']}\n\n"
+        f"Gate: one-sided sign-flip p = {g['p']:.4f} ({g['probed']} candidates probed so far); "
+        f"held-out bootstrap 2.5% bound {c['confirm']['low']} > {c['confirm']['floor']}.\n\n"
+        f"| case | base covered (3 reps) | cand covered (3 reps) | d |\n|---|---|---|---|\n{table}\n\nLedger {rid}."
+    )
+    subject, title = f"feat(evolve): {c['hypothesis'][:60]}", f"evolve: {c['hypothesis'][:70]}"
+    state["published"][str(c["n"])] = _ship(wt, branch, [row], subject=subject, title=title, body=body)
+
+
+def _publish(state: dict[str, Any], aa_file: dict[str, Any], save: Callable[[], None]) -> None:
     """One PR per confirmed edit; one ledger PR for the dropped candidates and proposed issues. Never merges."""
     name, done = state["cycle"], state.setdefault("published", {})
     ids = _next_ids(state)
     for c in state["candidates"]:
-        if c["status"] != "confirmed" or str(c["n"]) in done:
-            continue
-        stem = Path(c["brief"]).stem
-        branch = f"evolve/{name}-{stem}"
-        wt = _branch(state, branch, d)
-        if (new := apply_edit((wt / c["brief"]).read_text(), c)) is None:
-            done[str(c["n"])] = "edit does not apply on origin/master"
+        if c["status"] == "confirmed" and str(c["n"]) not in done:
+            _publish_edit(state, c, aa_file, ids)
             save()
-            continue
-        (wt / c["brief"]).write_text(new)
-        (wt / "eval" / "scores").mkdir(parents=True, exist_ok=True)
-        (wt / "eval" / "scores" / f"aa-{aa_file['stamp']}.json").write_text(json.dumps(aa_file, indent=2))
-        g = c["gate"]
-        rid = next(ids)
-        evidence = (
-            f"sign-flip p={g['p']:.4f} after {g['probed']} probed; d={json.dumps(g['d'])}; runs {_stamps(c, name)}"
-        )
-        row = _row(
-            rid, c["hypothesis"], "adopted", note=f"evolve cycle {name}", evidence=evidence, where=f"`{c['brief']}`"
-        )
-        cl = wt / "CHANGELOG.md"
-        if cl.exists():
-            cl.write_text(_changelog(cl.read_text(), f"- **{c['brief']}** ({rid}): {c['hypothesis']}"))
-        base_rows = aa_file["rows"]
-        table = "\n".join(
-            f"| {u.split('github.com/')[-1]} | {[covered(r.get(u)) for r in base_rows]} | "
-            f"{[covered(c['runs'][k].get(u)) for k in ('0', '1', '2')]} | {g['d'][u]} |"
-            for u in g["d"]
-        )
-        body = (
-            f"{c['hypothesis']}\n\n"
-            f"Gate: one-sided sign-flip p = {g['p']:.4f} ({g['probed']} candidates probed so far); "
-            f"held-out bootstrap 2.5% bound {c['confirm']['low']} > {c['confirm']['floor']}.\n\n"
-            f"| case | base covered (3 reps) | cand covered (3 reps) | d |\n|---|---|---|---|\n{table}\n\nLedger {rid}."
-        )
-        subject, title = f"feat(evolve): {c['hypothesis'][:60]}", f"evolve: {c['hypothesis'][:70]}"
-        done[str(c["n"])] = _ship(wt, branch, [row], subject=subject, title=title, body=body)
-        save()
     if "ledger" in done:
         return
     rows = [
         _row(
-            next(ids),
+            _ledger_id(c, ids),
             c.get("hypothesis") or "(no hypothesis)",
             "dropped",
             note=c["reason"],
@@ -781,14 +851,16 @@ def _publish(state: dict[str, Any], aa_file: dict[str, Any], d: Path, save: Call
     ]
     issues = done.setdefault("issues", {})  # a created issue is never created again on resume
     for k, issue in enumerate(state.get("proposal", {}).get("issues", [])):
-        if str(k) not in issues:
-            issues[str(k)] = _run(["gh", "issue", "create", "--title", issue["title"], "--body", issue["body"]]).strip()
+        rec = issues.setdefault(str(k), {})
+        if "url" not in rec:
+            rec["url"] = _run(["gh", "issue", "create", "--title", issue["title"], "--body", issue["body"]]).strip()
             save()
-        evidence = f"evolve cycle {name}: {issues[str(k)]}"
-        rows.append(_row(next(ids), issue["title"], "proposed", note="", evidence=evidence, where="issue"))
+        evidence = f"evolve cycle {name}: {rec['url']}"
+        rows.append(_row(_ledger_id(rec, ids), issue["title"], "proposed", note="", evidence=evidence, where="issue"))
+    save()
     if rows:
         branch = f"evolve/{name}-ledger"
-        wt = _branch(state, branch, d)
+        wt = _branch(state, branch)
         listing = "\n".join(f"- {r['id']} {r['status']}: {r['title']} ({r['status_note']})" for r in rows)
         subject, title = f"docs(ledger): evolve cycle {name} outcomes", f"evolve: cycle {name} ledger"
         body = f"Ledger rows from evolve cycle {name}:\n\n{listing}"
@@ -806,7 +878,8 @@ def outside(paths: list[str]) -> list[str]:
 
 
 def guard(base: str, repo: Path) -> int:
-    changed = _run(["git", "diff", "--name-only", f"{base}...HEAD"], cwd=repo).split()
+    # NUL-separated: a path with whitespace must stay one path, or its pieces could each pass the allowlist
+    changed = [p for p in _run(["git", "diff", "--name-only", "-z", f"{base}...HEAD"], cwd=repo).split("\0") if p]
     if bad := outside(changed):
         print("evolve guard: paths outside the brief allowlist:")
         print("\n".join(f"  {p}" for p in bad))

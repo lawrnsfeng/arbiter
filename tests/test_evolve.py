@@ -2,13 +2,14 @@ import argparse
 import json
 import os
 import random
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from arbiter import HOME, evolve
+from arbiter import HOME, ArbiterExit, evolve
 from arbiter.eval import aacr, common, seeded, splits
 
 DEV = [f"https://github.com/acme/widgetlib/pull/{101 + i}" for i in range(10)]
@@ -161,20 +162,43 @@ def _cycle_env(
 
     monkeypatch.setattr(aacr, "run_items", run_items)
     cmds: list[list[str]] = []
-
-    def run(cmd: list[str], cwd: Path = HOME) -> str:
-        cmds.append(cmd)
-        if cmd[:3] == ["git", "worktree", "add"]:
-            wt = Path(cmd[-2])
-            for rel in (A2, "CHANGELOG.md"):
-                (wt / rel).parent.mkdir(parents=True, exist_ok=True)
-                (wt / rel).write_text((HOME / rel).read_text())
-        if cmd[:2] == ["git", "show"]:
-            return '{"id": "E-31"}\n'
-        return "https://github.com/o/r/pull/1\n" if cmd[:3] == ["gh", "pr", "create"] else "abc123\n"
-
-    monkeypatch.setattr(evolve, "_run", run)
+    monkeypatch.setattr(evolve, "_run", _GitStub(cmds))
     return cmds, arm_calls
+
+
+class _GitStub:
+    """Stands in for every git/uv/gh command: worktrees are plain directories, `git show` serves this checkout's
+    files (the ledger as ending at E-31), a worktree is clean right after a commit, and no PR exists yet. A
+    command listed in fail raises the way a failing command does."""
+
+    def __init__(self, cmds: list[list[str]], fail: tuple[str, ...] = (), master: dict[str, str] | None = None) -> None:
+        self.cmds, self.fail, self.master, self.committed = cmds, list(fail), master or {}, set[Path]()
+
+    def __call__(self, cmd: list[str], cwd: Path = HOME) -> str:
+        self.cmds.append(cmd)
+        if (key := " ".join(cmd[:3])) in self.fail:
+            self.fail.remove(key)
+            raise ArbiterExit(2, f"arbiter: {key}: failed")
+        match cmd[:3]:
+            case ["git", "worktree", "add"]:
+                wt = Path(cmd[-2])
+                for rel in (A2, "CHANGELOG.md"):
+                    (wt / rel).parent.mkdir(parents=True, exist_ok=True)
+                    (wt / rel).write_text((HOME / rel).read_text())
+            case ["git", "worktree", "remove"]:
+                shutil.rmtree(cmd[-1])
+            case ["git", "show", ref]:
+                rel = ref.split(":", 1)[1]
+                return '{"id": "E-31"}\n' if rel.endswith(".jsonl") else self.master.get(rel, (HOME / rel).read_text())
+            case ["git", "commit", *_]:
+                self.committed.add(cwd)
+            case ["git", "status", *_]:
+                return "" if cwd in self.committed else " M docs/decisions.jsonl\n"
+            case ["gh", "pr", "list"]:
+                return ""
+            case ["gh", "pr", "create"]:
+                return "https://github.com/o/r/pull/1\n"
+        return "abc123\n"
 
 
 ARGS = argparse.Namespace(resume=None, candidates=2, alpha=0.01, control=None, effort="standard", harness="fake")
@@ -272,3 +296,90 @@ def test_prescreen_reasons() -> None:
         assert ids.search(named), named
     ok = {"brief": a2, "op": "replace", "find": "alpha line", "text": "alpha rule"}
     assert evolve.prescreen(ok, texts, ids) == (None, "alpha rule\nbeta line\n")
+
+
+def test_malformed_candidates_are_dropped_before_any_worktree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    line = _unique_line((HOME / A2).read_text())
+    planted: list[Any] = [
+        5,
+        {"brief": A2, "op": "replace", "find": 5, "text": "x", "hypothesis": "h"},
+        {"brief": A2, "op": "replace", "find": ["x"], "text": "x", "hypothesis": "h"},
+        {"brief": A2, "op": "replace", "find": line, "text": f"{line} more"},  # no hypothesis
+        {"brief": A2, "op": "rename", "find": line, "text": "x", "hypothesis": "h"},
+    ]
+    cmds, arm_calls = _cycle_env(tmp_path, monkeypatch, planted, _flat_aa())
+    assert evolve.cycle(argparse.Namespace(**vars(ARGS) | {"candidates": 5})) == 0
+    [d] = (tmp_path / "evolve").iterdir()
+    state = json.loads((d / "state.json").read_text())
+    assert [(c["status"], c["reason"]) for c in state["candidates"]] == [("dropped", "malformed")] * 5
+    assert arm_calls == [] and not any(c[:3] == ["git", "worktree", "add"] and "--detach" in c for c in cmds)
+    [ledger] = (tmp_path / "cache").glob("*/*/docs/decisions.jsonl")
+    assert [json.loads(x)["title"] for x in ledger.read_text().splitlines()] == ["(no hypothesis)"] + ["h"] * 2 + [
+        "(no hypothesis)",
+        "h",
+    ]
+
+
+def test_worktree_sync_failure_removes_it_and_resume_rebuilds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(evolve, "CACHE", tmp_path)
+    cmds: list[list[str]] = []
+    monkeypatch.setattr(evolve, "_run", _GitStub(cmds, fail=("uv sync --frozen", "uv sync")))
+    c = {"n": 1, "brief": A2, "new": "edited\n"}
+    with pytest.raises(ArbiterExit):
+        evolve._worktree("c1", c, "HEAD")
+    assert not (tmp_path / "c1" / "1").exists() and "synced" not in c
+    assert "uv sync --frozen failed" in (err := capsys.readouterr().err) and "removed" in err
+    (tmp_path / "c1" / "1").mkdir()  # a checkout an interrupted run left behind
+    wt = evolve._worktree("c1", c, "HEAD")
+    assert c["synced"] and (wt / A2).read_text() == "edited\n"
+    assert [x[:3] for x in cmds[-3:]] == [
+        ["git", "worktree", "remove"],
+        ["git", "worktree", "add"],
+        ["uv", "sync", "--frozen"],
+    ]
+
+
+def test_confirmed_edit_that_no_longer_applies_is_a_dropped_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    line = _unique_line((HOME / A2).read_text())
+    edit = {"brief": A2, "op": "replace", "find": line, "text": f"{line} Quote the line.", "hypothesis": "quote it"}
+    cmds, _ = _cycle_env(tmp_path, monkeypatch, [edit], _flat_aa())
+    monkeypatch.setattr(evolve, "_run", _GitStub(cmds, master={A2: "master moved on\n"}))
+    assert evolve.cycle(ARGS) == 0
+    [d] = (tmp_path / "evolve").iterdir()
+    [c] = json.loads((d / "state.json").read_text())["candidates"]
+    assert (c["status"], c["reason"]) == ("dropped", "apply failed")
+    assert "candidate 1" in capsys.readouterr().err
+    [ledger] = (tmp_path / "cache").glob("*/*-ledger/docs/decisions.jsonl")
+    [row] = [json.loads(x) for x in ledger.read_text().splitlines()]
+    assert (row["status"], row["status_note"], row["title"]) == ("dropped", "apply failed", "quote it")
+    assert not list((tmp_path / "cache").glob("*/*-A2"))
+
+
+def test_resumed_publish_after_a_failed_pr_create_adds_no_row_or_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    planted = [{"brief": A2, "op": "replace", "find": "zz-not-there", "text": "x", "hypothesis": "h"}]
+    cmds, _ = _cycle_env(tmp_path, monkeypatch, planted, _flat_aa())
+    monkeypatch.setattr(evolve, "_run", _GitStub(cmds, fail=("gh pr create",)))
+    with pytest.raises(ArbiterExit):
+        evolve.cycle(ARGS)
+    [d] = (tmp_path / "evolve").iterdir()
+    assert evolve.cycle(argparse.Namespace(**vars(ARGS) | {"resume": d.name})) == 0
+    [ledger] = (tmp_path / "cache").glob("*/*-ledger/docs/decisions.jsonl")
+    assert [json.loads(x)["id"] for x in ledger.read_text().splitlines()] == ["E-32"]
+    assert sum(c[:2] == ["git", "commit"] for c in cmds) == 1
+    assert sum(c[:3] == ["gh", "pr", "create"] for c in cmds) == 2  # the failed one and the retry
+    assert json.loads((d / "state.json").read_text())["published"]["ledger"].endswith("/pull/1")
+
+
+def test_guard_keeps_a_path_with_spaces_whole(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q", "-b", "master", str(tmp_path)], check=True)
+    _commit(tmp_path, "README.md")
+    _git(tmp_path, "switch", "-q", "-c", "evolve/x")
+    # split on whitespace, both halves look like allowlisted briefs; the real path is not one
+    _commit(tmp_path, "skills/python-review/references/a.md skills/python-review/references/b.md")
+    assert evolve.guard("master", tmp_path) == 1
