@@ -1647,6 +1647,31 @@ def test_invariant_check_emits_icontract(tmp_path: Path, monkeypatch: pytest.Mon
     assert c["fix"].startswith("suggestion (never applied by arbiter)") and snippet in c["fix"]
 
 
+def test_invariant_check_matches_string_values_by_repr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Map keys are repr(v) (covplugin's record), so a string state must be compared as repr, not str."""
+    import importlib
+
+    import icontract
+
+    inv: Any = {"name": "NeverLocked", "forbid": [{"var": "state", "in": ["locked"]}], "source": "spec"}
+    state: Any = {
+        "name": "state",
+        "domain": ["open", "locked"],
+        "observe": {"expr": "self.state", "map": {"'open'": "open", "'locked'": "locked"}},
+    }
+    m: Any = {"name": "Door", "variables": [state], "invariants": [inv]}
+    snippet = statecheck.invariant_check(TARGET, m, inv)
+    assert snippet is not None
+    src = (
+        "class Door:\n    def __init__(self):\n        self.state = 'open'\n\n"
+        "    def lock(self):\n        self.state = 'locked'\n"
+    )
+    (tmp_path / "door_mod.py").write_text("import icontract\n\n\n" + snippet + "\n" + src)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    with pytest.raises(icontract.ViolationError, match="NeverLocked"):
+        importlib.import_module("door_mod").Door().lock()
+
+
 def test_invariant_check_skips_unobserved() -> None:
     m = order()
     del m["variables"][0]["observe"]

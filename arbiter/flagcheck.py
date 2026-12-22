@@ -45,7 +45,7 @@ def load(path: Path) -> list[Flag] | None:
     """The flags of a registry file, or None when the file is not a registry."""
     try:
         data: Any = json.loads(path.read_text(errors="replace"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):  # RecursionError: deeply nested repo JSON
         return None
     fields = {"key", "kind", "owner", "expires"}
     if isinstance(data, list) and data and all(isinstance(f, dict) and fields <= f.keys() for f in data):
@@ -74,13 +74,24 @@ def _flag(key: object, kind: object, owner: object, expires: object) -> Flag:
         )
         if not isinstance(v, str) and not (optional and v is None)
     ]
+    problems = [f"{w} must be a string" for w in wrong]
+    if isinstance(expires, str) and expires and not _iso_date(expires):
+        problems.append("expires must be an ISO date (YYYY-MM-DD)")
     return Flag(
         key=key if isinstance(key, str) else json.dumps(key),
         kind=kind if isinstance(kind, str) else "",
         owner=owner if isinstance(owner, str) else None,
         expires=expires if isinstance(expires, str) else None,
-        malformed=", ".join(f"{w} must be a string" for w in wrong),
+        malformed=", ".join(problems),
     )
+
+
+def _iso_date(text: str) -> bool:
+    try:
+        datetime.date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
 
 
 def discover(wt: Path, tracked: list[str]) -> Path | None:

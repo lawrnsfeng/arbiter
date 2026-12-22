@@ -46,8 +46,17 @@ def test_non_string_expiry_is_malformed_not_a_crash(tmp_path: Path) -> None:
     reg.write_text(json.dumps({"flags": {"x": {"metadata": meta}, "y": {"metadata": meta | {"expires": "soon"}}}}))
     code = tmp_path / "a.py"
     code.write_text('client.get_boolean_value("x", False)\nclient.get_boolean_value("y", False)\n')
-    # a number is the wrong type: malformed; an unparseable string is no expiry
-    assert _lines(flagcheck.check(reg, [code], TODAY)) == [f"{reg}: flag 'x' is malformed: expires must be a string"]
+    # a number is the wrong type and "soon" is no date: both are malformed, neither crashes nor passes silently
+    assert _lines(flagcheck.check(reg, [code], TODAY)) == [
+        f"{reg}: flag 'x' is malformed: expires must be a string",
+        f"{reg}: flag 'y' is malformed: expires must be an ISO date (YYYY-MM-DD)",
+    ]
+
+
+def test_deeply_nested_registry_is_not_a_registry(tmp_path: Path) -> None:
+    reg = tmp_path / "flags.json"
+    reg.write_text("[" * 100_000 + "]" * 100_000)
+    assert flagcheck.load(reg) is None
 
 
 def test_non_string_key_or_kind_is_a_malformed_entry(tmp_path: Path) -> None:

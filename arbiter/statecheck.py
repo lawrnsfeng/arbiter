@@ -1935,7 +1935,9 @@ def invariant_check(t: Target, m: Machine, inv: Invariant) -> str | None:
             return None
         o = v["observe"]
         keys = tuple(k for k, x in o["map"].items() if x in c["in"])
-        parts.append(f"str({o['expr']}) in {keys!r}")
+        if any(k.endswith("+") or re.fullmatch(r"[A-Za-z_]\w*\.\w+", k) for k in keys):
+            return None  # len buckets and enum members need the tracer's _key; a repr test would never fire
+        parts.append(f"repr({o['expr']}) in {keys!r}")  # map keys are repr(v), as covplugin records them
     why = json.dumps(f"{inv['name']}: {inv['source']}")
     return f"@icontract.invariant(lambda self: not ({' and '.join(parts)}), {why})"
 
@@ -2443,7 +2445,7 @@ def render_lean(m: Machine) -> str:
     for inv in m["invariants"]:
         lines += [
             "",
-            f"-- {inv['source']}",
+            f"-- {' '.join(inv['source'].split())}",  # one line: repo text never leaves the comment
             f"theorem inv_{inv['name']} : ∀ s, Reachable s → ¬ ({conds(inv['forbid'], 's')}) := by",
             "  sorry",
         ]
@@ -2452,7 +2454,7 @@ def render_lean(m: Machine) -> str:
     for sp in m.get("steps", []):
         lines += [
             "",
-            f"-- {sp['source']}",
+            f"-- {' '.join(sp['source'].split())}",
             f"theorem step_{sp['name']} : ∀ s t, Reachable s → Step s t → s ≠ t → "
             f"{conds(sp['when'], 's')} → ¬ ({conds(sp['then'], 't')}) := by",
             "  sorry",
