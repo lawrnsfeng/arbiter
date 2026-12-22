@@ -48,7 +48,8 @@ LOOP_OUTPUTS = (
 )
 GROWTH = 1.10  # an edit may grow its brief by at most 10%
 MAX_ON_ONE_BRIEF = 3  # consecutive cycles proposing on one brief
-Z_POWER = 2.80  # z(0.975) + z(0.80): MDE at 80% power, two-sided 5%
+ALPHA = 0.01  # the gate's one-sided level
+POWER = 0.80
 BOOTSTRAP = 10_000
 LEDGER_ROWS = 20
 CLAIM_CHARS = 300
@@ -103,12 +104,17 @@ def bootstrap_low(d: list[float], n: int = BOOTSTRAP, seed: int = 0) -> float:
     return means[int(0.025 * n)]
 
 
-def mde(per_case: list[list[float]]) -> float:
-    """Minimum detectable effect for n cases and K runs: between-case and within-case variances from the runs."""
+def mde(per_case: list[list[float]], alpha: float = ALPHA) -> float | None:
+    """Smallest per-case shift the paired gate detects at 80% power: the gate compares K-run means case by case, so
+    between-case spread cancels and each difference has variance 2·within/K. A lower bound: it assumes an edit
+    shifts every case alike. None when K < 2 (no within estimate) or n is too small for the sign-flip test to
+    reach alpha at all (2^-n > alpha)."""
     n, k = len(per_case), len(per_case[0])
-    between = statistics.pvariance([statistics.fmean(c) for c in per_case])
-    within = statistics.fmean(statistics.pvariance(c) for c in per_case)
-    return round(Z_POWER * math.sqrt(between / n + within / (n * k)), 3)
+    if k < 2 or 2.0**-n > alpha:
+        return None
+    within = statistics.fmean(statistics.variance(c) for c in per_case)
+    z = statistics.NormalDist().inv_cdf(1 - alpha) + statistics.NormalDist().inv_cdf(POWER)
+    return round(z * math.sqrt(2 * within / (k * n)), 3)
 
 
 def gate(base: list[Run], cand: list[Run], urls: list[str], fp_spread: float, alpha: float) -> dict[str, Any]:
@@ -916,12 +922,12 @@ def main(argv: list[str]) -> int:
     p = sub.add_parser("cycle", help="propose, screen, gate and confirm brief edits")
     p.add_argument("--resume", metavar="CYCLE", help="continue eval/evolve/CYCLE")
     p.add_argument("--candidates", type=int, default=2)
-    p.add_argument("--alpha", type=float, default=0.01)
+    p.add_argument("--alpha", type=float, default=ALPHA)
     p.add_argument("--control", choices=("best-of-n",), help="matched-budget control instead of proposing")
     _model_args(p)
     p = sub.add_parser("null", help="gate false-accept rate on the stored A/A runs (no model calls)")
     p.add_argument("--permutations", type=int, default=200)
-    p.add_argument("--alpha", type=float, default=0.01)
+    p.add_argument("--alpha", type=float, default=ALPHA)
     p = sub.add_parser("guard", help="exit 1 when the branch touches a path outside the allowlist")
     p.add_argument("--base", required=True, help="git ref the branch is compared against (REF...HEAD)")
     p.add_argument("--repo", type=Path, default=Path())
