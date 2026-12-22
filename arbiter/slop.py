@@ -149,10 +149,10 @@ def _unslop(repo: Path, files: list[str]) -> list[dict[str, Any]] | str:
 def scan(repo: Path, paths: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
     """deslop-please and the unslop-anything detector on the tracked files under paths, each finding with its
     proposed fix; plus notes on what could not run."""
-    ls = subprocess.run(["git", "ls-files", "--", *paths], cwd=repo, capture_output=True, text=True)
+    ls = subprocess.run(["git", "ls-files", "-z", "--", *paths], cwd=repo, capture_output=True, text=True)
     if ls.returncode:
         raise ArbiterExit(2, f"arbiter: git ls-files in {repo}: {ls.stderr.strip()[:200]}")
-    files = set(ls.stdout.splitlines())
+    files = set(filter(None, ls.stdout.split("\0")))  # -z: paths verbatim, never C-quoted (core.quotePath)
     out: list[dict[str, Any]] = []
     notes: list[str] = []
     for lang, ext in (("python", (".py",)), ("typescript", TS_EXT)):
@@ -226,6 +226,24 @@ def _ts_root(path: str, roots: set[str]) -> str:
     return max((r for r in roots if r and path.startswith(f"{r}/")), key=len, default="")
 
 
+def wiring_check(
+    exe: Path, store: Path, base: tuple[Path, list[str]], head: tuple[Path, list[str]]
+) -> tuple[list[dict[str, Any]], str, list[str]]:
+    """Record the wiring of `base` files (run in base's dir), then check `head` files against it: the missing
+    entries, the failure reason ("" when both steps ran) and the check command."""
+    record = [str(exe), "--json", "--file", str(store), *base[1]]
+    check = [str(exe), "--check", "--json", "--file", str(store), *head[1]]
+    try:
+        r = subprocess.run(record, cwd=base[0], capture_output=True, text=True, timeout=300)
+        if r.returncode == 0:
+            r = subprocess.run(check, cwd=head[0], capture_output=True, text=True, timeout=300)
+        if r.returncode not in (0, 2):
+            return [], (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[0][:200], check
+        return (json.loads(r.stdout)["missing"] if r.returncode == 2 else []), "", check
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, KeyError) as e:
+        return [], str(e)[:200] or type(e).__name__, check
+
+
 def wiring(run: RunDir, p: Plan) -> None:
     """T-76 (ARBITER_UNSLOP=1): unslop-anything records the links, form fields, handlers, test ids, ids and routes of
     the changed TS/JS files on base and checks HEAD still has them; each one gone is a should-fix gate finding."""
@@ -257,16 +275,7 @@ def wiring(run: RunDir, p: Plan) -> None:
         head_files = sorted({h for f in fs if (wt / root / (h := rel(f["path"]))).is_file()})
         if not base_files:
             continue
-        record = [str(exe), "--json", "--file", str(store), *base_files]
-        check = [str(exe), "--check", "--json", "--file", str(store), *head_files]
-        try:
-            r = subprocess.run(record, cwd=wt_base / root, capture_output=True, text=True, timeout=300)
-            if r.returncode == 0:
-                r = subprocess.run(check, cwd=wt / root, capture_output=True, text=True, timeout=300)
-            missing = json.loads(r.stdout)["missing"] if r.returncode == 2 else []
-            why = r.stderr.strip()[:200] if r.returncode not in (0, 2) else ""
-        except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, KeyError) as e:
-            missing, why = [], str(e)[:200]
+        missing, why, check = wiring_check(exe, store, (wt_base / root, base_files), (wt / root, head_files))
         if why:
             run.cov(notes=[f"unslop wiring {root or '.'}: {why}"])
             continue

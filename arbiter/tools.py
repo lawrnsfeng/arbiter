@@ -398,6 +398,28 @@ def _install_npm(name: str, pkg: str, env: dict[str, str]) -> str | None:
     return None
 
 
+def _install(name: str, installer: str, pkg: str, env: dict[str, str]) -> str | None:
+    """Install one EPHEMERAL entry with its installer; None or the error text."""
+    match installer:
+        case "uv":
+            cmd = ["uv", "tool", "install", "--quiet", pkg]
+        case "go":
+            cmd = ["go", "install", pkg]
+        case "cargo":  # --root CACHE installs into CACHE/bin, which is BIN
+            cmd = ["cargo", "install", "--quiet", "--locked", "--root", str(CACHE), *pkg.split()]
+        case "venv":
+            return _install_venv(name, pkg, env)
+        case "npm":
+            return _install_npm(name, pkg, env)
+        case _:
+            return _install_zip(name, *pkg.split())
+    try:
+        p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
+    except OSError as e:  # the installer (uv, go, cargo) is not on PATH
+        return str(e)
+    return p.stderr.strip()[-300:] if p.returncode else None
+
+
 def prefetch(log: Callable[[str], None], *, only: frozenset[str] | None = None) -> dict[str, str]:
     """Install ephemeral analyzers into CACHE (network on, outside the reviewed repo). Returns name -> version.
     `only`: install just these EPHEMERAL names (no semgrep packs, no INSTALLED versions)."""
@@ -412,28 +434,7 @@ def prefetch(log: Callable[[str], None], *, only: frozenset[str] | None = None) 
         # cargo, zip, venv and npm installs record their spec, so a changed spec (version, features) reinstalls once
         stale = installer in ("cargo", "zip", "venv", "npm") and (not marker.exists() or marker.read_text() != pkg)
         if stale or not (BIN / name).exists():
-            match installer:
-                case "uv":
-                    cmd = ["uv", "tool", "install", "--quiet", pkg]
-                case "go":
-                    cmd = ["go", "install", pkg]
-                case "cargo":  # --root CACHE installs into CACHE/bin, which is BIN
-                    cmd = ["cargo", "install", "--quiet", "--locked", "--root", str(CACHE), *pkg.split()]
-                case _:
-                    cmd = []
-            if cmd:
-                try:
-                    p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
-                    err = p.stderr.strip()[-300:] if p.returncode else None
-                except OSError as e:  # the installer (uv, go, cargo) is not on PATH
-                    err = str(e)
-            elif installer == "venv":
-                err = _install_venv(name, pkg, env)
-            elif installer == "npm":
-                err = _install_npm(name, pkg, env)
-            else:
-                err = _install_zip(name, *pkg.split())
-            if err is not None:
+            if (err := _install(name, installer, pkg, env)) is not None:
                 log(f"prefetch {name} failed: {err}")
                 continue
             if installer in ("cargo", "zip", "venv", "npm"):

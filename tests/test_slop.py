@@ -128,3 +128,21 @@ def test_deslop_binary_reports_a_field_leak_the_head_adds(tmp_path: Path) -> Non
     assert isinstance(b, list)
     got = slop.new_findings(h, b, {"pkg/u.py"}, "")
     assert [(d["lint"], path, line) for d, path, line in got] == [("field-leak", "pkg/u.py", 5)]
+
+
+def test_slop_scan_keeps_a_non_ascii_path_that_git_would_quote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "café.py").write_text("x = 1\n")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "café.py"], check=True)
+    monkeypatch.setattr(slop, "_deslop", lambda repo, lang: [_diag("tangle", "k", "café.py", 1)])
+    found, notes = slop.scan(tmp_path, [])
+    assert [(f["path"], f["rule"]) for f in found] == [("café.py", "tangle")]
+    assert notes == []
+
+
+def test_unslop_wiring_check_names_the_exit_code_when_stderr_is_empty(tmp_path: Path) -> None:
+    exe = tmp_path / "wiring"
+    exe.write_text("#!/bin/sh\nexit 1\n")
+    exe.chmod(0o755)
+    missing, why, _ = slop.wiring_check(exe, tmp_path / "rec.json", (tmp_path, ["a.tsx"]), (tmp_path, ["a.tsx"]))
+    assert (missing, why) == ([], "exit 1")
