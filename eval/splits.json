@@ -37,6 +37,7 @@
       "go/05-idiom-stutter-getter",
       "go/06-clean-rename",
       "go/07-clean-pure-fn",
+      "go/08-weakened-assert",
       "python/01-pagination-off-by-one",
       "python/02-mutable-default-swallow",
       "python/03-sql-injection",
@@ -49,6 +50,11 @@
       "python/10-decision-rejected-rival",
       "python/11-design-drift",
       "python/12-clean-decision-honoured",
+      "python/13-ci-snapshot-update",
+      "python/14-openapi-field-rename",
+      "python/15-clean-openapi-expand",
+      "python/16-weakened-assert",
+      "python/17-clean-assert-refactor",
       "rust/01-parse-unwrap",
       "rust/02-sum-truncation",
       "rust/03-mutex-across-await",
@@ -56,6 +62,7 @@
       "rust/05-idiom-string-ref",
       "rust/06-clean-rename",
       "rust/07-clean-pure-fn",
+      "rust/08-weakened-assert",
       "ts/01-foreach-async",
       "ts/02-json-parse-cast",
       "ts/03-innerhtml-xss",
@@ -67,7 +74,11 @@
       "ts/09-clean-refund-guarded",
       "ts/10-decision-rejected-rival",
       "ts/11-design-drift",
-      "ts/12-clean-decision-honoured"
+      "ts/12-clean-decision-honoured",
+      "ts/13-golden-reapproved",
+      "ts/14-clean-golden-contract",
+      "ts/15-weakened-assert",
+      "ts/16-clean-assert-refactor"
     ]
   }
 }

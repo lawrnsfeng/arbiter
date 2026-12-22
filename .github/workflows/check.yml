@@ -42,3 +42,17 @@ jobs:
       - run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           "$(go env GOPATH)/bin/actionlint"
+
+  evolve-guard:             # a loop PR (branch evolve/*) may touch only allowlisted briefs and the loop's outputs
+    if: startsWith(github.head_ref, 'evolve/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - env:
+          BASE: ${{ github.base_ref }}
+        run: uv sync --frozen && uv run arbiter evolve guard --base "origin/$BASE"
