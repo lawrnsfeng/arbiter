@@ -166,8 +166,8 @@ The rungs come from `[DV-§3a]`:
 | E3 | snippet run |
 | E4 | repro test, fail-before and pass-after |
 | E5 | dynamic checker (`-race`, Miri, `-X dev`) |
-| E6 | property test or fuzz counterexample |
-| E7 | surviving mutant |
+| E6 | property test or fuzz counterexample; a CrossHair, Kani or hand-translated z3 counterexample, or a model-vs-code disagreement, each replayed as a concrete call (E3 snippet or E4 test) |
+| E7 | surviving mutant on a changed line, through a wrapper that exits 1 and prints `survived: <mutant>`; no mutation-score gate: only survivors on changed lines, ≤1 per line, logging, time and message-string mutants dropped, and a repo-wide score never blocks |
 | E8 | benchmark A/B |
 | E9 | integration test |
 
@@ -179,7 +179,7 @@ Accepted rungs per axis (`[DV-§3b]`):
 | errors | E3 E4 | data | E4 E9 |
 | resources, concurrency | E4 E5 | tests | E4 E7 |
 | security, privacy | E3 E4 | deps, ops, a11y | E1 |
-| performance | E8 only | observability | E4 |
+| performance | E8 only | observability | E1 E4 |
 | portability | E1 E4 | spec | E4 E9 |
 
 - **Functional findings:** a verified finding with a confirmed proof at an accepted rung goes to the main section. A verified but unproven finding goes to "Suspected" and never blocks, unless the proof could not run here (sandbox unavailable, or dependency fetch failed for the finding's project root): then it goes to the main section as should-fix, in its own report section, with the reason. Performance findings without E8 are dropped, because LLMs show near-zero recall on performance bugs `[DV-S4]`.
@@ -188,7 +188,8 @@ Accepted rungs per axis (`[DV-§3b]`):
   - That directory is outside the sandbox's writable binds, so sandboxed code cannot forge a record.
   - The gate ignores the exit codes the agent reports and re-reads them from these records.
   - E4 needs a failing before-run on HEAD and a passing after-run.
-  - E5, E6 and E7 need a non-zero exit, meaning the detector fired.
+  - E5, E6 and E7 need a non-zero exit, meaning the detector fired. A surviving mutant's own test run exits 0, so E7 runs through a wrapper that applies the mutant, runs the tests and exits 1 printing `survived: <mutant>`; the gate also requires that line.
+  - An `observability` E1 is a base-vs-head metric name diff joined with a grep hit in a rule, dashboard or SLO file, or a rule-test tool run (pint, `promtool test rules`); a grep hit alone is not proof.
 
 ### 3.5 Gates and analyzers (`arbiter/tools.py`, `arbiter/gates.py`)
 

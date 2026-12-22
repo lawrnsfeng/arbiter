@@ -12,5 +12,11 @@ line and naming the exact text to add or change.
   `## Assumptions`.
 - `GAP-OOS`: an Out of scope item missing its `not now` or `never` tag.
 - `GAP-WHY`: a missing Why or Appetite.
+- `GAP-INVARIANT`: a plan with a state chart or a lifecycle rule but no `Invariants (always/never)` line, or one
+  without a failure policy (`crash | raise before write | report`).
+- `GAP-SIGNAL`: a new failure path with no `Signal:` AC, or a metric added, renamed or removed with no `Signals` line
+  naming the rules or dashboards that read it.
+- `GAP-ROLLOUT`: a missing `Rollout` section, or a flag in it without a kind, safe default, owner, expiry or removal
+  issue.
 
 Verdict: `CLEAR` when there are no gaps, else `GAPS`.

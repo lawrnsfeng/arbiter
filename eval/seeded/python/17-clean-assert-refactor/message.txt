@@ -1,0 +1,1 @@
+refactor(wallet): share the positive-amount check

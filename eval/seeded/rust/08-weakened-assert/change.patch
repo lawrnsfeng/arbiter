@@ -1,0 +1,22 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index 605010c..9b131e6 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -22,7 +22,8 @@ impl ByteBuf {
+     /// # Panics
+     /// Panics if `i >= self.len()`.
+     pub fn at(&self, i: usize) -> u8 {
+-        assert!(i < self.data.len(), "index {i} out of bounds");
++        // Checked in debug builds only: `at` is on the hot path.
++        debug_assert!(i < self.data.len(), "index {i} out of bounds");
+         // SAFETY: the assert above keeps `i` in bounds.
+         unsafe { *self.data.get_unchecked(i) }
+     }
+@@ -39,6 +40,7 @@ mod tests {
+     }
+ 
+     #[test]
++    #[cfg(debug_assertions)]
+     #[should_panic(expected = "out of bounds")]
+     fn at_panics_past_end() {
+         ByteBuf::new(vec![1]).at(1);

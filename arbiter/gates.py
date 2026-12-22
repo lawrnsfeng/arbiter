@@ -5,13 +5,19 @@ Analyzer output is never shown to finders (SAST in prompts cut precision to 2.8%
 it is attached later as E2 supporting evidence.
 """
 
+import datetime
 import re
+import secrets
+import shlex
+import shutil
 import subprocess
+import tempfile
 import time
-from pathlib import Path
+from collections.abc import Callable
+from pathlib import Path, PurePosixPath
 from typing import Any, TypedDict
 
-from . import ArbiterExit, options, sandbox, tools
+from . import ArbiterExit, flagcheck, options, proofcheck, sandbox, tools
 from .model import (
     Axis,
     ExecRecord,
@@ -28,6 +34,7 @@ from .model import (
 )
 from .plan import Plan
 from .rundir import RunDir
+from .triggers import FLAG_CALL
 
 # may run on the host when the sandbox is unavailable: their configs are data, never repo code
 # (eslint is excluded: eslint.config.js is JavaScript from the reviewed repo)
@@ -44,6 +51,8 @@ ERROR_WORD = re.compile(r"\berror\b", re.IGNORECASE)
 UNSAFE_NAME = re.compile(r"\W+")
 EXCERPT_LINES = 15
 HOST_TAIL = 20_000
+PROM_ALERT = re.compile(r"^\s*(?:-\s*)?alert:\s*['\"]?([\w:.-]+)")
+LEAN_ROOT = ("lakefile.lean", "lakefile.toml", "lean-toolchain")
 
 
 class GateResult(TypedDict, total=False):
@@ -169,6 +178,230 @@ def gate_finding(
     )
 
 
+type Add = Callable[..., None]
+
+
+def _record(cmd: str, exit_code: int, text: str) -> dict[str, Any]:
+    """An exec-shaped record for a gate arbiter computes itself (no sandboxed command, so no exec_id)."""
+    return {"exec_id": "", "cmd": cmd, "exit_code": exit_code, "stdout_tail": text[-HOST_TAIL:], "stderr_tail": ""}
+
+
+def _hits(lines: set[int], lo: int, hi: int) -> bool:
+    return any(lo <= n <= hi for n in lines)
+
+
+def _flag_gate(wt: Path, tracked: list[str], added: dict[str, set[int]], add: Add) -> GateResult | None:
+    """T-63e: flags read on changed lines, and changed registry entries, against the registry's four rules."""
+    if (reg := flagcheck.discover(wt, tracked)) is None:
+        return None
+    rel = str(reg.relative_to(wt))
+    code = [
+        f
+        for f in added
+        if Path(f).suffix in flagcheck.CODE
+        and (wt / f).is_file()
+        and FLAG_CALL.search((wt / f).read_text(errors="replace"))
+    ]
+    if not code and rel not in added:
+        return None
+    day = subprocess.run(["git", "-C", str(wt), "log", "-1", "--format=%cs"], capture_output=True, text=True).stdout
+    today = datetime.date.fromisoformat(day.strip())  # the HEAD commit date, so a rerun gives the same result
+    diags = flagcheck.check(reg, [wt / f for f in code], today)
+    for d in diags:
+        d["path"] = str(Path(d["path"]).relative_to(wt))
+    s = ToolSpec(name="flag-registry", kind=ToolKind.LINT, cmd=["arbiter-flagcheck", rel, today.isoformat()])
+    r = _record(" ".join(s["cmd"]), 1 if diags else 0, "\n".join(map(flagcheck.render, diags)) or "ok")
+    # registry diagnostics land on their entry: from the line naming the key to the line before the next entry
+    reg_lines = reg.read_text(errors="replace").splitlines()
+    starts = {
+        f["key"]: next((n for n, ln in enumerate(reg_lines, 1) if f'"{f["key"]}"' in ln), 1)
+        for f in flagcheck.load(reg) or []
+    }
+    bounds = sorted({*starts.values(), len(reg_lines) + 1})
+    for d in diags:
+        if d["line"]:
+            if d["line"] not in added.get(d["path"], set()):
+                continue
+            path, line = d["path"], d["line"]
+        else:
+            line = starts[d["key"]]
+            end = next(b for b in bounds if b > line) - 1
+            if not _hits(added.get(rel, set()), line, end):
+                continue
+            path = rel
+        add(
+            s,
+            r,
+            path=path,
+            line=line,
+            claim=f"flag registry: {d['msg']}",
+            axis=Axis.OPS,
+            sev=Severity.SHOULD_FIX,
+            rung=Rung.E1,
+            rule="arbiter-flag-registry",
+        )
+    return GateResult(name=s["name"], status="ran", exit_code=r["exit_code"], cmd=r["cmd"], kind=str(s["kind"]))
+
+
+def _prom_gate(wt: Path, tracked: list[str], added: dict[str, set[int]], add: Add) -> None:
+    """T-62 TBD-6: an alert added or changed in a Prometheus rule file that no `promtool test rules` case fires."""
+    tree = set(tracked)
+
+    def read(p: str) -> str | None:
+        return (wt / p).read_text(errors="replace") if (wt / p).is_file() else None
+
+    for f, lines in sorted(added.items()):
+        if not (tools.YAML.search(f) and tools.prom_rules(text := read(f) or "")):
+            continue
+        alerts = [(n, m[1]) for n, ln in enumerate(text.splitlines(), 1) if n in lines and (m := PROM_ALERT.match(ln))]
+        if not alerts:
+            continue
+        name = PurePosixPath(f).name
+        tests = "\n".join(t for p in tools.prom_tests(tree, read, [f], []) if (t := read(p)) and name in t)
+        s = ToolSpec(name="promtool test rules", kind=ToolKind.TEST, cmd=["grep", "-n", "alertname:", f])
+        for n, alert in alerts:
+            if re.search(rf"alertname:\s*['\"]?{re.escape(alert)}['\"]?\s*$", tests, re.MULTILINE):
+                continue
+            add(
+                s,
+                _record(f"grep -n 'alertname: {alert}' <promtool tests of {f}>", 1, f"no test case for {alert}"),
+                path=f,
+                line=n,
+                claim=f"alert {alert} has no `promtool test rules` case (`alert_rule_test` with alertname: {alert})",
+                axis=Axis.TESTS,
+                sev=Severity.SHOULD_FIX,
+                rung=Rung.E1,
+                rule="arbiter-promtool-untested-alert",
+            )
+
+
+def _project(wt: Path, f: str, markers: tuple[str, ...]) -> Path | None:
+    """The nearest directory above f (inside wt) holding one of the markers."""
+    return next((d for d in (wt / f).parents if d.is_relative_to(wt) and any((d / m).exists() for m in markers)), None)
+
+
+def _coq_load_path(project: str) -> list[str] | None:
+    """The load-path flags of a _CoqProject (-Q/-R dir name, -I dir); it also lists source files and other args.
+    None when the file does not tokenize (an unbalanced quote)."""
+    try:
+        toks = shlex.split(project, comments=True)
+    except ValueError:
+        return None
+    out, i = [], 0
+    while i < len(toks):
+        n = {"-Q": 3, "-R": 3, "-I": 2}.get(toks[i], 1)
+        out += toks[i : i + n] if n > 1 else []
+        i += n
+    return out
+
+
+def _inside(wt: Path, f: str) -> bool:
+    """A regular file of the worktree: a symlink could point at any host file, which must never reach a probe."""
+    p = wt / f
+    return not p.is_symlink() and p.is_file() and p.resolve().is_relative_to(wt.resolve())
+
+
+def _lean_cmd(wt: Path, f: str, note: Callable[[str], None]) -> tuple[Path, list[str]] | None:
+    """(project root, checker argv without the file) for a Lean file; None (with a note) when it cannot run."""
+    if not (tools.BIN / "lean").exists():
+        note(f"proof-integrity {f}: no result, elan install failed")
+        return None
+    root = _project(wt, f, LEAN_ROOT) or (wt / f).parent
+    if (root / "lean-toolchain").is_file() and not (root / "lean-toolchain").is_symlink():
+        # host, network on: elan only downloads the toolchain; repo code runs in the sandbox
+        tc = (root / "lean-toolchain").read_text(errors="replace").strip()
+        cmd = [str(tools.BIN / "elan"), "toolchain", "install", tc]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+            err = p.stderr.strip()[-200:] if p.returncode else None
+        except (OSError, subprocess.TimeoutExpired) as e:  # elan vanished, or a hung download
+            err = str(e)[-200:]
+        if err is not None:
+            note(f"proof-integrity {f}: no result, elan toolchain install {tc}: {err}")
+            return None
+    lake = (root / "lakefile.lean").exists() or (root / "lakefile.toml").exists()
+    return root, [*([str(tools.BIN / "lake"), "env"] if lake else []), str(tools.BIN / "lean")]
+
+
+def _rocq_cmd(wt: Path, f: str, note: Callable[[str], None]) -> tuple[Path, list[str]] | None:
+    """(project root, checker argv without the file) for a Rocq file; None (with a note) when it cannot run."""
+    if not (rocq := shutil.which("rocq") or shutil.which("coqc")):
+        note(f"proof-integrity {f}: Print Assumptions skipped, rocq/coqc not installed (Admitted grep only)")
+        return None
+    root = _project(wt, f, ("_CoqProject",)) or (wt / f).parent
+    proj = root / "_CoqProject"
+    load = _coq_load_path(proj.read_text(errors="replace")) if _inside(wt, str(proj.relative_to(wt))) else []
+    if load is None:
+        note(f"proof-integrity {f}: no result, {proj.relative_to(wt)} does not parse (unbalanced quote)")
+        return None
+    return root, [rocq, *(["compile"] if Path(rocq).name == "rocq" else []), *load]
+
+
+def _run_probe(
+    run: RunDir, wt: Path, f: str, text: str, lean: bool, *, root: Path, cmd: list[str]
+) -> tuple[ExecRecord, list[proofcheck.Failure] | None]:
+    """Check a probed copy of f in the sandbox (the probe and its build outputs are removed after); the record and
+    proofcheck.failures' verdict on its output."""
+    nonce = secrets.token_hex(8)
+    src = wt / f
+    # a fresh directory arbiter creates (mkdtemp: O_EXCL, mode 0700): no repo symlink can sit at the probe's path
+    tmp = Path(tempfile.mkdtemp(prefix=".arbiter-probe-", dir=src.parent))
+    probe = tmp / src.name
+    try:
+        with probe.open("x", encoding="utf-8") as fh:
+            fh.write(proofcheck.probe(text, lean, nonce))
+        r = sandbox.exec_(
+            run.path,
+            [*cmd, str(probe.relative_to(root))],
+            timeout=900,
+            sub=str(root.relative_to(wt)) if root != wt else "",
+        )
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)  # the probe and its build outputs
+    return r, proofcheck.failures(text, f"{r['stdout_tail']}\n{r['stderr_tail']}", r["exit_code"], lean, nonce)
+
+
+def _proof_gate(run: RunDir, wt: Path, added: dict[str, set[int]], add: Add, note: Callable[[str], None]) -> None:
+    """T-58 P1: theorems of changed Lean and Rocq files must rest on no `sorry`, custom axiom or `Admitted`."""
+    texts = {f: (wt / f).read_text(errors="replace") for f in added if f.endswith((".lean", ".v")) and _inside(wt, f)}
+    files = {f: f.endswith(".lean") for f, t in texts.items() if f.endswith(".lean") or proofcheck.is_rocq(t)}
+    if not files:
+        return
+    s = ToolSpec(name="proof-integrity", kind=ToolKind.BUILD, cmd=["grep", "-n", "Admitted"])
+
+    def report(f: str, fails: list[proofcheck.Failure], r: dict[str, Any]) -> None:
+        for fl in fails:
+            if _hits(added[f], *fl.span):
+                add(
+                    s,
+                    r,
+                    path=f,
+                    line=fl.line,
+                    claim=f"proof integrity: {fl.claim}",
+                    axis=Axis.TESTS,
+                    sev=Severity.BLOCK,
+                    rung=Rung.E1,
+                    rule="arbiter-proof-integrity",
+                )
+
+    for f, lean in files.items():
+        if not lean and (fails := proofcheck.admitted(texts[f])):
+            report(f, fails, _record(f"grep -n Admitted {f}", 0, "\n".join(f"{f}:{x.line}: Admitted" for x in fails)))
+    if not sandbox.available(run.path):
+        note("proof-integrity: no result, sandbox unavailable")
+        return
+    if any(files.values()) and not (tools.BIN / "lean").exists():
+        tools.prefetch(note, only=frozenset({"elan"}))  # lazy: the Lean toolchain is about 3 GB
+    for f, lean in files.items():
+        if (how := (_lean_cmd if lean else _rocq_cmd)(wt, f, note)) is None:
+            continue
+        r, found = _run_probe(run, wt, f, texts[f], lean, root=how[0], cmd=how[1])
+        if found is None:
+            note(f"proof-integrity {f}: no result, the checker could not load the project's dependencies")
+            continue
+        report(f, found, dict(r))
+
+
 def gates(run: RunDir, p: Plan) -> Gates:
     mode = options.value("gates")
     if mode not in GATES_MODES:
@@ -292,6 +525,14 @@ def gates(run: RunDir, p: Plan) -> Gates:
             out["preexisting"].append(
                 PreExisting(name=name, cmd=r["cmd"], exit_code=r["exit_code"], base_exit_code=rb["exit_code"])
             )
+    if (run / "wt").is_dir():
+        wt_path = run / "wt"
+        ls = subprocess.run(["git", "-C", str(wt_path), "ls-files"], capture_output=True, text=True)
+        tracked = ls.stdout.splitlines()
+        if res := _flag_gate(wt_path, tracked, added, add):
+            out["results"].append(res)
+        _prom_gate(wt_path, tracked, added, add)
+        _proof_gate(run, wt_path, added, add, lambda m: run.cov(notes=[m]))
     run.save("gates.json", out)
     # a build/type/test gate that gave no result withholds a pass under enforce (A-18)
     no_res = [

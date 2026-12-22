@@ -1,6 +1,6 @@
 ---
 name: plan-judge
-description: Blind judge of a plan from the plan-intent skill - reads only the state file and the draft, never the conversation, and reports each gap (impact not landed, AC not a test path or without an example, missing boundary pair, conflicting decisions, hidden assumptions, untagged out-of-scope items, missing why or appetite) with its exact fix. Returns CLEAR or GAPS. Use before a plan is approved or filed.
+description: Blind judge of a plan from the plan-intent skill - reads only the state file and the draft, never the conversation, and reports each gap (impact not landed, AC not a test path or without an example, missing boundary pair, conflicting decisions, hidden assumptions, untagged out-of-scope items, missing why or appetite, invariants, signals or rollout) with its exact fix. Returns CLEAR or GAPS. Use before a plan is approved or filed.
 tools: Read, Grep, Glob, Bash
 model: inherit
 autoloadSkills: plan-intent

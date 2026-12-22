@@ -70,6 +70,10 @@
 | Testing | `try { f(); fail() } catch {}`: catches the `fail` | `expect(() => f()).toThrow()` / `assertThrows` | GTS §Empty catch |
 | Testing | Complex generic types without type tests | `expectTypeOf`, `tsd`, `@ts-expect-error` assertions | ET Item 55 |
 | Testing | Several concepts per test | One concept per test | CCJS §Testing |
+| Testing | `toMatchSnapshot`/`toMatchInlineSnapshot` value updated in the same diff as the code it records, with no stated contract for the new value | Snapshot-only diffs; a doc comment, issue or spec that states the new value | research-golden-tests.md [GT-1] [GT-2] |
+| Testing | Non-deterministic value (time, uuid, ordering) in a snapshot without a property matcher (`expect.any(Date)`) or serializer | — | [GT-1] |
+| Testing | Snapshot over 50 lines (`jest/no-large-snapshots`) | Characterization tests pinned before a refactor | [GT-14] |
+| Metric labels | Label value from unbounded input (raw path, user or tenant id, email, request id) | Bounded enums; a route template instead of the raw path | research-metrics-slo.md [MT-7] [MT-8] |
 | Docs | JSDoc repeating types (`@param {string}`) | TSDoc prose; types stay in signatures | ET Item 31, 68 |
 | Docs | Undocumented exported symbols; comments restating code | Doc all top-level exports; comments that add information | GTS §Document all top-level exports |
 | Docs | Commented-out code, journal comments, positional banners | — | CCJS §Comments |

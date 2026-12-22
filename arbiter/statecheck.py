@@ -55,9 +55,12 @@ DEFECT_KINDS = (
     "wrong_stateless",
     "over_abstraction",
     "missing_interleaving",
+    "wrong_step",
 )
 # component methods that settle a component; "bounded" and "incomplete" do not
 COMPLETE = frozenset({"enumerated", "checker+bmc", "checker+replay", "induction", "induction-bmc"})
+# everystate statuses that carry a counterexample ("invariant-init": an initial state breaks it, 0.4.5+)
+FAILED = frozenset({"invariant", "invariant-init", "liveness", "action-property"})
 CONCURRENCY = ("threading", "asyncio", "concurrent.futures", "multiprocessing")
 # method names too common to tie two classes together: builtin container methods and HTTP handler verbs
 # (martian sentry: a dict.get merged an endpoint's get() with an unrelated span buffer)
@@ -159,12 +162,23 @@ class Liveness(TypedDict):
     source: str
 
 
+class ActionProp(TypedDict):
+    """A forbidden transition (T-56 TBD-1): no action may go from a state where `when` holds to one where `then`
+    holds; TLA+ `[][(when) => ~(then)']_vars`."""
+
+    name: str
+    when: list[Cond]
+    then: list[Cond]
+    source: str
+
+
 class Machine(TypedDict):
     name: str
     variables: list[Variable]
     actions: list[Action]
     invariants: list[Invariant]
     liveness: NotRequired[list[Liveness]]
+    steps: NotRequired[list[ActionProp]]
 
 
 class BranchMap(TypedDict):
@@ -186,7 +200,7 @@ class Step(TypedDict):
 
 
 class Violation(TypedDict):
-    kind: Literal["invariant", "unguarded", "liveness"]
+    kind: Literal["invariant", "unguarded", "liveness", "step"]
     name: str
     trace: list[Step]
     loop_from: NotRequired[int]  # liveness: after the last state the run returns to trace[loop_from], forever
@@ -803,13 +817,21 @@ def _chain(n: ast.expr) -> bool:
     return isinstance(n, ast.Name) and (n.id != "self" or depth > 0)
 
 
-def _norm(expr: str) -> str:
-    """An observe expression in the form distinctions use (ast.unparse), so spacing or parentheses cannot dodge them."""
-    return ast.unparse(ast.parse(expr, mode="eval"))
+def _norm(expr: str, ts: bool = False) -> str:
+    """An observe expression in the form distinctions use (ast.unparse; TypeScript without spaces), so spacing or
+    parentheses cannot dodge them."""
+    return re.sub(r"\s+", "", expr) if ts else ast.unparse(ast.parse(expr, mode="eval"))
 
 
-def observe_ok(expr: str) -> bool:
-    """self.a(.b)*, name(.b)*, len(<chain>) or <chain> is None; nothing else, so the tracer can evaluate it safely."""
+# this.a(.b)*, optionally ending in .length or === null: what tsobserve.mjs reads without eval (T-61 P2)
+TS_OBSERVE = re.compile(r"^this(\.[A-Za-z_$][\w$]*)+( === null)?$")
+
+
+def observe_ok(expr: str, ts: bool = False) -> bool:
+    """Python: self.a(.b)*, name(.b)*, len(<chain>) or <chain> is None. TypeScript: this.a(.b)*, <chain>.length or
+    <chain> === null. Nothing else, so the tracer can evaluate it safely."""
+    if ts:
+        return bool(TS_OBSERVE.match(expr))
     try:
         n = ast.parse(expr, mode="eval").body
     except SyntaxError:
@@ -838,11 +860,13 @@ def _machine(raw: object, target: Target, wt: Path) -> None:
         names.append(str(n))
 
     ident(m.get("name"))
+    ts = langmod.of(target["path"]) == Lang.TYPESCRIPT
     vs = _list(m.get("variables"), "machine needs 1-8 variables", 1, 8)
     acts = _list(m.get("actions"), f"machine needs 1-{MAX_ACTIONS} actions", 1, MAX_ACTIONS)
     invs = _list(m.get("invariants", []), "machine allows 0-20 invariants", 0, 20)
     lvs = _list(m.get("liveness", []), "machine allows 0-10 liveness properties", 0, 10)
-    m["invariants"], m["liveness"] = invs, lvs
+    sps = _list(m.get("steps", []), "machine allows 0-10 steps", 0, 10)
+    m["invariants"], m["liveness"], m["steps"] = invs, lvs, sps
     doms: dict[str, list[str]] = {}
     for v in vs:
         _need(isinstance(v, dict), "variable must be an object")
@@ -859,16 +883,15 @@ def _machine(raw: object, target: Target, wt: Path) -> None:
         i = v.get("init")
         _need(isinstance(i, list) and i and set(i) <= set(d), f"{where}: init must be a subset of domain")
         _code(v.get("code"), target, where, wt)
-        # observe expressions are Python (observe_ok, _norm) and only pytest runs are traced
-        _need(
-            "observe" not in v or langmod.of(target["path"]) != Lang.TYPESCRIPT,
-            f"{where}: observe is Python-only; omit it for TypeScript targets",
-        )
         if "observe" in v:
             o = v["observe"]
             _need(isinstance(o, dict) and _str(o.get("expr")), f"{where}: observe needs expr and map")
             _need(len(o["expr"]) <= MAX_OBS_KEY, f"{where}: observe.expr is over {MAX_OBS_KEY} characters")
-            _need(observe_ok(o["expr"]), f"{where}: observe.expr must be self.a.b, name.b, len(...) or ... is None")
+            _need(
+                observe_ok(o["expr"], ts),
+                f"{where}: observe.expr must be "
+                + ("this.a.b, this.a.length or this.a === null" if ts else "self.a.b, name.b, len(...) or ... is None"),
+            )
             mp = o.get("map")
             _need(
                 isinstance(mp, dict) and 0 < len(mp) <= MAX_OBS_KEYS,
@@ -879,9 +902,9 @@ def _machine(raw: object, target: Target, wt: Path) -> None:
                 f"{where}: observe.map keys need at most {MAX_OBS_KEY} characters and values must be in the domain",
             )
         doms[str(v.get("name"))] = d
-    observed = {_norm(v["observe"]["expr"]): v for v in vs if "observe" in v}
+    observed = {_norm(v["observe"]["expr"], ts): v for v in vs if "observe" in v}
     for dd in target["distinctions"]:
-        if (ov := observed.get(dd["expr"])) and dd["key"] not in ov["observe"]["map"]:
+        if (ov := observed.get(_norm(dd["expr"], ts) if ts else dd["expr"])) and dd["key"] not in ov["observe"]["map"]:
             raise Invalid(
                 f"{dd['path']}:{dd['line']} compares {dd['expr']} to {dd['key']}; "
                 f"variable {ov['name']}'s observe.map has no entry for it"
@@ -923,6 +946,14 @@ def _machine(raw: object, target: Target, wt: Path) -> None:
         fair = p.get("fair")
         _need(isinstance(fair, list) and set(fair) <= act_names, f"{where}: fair must list action names")
         _need(_str(p.get("source")), f"{where}: source required (the stated contract it comes from)")
+    for sp in sps:
+        _need(isinstance(sp, dict), "step must be an object")
+        ident(sp.get("name"))
+        where = f"step {sp.get('name')}"
+        for k in ("when", "then"):
+            _conds(sp.get(k), doms, f"{where} {k}")
+            _need(sp[k], f"{where}: {k} must be non-empty")
+        _need(_str(sp.get("source")), f"{where}: source required (the stated contract it comes from)")
     _need(len(set(names)) == len(names), "machine, variable, action and invariant names must be unique")
 
 
@@ -1007,6 +1038,8 @@ def components(m: Machine) -> list[Machine]:
     for p in m.get("liveness", []):
         fair = [e["var"] for f in p["fair"] for e in acts[f]["effect"]]
         union([c["var"] for c in p["when"] + p["then"]] + fair)
+    for sp in m.get("steps", []):
+        union([c["var"] for c in sp["when"] + sp["then"]])
     classes: dict[str, set[str]] = {}
     for v in m["variables"]:
         classes.setdefault(find(v["name"]), set()).add(v["name"])
@@ -1019,6 +1052,7 @@ def components(m: Machine) -> list[Machine]:
             actions=[a for a in m["actions"] if a["effect"][0]["var"] in names],
             invariants=[inv for inv in m["invariants"] if inv["forbid"][0]["var"] in names],
             liveness=[p for p in m.get("liveness", []) if p["when"][0]["var"] in names],
+            steps=[sp for sp in m.get("steps", []) if sp["when"][0]["var"] in names],
         )
         for i, names in enumerate(classes.values(), 1)
     ]
@@ -1232,6 +1266,7 @@ def _enumerate_one(m: Machine) -> Enumeration:
         if (bad := next((s for s in order if not _holds(a["guard"], s, idx)), None))
     ]
     vio += _liveness(m, order, pred)
+    vio += _step_violations(m, order, pred)
     seen = [{s[i] for s in order} for i in range(len(idx))]
     violated = {v["name"] for v in vio if v["kind"] == "invariant"}
     # an invariant that no state breaks even with every guard dropped is vacuous: it checks nothing
@@ -1268,6 +1303,38 @@ def _enumerate_one(m: Machine) -> Enumeration:
         ],
         unenumerated=[],
     )
+
+
+def _step_violations(m: Machine, order: list[State], pred: dict[State, tuple[State, str] | None]) -> list[Violation]:
+    """Per action property, the first reachable edge (breadth-first) from a `when` state to a `then` state; a step
+    that changes nothing is a stutter, which [][...]_vars does not constrain."""
+    idx, names = _idx(m), [v["name"] for v in m["variables"]]
+    out: list[Violation] = []
+    for sp in m.get("steps", []):
+        edge = next(
+            (
+                (s, a["name"], t)
+                for s in order
+                if _holds(sp["when"], s, idx)
+                for a in m["actions"]
+                if _holds(a["guard"], s, idx) and (t := _apply(a, s, idx)) != s and _holds(sp["then"], t, idx)
+            ),
+            None,
+        )
+        if edge:
+            s, a, t = edge
+            trace = [*_trace(m, s, pred), Step(action=a, state=dict(zip(names, t, strict=True)))]
+            out.append(Violation(kind="step", name=sp["name"], trace=trace))
+    return out
+
+
+def _bad_step(m: Machine, sp: ActionProp, trace: list[Step]) -> bool:
+    """The trace's last step breaks the action property: from a `when` state to a different `then` state."""
+    if len(trace) < 2:
+        return False
+    idx, names = _idx(m), [v["name"] for v in m["variables"]]
+    s, t = (tuple(x["state"][n] for n in names) for x in trace[-2:])
+    return s != t and _holds(sp["when"], s, idx) and _holds(sp["then"], t, idx)
 
 
 def _combine(m: Machine, es: list[Enumeration], notes: list[str] | None = None) -> Enumeration:
@@ -1370,9 +1437,10 @@ def _checked_pre(m: Machine) -> list[Action]:
 
 def render_tla(m: Machine) -> tuple[str, str]:
     """(module text, cfg text) for the machine; TypeOK, one Inv_ per invariant, one Pre_ per unenforced guard, one
-    Live_ per liveness property under weak fairness of its fair actions."""
+    Live_ per liveness property under weak fairness of its fair actions, one Step_ per action property."""
     names = [v["name"] for v in m["variables"]]
     props = m.get("liveness") or []
+    steps = m.get("steps") or []
     lines = [
         f"---- MODULE {m['name']} ----",
         f"VARIABLES {', '.join(names)}",
@@ -1394,6 +1462,7 @@ def render_tla(m: Machine) -> tuple[str, str]:
         *(f"Inv_{inv['name']} == ~({cond_text(inv['forbid'])})" for inv in m["invariants"]),
         *(f"Pre_{a['name']} == {cond_text(a['guard'])}" for a in _checked_pre(m)),
         *(f"Live_{p['name']} == [](({cond_text(p['when'])}) => <>({cond_text(p['then'])}))" for p in props),
+        *(f"Step_{s['name']} == [][({cond_text(s['when'])}) => ~(({cond_text(s['then'])})')]_vars" for s in steps),
         "====",
     ]
     cfg = [
@@ -1402,6 +1471,7 @@ def render_tla(m: Machine) -> tuple[str, str]:
         *(f"INVARIANT Inv_{inv['name']}" for inv in m["invariants"]),
         *(f"INVARIANT Pre_{a['name']}" for a in _checked_pre(m)),
         *(f"PROPERTY Live_{p['name']}" for p in props),
+        *(f"PROPERTY Step_{s['name']}" for s in steps),
         "CHECK_DEADLOCK FALSE",
     ]
     return "\n".join(lines) + "\n", "\n".join(cfg) + "\n"
@@ -1439,15 +1509,13 @@ def crosscheck(d: Path, m: Machine, e: Enumeration) -> str | None:
     _write_module(d, m)
     if not CHECKER.exists():
         return "checker everystate not installed"
-    prefix = {"invariant": "Inv_", "unguarded": "Pre_", "liveness": "Live_"}
+    prefix = {"invariant": "Inv_", "unguarded": "Pre_", "liveness": "Live_", "step": "Step_"}
     names = {prefix[v["kind"]] + v["name"] for v in e["violations"]}
     last, code = _es(d, name, ["-json"], CHECKER_TIMEOUT_S, f"{name}.checker.out")
     status = "timeout" if code is None else "unparsable" if last is None else str(last.get("status"))
     bad, distinct = str((last or {}).get("name") or ""), (last or {}).get("distinct")
     # everystate (0.4.5+) reports "invariant-init" when an initial state already breaks the invariant
-    if (status == "ok" and not names and distinct == e["states"]) or (
-        status in ("invariant", "invariant-init", "liveness") and bad in names
-    ):
+    if (status == "ok" and not names and distinct == e["states"]) or (status in FAILED and bad in names):
         return None
     return f"checker disagreement: {status} {bad}; arbiter found {sorted(names)} in {e['states']} states"
 
@@ -1467,6 +1535,9 @@ def _es_violation(m: Machine, r: dict[str, Any]) -> Violation | None:
         return Violation(kind="liveness", name=p["name"], trace=trace, loop_from=loop)
     if not replay(m, trace):
         return None
+    if raw.startswith("Step_"):
+        sp = next((s for s in m.get("steps", []) if f"Step_{s['name']}" == raw), None)
+        return Violation(kind="step", name=sp["name"], trace=trace) if sp and _bad_step(m, sp, trace) else None
     got = _broken(m, trace[-1]["state"])
     return (
         Violation(kind=got[0], name=got[1], trace=trace) if got and raw in (f"Inv_{got[1]}", f"Pre_{got[1]}") else None
@@ -1628,7 +1699,7 @@ def _bounded(d: Path, m: Machine, notes: list[str]) -> list[Violation]:
     if CHECKER.exists():
         sim = ["-json", "-simulate", f"num={SIM_RUNS}", "-depth", str(SIM_DEPTH), "-seed", "1"]
         r, _ = _es(d, m["name"], sim, ES_TIMEOUT_S, f"{m['name']}.simulate.out")
-        if r and r.get("status") in ("invariant", "invariant-init", "liveness") and (v := _es_violation(m, r)):
+        if r and r.get("status") in FAILED and (v := _es_violation(m, r)):
             vs.append(v)
     if Z3.exists():
         vs += [v for v in bmc(d, m, BOUNDED_DEPTH, notes) if v["name"] not in {x["name"] for x in vs}]
@@ -1638,7 +1709,8 @@ def _bounded(d: Path, m: Machine, notes: list[str]) -> list[Violation]:
 def _ladder(d: Path, m: Machine, bounded: bool, notes: list[str]) -> tuple[Enumeration, str | None]:
     """Settle a component over PY_MAX_STATES: everystate plus z3 BMC to its depth, else z3 k-induction, else (when
     bounded) a depth-limited search that leaves the component incomplete."""
-    name, live = m["name"], bool(m.get("liveness"))
+    # z3 checks neither liveness nor action properties: above the cap only everystate's full search settles them
+    name, live = m["name"], bool(m.get("liveness") or m.get("steps"))
 
     def done(
         method: str,
@@ -1663,7 +1735,7 @@ def _ladder(d: Path, m: Machine, bounded: bool, notes: list[str]) -> tuple[Enume
         )
 
     _write_module(d, m)
-    no_live = "liveness unchecked by arbiter above the cap"
+    no_live = "liveness and action properties unchecked by arbiter above the cap"
     if CHECKER.exists():
         db = d / f"{name}.db"
         args = ["-json", *([] if live else ["-workers", "auto"]), "-store", f"sqlite:{db}"]
@@ -1681,7 +1753,7 @@ def _ladder(d: Path, m: Machine, bounded: bool, notes: list[str]) -> tuple[Enume
                     return done("incomplete", why="checkers disagree"), (
                         f"checker disagreement: everystate ok; z3 found {vs[0]['name']} within {depth} steps"
                     )
-        elif r and status in ("invariant", "invariant-init", "liveness") and (v := _es_violation(m, r)):
+        elif r and status in FAILED and (v := _es_violation(m, r)):
             return done("checker+replay", vio=[v]), None
     if Z3.exists():
         k, vs = _induct(d, m, notes)
@@ -1792,10 +1864,21 @@ def candidates(
             path, line = inside[0]
         idea = "drive the call sequence through the public methods and assert the contract stated at "
         sev = "block"
+        fix = None
         if v["kind"] == "invariant":
             inv = next(i for i in m["invariants"] if i["name"] == v["name"])
             claim = f"state machine {m['name']}: {inv['name']} ({inv['source']}) is violated after {seq}: {state}"
             idea += inv["source"]
+            if snippet := invariant_check(t, m, inv):
+                fix = f"suggestion (never applied by arbiter), a runtime check of the invariant:\n{snippet}"
+        elif v["kind"] == "step":
+            sp = next(s for s in m.get("steps", []) if s["name"] == v["name"])
+            before = ", ".join(f"{k}={x}" for k, x in v["trace"][-2]["state"].items())
+            claim = (
+                f"state machine {m['name']}: step {sp['name']} ({sp['source']}) is violated: {acts[-1]}() goes from "
+                f"{before} to {state} after {seq}"
+            )
+            idea += sp["source"]
         elif v["kind"] == "liveness":
             p = next(p for p in m.get("liveness", []) if p["name"] == v["name"])
             claim = (
@@ -1814,22 +1897,49 @@ def candidates(
             )
             idea += f"the docstring of {v['name']}"
             sev = "should-fix"
-        out.append(
-            {
-                "axis": "logic",
-                "severity": sev,
-                "file": path,
-                "line": line,
-                "claim": claim,
-                "trigger": f"call sequence from the initial state: {seq}",
-                "evidence_lines": list(dict.fromkeys(codes[a] for a in acts)) or [m["variables"][0]["code"]],
-                "proof_plan": {"rung": "E3" if effort == Effort.QUICK else "E4", "idea": idea},
-                "agent": "ST",
-                "pass": 0,
-                "unit": "run",
-            }
-        )
+        if t["concurrent"]:
+            idea += (
+                "; replay the counterexample's action order with a controlled scheduler (TS `fc.schedulerFor`, "
+                "Python a fake dependency whose futures the test settles in order, Go `testing/synctest` with "
+                "distinct fake times, Rust loom/shuttle)"
+            )
+        c: dict[str, Any] = {
+            "axis": "logic",
+            "severity": sev,
+            "file": path,
+            "line": line,
+            "claim": claim,
+            "trigger": f"call sequence from the initial state: {seq}",
+            "evidence_lines": list(dict.fromkeys(codes[a] for a in acts)) or [m["variables"][0]["code"]],
+            "proof_plan": {"rung": "E3" if effort == Effort.QUICK else "E4", "idea": idea},
+            "agent": "ST",
+            "pass": 0,
+            "unit": "run",
+        }
+        if fix:
+            c["fix"] = fix
+        out.append(c)
     return out
+
+
+def invariant_check(t: Target, m: Machine, inv: Invariant) -> str | None:
+    """An icontract class-invariant snippet for one invariant, read through each forbid variable's observe
+    expression and its map in reverse (T-59 TBD-2); None for TypeScript, merged targets, or an unobserved variable.
+    It goes into a finding's `fix` text only: whether a broken invariant should crash is the owner's policy."""
+    if langmod.of(t["path"]) == Lang.TYPESCRIPT or "+" in t["scope"]:
+        return None
+    vs = {v["name"]: v for v in m["variables"]}
+    parts = []
+    for c in inv["forbid"]:
+        if "observe" not in (v := vs[c["var"]]):
+            return None
+        o = v["observe"]
+        keys = tuple(k for k, x in o["map"].items() if x in c["in"])
+        if any(k.endswith("+") or re.fullmatch(r"[A-Za-z_]\w*\.\w+", k) for k in keys):
+            return None  # len buckets and enum members need the tracer's _key; a repr test would never fire
+        parts.append(f"repr({o['expr']}) in {keys!r}")  # map keys are repr(v), as covplugin records them
+    why = json.dumps(f"{inv['name']}: {inv['source']}")
+    return f"@icontract.invariant(lambda self: not ({' and '.join(parts)}), {why})"
 
 
 def observed(raw: list[dict[str, Any]], m: Machine, res: str, trace: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1860,7 +1970,9 @@ def needed_lines(ts: list[Target], exts: dict[str, Extraction]) -> dict[str, set
 
 def observe_spec(wt: Path, t: Target, m: Machine) -> list[dict[str, Any]]:
     """The tracer's ARBITER_OBSERVE entries for one target: per target file, the calls to watch and what to read."""
-    if langmod.of(t["path"]) == Lang.TYPESCRIPT:  # TypeScript runs are not traced
+    # shortcut: tsobserve.mjs wraps class prototypes only; a module scope's exported bindings cannot be rewrapped from
+    # outside, so TypeScript module scopes stay unobserved until the recorder rewrites their declarations
+    if langmod.of(t["path"]) == Lang.TYPESCRIPT and t["scope"] == MODULE:
         return []
     owner = "" if t["scope"] == MODULE else t["scope"]
     calls: dict[str, str | None] = {}
@@ -1884,6 +1996,471 @@ def observe_spec(wt: Path, t: Target, m: Machine) -> list[dict[str, Any]]:
         }
         for p in t["paths"]
     ]
+
+
+def pure_functions(wt: Path, f: DiffFile, base_src: str) -> list[tuple[str, int]]:
+    """(name, line) of each changed module-level Python function CrossHair can compare base against HEAD (T-57
+    TBD-2): defined in both versions, not async, every parameter annotated (CrossHair builds inputs from the types),
+    and writing no module-level state."""
+    try:
+        head, base = ast.parse((wt / f["path"]).read_text()), ast.parse(base_src)
+    except (OSError, SyntaxError, ValueError):
+        return []
+    added = _added(f)
+    old = {n.name for n in base.body if isinstance(n, ast.FunctionDef)}
+    module = _module_names(head)
+    out = []
+    for n in head.body:
+        if not (isinstance(n, ast.FunctionDef) and n.name in old and n.end_lineno):
+            continue
+        a = n.args
+        params = [*a.posonlyargs, *a.args, *a.kwonlyargs, *(x for x in (a.vararg, a.kwarg) if x)]
+        if (
+            any(n.lineno <= x <= n.end_lineno for x in added)
+            and all(x.annotation is not None for x in params)
+            and not _fn_writes(n, module, f["path"])
+        ):
+            out.append((n.name, n.lineno))
+    return out
+
+
+def ts_traces(out: Path) -> dict[str, list[Any]]:
+    """tsobserve.mjs's per-process files (written inside the sandbox: untrusted shape) merged into one traces object
+    for clean_traces."""
+    merged: dict[str, list[Any]] = {}
+    for f in sorted(out.glob("*.json")):
+        try:
+            got = json.loads(f.read_text())
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        tr = got.get("traces") if isinstance(got, dict) else None
+        for k, runs in (tr if isinstance(tr, dict) else {}).items():
+            if isinstance(k, str) and isinstance(runs, list):
+                merged.setdefault(k, []).extend(runs)
+    return merged
+
+
+def untested_guards(m: Machine, traces: list[list[dict[str, Any]]]) -> list[str]:
+    """Actions with a guard that no traced call meets while the guard is false (T-61 P5): no test drives them into
+    their refused state. A refused call is the action's own step or an unlabelled step that changed nothing (the
+    tracer drops the label of a call that raised). Only guards over observed variables can be judged."""
+    observed = {v["name"] for v in m["variables"] if "observe" in v}
+    out = []
+    for a in m["actions"]:
+        if not a["guard"] or not {c["var"] for c in a["guard"]} <= observed:
+            continue
+        refused = any(
+            all(c["var"] in prev["state"] for c in a["guard"])
+            and not all(prev["state"][c["var"]] in c["in"] for c in a["guard"])
+            and (ob.get("action") == a["name"] or ("action" not in ob and ob["state"] == prev["state"]))
+            for run in traces
+            for prev, ob in itertools.pairwise(run)
+        )
+        if not refused:
+            out.append(a["name"])
+    return out
+
+
+class TransitionTest(TypedDict):
+    calls: list[str]  # the actions that reach `state` from the initial state, then `action`
+    state: dict[str, str]
+    action: str
+    expect: Literal["applies", "refused"]
+
+
+def transition_tests(m: Machine) -> list[TransitionTest]:
+    """All-transitions coverage from the enumerated graph (T-56 TBD-3): one call sequence per reachable state and
+    action, expecting the effect where the guard holds and a refusal where an enforced guard fails. An unenforced
+    guard that fails leaves the step undefined: no test. Raises Invalid over PY_MAX_STATES."""
+    idx, names = _idx(m), [v["name"] for v in m["variables"]]
+    order, pred = _bfs(m, guards=True)
+    out = []
+    for s in order:
+        calls = [x["action"] for x in _trace(m, s, pred) if x["action"]]
+        st = dict(zip(names, s, strict=True))
+        for a in m["actions"]:
+            if _holds(a["guard"], s, idx):
+                out.append(TransitionTest(calls=[*calls, a["name"]], state=st, action=a["name"], expect="applies"))
+            elif a["guard_enforced"]:
+                out.append(TransitionTest(calls=[*calls, a["name"]], state=st, action=a["name"], expect="refused"))
+    return out
+
+
+class Mutant(TypedDict):
+    path: str
+    line: int
+    kind: Literal["false", "removed"]
+    action: str
+    text: str  # the whole mutated file
+
+
+MAX_MUTANTS = 6  # each mutant is one full test run
+
+
+def _py_guard_mutants(text: str, line: int) -> list[tuple[Literal["false", "removed"], str]]:
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    node = next((n for n in ast.walk(tree) if isinstance(n, ast.If) and n.lineno == line), None)
+    if node is None or node.test.end_lineno != line or node.test.end_col_offset is None:
+        return []
+    lines = text.splitlines(keepends=True)
+    raw = lines[line - 1].encode()  # ast offsets count UTF-8 bytes
+    out: list[tuple[Literal["false", "removed"], str]] = [
+        (
+            "false",
+            "".join(
+                [
+                    *lines[: line - 1],
+                    (raw[: node.test.col_offset] + b"False" + raw[node.test.end_col_offset :]).decode(),
+                    *lines[line:],
+                ]
+            ),
+        )
+    ]
+    if not node.orelse and node.end_lineno and not raw.lstrip().startswith(b"elif"):
+        indent = raw[: node.col_offset].decode()
+        out.append(("removed", "".join([*lines[: line - 1], f"{indent}pass\n", *lines[node.end_lineno :]])))
+    return out
+
+
+def _match(text: str, i: int, op: str, cl: str) -> int | None:
+    """Index of the bracket closing text[i]; shortcut: brackets inside strings and comments count too."""
+    depth = 0
+    for j in range(i, len(text)):
+        depth += (text[j] == op) - (text[j] == cl)
+        if depth == 0:
+            return j
+    return None
+
+
+def _ts_guard_mutants(text: str, line: int) -> list[tuple[Literal["false", "removed"], str]]:
+    start = sum(len(x) for x in text.splitlines(keepends=True)[: line - 1])
+    mt = re.compile(r"\bif\s*\(").search(text, start)
+    if mt is None or text.count("\n", start, mt.start()) or (close := _match(text, mt.end() - 1, "(", ")")) is None:
+        return []
+    out: list[tuple[Literal["false", "removed"], str]] = [("false", text[: mt.end()] + "false" + text[close:])]
+    k = close + 1
+    while k < len(text) and text[k].isspace():
+        k += 1
+    end = (_match(text, k, "{", "}") if text[k : k + 1] == "{" else text.find(";", k)) if k < len(text) else None
+    if end is not None and end >= 0 and not text[end + 1 :].lstrip().startswith("else"):
+        out.append(("removed", text[: mt.start()] + text[end + 1 :]))
+    return out
+
+
+def guard_mutants(wt: Path, t: Target, m: Machine, hit: dict[str, set[int]]) -> list[Mutant]:
+    """Mutants of each enforced guard (T-55a): the changed `if` that guards an action's function, executed by the
+    tests, with its condition made false and with the guard removed. A surviving mutant means no test sees the guard
+    refuse. At most MAX_MUTANTS."""
+    ts = langmod.of(t["path"]) == Lang.TYPESCRIPT
+    kinds = ("if_statement",) if ts else ("If",)
+    out: list[Mutant] = []
+    seen: set[tuple[str, int]] = set()
+    for a in m["actions"]:
+        if not (a["guard_enforced"] and a["guard"]):
+            continue
+        path, line = a["code"].rpartition(":")[0], _line(a["code"])
+        fn = next((f for f in t["functions"] if f["path"] == path and f["lo"] <= line <= f["hi"]), None)
+        b = fn and next(
+            (
+                b
+                for b in t["branches"]
+                if b["path"] == path
+                and b["kind"] in kinds
+                and fn["lo"] <= b["line"] <= line
+                and b["line"] in hit.get(path, set())
+            ),
+            None,
+        )
+        if not b or (path, b["line"]) in seen or not (wt / path).is_file():
+            continue
+        seen.add((path, b["line"]))
+        text = (wt / path).read_text()
+        for kind, new in (_ts_guard_mutants if ts else _py_guard_mutants)(text, b["line"]):
+            out.append(Mutant(path=path, line=b["line"], kind=kind, action=a["name"], text=new))
+    return out[:MAX_MUTANTS]
+
+
+# ---------------------------------------------------------------- generated property tests and proof skeletons
+
+
+def render_hypothesis(m: Machine, t: Target, root: str = "") -> str | None:
+    """A Hypothesis RuleBasedStateMachine for a Python class target (T-52 TBD-1): one rule per action, the guard as
+    precondition of an unenforced action, an enforced action that must raise and change nothing when its guard fails,
+    an invariant that the code matches the model on observed variables, and one per machine invariant. None for a
+    TypeScript, module-scope or merged target, or when a variable an invariant or guard reads is not observed on self.
+    shortcut: the first init value only and a no-argument constructor, as the research example."""
+    if langmod.of(t["path"]) != Lang.PYTHON or t["scope"] == MODULE or "+" in t["scope"]:
+        return None
+    vs = {v["name"]: v for v in m["variables"]}
+    obs = {
+        n: v["observe"] for n, v in vs.items() if "observe" in v and re.match(r"^(len\()?self\.", v["observe"]["expr"])
+    }
+    used = {c["var"] for a in m["actions"] for c in a["guard"]} | {
+        c["var"] for i in m["invariants"] for c in i["forbid"]
+    }
+    if not obs or not used <= set(obs):
+        return None
+    rel = PurePosixPath(t["path"]).relative_to(root) if root else PurePosixPath(t["path"])
+    module = ".".join(rel.with_suffix("").parts)
+
+    def cond(cs: list[Cond], s: str) -> str:
+        return " and ".join(f"{s}[{c['var']!r}] in {c['in']!r}" for c in cs) or "True"
+
+    cls = f"{m['name']}Machine"
+    lines = [
+        f'"""Generated by arbiter from state machine {m["name"]} (T-52); deleted after the run."""',
+        "import enum",
+        "",
+        "from hypothesis import settings",
+        "from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, rule",
+        "",
+        f"from {module} import {t['scope']} as Impl",
+        "",
+        f"INIT = { ({v['name']: v['init'][0] for v in m['variables']})!r}",
+        f"MAPS = { ({n: o['map'] for n, o in obs.items()})!r}",
+        "",
+        "",
+        "def _key(v, mp, is_len):",
+        "    # covplugin's mapping: repr, an enum member by name, len() exact or the largest N+ bucket below it",
+        "    key = f'{type(v).__name__}.{v.name}' if isinstance(v, enum.Enum) else repr(v)",
+        "    if is_len and key not in mp:",
+        "        plus = [int(k[:-1]) for k in mp if k.endswith('+') and k[:-1].isdigit() and int(k[:-1]) <= v]",
+        "        key = f'{max(plus)}+' if plus else key",
+        "    return mp.get(key, f'__unmapped__ {key}')",
+        "",
+        "",
+        "def observe(self):",
+        "    return {",
+        *(f"        {n!r}: _key({o['expr']}, MAPS[{n!r}], {o['expr'].startswith('len(')!r})," for n, o in obs.items()),
+        "    }",
+        "",
+        "",
+        "@settings(max_examples=200, stateful_step_count=10, derandomize=True, database=None, deadline=None)",
+        f"class {cls}(RuleBasedStateMachine):",
+        "    def __init__(self):",
+        "        super().__init__()",
+        "        self.real = Impl()",
+        "        self.model = dict(INIT)",
+    ]
+    for a in m["actions"]:
+        call = a["call"].rpartition(".")[2]
+        effect = {e["var"]: e["to"] for e in a["effect"]}
+        if a["guard"] and not a["guard_enforced"]:
+            lines.append(f"\n    @precondition(lambda self: {cond(a['guard'], 'self.model')})")
+        else:
+            lines.append("")
+        lines += ["    @rule()", f"    def a_{a['name']}(self):"]
+        ran = f"{a['name']}() ran although its guard {cond_text(a['guard'])} fails"
+        changed = f"rejected {a['name']}() changed the state"
+        if a["guard"] and a["guard_enforced"]:
+            lines += [
+                f"        if not ({cond(a['guard'], 'self.model')}):",
+                "            before = observe(self.real)",
+                "            try:",
+                f"                self.real.{call}()",
+                "            except Exception:",
+                f"                assert observe(self.real) == before, {changed!r}",
+                "                return",
+                f"            raise AssertionError({ran!r})",
+            ]
+        lines += [f"        self.real.{call}()", f"        self.model.update({effect!r})"]
+    lines += [
+        "",
+        "    @invariant()",
+        "    def code_matches_model(self):",
+        "        got = observe(self.real)",
+        "        want = {k: self.model[k] for k in got}",
+        "        assert got == want, f'code {got} != model {want}'",
+    ]
+    for inv in m["invariants"]:
+        msg = repr(f"{inv['name']} broken ({inv['source']})")
+        lines += [
+            "",
+            "    @invariant()",
+            f"    def inv_{inv['name']}(self):",
+            "        s = observe(self.real)",
+            f"        assert not ({cond(inv['forbid'], 's')}), {msg} + f' in {{s}}'",
+        ]
+    lines += ["", "", f"Test{cls} = {cls}.TestCase", ""]
+    return "\n".join(lines)
+
+
+FIELD = re.compile(r"^(?:this|self)\.(\w+)$")
+
+
+def render_fastcheck(m: Machine, t: Target) -> str | None:
+    """A fast-check model-based test for a TypeScript class target (T-52 TBD-1, TS half), shaped like
+    research/examples/property-tests/ts-order-model/order.test.ts: one fc.Command per action, a `<Name>Rejected` twin
+    per enforced guard that must throw and change nothing, checkInvariants after every step, seed 42. A variable maps
+    to `r.<field>` when its observe expression (else its code) is `this.<field>`; None when a guard or forbid reads a
+    variable that does not, or for a module-scope or merged target."""
+    if t["scope"] == MODULE or "+" in t["scope"]:
+        return None
+    field: dict[str, str] = {}
+    for v in m["variables"]:
+        if mt := FIELD.match(v.get("observe", {}).get("expr", "") or v["code"]):
+            field[v["name"]] = mt[1]
+    used = {c["var"] for a in m["actions"] for c in a["guard"]} | {
+        c["var"] for i in m["invariants"] for c in i["forbid"]
+    }
+    if not used <= set(field):
+        return None
+
+    def real(n: str) -> str:
+        # the real value as a domain value: the observe map when one exists (JSON.stringify keys), else String()
+        mp = vs[n].get("observe", {}).get("map", {})
+        return f"val(r.{field[n]}, {json.dumps(mp)})"
+
+    def cond(cs: list[Cond], read: Callable[[str], str]) -> str:
+        return " && ".join(f"{json.dumps(c['in'])}.includes({read(c['var'])})" for c in cs) or "true"
+
+    def model(n: str) -> str:
+        return f"String(m[{json.dumps(n)}])"
+
+    vs = {v["name"]: v for v in m["variables"]}
+    name = t["scope"]
+    init = {v["name"]: v["init"][0] for v in m["variables"]}
+    lines = [
+        f"// Generated by arbiter from state machine {m['name']} (T-52); deleted after the run.",
+        'import { test } from "node:test";',
+        'import fc from "fast-check";',
+        f"import {{ {name} as Impl }} from {json.dumps('./' + PurePosixPath(t['path']).name)};",
+        "",
+        "type Model = Record<string, string>;",
+        "type Real = InstanceType<typeof Impl>;",
+        "",
+        "function val(v: unknown, map: Record<string, string>): string {",
+        '  const k = v === undefined ? "undefined" : (JSON.stringify(v) ?? String(v));',
+        "  return k in map ? map[k] : String(v);",
+        "}",
+        "",
+        "function checkInvariants(r: Real): void {",
+        *(
+            f"  if ({cond(inv['forbid'], real)}) throw new Error({json.dumps(inv['name'] + ' broken')});"
+            for inv in m["invariants"]
+        ),
+        "}",
+        "",
+        "function snapshot(r: Real): string {",
+        f"  return JSON.stringify([{', '.join(f'r.{f}' for f in field.values())}]);",
+        "}",
+    ]
+    cmds = []
+    for a in m["actions"]:
+        call = a["call"].rpartition(".")[2]
+        cls = a["name"][:1].upper() + a["name"][1:]
+        effects = " ".join(f"m[{json.dumps(e['var'])}] = {json.dumps(e['to'])};" for e in a["effect"])
+        ran = f"{a['name']}() ran although its guard {cond_text(a['guard'])} fails"
+        changed = f"rejected {a['name']}() changed the state"
+        lines += [
+            "",
+            f"class {cls} implements fc.Command<Model, Real> {{",
+            f"  check = (m: Readonly<Model>) => {cond(a['guard'], model)};",
+            "  run(m: Model, r: Real): void {",
+            f"    r.{call}();",
+            f"    {effects}",
+            "    checkInvariants(r);",
+            "  }",
+            f"  toString = () => {json.dumps(a['name'])};",
+            "}",
+        ]
+        cmds.append(cls)
+        if a["guard_enforced"] and a["guard"]:
+            lines += [
+                "",
+                f"class {cls}Rejected implements fc.Command<Model, Real> {{",
+                f"  check = (m: Readonly<Model>) => !({cond(a['guard'], model)});",
+                "  run(m: Model, r: Real): void {",
+                "    const before = snapshot(r);",
+                "    let threw = false;",
+                "    try {",
+                f"      r.{call}();",
+                "    } catch {",
+                "      threw = true;",
+                "    }",
+                f"    if (!threw) throw new Error({json.dumps(ran)});",
+                f"    if (snapshot(r) !== before) throw new Error({json.dumps(changed)});",
+                "  }",
+                f"  toString = () => {json.dumps(a['name'] + '(rejected)')};",
+                "}",
+            ]
+            cmds.append(f"{cls}Rejected")
+    lines += [
+        "",
+        f"test({json.dumps(f'arbiter state machine {m["name"]}')}, () => {{",
+        f"  const cmds = [{', '.join(f'fc.constant(new {c}())' for c in cmds)}];",
+        "  fc.assert(",
+        "    fc.property(fc.commands(cmds, { maxCommands: 10 }), (cs) =>",
+        f"      fc.modelRun(() => ({{ model: {json.dumps(init)} as Model, real: new Impl() }}), cs),",
+        "    ),",
+        "    { seed: 42 },",
+        "  );",
+        "});",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def render_lean(m: Machine) -> str:
+    """A Lean 4 statement file for the machine (T-58 P6): a State structure with each variable as a Fin over its domain,
+    the initial states, one Step constructor per action, Reachable, and one theorem per invariant, unenforced guard
+    and action property. The proofs are `sorry`: a proof agent replaces them, and proofcheck's `#print axioms` rejects
+    any theorem that still depends on sorryAx."""
+    vs = m["variables"]
+    ix = {v["name"]: {x: i for i, x in enumerate(v["domain"])} for v in vs}
+
+    def conds(cs: list[Cond], s: str) -> str:
+        return (
+            " /\\ ".join("(" + " \\/ ".join(f"{s}.{c['var']} = {ix[c['var']][x]}" for x in c["in"]) + ")" for c in cs)
+            or "True"
+        )
+
+    lines = [
+        f"-- Generated by arbiter from state machine {m['name']} (T-58 P6). Values are domain indices:",
+        *(f"--   {v['name']}: " + ", ".join(f"{i} = {x}" for i, x in enumerate(v["domain"])) for v in vs),
+        f"namespace {m['name']}",
+        "",
+        "structure State where",
+        *(f"  {v['name']} : Fin {len(v['domain'])}" for v in vs),
+        "  deriving DecidableEq, Repr",
+        "",
+        "def Initial (s : State) : Prop :=",
+        "  "
+        + " /\\ ".join("(" + " \\/ ".join(f"s.{v['name']} = {ix[v['name']][x]}" for x in v["init"]) + ")" for v in vs),
+        "",
+        "inductive Step : State → State → Prop",
+    ]
+    for a in m["actions"]:
+        upd = ", ".join(f"{e['var']} := {ix[e['var']][e['to']]}" for e in a["effect"])
+        lines.append(f"  | {a['name']} (s : State) (h : {conds(a['guard'], 's')}) : Step s {{ s with {upd} }}")
+    lines += [
+        "",
+        "inductive Reachable : State → Prop",
+        "  | init (s : State) (h : Initial s) : Reachable s",
+        "  | step (s t : State) (hs : Reachable s) (h : Step s t) : Reachable t",
+    ]
+    for inv in m["invariants"]:
+        lines += [
+            "",
+            f"-- {' '.join(inv['source'].split())}",  # one line: repo text never leaves the comment
+            f"theorem inv_{inv['name']} : ∀ s, Reachable s → ¬ ({conds(inv['forbid'], 's')}) := by",
+            "  sorry",
+        ]
+    for a in _checked_pre(m):
+        lines += ["", f"theorem pre_{a['name']} : ∀ s, Reachable s → {conds(a['guard'], 's')} := by", "  sorry"]
+    for sp in m.get("steps", []):
+        lines += [
+            "",
+            f"-- {' '.join(sp['source'].split())}",
+            f"theorem step_{sp['name']} : ∀ s t, Reachable s → Step s t → s ≠ t → "
+            f"{conds(sp['when'], 's')} → ¬ ({conds(sp['then'], 't')}) := by",
+            "  sorry",
+        ]
+    lines += ["", f"end {m['name']}", ""]
+    return "\n".join(lines)
 
 
 def lcov_lines(text: str, wt: Path, root: str, *, every: bool = False) -> dict[str, set[int]]:

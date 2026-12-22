@@ -1,0 +1,9 @@
+[
+  {
+    "file": "wallet/account.py",
+    "line": 20,
+    "axes": ["errors", "logic", "edge"],
+    "must": true,
+    "note": "raise InsufficientFunds became assert: python -O strips it, so withdraw overdraws to a negative balance; callers catching InsufficientFunds/ValueError now get AssertionError"
+  }
+]

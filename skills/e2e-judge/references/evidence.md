@@ -23,7 +23,8 @@ Each level includes the ones below it.
 
 | Obligation | Minimum | Also required |
 |---|---|---|
-| `happy`, `partition`, `boundary`, `decision`, `state`, `flow`, `combination`, `property`, `metamorphic` | E4 | every channel in `expect` asserted; boundaries at min−1, min, max, max+1 |
+| `happy`, `partition`, `boundary`, `decision`, `state`, `flow`, `combination`, `metamorphic` | E4 | every channel in `expect` asserted; boundaries at min−1, min, max, max+1 |
+| `property` | E4 | its `source_clause` and generator domain named; every mutant of a property assertion killed; discard counts reported (`--hypothesis-show-statistics`, fast-check `verbose`), and more than 50% discarded inputs is a gap |
 | `unhappy`, `fault-checklist` | E4 | `trigger_proof` observed; the assertion fails for every other action type |
 | `must-not` | E4 | the absence is checked after a positive completion signal |
 | any obligation with an `entry_point` that is a UI route or element | E5 | captured by the periodic UI run when the PR run cannot |

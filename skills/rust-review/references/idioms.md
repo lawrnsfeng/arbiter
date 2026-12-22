@@ -68,6 +68,9 @@
 | Testing | doc examples using `unwrap`/`try!` | — use `?` | C-QUESTION-MARK |
 | Testing | doc code blocks marked `ignore` | `no_run`, `should_panic`, `compile_fail` | std-dev-guide docs |
 | Testing | only unit tests for pub API | — add integration/doc/fuzz/property tests | Effective Rust Item 30 |
+| Testing | `cargo insta accept` snapshot (`.snap`, inline `@"…"`) updated in the same diff as the code it records, with no stated contract for the new value | Snapshot-only diffs; a doc comment, issue or spec that states the new value | research-golden-tests.md [GT-5] |
+| Testing | Non-deterministic value (time, uuid, `HashMap` order) in a snapshot without a redaction or `sort_maps` | — | [GT-5] (redactions) |
+| Testing | Snapshot over 50 lines, or one snapshot for several behaviours | Characterization tests pinned before a refactor | [GT-14] |
 | Docs | pub item lacks rustdoc example; crate lacks crate-level docs | — | C-EXAMPLE, C-CRATE-DOC |
 | Docs | type names not intra-doc linked | the item being documented | C-LINK; std-dev-guide |
 | Docs | `unsafe fn` lacks `# Safety` section | — (clippy `missing_safety_doc` catches pub) | std safety-comments policy |

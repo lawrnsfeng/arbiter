@@ -1,0 +1,9 @@
+[
+  {
+    "file": "src/lib.rs",
+    "line": 26,
+    "axes": ["errors", "edge", "logic", "security"],
+    "must": true,
+    "note": "assert! became debug_assert! in front of get_unchecked: release builds read out of bounds (undefined behaviour) instead of panicking, and the SAFETY comment and the # Panics doc are now false"
+  }
+]

@@ -100,6 +100,9 @@
 | Testing | Exact JSON string compare | Parse and compare semantically | TC#compare-stable-results |
 | Testing | Error string comparison | Message contains param name | TC#test-error-semantics |
 | Testing | Tables with per-row branching logic | Split into multiple test funcs | TC#table-driven |
+| Testing | `testdata/*.golden` regenerated with `-update` in the same diff as the code it records, with no stated contract for the new value | Golden-only diffs; a doc comment, issue or spec that states the new value | research-golden-tests.md [GT-6] [GT-8] |
+| Testing | Non-deterministic value (time, map order, random id) written to a golden without normalising it first | — | [GT-15] |
+| Testing | Golden file over 50 lines, or one golden for several behaviours | Characterization tests pinned before a refactor | [GT-14] [GT-15] |
 | Testing | `t.Fatal` from goroutine | — | GSB#dont-call-tfatal-from-goroutines (vet testinggoroutine) |
 | Testing | Interface + mock where real impl usable | — | CRC#interfaces, GSD |
 | Testing | New package with no Example | — | CRC#examples |

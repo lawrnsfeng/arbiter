@@ -113,6 +113,7 @@ Verbatim from `research/research-e2e-design.md` §0–§7 (sources and tags ther
 - **E2E:** model the entity lifecycle as the user sees it (draft → submitted → approved/rejected → archived), plus session or auth states. An invalid transition is a UI or API attempt such as "approve an archived doc". Its oracle is the required rejection: disabled control, 409 response, or message.
 - **Example:** 1-switch pairs catch bugs like "reject then resubmit keeps the stale approver". 0-switch never forces those two transitions in sequence.
 - **Limits:** the hidden states (cache, pending async job) must appear in the model, or the coverage is illusory. 1-switch grows quickly; see the generators in §3.
+- **From an enumerated model:** when arbiter's state gate has enumerated the feature's state machine (`RUN/state/<id>/enumeration.json`), "all transitions" means every (reachable state, action) edge of that graph, each reached by its shortest call sequence from the initial state. Use that list instead of drawing the table by hand.
 
 ### 2.6 Classification tree method
 - **What:** a tree of classifications (aspects) and classes (partitions), with a combination table under it. Each row picks one class per classification. Listed in 29119-4 §5.2.2 with a coverage measure in §6.2.2. Origin: Grochtmann & Grimm 1993; tool: TESTONA/CTE [from memory].
@@ -241,6 +242,11 @@ Verbatim from `research/research-e2e-design.md` §0–§7 (sources and tags ther
   - Idempotency: repeating a PUT leaves the state unchanged.
   - Commutativity: applying two discounts in either order gives the same total, when the spec says so.
 - **Limits:** an MR is a necessary property, not a sufficient one. A program can satisfy every MR and still be wrong.
+
+### 4.4 Differential (model vs code)
+- **What:** when the repo has an executable model of the feature (a reference implementation, a simulator, or a TLA+/Lean model with an executable twin), run the model and the system on the same generated inputs and compare their outputs. The first difference is a counterexample; print it as `disagree: <input>`.
+- **E2E:** the model is the oracle for `property` obligations whose exact output is hard to state by hand. Every disagreement is replayed as a concrete example test before it counts.
+- **Limits:** the model can share the system's misreading of the requirement. Anchor the model on approved examples (§1.4), and never derive the model from the code under test.
 
 ---
 

@@ -13,10 +13,10 @@ from typing import Any, cast
 
 import pytest
 
-from arbiter import agents, pipeline, statecheck, tools
+from arbiter import agents, pipeline, sandbox, statecheck, tools
 from arbiter import findings as F
 from arbiter import lang as langmod
-from arbiter.model import DiffFile, Effort, Hunk, Lang
+from arbiter.model import DiffFile, Effort, Hunk, Lang, Rung
 from arbiter.plan import Plan
 from arbiter.rundir import RunDir
 
@@ -38,6 +38,7 @@ TARGET: statecheck.Target = {
 }
 NOWT = Path("/nonexistent")
 BOOL: dict[str, str] = {"False": "false", "True": "true"}
+JS_BOOL: dict[str, str] = {"false": "false", "true": "true"}  # tsobserve.mjs keys are JSON.stringify of the value
 HAS_ES = statecheck.CHECKER.exists()
 HAS_Z3 = statecheck.Z3.exists()
 
@@ -778,13 +779,19 @@ def test_ts_machine_crosscheck_agrees(tmp_path: Path) -> None:
     assert statecheck.crosscheck(tmp_path, m, statecheck.enumerate_(m)) is None
 
 
-def test_ts_target_rejects_observe(tmp_path: Path) -> None:
+def test_ts_target_observe_takes_the_ts_grammar(tmp_path: Path) -> None:
     files, parsed = _ts(tmp_path, {"order.ts": TS_ORDER})
     [t] = statecheck.targets(tmp_path, files, parsed)
     m = _ts_order()
     m["variables"][0]["observe"] = {"expr": "self.paid", "map": BOOL}
-    with pytest.raises(F.Invalid, match="observe is Python-only"):
-        statecheck.validate_extraction(extraction(m), t, wt=tmp_path)
+    with pytest.raises(F.Invalid, match=r"this\.a\.b, this\.a\.length or this\.a === null"):
+        statecheck.validate_extraction(extraction(copy.deepcopy(m)), t, wt=tmp_path)
+    m["variables"][0]["observe"] = {"expr": "this.paid", "map": JS_BOOL}
+    statecheck.validate_extraction(extraction(m), t, wt=tmp_path)
+    for ok in ("this.items.length", "this.owner.id === null"):
+        assert statecheck.observe_ok(ok, ts=True)
+    for bad in ("this", "this.a()", "this.#a", "this.a[0]", "this.a == null", "globalThis.a", "this.a.b +1"):
+        assert not statecheck.observe_ok(bad, ts=True)
 
 
 def test_code_cites_same_language_files(tmp_path: Path) -> None:
@@ -1376,3 +1383,536 @@ def test_stateless_module_skips_the_agents(tmp_path: Path, monkeypatch: pytest.M
     r = pipeline._model_target(run, p, t, "")
     assert calls == [] and r["status"] == "stateless"
     assert [b["branch"] for b in r["ext"]["branch_map"]] == [b["id"] for b in TARGET["branches"]]
+
+
+# ---------------------------------------------------------------- T-55a, T-56, T-52, T-59, T-60, T-61, T-58 P6
+
+PY_ORDER = """class Order:
+    def __init__(self):
+        self.paid = False
+        self.shipped = False
+
+    def pay(self):
+        if self.shipped:
+            raise ValueError("already shipped")
+        self.paid = True
+
+    def ship(self):
+        if not self.paid:
+            raise ValueError("unpaid")
+        self.shipped = True
+
+    def refund(self):
+        if self.shipped:
+            raise ValueError("already shipped")
+        self.paid = False
+"""
+PY_ORDER_BUGGY = PY_ORDER.replace(
+    '    def refund(self):\n        if self.shipped:\n            raise ValueError("already shipped")\n',
+    "    def refund(self):\n",
+)
+RESEARCH = Path(__file__).parent.parent / "research" / "examples"
+FASTCHECK = RESEARCH / "property-tests" / "ts-order-model"
+HAS_FASTCHECK = shutil.which("node") is not None and (FASTCHECK / "node_modules" / "fast-check").is_dir()
+
+
+def _py_order(src: str, refund_guard: list[statecheck.Cond] | None, ship_enforced: bool = True) -> statecheck.Machine:
+    """order() citing PY_ORDER's lines in order.py."""
+    m = order(refund_guard, ship_enforced)
+    for v, line in zip(m["variables"], (3, 4), strict=True):
+        v["code"] = f"order.py:{line}"
+    lines = src.splitlines()
+    for a in m["actions"]:
+        n = next(i for i, x in enumerate(lines, 1) if x.strip() == f"def {a['name']}(self):")
+        a["code"] = f"order.py:{next(i for i, x in enumerate(lines[n:], n + 1) if x.strip().startswith('self.'))}"
+    return m
+
+
+def test_guard_mutants_targets_enforced_changed_guard(tmp_path: Path) -> None:
+    [t] = statecheck.targets(tmp_path, _files(tmp_path, {"order.py": PY_ORDER}))
+    m = _py_order(PY_ORDER, GUARDED, ship_enforced=False)
+    # the tests ran ship's and refund's guards; pay's guard (line 7) never ran, ship's (line 12) is unenforced
+    mutants = statecheck.guard_mutants(tmp_path, t, m, {"order.py": {12, 17}})
+    assert [(x["line"], x["kind"], x["action"]) for x in mutants] == [
+        (17, "false", "refund"),
+        (17, "removed", "refund"),
+    ]
+    false, removed = (x["text"].splitlines() for x in mutants)
+    assert false[16] == "        if False:" and false[17] == lines_of(PY_ORDER)[17]
+    assert removed[16] == "        pass" and removed[17] == "        self.paid = False"
+    for x in mutants:
+        compile(x["text"], "order.py", "exec")  # a mutant that does not parse would be killed by a syntax error
+
+
+def lines_of(src: str) -> list[str]:
+    return src.splitlines()
+
+
+def test_guard_mutants_typescript(tmp_path: Path) -> None:
+    src = TS_ORDER.replace("  refund(): void {\n", '  refund(): void {\n    if (this.shipped) throw new Error("no");\n')
+    files, parsed = _ts(tmp_path, {"order.ts": src})
+    [t] = statecheck.targets(tmp_path, files, parsed)
+    m = _ts_order()
+    m["actions"][2]["guard"], m["actions"][2]["code"] = GUARDED, "order.ts:17"
+    mutants = statecheck.guard_mutants(tmp_path, t, m, {"order.ts": {16}})
+    assert [(x["line"], x["kind"]) for x in mutants] == [(16, "false"), (16, "removed")]
+    assert "    if (false) throw" in mutants[0]["text"]
+    assert mutants[1]["text"].splitlines()[15:17] == ["    ", "    this.paid = false;"]
+
+
+SUBSCRIPTION: statecheck.Machine = {
+    "name": "Subscription",
+    "variables": [{"name": "status", "domain": ["active", "cancelled"], "init": ["active"], "code": f"{P}:6"}],
+    "actions": [
+        {
+            "name": "cancel",
+            "code": f"{P}:12",
+            "call": "Order.pay",
+            "guard": [{"var": "status", "in": ["active"]}],
+            "guard_enforced": True,
+            "effect": [{"var": "status", "to": "cancelled"}],
+            "branches": ["b1"],
+        },
+        {
+            "name": "resume",
+            "code": f"{P}:17",
+            "call": "Order.ship",
+            "guard": [],
+            "guard_enforced": True,
+            "effect": [{"var": "status", "to": "active"}],
+            "branches": ["b2"],
+        },
+    ],
+    "invariants": [],
+    "steps": [
+        {
+            "name": "NoResume",
+            "when": [{"var": "status", "in": ["cancelled"]}],
+            "then": [{"var": "status", "in": ["active"]}],
+            "source": "a cancelled subscription stays cancelled",
+        }
+    ],
+}
+
+
+def test_enumerate_action_property() -> None:
+    [v] = statecheck.enumerate_(SUBSCRIPTION)["violations"]
+    assert (v["kind"], v["name"]) == ("step", "NoResume")
+    assert [s["action"] for s in v["trace"]] == [None, "cancel", "resume"]
+    assert v["trace"][-1]["state"] == {"status": "active"}
+    fixed = copy.deepcopy(SUBSCRIPTION)
+    fixed["actions"][1]["guard"] = [{"var": "status", "in": ["active"]}]
+    assert statecheck.enumerate_(fixed)["violations"] == []
+    [c] = statecheck.candidates(
+        TARGET, SUBSCRIPTION, statecheck.enumerate_(SUBSCRIPTION), Effort.STANDARD, {P: [(1, 99)]}
+    )
+    f = F.validate_candidate(c)
+    assert f["claim"].startswith("state machine Subscription: step NoResume (a cancelled subscription stays cancelled)")
+    assert "resume() goes from status=cancelled to status=active" in f["claim"]
+
+
+def test_render_tla_steps() -> None:
+    tla, cfg = statecheck.render_tla(SUBSCRIPTION)
+    assert 'Step_NoResume == [][(status \\in {"cancelled"}) => ~((status \\in {"active"})\')]_vars\n' in tla
+    assert cfg.endswith("PROPERTY Step_NoResume\nCHECK_DEADLOCK FALSE\n")
+
+
+@pytest.mark.skipif(not HAS_ES, reason="everystate not installed")
+def test_crosscheck_agrees_on_action_property(tmp_path: Path) -> None:
+    assert statecheck.crosscheck(tmp_path, SUBSCRIPTION, statecheck.enumerate_(SUBSCRIPTION)) is None
+    e = statecheck.enumerate_(SUBSCRIPTION)
+    e["violations"] = []
+    assert (statecheck.crosscheck(tmp_path, SUBSCRIPTION, e) or "").startswith("checker disagreement: action-property")
+
+
+def test_validate_extraction_rejects_bad_steps() -> None:
+    m = order()
+    m["steps"] = [{"name": "S", "when": [{"var": "nope", "in": ["true"]}], "then": [], "source": "s"}]
+    with pytest.raises(F.Invalid, match="step S when: var must name a variable"):
+        statecheck.validate_extraction(extraction(m), TARGET, wt=NOWT)
+    m["steps"] = [{"name": "S", "when": [{"var": "paid", "in": ["true"]}], "then": [], "source": "s"}]
+    with pytest.raises(F.Invalid, match="step S: then must be non-empty"):
+        statecheck.validate_extraction(extraction(m), TARGET, wt=NOWT)
+    m["steps"] = [{"name": "pay", "when": m["steps"][0]["when"], "then": m["steps"][0]["when"], "source": "s"}]
+    with pytest.raises(F.Invalid, match="must be unique"):
+        statecheck.validate_extraction(extraction(m), TARGET, wt=NOWT)
+
+
+def test_transition_tests_cover_every_edge() -> None:
+    m = order()
+    tests = statecheck.transition_tests(m)
+    order_, _ = statecheck._bfs(m, guards=True)
+    idx = statecheck._idx(m)
+    edges = {(s, a["name"]) for s in order_ for a in m["actions"] if statecheck._holds(a["guard"], s, idx)}
+    applies = [x for x in tests if x["expect"] == "applies"]
+    assert len(applies) == len(edges) == 8
+    # every guard here is enforced: the 4 states x 3 actions not applying are refusals
+    assert len(tests) == 4 * 3
+    acts = {a["name"]: a for a in m["actions"]}
+    for x in tests:
+        s = tuple(v["init"][0] for v in m["variables"])
+        for name in x["calls"][:-1]:
+            s = statecheck._apply(acts[name], s, idx)
+        assert dict(zip(idx, s, strict=True)) == x["state"]
+        assert statecheck._holds(acts[x["action"]]["guard"], s, idx) == (x["expect"] == "applies")
+
+
+def _hypothesis_run(tmp_path: Path, src: str, m: statecheck.Machine) -> subprocess.CompletedProcess[str]:
+    [t] = statecheck.targets(tmp_path, _files(tmp_path, {"order.py": src}))
+    text = statecheck.render_hypothesis(m, t)
+    assert text is not None
+    (tmp_path / "test_arbiter_state_s01.py").write_text(text)
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "test_arbiter_state_s01.py"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+
+
+def test_render_hypothesis_finds_invariant_violation(tmp_path: Path) -> None:
+    bad = _hypothesis_run(tmp_path / "bad", PY_ORDER_BUGGY, _py_order(PY_ORDER_BUGGY, None))
+    assert bad.returncode == 1 and "ShippedPaid broken" in bad.stdout
+    assert F.RUNG_SIGNAL[Rung.E6].search(bad.stdout)
+    good = _hypothesis_run(tmp_path / "good", PY_ORDER, _py_order(PY_ORDER, GUARDED))
+    assert good.returncode == 0, good.stdout
+
+
+def test_render_hypothesis_needs_observed_python_class() -> None:
+    m = order()
+    del m["variables"][1]["observe"]  # shipped is read by guards and the invariant
+    assert statecheck.render_hypothesis(m, TARGET) is None
+    assert statecheck.render_hypothesis(order(), {**TARGET, "scope": "Order+Cart"}) is None
+    assert statecheck.render_hypothesis(order(), {**TARGET, "path": "order.ts", "paths": ["order.ts"]}) is None
+
+
+TS_TARGET: statecheck.Target = {**TARGET, "path": "order.ts", "paths": ["order.ts"]}
+
+
+def test_render_fastcheck_matches_example_shape() -> None:
+    text = statecheck.render_fastcheck(order(GUARDED), TS_TARGET)
+    assert text is not None
+    assert "class Refund implements fc.Command<Model, Real>" in text
+    assert "class RefundRejected implements fc.Command<Model, Real>" in text
+    assert "function checkInvariants(r: Real)" in text and "checkInvariants(r);" in text
+    assert "{ seed: 42 }" in text and "fc.commands(cmds, { maxCommands: 10 })" in text
+    assert 'import { Order as Impl } from "./order.ts";' in text
+    assert '["false"].includes(String(m["shipped"]))' in text
+    m = order()
+    del m["variables"][0]["observe"]
+    m["variables"][0]["code"] = "getPaid()"
+    assert statecheck.render_fastcheck(m, TS_TARGET) is None
+
+
+def _fastcheck_run(tmp_path: Path, impl: str, m: statecheck.Machine) -> subprocess.CompletedProcess[str]:
+    tmp_path.mkdir()
+    shutil.copy(FASTCHECK / impl, tmp_path / "order.ts")
+    shutil.copy(FASTCHECK / "package.json", tmp_path / "package.json")
+    (tmp_path / "node_modules").symlink_to(FASTCHECK / "node_modules")
+    text = statecheck.render_fastcheck(m, TS_TARGET)
+    assert text is not None
+    (tmp_path / "arbiter_state_s01.test.ts").write_text(text)
+    return subprocess.run(
+        ["node", "--test", "arbiter_state_s01.test.ts"], cwd=tmp_path, capture_output=True, text=True, timeout=300
+    )
+
+
+@pytest.mark.skipif(not HAS_FASTCHECK, reason="node or fast-check missing (npm ci in research/.../ts-order-model)")
+def test_render_fastcheck_finds_refund_bug(tmp_path: Path) -> None:
+    bad = _fastcheck_run(tmp_path / "bad", "order_buggy.ts", order())
+    assert bad.returncode == 1 and "Property failed" in bad.stdout + bad.stderr, bad.stdout
+    assert "ShippedPaid broken" in bad.stdout + bad.stderr
+    good = _fastcheck_run(tmp_path / "good", "order_fixed.ts", order(GUARDED))
+    assert good.returncode == 0, good.stdout + good.stderr
+
+
+def test_invariant_check_emits_icontract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib
+
+    import icontract
+
+    m = order()
+    snippet = statecheck.invariant_check(TARGET, m, m["invariants"][0])
+    assert snippet is not None and "self.shipped" in snippet and "self.paid" in snippet
+    # applied the way a developer would: the decorator on the class, in a real file (icontract reads its source)
+    (tmp_path / "checked_order.py").write_text("import icontract\n\n\n" + snippet + "\n" + PY_ORDER_BUGGY)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    o = importlib.import_module("checked_order").Order()
+    o.pay()
+    o.ship()
+    with pytest.raises(icontract.ViolationError, match="ShippedPaid"):
+        o.refund()
+    [c] = statecheck.candidates(TARGET, m, statecheck.enumerate_(m), Effort.STANDARD, {P: [(19, 20)]})
+    assert c["fix"].startswith("suggestion (never applied by arbiter)") and snippet in c["fix"]
+
+
+def test_invariant_check_matches_string_values_by_repr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Map keys are repr(v) (covplugin's record), so a string state must be compared as repr, not str."""
+    import importlib
+
+    import icontract
+
+    inv: Any = {"name": "NeverLocked", "forbid": [{"var": "state", "in": ["locked"]}], "source": "spec"}
+    state: Any = {
+        "name": "state",
+        "domain": ["open", "locked"],
+        "observe": {"expr": "self.state", "map": {"'open'": "open", "'locked'": "locked"}},
+    }
+    m: Any = {"name": "Door", "variables": [state], "invariants": [inv]}
+    snippet = statecheck.invariant_check(TARGET, m, inv)
+    assert snippet is not None
+    src = (
+        "class Door:\n    def __init__(self):\n        self.state = 'open'\n\n"
+        "    def lock(self):\n        self.state = 'locked'\n"
+    )
+    (tmp_path / "door_mod.py").write_text("import icontract\n\n\n" + snippet + "\n" + src)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    with pytest.raises(icontract.ViolationError, match="NeverLocked"):
+        importlib.import_module("door_mod").Door().lock()
+
+
+def test_invariant_check_skips_unobserved() -> None:
+    m = order()
+    del m["variables"][0]["observe"]
+    assert statecheck.invariant_check(TARGET, m, m["invariants"][0]) is None
+    assert statecheck.invariant_check(TS_TARGET, order(), order()["invariants"][0]) is None
+    [c] = statecheck.candidates(TARGET, m, statecheck.enumerate_(m), Effort.STANDARD, {P: [(19, 20)]})
+    assert "fix" not in c
+
+
+def test_candidates_concurrent_idea_names_scheduler() -> None:
+    m = order()
+    e = statecheck.enumerate_(m)
+    [c] = statecheck.candidates({**TARGET, "concurrent": True}, m, e, Effort.STANDARD, {P: [(19, 20)]})
+    assert "controlled scheduler" in c["proof_plan"]["idea"]
+    [c] = statecheck.candidates(TARGET, m, e, Effort.STANDARD, {P: [(19, 20)]})
+    assert "controlled scheduler" not in c["proof_plan"]["idea"]
+
+
+def _research_traces(name: str) -> list[list[dict[str, Any]]]:
+    raw = json.loads((RESEARCH / "observability-rollout-traces" / "ts-conform" / name).read_text())
+    return statecheck.clean_traces({"s01": raw})["s01"]
+
+
+def test_untested_guards_names_refund() -> None:
+    # run a: the seeded tests never call refund (or pay) on a shipped order
+    assert statecheck.untested_guards(order(GUARDED), _research_traces("traces-seeded.json")) == ["pay", "refund"]
+
+
+def test_untested_guards_silent_when_refused() -> None:
+    # run b: the lifecycle test's refused refund on a shipped order is an unlabelled step that changed nothing
+    assert statecheck.untested_guards(order(GUARDED), _research_traces("traces-fixed.json")) == []
+    m = order(GUARDED)
+    del m["variables"][1]["observe"]  # a guard over an unobserved variable cannot be judged
+    assert statecheck.untested_guards(m, []) == ["ship"]
+
+
+TS_FLOW_TEST = """import { test } from "node:test";
+import { Order } from "./order.ts";
+
+test("flow", () => {
+  const o = new Order();
+  o.pay();
+  o.ship();
+  try {
+    o.refund();
+  } catch {}
+});
+"""
+
+
+def _ts_conform(tmp_path: Path, src: str, guard: list[statecheck.Cond]) -> str:
+    files, parsed = _ts(tmp_path, {"order.ts": src})
+    (tmp_path / "order.test.ts").write_text(TS_FLOW_TEST)
+    [t] = statecheck.targets(tmp_path, files, parsed)
+    m = _ts_order()
+    m["actions"][2]["guard"] = guard
+    m["actions"][2]["branches"] = [b["id"] for b in t["branches"]][2:]  # the fixed refund's own guard
+    for v in m["variables"]:
+        v["observe"] = {"expr": f"this.{v['name']}", "map": JS_BOOL}
+    m = _machine_of(statecheck.validate_extraction(extraction(m), t, wt=tmp_path))
+    (spec := tmp_path / "observe.json").write_text(json.dumps(statecheck.observe_spec(tmp_path, t, m)))
+    (out := tmp_path / "out").mkdir()
+    env = {**os.environ, "ARBITER_OBSERVE": str(spec), "ARBITER_OBSERVE_OUT": str(out)}
+    hook = Path(statecheck.__file__).with_name("tsobserve.mjs")
+    p = subprocess.run(
+        ["node", "--import", str(hook), "--test", "order.test.ts"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert p.returncode == 0, p.stdout + p.stderr
+    traces = statecheck.clean_traces(statecheck.ts_traces(out))["s01"]
+    return statecheck.conform(tmp_path / "out", m, traces)
+
+
+@pytest.mark.skipif(not (HAS_ES and shutil.which("node")), reason="everystate or node not installed")
+def test_conform_ts_trace(tmp_path: Path) -> None:
+    assert _ts_conform(tmp_path / "08", TS_ORDER, []) == "violated: ShippedPaid by trace 1"
+    fixed = TS_ORDER.replace(
+        "  refund(): void {\n", '  refund(): void {\n    if (this.shipped) throw new Error("no");\n'
+    )
+    assert _ts_conform(tmp_path / "09", fixed, GUARDED) == "conforms (1 traces)"
+
+
+def test_render_lean_states_each_property() -> None:
+    m = copy.deepcopy(order(GUARDED, ship_enforced=False))
+    m["steps"] = [
+        {
+            "name": "NoUnship",
+            "when": [{"var": "shipped", "in": ["true"]}],
+            "then": [{"var": "shipped", "in": ["false"]}],
+            "source": "shipping is final",
+        }
+    ]
+    text = statecheck.render_lean(m)
+    assert "structure State where\n  paid : Fin 2\n  shipped : Fin 2\n" in text
+    assert "def Initial (s : State) : Prop :=\n  (s.paid = 0) /\\ (s.shipped = 0)\n" in text
+    assert "  | refund (s : State) (h : (s.shipped = 0)) : Step s { s with paid := 0 }" in text
+    assert "theorem inv_ShippedPaid : ∀ s, Reachable s → ¬ ((s.shipped = 1) /\\ (s.paid = 0)) := by" in text
+    assert "theorem pre_ship : ∀ s, Reachable s → (s.paid = 1) := by" in text
+    assert (
+        "theorem step_NoUnship : ∀ s t, Reachable s → Step s t → s ≠ t → (s.shipped = 1) → ¬ ((t.shipped = 0))" in text
+    )
+    assert text.startswith("-- Generated by arbiter from state machine Order") and text.endswith("end Order\n")
+
+
+def test_pure_functions_picks_changed_typed_stateless_functions(tmp_path: Path) -> None:
+    base = (
+        "TOTAL = []\n\n\ndef price(n: int) -> int:\n    return n * 2\n\n\n"
+        "def log(n: int) -> None:\n    TOTAL.append(n)\n\n\ndef untyped(n):\n    return n\n"
+    )
+    head = base.replace("return n * 2", "return n + n").replace("TOTAL.append(n)", "TOTAL.append(n + 1)")
+    head = head.replace("return n\n", "return n + 0\n") + "\n\ndef new(n: int) -> int:\n    return n\n"
+    [f] = _files(tmp_path, {"m.py": head})
+    # price is pure and typed; log writes module state; untyped has no annotations; new has no base version
+    assert statecheck.pure_functions(tmp_path, f, base) == [("price", 4)]
+    assert statecheck.pure_functions(tmp_path, f, "def (") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("refactor(core): split parser", True),
+        ("fix: x\nNo behaviour change intended", True),
+        ("behavior-preserving cleanup", True),
+        ("fix: refactor the retry so timeouts fire", False),
+        ("feat: change pricing", False),
+    ],
+)
+def test_no_change_claim(text: str, said: bool) -> None:
+    assert bool(pipeline.NO_CHANGE.search(text)) is said
+
+
+@pytest.mark.parametrize(
+    ("timed_out", "exit_code", "stdout", "want"),
+    [
+        (True, -9, "", ["m.py:4 price: timed out (exec x1)"]),
+        (False, 2, "Traceback (most recent call last):", ["m.py:4 price: exit 2 (exec x1)"]),
+        (False, 0, "", []),
+    ],
+)
+def test_behaviour_counts_an_unfinished_crosshair_run_as_not_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, timed_out: bool, exit_code: int, stdout: str, want: list[str]
+) -> None:
+    base = "def price(n: int) -> int:\n    return n * 2\n"
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "m.py").write_text(base)
+    for cmd in (["init", "-q"], ["add", "m.py"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a"]):
+        subprocess.run(["git", "-C", str(repo), *cmd], check=True)
+    run, p = _plan_run(tmp_path)
+    head = "\n\n\n" + base.replace("n * 2", "n + n")
+    files = _files(run.path / "wt", {"m.py": head})
+    p.update({"repo": str(repo), "base": "HEAD", "files": files, "commits": ["refactor: simpler price"], "tools": []})
+    rec = {"exec_id": "x1", "stdout_tail": stdout, "stderr_tail": "", "exit_code": exit_code, "timed_out": timed_out}
+    monkeypatch.setattr(sandbox, "available", lambda _run: True)
+    monkeypatch.setattr(sandbox, "exec_", lambda *_a, **_k: rec)
+    monkeypatch.setattr(pipeline, "CROSSHAIR", repo / "m.py")  # any existing file: the run itself is faked
+    pipeline.behaviour(run, p)
+    cov = run.load("coverage.json", {})["behaviour"]
+    assert (cov["functions"], cov["not_checked"]) == (0 if want else 1, want)
+    assert run.load("state_raw.json", []) == []
+    assert not (run.path / "wt" / "_arbiter_base_m.py").exists()
+
+
+def test_behaviour_reports_crosshair_difference(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run, p = _plan_run(tmp_path)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "m.py").write_text("def price(n: int) -> int:\n    return n * 2\n")
+    for cmd in (["init", "-q"], ["add", "m.py"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a"]):
+        subprocess.run(["git", "-C", str(repo), *cmd], check=True)
+    files = _files(run.path / "wt", {"m.py": "def price(n: int) -> int:\n    return n + 1\n"})
+    p.update(
+        {"repo": str(repo), "base": "HEAD", "files": files, "commits": ["fix: x\nno behaviour change"], "tools": []}
+    )
+    given = "Given: (n=0),\n  m.price : returns 1\n  _arbiter_base_m.price : returns 0"
+    rec = {"exec_id": "x2", "stdout_tail": given, "stderr_tail": "", "exit_code": 1, "timed_out": False}
+    monkeypatch.setattr(sandbox, "available", lambda _run: True)
+    monkeypatch.setattr(sandbox, "exec_", lambda *_a, **_k: rec)
+    monkeypatch.setattr(pipeline, "CROSSHAIR", repo / "m.py")
+    pipeline.behaviour(run, p)
+    [c] = run.load("state_raw.json", [])
+    f = F.validate_candidate(c)
+    assert (f["axis"], f["file"], f["line"]) == ("spec", "m.py", 1) and "Given: (n=0)," in f["claim"]
+    assert run.load("coverage.json", {})["behaviour"] == {"status": "ran", "functions": 1, "not_checked": []}
+
+
+TS_ASYNC_ORDER = """export class Order {
+  paid = false;
+  shipped = false;
+  async pay(): Promise<void> {
+    await new Promise((r) => setTimeout(r, 5));
+    this.paid = true;
+  }
+  ship(): void {
+    if (!this.paid) throw new Error("unpaid");
+    this.shipped = true;
+  }
+}
+"""
+TS_CAPS_TEST = """import { test } from "node:test";
+import { Order } from "./order.ts";
+
+test("caps", async () => {
+  const a = new Order();
+  await Promise.all([a.pay(), a.pay()]);
+  a.ship();
+  a.ship();
+  a.ship();
+  const b = new Order();
+  await b.pay();
+  try {
+    new Order().ship();
+  } catch {}
+});
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_tsobserve_keeps_one_run_per_object_within_its_caps(tmp_path: Path) -> None:
+    """Runs are per object (the third object is over the 2-run cap and untraced), steps stop at the step cap, and
+    two overlapping async calls on one object record one pre-state and one labelled step per settlement."""
+    (tmp_path / "order.ts").write_text(TS_ASYNC_ORDER)
+    (tmp_path / "order.test.ts").write_text(TS_CAPS_TEST)
+    vars_ = [{"name": n, "expr": f"this.{n}", "map": JS_BOOL} for n in ("paid", "shipped")]
+    calls = {"Order.pay": "pay", "Order.ship": "ship"}
+    spec = [{"target": "s01", "file": str(tmp_path / "order.ts"), "calls": calls, "vars": vars_, "caps": [2, 4]}]
+    (tmp_path / "spec.json").write_text(json.dumps(spec))
+    (out := tmp_path / "out").mkdir()
+    env = {**os.environ, "ARBITER_OBSERVE": str(tmp_path / "spec.json"), "ARBITER_OBSERVE_OUT": str(out)}
+    hook = Path(statecheck.__file__).with_name("tsobserve.mjs")
+    p = subprocess.run(
+        ["node", "--import", str(hook), "--test", "order.test.ts"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert p.returncode == 0, p.stdout + p.stderr
+    runs = statecheck.clean_traces(statecheck.ts_traces(out))["s01"]
+    assert [[o.get("action") for o in r] for r in runs] == [[None, "pay", "pay", "ship"], [None, "pay"]]
+    assert runs[0][-1]["state"] == {"paid": "true", "shipped": "true"}

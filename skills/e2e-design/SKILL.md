@@ -38,7 +38,8 @@ References, read in this order:
 Take the first rule that applies:
 0. `--layers` names the repo's own test layers. Assign each obligation in `layer` (`obligations.md`):
    - `e2e` when it is user-visible across a process boundary, or its sink is reachable only through the running system;
-   - else the given layer that reaches it most directly through a public interface: pure calculation, parser or property → the unit-like layer; a client against its API contract → the contract-like layer.
+   - else the given layer that reaches it most directly through a public interface: pure calculation, parser or property → the unit-like layer; a client against its API contract → the contract-like layer, named `contract`.
+   - A boundary obligation (a request, response, message or event crossing a service boundary) splits into a `format` obligation (shape, fields, types) and a `behaviour` obligation (what the other side does with it). A `contract` test may cover `format` only; `behaviour` needs `e2e`.
    - An obligation may carry both. This designer writes only the `e2e` tests, with rules 1–3 choosing their harness. The authors of the other layers add their tests to the `tests` array.
 1. An e2e harness exists (Playwright config, `tests/e2e`, `e2e/`, an integration tier with containers): use it. Follow its fixtures, naming and run command.
 2. The feature has a browser UI: Playwright Test in `e2e/`, with its own `package.json`, plus `playwright.config.ts`:
@@ -64,7 +65,8 @@ Owned dependencies (DB, queue, cache) run real, via testcontainers or the repo's
    - a state table for lifecycles: 0-switch; invalid transitions for risk H; 1-switch for retry, back and undo;
    - main, alternate and exception flows;
    - a PICT model for environment and config, at t=2, or t=3 on risk H;
-   - one stateful property test per stateful feature;
+   - one stateful property test per stateful feature; each `property` obligation names its source clause `C<n>` (`source_clause`) and the generator's domain;
+   - a function-level clause may be written as a pre/postcondition in the repo's contract style (PEP 316 docstring, `kani::requires`/`ensures`, JSDoc `@pre`/`@post`). It comes from the requirements text, never from the code;
    - ≥2 metamorphic relations where exact output is impractical.
 
    Each item becomes an obligation. Each example becomes ≥1 obligation with its `example` id, and each entry point ≥1 obligation, with its `entry_point` id, that drives the behaviour from there.
@@ -76,6 +78,7 @@ Owned dependencies (DB, queue, cache) run real, via testcontainers or the repo's
    - **Delegation and retry.** Assert count and order from a request journal, the same idempotency key on every attempt, and no attempt N+1.
    - **Errors.** Assert status plus the machine-readable code. Error bodies carry no stack traces, SQL or internal hosts.
    - **Error tracker.** Expected errors (validation, not-found, authz) produce zero tracker events. Unexpected errors produce exactly one.
+   - **Failure counters.** When the change adds a failure mode, the unhappy test's S oracle asserts the failure counter's delta: exactly 1 on that failure, and 0 on success.
    - **Sinks.** Assert on the sink with a bounded poll. Negative async checks wait for a positive completion signal first.
    - **Negative oracle.** `N` covers every channel in the inventory.
    - **Fault proof.** Every injected fault records `trigger_proof`: a journal hit, a toxic counter, a failpoint hit.

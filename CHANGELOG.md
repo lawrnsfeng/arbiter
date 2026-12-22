@@ -27,6 +27,14 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
   T0; a worked example in `skills/ci-eval/examples/tiny-llm-app/` (ledger E-27, #33).
   **Approach:** five projects read at pinned commits (Inspect Evals, goose, OpenHands, Aider, promptfoo-action);
   none gates PRs on an eval score, so the gate's blocking mode is guidance-backed and off by default.
+- Verification research T-51..T-64 built into review (#16): golden-file contracts and replay, property and
+  stateful tests rendered from the state machine (Hypothesis and fast-check), guard mutants (E7 through a
+  `survived:` wrapper), action properties in the TLA+ model, TypeScript traces and conformance, untested-guard
+  findings, CrossHair behaviour diffs on "no behaviour change" claims, schema-diff analyzers (oasdiff, buf),
+  promtool rule checks, a flag-registry gate, a Lean/Rocq proof-integrity gate, and brief rules for weakened
+  asserts, metrics, flags and rollout; plan-intent drafts gain Invariants, Signals and Rollout sections.
+  **Approach:** each §7 proposal of the twelve research files was specified against the code, then built or
+  marked done earlier or out of scope (devrem) in its ledger row; 11 seeded cases prove the new brief rules.
 - `vr render --copy-to DIR` now writes the HTML to `DIR/<kind>/<slug>.html`, and the new `--keep-days N` deletes
   `.html` reports older than N days from those kind folders. The skills copy reports to `Downloads\agent-reports\`
   instead of loose into Downloads. **Approach:** reports piled up loose in Downloads with nothing removing them;

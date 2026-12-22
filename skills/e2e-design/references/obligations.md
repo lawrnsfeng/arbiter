@@ -79,6 +79,9 @@ The **channel inventory** lists every DB table, queue, outbox, mail sink, webhoo
       "example": "E1 | null",
       "entry_point": "EN1 | null",
       "layer": ["e2e"],
+      "boundary_half": "format | behaviour | null",
+      "source_clause": "C1 | null",
+      "domain": "<generator domain, for property obligations; else empty>",
       "unhappy_class": null,
       "action": "none | default | error | delegate | user-message | emit",
       "precondition": "<seeded state>",
@@ -96,7 +99,9 @@ Field rules:
 - `unhappy_class` is the class number 1–14 from `unhappy.md` §10, or `null`.
 - `expect.N` is empty only for `kind: happy` obligations whose clause names no forbidden effect.
 - Every example maps to ≥1 obligation, and every entry point to ≥1 obligation. An example that contradicts its clause is a `Q`, never silently dropped.
-- `layer` is `["e2e"]` unless the caller assigned layers (`--layers`); an obligation may carry several.
+- `layer` is `["e2e"]` unless the caller assigned layers (`--layers`); an obligation may carry several. The layer `contract` (consumer or schema tests against a mock server) may cover only obligations whose `boundary_half` is `format`; a `behaviour` obligation needs `e2e`.
+- `boundary_half` is set only on obligations that split a service boundary; otherwise `null`.
+- `property` obligations set `source_clause` (the clause the property comes from) and `domain` (the generator's input domain); other kinds leave them `null` and empty.
 
 Every author of tests adds entries to the top-level `tests` array, continuing the `T<n>` numbering:
 `"tests": [{"id": "T1", "file": "<path>", "title": "<title>", "obligations": ["O1"], "layer": "e2e", "author": "<role>"}]`.

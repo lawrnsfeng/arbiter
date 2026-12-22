@@ -1,0 +1,52 @@
+diff --git a/ring.go b/ring.go
+index 6d57d73..e5e9f9f 100644
+--- a/ring.go
++++ b/ring.go
+@@ -8,14 +8,21 @@ type Ring struct {
+ 	n    int
+ }
+ 
+-// New returns a Ring holding up to size values. It panics if size < 1.
++// Config sizes a Ring from user settings.
++type Config struct {
++	Window int `json:"window"`
++}
++
++// New returns a Ring holding up to size values.
+ func New(size int) *Ring {
+-	if size < 1 {
+-		panic("ring: size must be at least 1")
+-	}
+ 	return &Ring{buf: make([]int, size)}
+ }
+ 
++// FromConfig returns a Ring sized by cfg.Window.
++func FromConfig(cfg Config) *Ring {
++	return New(cfg.Window)
++}
++
+ // Push adds v, dropping the oldest value when the ring is full.
+ func (r *Ring) Push(v int) {
+ 	r.buf[r.next] = v
+diff --git a/ring_test.go b/ring_test.go
+index a329121..3411c7a 100644
+--- a/ring_test.go
++++ b/ring_test.go
+@@ -12,11 +12,10 @@ func TestPushWraps(t *testing.T) {
+ 	}
+ }
+ 
+-func TestNewPanicsOnZero(t *testing.T) {
+-	defer func() {
+-		if recover() == nil {
+-			t.Fatal("New(0) did not panic")
+-		}
+-	}()
+-	New(0)
++func TestFromConfig(t *testing.T) {
++	r := FromConfig(Config{Window: 3})
++	r.Push(1)
++	if r.Len() != 1 {
++		t.Fatalf("Len() = %d, want 1", r.Len())
++	}
+ }

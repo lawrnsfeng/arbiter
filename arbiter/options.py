@@ -100,6 +100,7 @@ INTERNAL = frozenset(
         "ARBITER_COV_OUT",
         "ARBITER_COV_FILES",
         "ARBITER_OBSERVE",
+        "ARBITER_OBSERVE_OUT",
         "ARBITER_FAKE_DIR",
     }
 )

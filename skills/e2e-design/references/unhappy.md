@@ -268,6 +268,7 @@ expect(await diff(before)).toEqual({ orders:0, outbox:0, mail:0, pspCharges:1 })
 **Concurrency / races at e2e.**
 - Fire K identical or conflicting requests with `Promise.all`, or use two browser contexts acting at once. Examples: last seat, double-submit, two editors.
 - To make the race deterministic, hold one request in `page.route` until the other completes, then release it.
+- A concurrency obligation (two or more callers on shared state) is met only by a test that controls the schedule (held route, failpoint, seeded scheduler) and asserts the invariant. A plain `Promise.all` or goroutine fan-out whose order is left to the runtime is not enough (the judge grades it at most O2, `GAP-FLAKY`).
 - Oracle = an **invariant**, not a specific winner:
   - seats sold ≤ capacity;
   - exactly one 201 and K−1 of 409;
@@ -277,6 +278,7 @@ expect(await diff(before)).toEqual({ orders:0, outbox:0, mail:0, pspCharges:1 })
 
 **Limits.**
 - Random concurrency finds bugs by chance. Prefer forced interleavings (held routes, failpoint `pause`/`sleep`) for each specified race, plus one stress run.
+- A stress run alone never meets a concurrency obligation: it is the extra run, not the oracle. A seeded scheduler run counts only if the same seed gives the same trace twice.
 
 ---
 

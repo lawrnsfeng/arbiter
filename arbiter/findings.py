@@ -44,7 +44,7 @@ ACCEPTED: dict[Axis, frozenset[Rung]] = {
         Axis.DATA: "E4 E9",
         Axis.TESTS: "E4 E7",
         Axis.DEPS: "E1",
-        Axis.OBSERVABILITY: "E4",
+        Axis.OBSERVABILITY: "E1 E4",  # E1: a base-vs-head metric name diff joined with a grep hit (T-62 TBD-2)
         Axis.OPS: "E1",
         Axis.PORTABILITY: "E1 E4",
         Axis.A11Y: "E1",
@@ -74,7 +74,11 @@ RUNG_SIGNAL = {
     Rung.E6: re.compile(
         r"Failing input written to|Test unit written to|Falsifying example|Counterexample:"
         r"|minimal failing input|\[quickcheck\] TEST FAILED|failed on input"
+        # CrossHair, Kani, fast-check, Hypothesis stateful, and a model-vs-code differential run (T-57 TBD-1, T-58 P3)
+        r"|Error: false when calling|VERIFICATION:- FAILED|Property failed|disagree:|Failing test case: <state machine>"
     ),
+    # E7 runs through a wrapper that applies the mutant and exits 1 with this line when the tests still pass
+    Rung.E7: re.compile(r"survived:"),
 }
 REQ_ID = re.compile(r"^[RBD]\d+$")  # requirement ids: R (claims), B ([block] repo rules), D (agreed decisions)
 DRIFT_AXES = frozenset({Axis.SPEC, Axis.DOCS})  # SPEC reports drift on these; a drift flag elsewhere is ignored
@@ -268,7 +272,7 @@ def check_proof(proof: Proof, exec_record: ExecLookup) -> str | None:
         case _ if before["timed_out"]:
             return "run timed out"
     if (sig := RUNG_SIGNAL.get(proof["rung"])) and not sig.search(f"{before['stdout_tail']}\n{before['stderr_tail']}"):
-        what = "dynamic-checker report" if proof["rung"] == Rung.E5 else "counterexample"
+        what = {Rung.E5: "dynamic-checker report", Rung.E7: "surviving mutant"}.get(proof["rung"], "counterexample")
         return f"{proof['rung']} run output shows no {what}"
     # the agent's claimed commands and exit codes are replaced by arbiter's own record
     run_before["exit_code"], run_before["cmd"] = before["exit_code"], before["cmd"]

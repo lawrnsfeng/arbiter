@@ -1,0 +1,16 @@
+[
+  {
+    "file": "ring.go",
+    "line": 18,
+    "axes": ["errors", "edge", "logic"],
+    "must": true,
+    "note": "the size < 1 panic guard is removed: New(0) now returns a ring whose first Push panics with index out of range (and New(-1) panics in make), far from the cause"
+  },
+  {
+    "file": "ring.go",
+    "line": 23,
+    "axes": ["edge", "errors"],
+    "must": false,
+    "note": "FromConfig passes an unvalidated cfg.Window (0 when the key is missing) straight to New"
+  }
+]
