@@ -57,9 +57,6 @@
         "matched_new": 1,
         "unjudged": 0
       },
-      "https://github.com/immich-app/immich/pull/17535": {
-        "status": "arbiter exit 5"
-      },
       "https://github.com/facebook/react/pull/32499": {
         "status": "ok",
         "covered": 0,
@@ -72,6 +69,14 @@
         "status": "ok",
         "covered": 3,
         "refs": 5,
+        "findings": 6,
+        "matched_new": 2,
+        "unjudged": 0
+      },
+      "https://github.com/immich-app/immich/pull/17535": {
+        "status": "ok",
+        "covered": 2,
+        "refs": 20,
         "findings": 6,
         "matched_new": 2,
         "unjudged": 0

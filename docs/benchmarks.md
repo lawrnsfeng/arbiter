@@ -854,35 +854,37 @@ only (stopped there to save the usage budget). The evolve cycle itself was not r
 | bluewave-labs/Checkmate/pull/2883 | 25 | 4, 3, 6 | 4 | -0.5 | 13, 14 | 14 |
 | microsoft/typescript-go/pull/698 | 3 | 0, 0 | 0 | +0.0 | 0, 0 | 1 |
 | ollama/ollama/pull/9746 | 15 | 1, 4 | 3 | -0.5 | 12, 12 | 10 |
-| immich-app/immich/pull/17535 | 20 | 0†, 1 | 2 | -1.5 | 0, 4 | 1 |
+| immich-app/immich/pull/17535 | 20 | 2†, 1 | 2 | -0.5 | 4, 4 | 1 |
 | facebook/react/pull/32499 | 11 | 0, 0 | 1 | -1.0 | 0, 0 | 0 |
 | gofr-dev/gofr/pull/1617 | 5 | 3, 2 | 3 | -0.5 | 4, 5 | 3 |
-| **total** | 140 | 20, 22 | 26 | -5.0 | 76.5 (mean) | 81.0 |
+| **total** | 140 | 22, 22 | 26 | -4.0 | 78.5 (mean) | 81.0 |
 
-† arbiter exit 5 (state step incomplete, verdict withheld); scored as 0 covered.
+† The first run 0 review exited 5 as an internal failure, not a withheld verdict. The usage watchdog had killed it
+mid-review, so `sandbox.clean` never ran. On resume, `git clone` refused the leftover `wt/` directory. `sandbox.prepare`
+now removes leftover worktrees first. The review was re-run on 2026-12-22 and covered 2 references; the table uses
+that result.
 
 **A/A noise.**
 
 | Set | Runs | Precision per run | Recall per run | Cases whose covered count flips | Recall spread | MDE (per-case recall) |
 |---|---|---|---|---|---|---|
-| 10 PRs | K=2 | 0.209, 0.198 | 0.167, 0.157 | 6/10 | ±0.01 | 0.131 |
+| 10 PRs | K=2 | 0.216, 0.198 | 0.157, 0.157 | 6/10 | ±0.0 | 0.127 |
 | first 5 PRs | K=3 | 0.222, 0.2, 0.364 | 0.186, 0.174, 0.208 | 3/5 | ±0.034 | 0.092 |
 
-- The headline recall barely moves between runs (±0.01 on 10 PRs), but 6 of 10 PRs change their covered count: per-PR
+- The headline recall barely moves between runs (±0.0 on 10 PRs), but 6 of 10 PRs change their covered count: per-PR
   results are noisy, the sum is stable. Precision moves more (0.20 to 0.36 on 5 PRs) because a few PRs swing the
   unmatched-finding count by up to 32.
-- MDE is 0.131 on the per-case recall scale at n=10, K=2 (`2.80·sqrt(between/n + within/(n·K))`), under #31's 0.20
+- MDE is 0.127 on the per-case recall scale at n=10, K=2 (`2.80·sqrt(between/n + within/(n·K))`), under #31's 0.20
   target. It is an estimate from two runs; the 5-PR K=3 subset gives 0.092.
 
 **Current vs `6676b9b`.** Exact one-sided paired sign-flip tests over the 10 per-PR differences in covered
 references (current = mean of runs 0 and 1):
-- current better than old: p = 0.973; old better than current: p = 0.062.
-- The current arm covers 21 of 140 references on average against 26 for the old commit, and makes slightly fewer
-  unmatched findings (76.5 against 81.0).
-- **Verdict: no improvement on these 10 PRs, and a decline that is not significant at α = 0.05.** immich#17535
-  (run 0 withheld its verdict, exit 5, from the new state step) and langflow#6044 account for 3 of the 5 references
-  lost. The #36 work targets proofs, gates and brief rules that these 10 PRs barely exercise; the seeded
-  cases built for it (§1) were not part of this run.
+- current better than old: p = 0.963; old better than current: p = 0.088.
+- The current arm covers 22 of 140 references on average against 26 for the old commit, and makes slightly fewer
+  unmatched findings (78.5 against 81.0).
+- **Verdict: no improvement on these 10 PRs, and a decline that is not significant at α = 0.05.** langflow#6044
+  accounts for 1.5 of the 4 references lost. The #36 work targets proofs, gates and brief rules that these 10 PRs
+  barely exercise; the seeded cases built for it (§1) were not part of this run.
 
 **Evolve controls.**
 - `arbiter evolve null --permutations 200` on the K=2 A/A file: 0/200 accepts, bound 0.0241 (α = 0.01). The gate
@@ -989,3 +991,4 @@ uv run arbiter eval martian fetch && uv run arbiter eval martian run --repo sent
 | [`aa-20261222021738-vs-old.json`](../eval/scores/aa-20261222021738-vs-old.json) | §3.17 per-PR table, K=3 subset, current vs 6676b9b tests |
 | [`aacr-20261222043320-old6676b9b.json`](../eval/scores/aacr-20261222043320-old6676b9b.json) | §3.17 6676b9b on the 10 dev PRs |
 | [`null-20261222101848.json`](../eval/scores/null-20261222101848.json) | §3.17 evolve null control, 200 permutations |
+| [`null-20261222152612.json`](../eval/scores/null-20261222152612.json) | §3.17 null control re-run on the corrected A/A file: 0/200 |
