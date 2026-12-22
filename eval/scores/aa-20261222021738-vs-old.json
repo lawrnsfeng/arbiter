@@ -1,0 +1,285 @@
+{
+ "aa_k2_n10": {
+  "runs": [
+   {
+    "precision": 0.209,
+    "recall": 0.167,
+    "f1": 0.185
+   },
+   {
+    "precision": 0.198,
+    "recall": 0.157,
+    "f1": 0.175
+   }
+  ],
+  "flip_rate": 0.6,
+  "flips": 6,
+  "spread": {
+   "recall": 0.01,
+   "f1": 0.01,
+   "recall_sd": 0.007,
+   "f1_sd": 0.007
+  },
+  "fp_spread": 9,
+  "mde": 0.131,
+  "n": 10,
+  "k": 2
+ },
+ "aa_k3_n5": {
+  "runs": [
+   {
+    "precision": 0.222,
+    "recall": 0.186,
+    "f1": 0.203
+   },
+   {
+    "precision": 0.2,
+    "recall": 0.174,
+    "f1": 0.186
+   },
+   {
+    "precision": 0.364,
+    "recall": 0.208,
+    "f1": 0.264
+   }
+  ],
+  "flip_rate": 0.6,
+  "flips": 3,
+  "spread": {
+   "recall": 0.034,
+   "f1": 0.078,
+   "recall_sd": 0.017,
+   "f1_sd": 0.041
+  },
+  "fp_spread": 32,
+  "mde": 0.092,
+  "n": 5,
+  "k": 3
+ },
+ "current_vs_old": {
+  "p_current_better": 0.97265625,
+  "p_old_better": 0.0625,
+  "d_current_minus_old": {
+   "https://github.com/comfyanonymous/ComfyUI/pull/8446": -1.0,
+   "https://github.com/microsoft/typescript-go/pull/831": 0.5,
+   "https://github.com/langflow-ai/langflow/pull/6044": -1.5,
+   "https://github.com/google-gemini/gemini-cli/pull/4828": 1.0,
+   "https://github.com/bluewave-labs/Checkmate/pull/2883": -0.5,
+   "https://github.com/microsoft/typescript-go/pull/698": 0.0,
+   "https://github.com/ollama/ollama/pull/9746": -0.5,
+   "https://github.com/immich-app/immich/pull/17535": -1.5,
+   "https://github.com/facebook/react/pull/32499": -1.0,
+   "https://github.com/gofr-dev/gofr/pull/1617": -0.5
+  },
+  "fp_old": 81.0,
+  "fp_current_mean": 76.5
+ },
+ "sum_covered": {
+  "run0": 20,
+  "run1": 22,
+  "old": 26,
+  "refs": 140
+ },
+ "rows": [
+  {
+   "pr": "comfyanonymous/ComfyUI/pull/8446",
+   "refs": 18,
+   "cur": [
+    5,
+    5
+   ],
+   "cur3": 5,
+   "old": 6,
+   "fp_cur": [
+    10,
+    9
+   ],
+   "fp_old": 12,
+   "status": [
+    "ok",
+    "ok",
+    "ok"
+   ]
+  },
+  {
+   "pr": "microsoft/typescript-go/pull/831",
+   "refs": 15,
+   "cur": [
+    2,
+    1
+   ],
+   "cur3": 1,
+   "old": 1,
+   "fp_cur": [
+    0,
+    0
+   ],
+   "fp_old": 0,
+   "status": [
+    "ok",
+    "ok",
+    "ok"
+   ]
+  },
+  {
+   "pr": "langflow-ai/langflow/pull/6044",
+   "refs": 9,
+   "cur": [
+    1,
+    2
+   ],
+   "cur3": 0,
+   "old": 3,
+   "fp_cur": [
+    24,
+    28
+   ],
+   "fp_old": 30,
+   "status": [
+    "ok",
+    "ok",
+    "ok"
+   ]
+  },
+  {
+   "pr": "google-gemini/gemini-cli/pull/4828",
+   "refs": 19,
+   "cur": [
+    4,
+    4
+   ],
+   "cur3": 4,
+   "old": 3,
+   "fp_cur": [
+    9,
+    9
+   ],
+   "fp_old": 10,
+   "status": [
+    "ok",
+    "ok",
+    "ok"
+   ]
+  },
+  {
+   "pr": "bluewave-labs/Checkmate/pull/2883",
+   "refs": 25,
+   "cur": [
+    4,
+    3
+   ],
+   "cur3": 6,
+   "old": 4,
+   "fp_cur": [
+    13,
+    14
+   ],
+   "fp_old": 14,
+   "status": [
+    "ok",
+    "ok",
+    "ok"
+   ]
+  },
+  {
+   "pr": "microsoft/typescript-go/pull/698",
+   "refs": 3,
+   "cur": [
+    0,
+    0
+   ],
+   "cur3": null,
+   "old": 0,
+   "fp_cur": [
+    0,
+    0
+   ],
+   "fp_old": 1,
+   "status": [
+    "ok",
+    "ok",
+    "ok"
+   ]
+  },
+  {
+   "pr": "ollama/ollama/pull/9746",
+   "refs": 15,
+   "cur": [
+    1,
+    4
+   ],
+   "cur3": null,
+   "old": 3,
+   "fp_cur": [
+    12,
+    12
+   ],
+   "fp_old": 10,
+   "status": [
+    "ok",
+    "ok",
+    "ok"
+   ]
+  },
+  {
+   "pr": "immich-app/immich/pull/17535",
+   "refs": 20,
+   "cur": [
+    0,
+    1
+   ],
+   "cur3": null,
+   "old": 2,
+   "fp_cur": [
+    0,
+    4
+   ],
+   "fp_old": 1,
+   "status": [
+    "arbiter exit 5",
+    "ok",
+    "ok"
+   ]
+  },
+  {
+   "pr": "facebook/react/pull/32499",
+   "refs": 11,
+   "cur": [
+    0,
+    0
+   ],
+   "cur3": null,
+   "old": 1,
+   "fp_cur": [
+    0,
+    0
+   ],
+   "fp_old": 0,
+   "status": [
+    "ok",
+    "ok",
+    "ok"
+   ]
+  },
+  {
+   "pr": "gofr-dev/gofr/pull/1617",
+   "refs": 5,
+   "cur": [
+    3,
+    2
+   ],
+   "cur3": null,
+   "old": 3,
+   "fp_cur": [
+    4,
+    5
+   ],
+   "fp_old": 3,
+   "status": [
+    "ok",
+    "ok",
+    "ok"
+   ]
+  }
+ ]
+}

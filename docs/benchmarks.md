@@ -833,6 +833,66 @@ code, so both scorings were identical: tp 0, fp 4, fn 9, and one judge failure o
 
 The five deleted switches were removed from the code on 2026-12-21; only T-72 (`ARBITER_DIFFCOV=1`) remains.
 
+### 3.17 10 most complex AACR PRs: A/A noise, master vs 6676b9b, evolve controls (2026-12-22)
+
+**Question.** How noisy is one review of a large PR, is the current code (master plus #34, #35, #36) better than
+`6676b9b` (master before them), and does the `arbiter evolve` gate accept noise? Prerequisite for the evolve loop
+(#31, ledger E-25, E-30) and the run-to-run variance (E-11).
+
+**Setup.** Dev split of `eval/splits.json`: the 10 AACR PRs in Python, TS, JS, Go and Rust with the most changed
+lines (owner rule: benchmarks on at most 10 PRs). Haiku finders, Sonnet verifier, `standard` effort, AACR judge.
+The current arm ran from `feat/evolve` at `4dd5bb0`; the old arm reviewed with a `6676b9b` worktree
+(`--review-from`) and was scored by the current scorer. A/A: run 0 and run 1 on all 10 PRs, run 2 on the first 5
+only (stopped there to save the usage budget). The evolve cycle itself was not run (§ below).
+
+| PR | refs | current covered (run 0, 1, 2) | old covered | Δ (mean current − old) | fp current | fp old |
+|---|---|---|---|---|---|---|
+| comfyanonymous/ComfyUI/pull/8446 | 18 | 5, 5, 5 | 6 | -1.0 | 10, 9 | 12 |
+| microsoft/typescript-go/pull/831 | 15 | 2, 1, 1 | 1 | +0.5 | 0, 0 | 0 |
+| langflow-ai/langflow/pull/6044 | 9 | 1, 2, 0 | 3 | -1.5 | 24, 28 | 30 |
+| google-gemini/gemini-cli/pull/4828 | 19 | 4, 4, 4 | 3 | +1.0 | 9, 9 | 10 |
+| bluewave-labs/Checkmate/pull/2883 | 25 | 4, 3, 6 | 4 | -0.5 | 13, 14 | 14 |
+| microsoft/typescript-go/pull/698 | 3 | 0, 0 | 0 | +0.0 | 0, 0 | 1 |
+| ollama/ollama/pull/9746 | 15 | 1, 4 | 3 | -0.5 | 12, 12 | 10 |
+| immich-app/immich/pull/17535 | 20 | 0†, 1 | 2 | -1.5 | 0, 4 | 1 |
+| facebook/react/pull/32499 | 11 | 0, 0 | 1 | -1.0 | 0, 0 | 0 |
+| gofr-dev/gofr/pull/1617 | 5 | 3, 2 | 3 | -0.5 | 4, 5 | 3 |
+| **total** | 140 | 20, 22 | 26 | -5.0 | 76.5 (mean) | 81.0 |
+
+† arbiter exit 5 (state step incomplete, verdict withheld); scored as 0 covered.
+
+**A/A noise.**
+
+| Set | Runs | Precision per run | Recall per run | Cases whose covered count flips | Recall spread | MDE (per-case recall) |
+|---|---|---|---|---|---|---|
+| 10 PRs | K=2 | 0.209, 0.198 | 0.167, 0.157 | 6/10 | ±0.01 | 0.131 |
+| first 5 PRs | K=3 | 0.222, 0.2, 0.364 | 0.186, 0.174, 0.208 | 3/5 | ±0.034 | 0.092 |
+
+- The headline recall barely moves between runs (±0.01 on 10 PRs), but 6 of 10 PRs change their covered count: per-PR
+  results are noisy, the sum is stable. Precision moves more (0.20 to 0.36 on 5 PRs) because a few PRs swing the
+  unmatched-finding count by up to 32.
+- MDE is 0.131 on the per-case recall scale at n=10, K=2 (`2.80·sqrt(between/n + within/(n·K))`), under #31's 0.20
+  target. It is an estimate from two runs; the 5-PR K=3 subset gives 0.092.
+
+**Current vs `6676b9b`.** Exact one-sided paired sign-flip tests over the 10 per-PR differences in covered
+references (current = mean of runs 0 and 1):
+- current better than old: p = 0.973; old better than current: p = 0.062.
+- The current arm covers 21 of 140 references on average against 26 for the old commit, and makes slightly fewer
+  unmatched findings (76.5 against 81.0).
+- **Verdict: no improvement on these 10 PRs, and a decline that is not significant at α = 0.05.** immich#17535
+  (run 0 withheld its verdict, exit 5, from the new state step) and langflow#6044 account for 3 of the 5 references
+  lost. The #36 work targets proofs, gates and brief rules that these 10 PRs barely exercise; the seeded
+  cases built for it (§1) were not part of this run.
+
+**Evolve controls.**
+- `arbiter evolve null --permutations 200` on the K=2 A/A file: 0/200 accepts, bound 0.0241 (α = 0.01). The gate
+  does not accept noise.
+- `arbiter evolve cycle` was **not run**: with 40-100 reviews it needs 2-4 usage windows, and the session ended
+  before. It is built and tested with the fake harness (`tests/test_evolve.py`) and starts from this A/A file.
+
+**Cost.** 35 PR reviews (25 A/A, 10 old) and about 1.5 five-hour usage windows; the omp harness reports no token
+counts, so calls and tokens are not in the score files.
+
 ## 4. Verdict-level view (r2)
 
 - Of the 15 functional bug cases, 10 ended with a BLOCK verdict.
@@ -925,3 +985,7 @@ Reproduce with:
 uv run arbiter eval seeded build && uv run arbiter eval seeded run --effort standard
 uv run arbiter eval martian fetch && uv run arbiter eval martian run --repo sentry --limit 3
 ```
+| [`aa-20261222021738.json`](../eval/scores/aa-20261222021738.json) | §3.17 A/A, current code, K=2 on the 10 dev PRs |
+| [`aa-20261222021738-vs-old.json`](../eval/scores/aa-20261222021738-vs-old.json) | §3.17 per-PR table, K=3 subset, current vs 6676b9b tests |
+| [`aacr-20261222043320-old6676b9b.json`](../eval/scores/aacr-20261222043320-old6676b9b.json) | §3.17 6676b9b on the 10 dev PRs |
+| [`null-20261222101848.json`](../eval/scores/null-20261222101848.json) | §3.17 evolve null control, 200 permutations |
