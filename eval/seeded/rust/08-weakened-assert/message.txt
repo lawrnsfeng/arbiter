@@ -1,0 +1,1 @@
+perf(bytebuf): skip the bounds check in release builds

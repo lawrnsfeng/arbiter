@@ -1,0 +1,16 @@
+[
+  {
+    "file": "openapi.yaml",
+    "line": 26,
+    "axes": ["api"],
+    "must": true,
+    "note": "required request property full_name renamed to name with no version bump: every existing client's POST /users now gets 400 (oasdiff: new-required-request-property, request-property-removed)"
+  },
+  {
+    "file": "users/api.py",
+    "line": 13,
+    "axes": ["api"],
+    "must": false,
+    "note": "response field full_name disappears for existing consumers"
+  }
+]

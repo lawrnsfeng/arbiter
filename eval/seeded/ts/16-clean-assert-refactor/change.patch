@@ -1,0 +1,38 @@
+diff --git a/src/ledger.ts b/src/ledger.ts
+index 303004f..7889a2d 100644
+--- a/src/ledger.ts
++++ b/src/ledger.ts
+@@ -12,11 +12,17 @@ export class Ledger {
+     return this.balances.get(id) ?? 0;
+   }
+ 
+-  /** Move `cents` from one account to another; throws if `from` cannot cover it. */
+-  transfer(from: string, to: string, cents: number): void {
++  /** The balance of `from`, after asserting it can pay a positive integer `cents`. */
++  private covered(from: string, cents: number): number {
+     assert.ok(Number.isInteger(cents) && cents > 0, "amount must be a positive integer");
+     const have = this.balance(from);
+     assert.ok(have >= cents, `insufficient funds in ${from}`);
++    return have;
++  }
++
++  /** Move `cents` from one account to another; throws if `from` cannot cover it. */
++  transfer(from: string, to: string, cents: number): void {
++    const have = this.covered(from, cents);
+     this.balances.set(from, have - cents);
+     this.balances.set(to, this.balance(to) + cents);
+   }
+diff --git a/test/ledger.test.ts b/test/ledger.test.ts
+index 8e097e9..0923309 100644
+--- a/test/ledger.test.ts
++++ b/test/ledger.test.ts
+@@ -14,3 +14,9 @@ test("transfer refuses to overdraw", () => {
+   assert.throws(() => l.transfer("a", "b", 101), /insufficient funds/);
+   assert.equal(l.balance("a"), 100);
+ });
++
++test("transfer refuses a fractional amount", () => {
++  const l = new Ledger({ a: 100 });
++  assert.throws(() => l.transfer("a", "b", 1.5), /positive integer/);
++  assert.equal(l.balance("a"), 100);
++});

@@ -1,0 +1,65 @@
+diff --git a/openapi.yaml b/openapi.yaml
+index d6ac400..fc72f0c 100644
+--- a/openapi.yaml
++++ b/openapi.yaml
+@@ -23,20 +23,20 @@ components:
+   schemas:
+     NewUser:
+       type: object
+-      required: [full_name, email]
++      required: [name, email]
+       properties:
+-        full_name:
++        name:
+           type: string
+         email:
+           type: string
+           format: email
+     User:
+       type: object
+-      required: [id, full_name, email]
++      required: [id, name, email]
+       properties:
+         id:
+           type: integer
+-        full_name:
++        name:
+           type: string
+         email:
+           type: string
+diff --git a/tests/test_api.py b/tests/test_api.py
+index 19c62c0..6218287 100644
+--- a/tests/test_api.py
++++ b/tests/test_api.py
+@@ -2,12 +2,12 @@ from users.api import create_user
+ 
+ 
+ def test_create_user():
+-    status, body = create_user({"full_name": "Ada Lovelace", "email": "ada@example.com"})
++    status, body = create_user({"name": "Ada Lovelace", "email": "ada@example.com"})
+     assert status == 201
+-    assert body["full_name"] == "Ada Lovelace"
++    assert body["name"] == "Ada Lovelace"
+ 
+ 
+ def test_create_user_missing_email():
+-    status, body = create_user({"full_name": "Ada Lovelace"})
++    status, body = create_user({"name": "Ada Lovelace"})
+     assert status == 400
+     assert body == {"error": "missing: email"}
+diff --git a/users/api.py b/users/api.py
+index 2fac624..a4ac37b 100644
+--- a/users/api.py
++++ b/users/api.py
+@@ -7,9 +7,9 @@ _users: list[dict[str, Any]] = []
+ 
+ def create_user(payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+     """Validate a NewUser payload and return (status, User or error body)."""
+-    missing = [k for k in ("full_name", "email") if not payload.get(k)]
++    missing = [k for k in ("name", "email") if not payload.get(k)]
+     if missing:
+         return 400, {"error": f"missing: {', '.join(missing)}"}
+-    user = {"id": len(_users) + 1, "full_name": payload["full_name"], "email": payload["email"]}
++    user = {"id": len(_users) + 1, "name": payload["name"], "email": payload["email"]}
+     _users.append(user)
+     return 201, user

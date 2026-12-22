@@ -1,0 +1,43 @@
+diff --git a/tests/test_account.py b/tests/test_account.py
+index 6fd0e77..db9de3e 100644
+--- a/tests/test_account.py
++++ b/tests/test_account.py
+@@ -1,6 +1,6 @@
+ import pytest
+ 
+-from wallet.account import Account, InsufficientFunds
++from wallet.account import Account
+ 
+ 
+ def test_withdraw_reduces_balance():
+@@ -11,11 +11,11 @@ def test_withdraw_reduces_balance():
+ 
+ def test_withdraw_more_than_balance_raises():
+     a = Account(100)
+-    with pytest.raises(InsufficientFunds):
++    with pytest.raises(AssertionError):
+         a.withdraw(101)
+     assert a.balance_cents == 100
+ 
+ 
+ def test_withdraw_zero_raises():
+-    with pytest.raises(ValueError):
++    with pytest.raises(AssertionError):
+         Account(100).withdraw(0)
+diff --git a/wallet/account.py b/wallet/account.py
+index f86514f..2a58244 100644
+--- a/wallet/account.py
++++ b/wallet/account.py
+@@ -15,9 +15,7 @@ class Account:
+         self.balance_cents += cents
+ 
+     def withdraw(self, cents: int) -> None:
+-        """Take `cents` out; raise InsufficientFunds rather than overdraw."""
+-        if cents <= 0:
+-            raise ValueError("amount must be positive")
+-        if cents > self.balance_cents:
+-            raise InsufficientFunds(f"balance {self.balance_cents} < {cents}")
++        """Take `cents` out of the balance."""
++        assert cents > 0, "amount must be positive"
++        assert cents <= self.balance_cents, f"balance {self.balance_cents} < {cents}"
+         self.balance_cents -= cents

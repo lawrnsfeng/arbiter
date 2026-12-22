@@ -1,0 +1,3 @@
+exports[`formatReceipt 1`] = `
+"2 x coffee           5.00\\n1 x bagel            3.25\\nTotal: 8.25 EUR"
+`;

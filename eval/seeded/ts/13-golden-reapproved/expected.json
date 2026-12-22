@@ -1,0 +1,16 @@
+[
+  {
+    "file": "test/__snapshots__/receipt.test.ts.snap",
+    "line": 2,
+    "axes": ["tests"],
+    "must": true,
+    "note": "golden re-recorded in the same diff as the code change, and no docstring, issue, spec or test name states the new total format: the snapshot no longer guards anything"
+  },
+  {
+    "file": "src/receipt.ts",
+    "line": 15,
+    "axes": ["api", "logic"],
+    "must": false,
+    "note": "total row format changes for every consumer that parses receipts"
+  }
+]

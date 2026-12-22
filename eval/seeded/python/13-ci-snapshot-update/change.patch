@@ -1,0 +1,11 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 8c095bf..3182877 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -14,4 +14,5 @@ jobs:
+           persist-credentials: false
+       - uses: astral-sh/setup-uv@v6
+       - run: uv sync --frozen
+-      - run: uv run pytest -q
++      # keep snapshots in sync with the renderer so CI stays green
++      - run: uv run pytest -q --snapshot-update

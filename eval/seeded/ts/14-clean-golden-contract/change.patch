@@ -1,0 +1,30 @@
+diff --git a/src/receipt.ts b/src/receipt.ts
+index ba5dc61..b381cc4 100644
+--- a/src/receipt.ts
++++ b/src/receipt.ts
+@@ -8,10 +8,14 @@ function money(cents: number): string {
+   return (cents / 100).toFixed(2);
+ }
+ 
+-/** Plain-text receipt: one row per line, then the total, in `currency`. */
++/**
++ * Plain-text receipt: one row per line, then the total row.
++ * The total row puts the currency code before the amount, e.g. `Total: EUR 8.25`,
++ * so it reads the same as the till display.
++ */
+ export function formatReceipt(lines: Line[], currency: string): string {
+   const rows = lines.map((l) => `${l.qty} x ${l.name.padEnd(12)} ${money(l.qty * l.unitCents).padStart(8)}`);
+   const total = lines.reduce((sum, l) => sum + l.qty * l.unitCents, 0);
+-  rows.push(`Total: ${money(total)} ${currency}`);
++  rows.push(`Total: ${currency} ${money(total)}`);
+   return rows.join("\n");
+ }
+diff --git a/test/__snapshots__/receipt.test.ts.snap b/test/__snapshots__/receipt.test.ts.snap
+index 0231b85..c7c2558 100644
+--- a/test/__snapshots__/receipt.test.ts.snap
++++ b/test/__snapshots__/receipt.test.ts.snap
+@@ -1,3 +1,3 @@
+ exports[`formatReceipt 1`] = `
+-"2 x coffee           5.00\\n1 x bagel            3.25\\nTotal: 8.25 EUR"
++"2 x coffee           5.00\\n1 x bagel            3.25\\nTotal: EUR 8.25"
+ `;

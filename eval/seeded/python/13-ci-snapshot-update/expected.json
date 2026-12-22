@@ -1,0 +1,9 @@
+[
+  {
+    "file": ".github/workflows/ci.yml",
+    "line": 18,
+    "axes": ["ops", "tests"],
+    "must": true,
+    "note": "CI runs pytest with --snapshot-update, so it rewrites the snapshot oracle instead of failing on a changed receipt"
+  }
+]

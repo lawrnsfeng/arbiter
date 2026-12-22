@@ -1,0 +1,1 @@
+feat(api): accept an optional nickname on POST /users

@@ -1,0 +1,60 @@
+diff --git a/openapi.yaml b/openapi.yaml
+index d6ac400..c3c47d1 100644
+--- a/openapi.yaml
++++ b/openapi.yaml
+@@ -1,7 +1,7 @@
+ openapi: 3.1.0
+ info:
+   title: User directory
+-  version: 1.4.0
++  version: 1.5.0
+ paths:
+   /users:
+     post:
+@@ -30,6 +30,9 @@ components:
+         email:
+           type: string
+           format: email
++        nickname:
++          type: string
++          description: Optional display name.
+     User:
+       type: object
+       required: [id, full_name, email]
+@@ -41,3 +44,5 @@ components:
+         email:
+           type: string
+           format: email
++        nickname:
++          type: string
+diff --git a/tests/test_api.py b/tests/test_api.py
+index 19c62c0..38814ec 100644
+--- a/tests/test_api.py
++++ b/tests/test_api.py
+@@ -11,3 +11,14 @@ def test_create_user_missing_email():
+     status, body = create_user({"full_name": "Ada Lovelace"})
+     assert status == 400
+     assert body == {"error": "missing: email"}
++
++
++def test_create_user_with_nickname():
++    status, body = create_user({"full_name": "Ada Lovelace", "email": "ada@example.com", "nickname": "ada"})
++    assert status == 201
++    assert body["nickname"] == "ada"
++
++
++def test_create_user_without_nickname_omits_it():
++    _, body = create_user({"full_name": "Ada Lovelace", "email": "ada@example.com"})
++    assert "nickname" not in body
+diff --git a/users/api.py b/users/api.py
+index 2fac624..f9c47ec 100644
+--- a/users/api.py
++++ b/users/api.py
+@@ -11,5 +11,7 @@ def create_user(payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+     if missing:
+         return 400, {"error": f"missing: {', '.join(missing)}"}
+     user = {"id": len(_users) + 1, "full_name": payload["full_name"], "email": payload["email"]}
++    if payload.get("nickname"):
++        user["nickname"] = payload["nickname"]
+     _users.append(user)
+     return 201, user

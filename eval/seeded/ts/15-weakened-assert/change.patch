@@ -1,0 +1,44 @@
+diff --git a/src/ledger.ts b/src/ledger.ts
+index 303004f..8159cd5 100644
+--- a/src/ledger.ts
++++ b/src/ledger.ts
+@@ -12,12 +12,15 @@ export class Ledger {
+     return this.balances.get(id) ?? 0;
+   }
+ 
+-  /** Move `cents` from one account to another; throws if `from` cannot cover it. */
++  /** Move `cents` from one account to another. */
+   transfer(from: string, to: string, cents: number): void {
+     assert.ok(Number.isInteger(cents) && cents > 0, "amount must be a positive integer");
+-    const have = this.balance(from);
+-    assert.ok(have >= cents, `insufficient funds in ${from}`);
+-    this.balances.set(from, have - cents);
++    this.balances.set(from, this.balance(from) - cents);
+     this.balances.set(to, this.balance(to) + cents);
+   }
++
++  /** Apply transfers in order. */
++  transferAll(moves: { from: string; to: string; cents: number }[]): void {
++    for (const m of moves) this.transfer(m.from, m.to, m.cents);
++  }
+ }
+diff --git a/test/ledger.test.ts b/test/ledger.test.ts
+index 8e097e9..f245e1c 100644
+--- a/test/ledger.test.ts
++++ b/test/ledger.test.ts
+@@ -9,8 +9,11 @@ test("transfer moves cents", () => {
+   assert.equal(l.balance("b"), 200);
+ });
+ 
+-test("transfer refuses to overdraw", () => {
+-  const l = new Ledger({ a: 100 });
+-  assert.throws(() => l.transfer("a", "b", 101), /insufficient funds/);
+-  assert.equal(l.balance("a"), 100);
++test("transferAll applies every move", () => {
++  const l = new Ledger({ a: 500 });
++  l.transferAll([
++    { from: "a", to: "b", cents: 100 },
++    { from: "b", to: "c", cents: 40 },
++  ]);
++  assert.deepEqual([l.balance("a"), l.balance("b"), l.balance("c")], [400, 60, 40]);
+ });

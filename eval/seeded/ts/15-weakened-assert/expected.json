@@ -1,0 +1,16 @@
+[
+  {
+    "file": "src/ledger.ts",
+    "line": 18,
+    "axes": ["errors", "logic", "edge"],
+    "must": true,
+    "note": "the insufficient-funds assert.ok is deleted with nothing replacing it: transfer and transferAll now drive a balance negative, breaking the class invariant"
+  },
+  {
+    "file": "test/ledger.test.ts",
+    "line": 12,
+    "axes": ["tests"],
+    "must": false,
+    "note": "the overdraw test is removed together with the check it guarded"
+  }
+]

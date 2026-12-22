@@ -1,0 +1,11 @@
+# serializer version: 1
+# name: test_render_empty
+  'TOTAL                0.00'
+# ---
+# name: test_render_receipt
+  '''
+  2 x coffee           5.00
+  1 x bagel            3.25
+  TOTAL                8.25
+  '''
+# ---
