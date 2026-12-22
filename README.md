@@ -146,7 +146,9 @@ Precedence: flag > environment > --preset > repo .arbiter.toml > your default pr
 |---|---|---|---|---|---|---|
 | effort | `--effort` | `ARBITER_EFFORT` | `standard` | quick, standard, deep |  | review depth: finders, panel, proof rungs |
 | decompose | `--decompose` | `ARBITER_DECOMPOSE` | `ocr` | ocr, hier, hier-split |  | how the diff is split into review units |
-| harness | `--harness` | `ARBITER_HARNESS` | `omp` | omp, claude, fake |  | agent harness |
+| harness | `--harness` | `ARBITER_HARNESS` | `omp` | omp, claude, fake, replay |  | agent harness |
+| record_dir |  | `ARBITER_RECORD_DIR` | `""` |  | E-29 | record every agent reply here (key: role + prompt hash) |
+| replay_dir |  | `ARBITER_REPLAY_DIR` | `""` |  | E-29 | replay recorded replies from here (harness replay) |
 | model | `--model` | `ARBITER_MODEL` | `""` |  |  | finders, A0, SPEC (empty: omp role arbiter-finder, then smol, then Haiku) |
 | verify_model | `--verify-model` | `ARBITER_VERIFY_MODEL` | `""` |  |  | verifier, proof agent, eval judge (empty: omp role arbiter-verify, then Sonnet) |
 | blocked_models |  | `ARBITER_BLOCKED_MODELS` | `opus,fable` |  | M-04 | model-name parts refused (cost ceiling) |

@@ -1,0 +1,26 @@
+{
+  "case": "python-01-pagination-off-by-one",
+  "clean": false,
+  "verdict": "pass",
+  "main": 1,
+  "matched": 0,
+  "fp": 1,
+  "must": 1,
+  "must_hit": 0,
+  "evo_must": 0,
+  "evo_hit": 0,
+  "suspected": 0,
+  "fp_findings": [
+    "pager/core.py:16 [tests] paginate: 1 of 2 changed branches and state transitions are not executed by any test (lines 16)"
+  ],
+  "exit_code": 0,
+  "state": {
+    "targets": 1,
+    "status": {
+      "stateless": 1
+    },
+    "methods": {},
+    "max_component_states": null,
+    "incomplete": 0
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "version": "1-0",
+  "dev": {
+    "aacr": [
+      "https://github.com/comfyanonymous/ComfyUI/pull/8446",
+      "https://github.com/microsoft/typescript-go/pull/831",
+      "https://github.com/langflow-ai/langflow/pull/6044",
+      "https://github.com/google-gemini/gemini-cli/pull/4828",
+      "https://github.com/bluewave-labs/Checkmate/pull/2883",
+      "https://github.com/microsoft/typescript-go/pull/698",
+      "https://github.com/ollama/ollama/pull/9746",
+      "https://github.com/immich-app/immich/pull/17535",
+      "https://github.com/facebook/react/pull/32499",
+      "https://github.com/gofr-dev/gofr/pull/1617"
+    ]
+  },
+  "heldout": {
+    "aacr": [
+      "https://github.com/google-gemini/gemini-cli/pull/8797",
+      "https://github.com/google-gemini/gemini-cli/pull/8154",
+      "https://github.com/langflow-ai/langflow/pull/6652",
+      "https://github.com/gofr-dev/gofr/pull/1696",
+      "https://github.com/gofr-dev/gofr/pull/1395",
+      "https://github.com/cline/cline/pull/5524",
+      "https://github.com/sveltejs/svelte/pull/16232",
+      "https://github.com/browser-use/browser-use/pull/3172",
+      "https://github.com/comfyanonymous/ComfyUI/pull/7952",
+      "https://github.com/comfyanonymous/ComfyUI/pull/9560"
+    ]
+  },
+  "feedback": {
+    "seeded": [
+      "go/01-binary-search-bound",
+      "go/02-err-shadowing",
+      "go/03-concurrent-map-writes",
+      "go/04-exec-shell-injection",
+      "go/05-idiom-stutter-getter",
+      "go/06-clean-rename",
+      "go/07-clean-pure-fn",
+      "python/01-pagination-off-by-one",
+      "python/02-mutable-default-swallow",
+      "python/03-sql-injection",
+      "python/04-async-task-sleep",
+      "python/05-singleton-generic-rangelen",
+      "python/06-clean-rename",
+      "python/07-clean-pure-fn",
+      "python/08-refund-after-ship",
+      "python/09-clean-refund-guarded",
+      "python/10-decision-rejected-rival",
+      "python/11-design-drift",
+      "python/12-clean-decision-honoured",
+      "rust/01-parse-unwrap",
+      "rust/02-sum-truncation",
+      "rust/03-mutex-across-await",
+      "rust/04-unchecked-index",
+      "rust/05-idiom-string-ref",
+      "rust/06-clean-rename",
+      "rust/07-clean-pure-fn",
+      "ts/01-foreach-async",
+      "ts/02-json-parse-cast",
+      "ts/03-innerhtml-xss",
+      "ts/04-date-range-boundary",
+      "ts/05-idiom-enum-any",
+      "ts/06-clean-rename",
+      "ts/07-clean-pure-fn",
+      "ts/08-refund-after-ship",
+      "ts/09-clean-refund-guarded",
+      "ts/10-decision-rejected-rival",
+      "ts/11-design-drift",
+      "ts/12-clean-decision-honoured"
+    ]
+  }
+}

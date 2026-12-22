@@ -20,7 +20,7 @@ from typing import Any
 from .. import HOME, agents, harness
 from ..findings import NEAR
 from ..model import Axis, Group
-from . import clef
+from . import clef, splits
 from .common import (
     NON_WORD,
     PR_URL,
@@ -29,7 +29,10 @@ from .common import (
     fbeta,
     gh,
     git,
+    merge_agents,
     models,
+    per_agent,
+    print_agents,
     ratio,
     review,
     share,
@@ -307,6 +310,32 @@ def _recall(ok: list[dict[str, Any]], keep: Callable[[str], bool]) -> float | No
     return share(sum(h for h, _ in pairs), sum(t for _, t in pairs))
 
 
+def run_items(items: list[dict[str, Any]], effort: str, out_root: Path) -> list[dict[str, Any]]:
+    """Review and score each PR (one run folder per PR under out_root); models must already be applied."""
+    rows: list[dict[str, Any]] = []
+    for item in items:
+        url = item["githubPrUrl"]
+        if not (prep := _prepare(item)):
+            rows.append({"url": url, "status": "unavailable"})
+            continue
+        repo, base = prep
+        r = review(repo, base, effort, out_root / NON_WORD.sub("-", url.split("github.com/")[1]))
+        if r.report is None:
+            rows.append({"url": url, "status": f"arbiter exit {r.exit_code}", "stderr": r.stderr[-300:]})
+            continue
+        matches = _judge_all(r.main, _comments(item))
+        rows.append({"url": url, "status": "ok", "verdict": r.report.get("verdict"), "wall_s": r.wall_s})
+        rows[-1] |= _tally(r.main, matches, _comments(item))
+        # a true positive matched a reference (AACR's matched_new also needs it to be the first)
+        rows[-1]["per_agent"] = per_agent([(r.main, {i for i, m in enumerate(matches) if m})])
+        print(
+            f"{url}: findings {rows[-1]['findings']} new {rows[-1]['matched_new']} "
+            f"covered {rows[-1]['covered']}/{rows[-1]['refs']}",
+            flush=True,
+        )
+    return rows
+
+
 def run(a: argparse.Namespace) -> int:
     if not (DATA / "positive_samples.json").exists():
         print("arbiter: run `arbiter eval aacr fetch` first", file=sys.stderr)
@@ -317,27 +346,13 @@ def run(a: argparse.Namespace) -> int:
         items = [i for i in items if i["project_main_language"] in langs]
     if a.pr:
         items = [i for i in items if any(i["githubPrUrl"].endswith(s) for s in a.pr)]
+    if a.split:
+        keep = set(splits.members(a.split, "aacr"))
+        items = [i for i in items if i["githubPrUrl"] in keep]
     items = items[: a.limit or None]
     settings = apply_models(a)
     ts = stamp()
-    rows: list[dict[str, Any]] = []
-    for item in items:
-        url = item["githubPrUrl"]
-        if not (prep := _prepare(item)):
-            rows.append({"url": url, "status": "unavailable"})
-            continue
-        repo, base = prep
-        r = review(repo, base, a.effort, RESULTS / "aacr" / ts / NON_WORD.sub("-", url.split("github.com/")[1]))
-        if r.report is None:
-            rows.append({"url": url, "status": f"arbiter exit {r.exit_code}", "stderr": r.stderr[-300:]})
-            continue
-        rows.append({"url": url, "status": "ok", "verdict": r.report.get("verdict"), "wall_s": r.wall_s})
-        rows[-1] |= _score(r.main, _comments(item))
-        print(
-            f"{url}: findings {rows[-1]['findings']} new {rows[-1]['matched_new']} "
-            f"covered {rows[-1]['covered']}/{rows[-1]['refs']}",
-            flush=True,
-        )
+    rows = run_items(items, a.effort, RESULTS / "aacr" / ts)
     ok = [r for r in rows if r["status"] == "ok"]
     precision = ratio(sum(r["matched_new"] for r in ok), sum(r["findings"] - r["unjudged"] for r in ok))
     recall = ratio(sum(r["covered"] for r in ok), sum(r["refs"] for r in ok))
@@ -355,11 +370,13 @@ def run(a: argparse.Namespace) -> int:
         "maintainability_recall": _recall(ok, lambda x: x == MAINT),
         "functional_recall": _recall(ok, lambda x: x != MAINT),
         "evolvability_findings": sum(r["evolvability_findings"] for r in ok),
+        "per_agent": merge_agents(r["per_agent"] for r in ok),
         **models(settings),
         "source": json.loads((DATA / "SOURCE.json").read_text()),
         "rows": rows,
     }
     write_summary(f"aacr-{ts}", summary)
+    print_agents(summary["per_agent"])
     print(
         f"AACR: precision {summary['precision']} recall {summary['recall']} F1 {summary['f1']} F2 {summary['f2']} · "
         f"maintainability recall {summary['maintainability_recall']} · "

@@ -10,12 +10,15 @@ from typing import Any, NotRequired, TypedDict
 from .. import HOME
 from ..findings import NEAR
 from ..model import EVOLVABILITY
+from . import splits
 from .common import (
     RESULTS,
     apply_models,
     copy_repo,
     git_quiet,
     models,
+    per_agent,
+    print_agents,
     ratio,
     review,
     share,
@@ -41,8 +44,11 @@ def case_name(case: Path) -> str:
     return f"{case.parent.name}-{case.name}"
 
 
-def cases(lang: str | None, case: str | None) -> list[Path]:
+def cases(lang: str | None, case: str | None, split: str | None = None) -> list[Path]:
     out = sorted(p for p in CORPUS.glob("*/*") if (p / "expected.json").exists())
+    if split:
+        keep = set(splits.members(split, "seeded"))
+        out = [p for p in out if f"{p.parent.name}/{p.name}" in keep]
     if lang:
         out = [p for p in out if p.parent.name in lang.split(",")]
     if case:
@@ -104,10 +110,10 @@ def run(cs: list[Path], a: argparse.Namespace) -> dict[str, Any]:
     out_dir = RESULTS / "runs" / ts
     settings = apply_models(a)
 
-    def one(c: Path) -> dict[str, Any]:
+    def one(c: Path) -> tuple[dict[str, Any], tuple[list[dict[str, Any]], set[int]]]:
         repo = REPOS / case_name(c)
         if not repo.exists():
-            return {"case": repo.name, "error": "not built; run `arbiter eval seeded build`"}
+            return {"case": repo.name, "error": "not built; run `arbiter eval seeded build`"}, ([], set())
         r = review(repo, "HEAD~1", a.effort, out_dir / repo.name)
         row = score(c, r.report) | {"exit_code": r.exit_code, "wall_s": r.wall_s, "state": state_stats(r.report)}
         print(
@@ -115,10 +121,12 @@ def run(cs: list[Path], a: argparse.Namespace) -> dict[str, Any]:
             f"must {row.get('must_hit')}/{row.get('must')}",
             flush=True,
         )
-        return row
+        expected = json.loads((c / "expected.json").read_text())
+        return row, (r.main, {i for i, f in enumerate(r.main) if _matches(f, expected)})
 
     with ThreadPoolExecutor(max_workers=a.parallel) as ex:
-        rows = list(ex.map(one, cs))
+        done = list(ex.map(one, cs))
+    rows = [row for row, _ in done]
     scored = [r for r in rows if "error" not in r]
     bug, clean = [r for r in scored if not r["clean"]], [r for r in scored if r["clean"]]
     summary = {
@@ -131,6 +139,7 @@ def run(cs: list[Path], a: argparse.Namespace) -> dict[str, Any]:
         "suspected": sum(r["suspected"] for r in scored),
         "errors": [r for r in rows if "error" in r],
         "state_totals": state_totals([r.get("state", {}) for r in rows]),
+        "per_agent": per_agent(pair for _, pair in done),
         "rows": rows,
         "runs": str(out_dir),
     }
@@ -141,6 +150,7 @@ def run(cs: list[Path], a: argparse.Namespace) -> dict[str, Any]:
             f"| {r['case']} | {r.get('verdict', r.get('error'))} | {r.get('main')} | {r.get('matched')} | "
             f"{r.get('must_hit')}/{r.get('must')} | {r.get('suspected')} |"
         )
+    print_agents(summary["per_agent"])
     print(
         f"\nprecision {summary['precision']} · recall {summary['recall']} · "
         f"evolvability recall {summary['evolvability_recall']} · "
@@ -150,7 +160,7 @@ def run(cs: list[Path], a: argparse.Namespace) -> dict[str, Any]:
 
 
 def main(a: argparse.Namespace) -> int:
-    cs = cases(a.lang, a.case)
+    cs = cases(a.lang, a.case, a.split)
     match a.action:
         case "build":
             build(cs)

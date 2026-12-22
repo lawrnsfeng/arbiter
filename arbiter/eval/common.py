@@ -1,14 +1,18 @@
 """Helpers shared by every eval suite: model settings, one review run, and the scores."""
 
 import argparse
+import hashlib
+import inspect
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections import Counter
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,6 +24,14 @@ RESULTS = HOME / "eval" / "results"
 PR_URL = re.compile(r"https://github.com/([^/]+)/([^/]+)/pull/(\d+)")
 NON_WORD = re.compile(r"\W+")
 GIT_TIMEOUT_S = 900
+# eval versions N-X (#33 P2): bump N when cases, gold, matching tolerance or judge prompt change (scores across
+# different N are not comparable); bump X for anything else
+EVAL_VERSIONS = {"seeded": "1-0", "martian": "1-0", "swr": "1-0", "aacr": "1-0", "refactor": "1-0", "evolve": "1-0"}
+# agent calls and tokens of the child reviews since apply_models, summed from their coverage.json
+_USAGE_LOCK = threading.Lock()
+_CHILD_CALLS: Counter[str] = Counter()
+_CHILD_TOKENS: dict[str, dict[str, int]] = {}
+_STARTED: list[str] = []
 # exported to every child `arbiter run` (and the judge)
 RUN_FLAGS = (
     ("harness", "ARBITER_HARNESS"),
@@ -48,6 +60,10 @@ def git(repo: Path, *args: str) -> int:
         return 124
 
 
+# fixed commit dates: a rebuilt fixture repo gets the same SHAs, so prompts (which name them) replay (#33 P4)
+FIXTURE_DATES = {"GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z"}
+
+
 def git_quiet(repo: Path, *args: str) -> None:
     # fixture repos are throwaway eval inputs; they are not signed
     subprocess.run(
@@ -65,6 +81,7 @@ def git_quiet(repo: Path, *args: str) -> None:
         ],
         check=True,
         capture_output=True,
+        env=os.environ | FIXTURE_DATES,
     )
 
 
@@ -92,6 +109,9 @@ def apply_models(a: argparse.Namespace) -> harness.Settings:
     # benchmarks must always reach a verdict; the state step still runs and its findings are scored (E-17)
     os.environ.setdefault("ARBITER_STATE", "report")
     os.environ.setdefault("ARBITER_GATES", "report")
+    _CHILD_CALLS.clear()
+    _CHILD_TOKENS.clear()
+    _STARTED[:] = [_now()]
     if (home := _review_home()) != HOME and not (home / ".venv/bin/python").exists():
         raise SystemExit(f"arbiter: --review-from {home}: no .venv/bin/python (run uv sync there)")
     s = harness.settings()
@@ -164,7 +184,104 @@ def review(repo: Path, base: str, effort: str, out: Path) -> Review:
     report = None
     if p.returncode in (0, 1) and (out / "report.json").exists():
         report = json.loads((out / "report.json").read_text())
+    if (cov := out / "coverage.json").exists():
+        _add_usage(json.loads(cov.read_text()))
     return Review(p.returncode, report, p.stdout, p.stderr, round(time.monotonic() - t0))
+
+
+def _add_usage(cov: dict[str, Any]) -> None:
+    with _USAGE_LOCK:
+        _CHILD_CALLS.update(cov.get("calls") or {})
+        for role, t in (cov.get("tokens") or {}).items():
+            mine = _CHILD_TOKENS.setdefault(role, {"input": 0, "output": 0})
+            for k in mine:
+                mine[k] += t.get(k, 0)
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _first_line(*cmd: str) -> str | None:
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return p.stdout.strip().splitlines()[0] if p.returncode == 0 and p.stdout.strip() else None
+
+
+def _judge_prompt_sha(suite: str) -> str | None:
+    """sha256 of the source text that builds the suite's judge prompt; None for a suite without a judge."""
+    from . import aacr, martian, swr  # they import this module
+
+    judges: dict[str, Callable[..., Any]] = {"aacr": aacr._llm_judge, "martian": martian._judge, "swr": swr.judge}
+    judge = judges.get(suite)
+    return hashlib.sha256(inspect.getsource(judge).encode()).hexdigest() if judge else None
+
+
+def provenance(suite: str) -> dict[str, Any]:
+    """What produced a score file (#33 P2/P3): code, harness, eval version, judge, calls and tokens, times."""
+    home, s = _review_home(), harness.settings()
+    calls = _CHILD_CALLS + harness.CALLS
+    tokens: dict[str, dict[str, int]] = {}
+    for src in (_CHILD_TOKENS, harness.TOKENS):
+        for role, t in src.items():
+            mine = tokens.setdefault(role, {"input": 0, "output": 0})
+            for k in mine:
+                mine[k] += t.get(k, 0)
+    status = _first_line("git", "-C", str(home), "status", "--porcelain")
+    return {
+        "arbiter_commit": _first_line("git", "-C", str(home), "rev-parse", "HEAD"),
+        "dirty": status is not None,
+        "harness_version": s.harness if s.harness in harness.OFFLINE else _first_line(s.harness, "--version"),
+        "eval_version": EVAL_VERSIONS.get(suite),
+        "judge_model": s.verify_model,
+        "judge_prompt_sha": _judge_prompt_sha(suite),
+        "calls": dict(calls),
+        "tokens": tokens or None,
+        "started": _STARTED[0] if _STARTED else None,
+        "finished": _now(),
+    }
+
+
+def comparable(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Two score files may be compared only when their eval versions share N."""
+
+    def n(s: dict[str, Any]) -> str | None:
+        v = (s.get("provenance") or {}).get("eval_version")
+        return v.split("-")[0] if v else None
+
+    return n(a) is not None and n(a) == n(b)
+
+
+def per_agent(rows_with_main: Iterable[tuple[list[dict[str, Any]], set[int]]]) -> dict[str, dict[str, Any]]:
+    """Main findings, true and false positives per agent: (main findings, indices of the true ones) per case. A
+    finding counts for every agent in its `agents` list."""
+    counts: dict[str, Counter[str]] = {}
+    for main, tp in rows_with_main:
+        for i, f in enumerate(main):
+            for agent in f.get("agents") or []:
+                c = counts.setdefault(agent, Counter())
+                c["main"] += 1
+                c["tp" if i in tp else "fp"] += 1
+    return merge_agents([{a: dict(c) for a, c in counts.items()}])
+
+
+def merge_agents(tables: Iterable[dict[str, dict[str, Any]]]) -> dict[str, dict[str, Any]]:
+    """per_agent tables summed (e.g. one per case), precision recomputed."""
+    out: dict[str, dict[str, Any]] = {}
+    for t in tables:
+        for agent, c in t.items():
+            mine = out.setdefault(agent, {"main": 0, "tp": 0, "fp": 0})
+            for k in ("main", "tp", "fp"):
+                mine[k] += c.get(k, 0)
+    return {a: c | {"precision": round(ratio(c["tp"], c["main"]), 3)} for a, c in sorted(out.items())}
+
+
+def print_agents(table: dict[str, dict[str, Any]]) -> None:
+    print("\nagent  main  tp  fp  precision")
+    for agent, c in table.items():
+        print(f"{agent}  {c['main']}  {c['tp']}  {c['fp']}  {c['precision']}")
 
 
 def ratio(num: int, den: int) -> float:
@@ -183,6 +300,9 @@ def fbeta(precision: float, recall: float, beta: float) -> float:
 
 
 def write_summary(name: str, summary: dict[str, Any]) -> Path:
+    prefix = name.split("-", 1)[0]
+    # refactorbench-* belongs to the refactor suite
+    summary["provenance"] = provenance(next((s for s in EVAL_VERSIONS if prefix.startswith(s)), prefix))
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / f"{name}.json"
     path.write_text(json.dumps(summary, indent=2))

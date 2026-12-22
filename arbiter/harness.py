@@ -1,10 +1,13 @@
 """One LLM call through a headless harness CLI (omp -p or claude -p). The prompt always goes on stdin."""
 
+import hashlib
 import json
 import os
 import subprocess
 import tempfile
+import threading
 import uuid
+from collections import Counter
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import cache
@@ -24,9 +27,11 @@ TOOL_NAMES = {
     "claude": {Tools.NONE: "", Tools.FINDER: "Read,Grep,Glob", Tools.PROOF: "Read,Grep,Glob,Bash,Edit,Write"},
 }
 REFACTOR = "refactor"
-VERIFY_ROLES = frozenset({"V", "P", "ST", "SJ", "judge", REFACTOR})
+VERIFY_ROLES = frozenset({"V", "P", "ST", "SJ", "judge", REFACTOR, "evolve"})
 HIGH_THINKING = frozenset({"V", "P", "ST", "SJ"})
-HARNESSES = ("omp", "claude", "fake")
+HARNESSES = ("omp", "claude", "fake", "replay")
+# harnesses that call no model: no preflight, no command line
+OFFLINE = frozenset({"fake", "replay"})
 # omp model roles tried in order for each arbiter role; a model is then passed explicitly, so the session
 # default (often a premium model) is never used. `arbiter-finder` / `arbiter-verify` are optional custom roles.
 OMP_ROLES = {"finder": ("arbiter-finder", "smol"), "verify": ("arbiter-verify",)}
@@ -35,7 +40,12 @@ FALLBACK_MODELS = {
     "omp": ("anthropic/claude-haiku-5-5", "anthropic/claude-sonnet-5-5"),
     "claude": ("haiku", "sonnet"),
     "fake": ("fake", "fake"),
+    "replay": ("replay", "replay"),
 }
+# agent calls of this process per role, and tokens per role (claude harness only; omp does not report them)
+CALLS: Counter[str] = Counter()
+TOKENS: dict[str, dict[str, int]] = {}
+_COUNT_LOCK = threading.Lock()
 # finders, A0 and SPEC are read-only and make most of the calls: never Sonnet-class or above (owner rule 2026-12-03)
 FINDER_BLOCKED = ("sonnet",)
 THINKING_SUFFIXES = frozenset({"off", "minimal", "low", "medium", "high", "xhigh", "max", "auto", "inherit"})
@@ -153,7 +163,7 @@ def preflight(s: Settings) -> None:
     harness and when ARBITER_PREFLIGHT_OK already names these models (set by a parent eval process).
     """
     key = f"{s.harness}|{s.model}|{s.verify_model}"
-    if s.harness == "fake" or os.environ.get("ARBITER_PREFLIGHT_OK") == key:
+    if s.harness in OFFLINE or os.environ.get("ARBITER_PREFLIGHT_OK") == key:
         return
     from .agents import extract_json  # agents imports harness
 
@@ -226,7 +236,8 @@ def argv(role: str, tools: Tools | str) -> list[str]:
         case "claude":
             if role == DECIDE:
                 decide_model()  # raises: no cost cap through claude -p
-            cmd = ["claude", "-p", "--output-format", "text", "--tools", TOOL_NAMES["claude"][tools]]
+            # json: the reply plus its token usage (code.claude.com/docs/en/headless)
+            cmd = ["claude", "-p", "--output-format", "json", "--tools", TOOL_NAMES["claude"][tools]]
             if tools:
                 cmd += ["--permission-mode", "bypassPermissions"]
         case other:
@@ -234,9 +245,30 @@ def argv(role: str, tools: Tools | str) -> list[str]:
     return [*cmd, "--model", s.model_for(role)]
 
 
+def reply_key(role: str, prompt: str, cwd: Path) -> str:
+    """Record/replay key: role + prompt, with the run's own paths (which differ per run) normalised."""
+    norm = prompt.replace(str(cwd), "<CWD>").replace(str(cwd.parent), "<RUN>")
+    return hashlib.sha256(f"{role}\0{norm}".encode()).hexdigest()
+
+
 def call(role: str, prompt: str, *, tools: Tools | str = Tools.NONE, cwd: Path, timeout: int = 600) -> str:
-    if settings().harness == "fake":
-        return _fake(role)
+    harness = settings().harness
+    with _COUNT_LOCK:
+        CALLS[role] += 1
+    if harness == "replay":
+        key = reply_key(role, prompt, cwd)
+        f = Path(options.value("replay_dir")) / f"{key}.json"
+        if not f.exists():
+            raise HarnessError(f"replay miss {role} {key[:12]}")
+        return json.loads(f.read_text())["reply"]
+    reply = _fake(role) if harness == "fake" else _run(role, prompt, tools, cwd, timeout)
+    if d := options.value("record_dir"):
+        Path(d).mkdir(parents=True, exist_ok=True)
+        (Path(d) / f"{reply_key(role, prompt, cwd)}.json").write_text(json.dumps({"role": role, "reply": reply}))
+    return reply
+
+
+def _run(role: str, prompt: str, tools: Tools | str, cwd: Path, timeout: int) -> str:
     try:
         p = subprocess.run(
             argv(role, tools), input=prompt, capture_output=True, text=True, errors="replace", cwd=cwd, timeout=timeout
@@ -246,7 +278,20 @@ def call(role: str, prompt: str, *, tools: Tools | str = Tools.NONE, cwd: Path, 
     if p.returncode:
         out = " | ".join(x.strip().replace("\n", " ")[-400:] for x in (p.stderr, p.stdout) if x.strip())
         raise HarnessError(f"exit {p.returncode}: {out}")
-    return p.stdout
+    if settings().harness != "claude":
+        return p.stdout
+    try:
+        data = json.loads(p.stdout)
+    except json.JSONDecodeError:
+        raise HarnessError(f"claude: no JSON output: {p.stdout.strip()[-400:]}") from None
+    if data.get("is_error"):  # API errors (sign-in, rate limit) keep subtype "success"
+        raise HarnessError(f"claude: {str(data.get('result', ''))[-400:]}")
+    usage = data.get("usage") or {}
+    with _COUNT_LOCK:
+        t = TOKENS.setdefault(role, {"input": 0, "output": 0})
+        t["input"] += usage.get("input_tokens", 0)
+        t["output"] += usage.get("output_tokens", 0)
+    return data["result"]
 
 
 FAKE_DEFAULTS = {
