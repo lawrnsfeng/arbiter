@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import threading
 import uuid
@@ -57,6 +58,10 @@ DECIDE_MAX_USD_LIMIT = 5.0
 
 class HarnessError(Exception):
     pass
+
+
+PROMPT_SECTION = "\n\n---\n\n"  # agents.build_prompt joins its sections with this
+RETRY_NOTE = "\n\nYour previous output was invalid:"  # agents.run appends this on the second attempt
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,8 +251,16 @@ def argv(role: str, tools: Tools | str) -> list[str]:
 
 
 def reply_key(role: str, prompt: str, cwd: Path) -> str:
-    """Record/replay key: role + prompt, with the run's own paths (which differ per run) normalised."""
+    """Record/replay key: role + prompt, with the run's own paths (which differ per run) normalised. For an agent
+    prompt (agents.build_prompt) only its inputs and any retry note count: the brief, references and schema are
+    tunable text that `arbiter evolve` edits, and a brief edit must not invalidate the recorded replies."""
     norm = prompt.replace(str(cwd), "<CWD>").replace(str(cwd.parent), "<RUN>")
+    # the proof agent's sandbox command names this interpreter and checkout, which differ between machines
+    norm = norm.replace(sys.executable, "<PYTHON>").replace(str(HOME), "<HOME>")
+    if norm.startswith("TASK: "):
+        parts = norm.split(PROMPT_SECTION)
+        retry = parts[-1].partition(RETRY_NOTE)[2]
+        norm = "\n".join([*(p for p in parts if p.startswith("# Inputs")), retry])
     return hashlib.sha256(f"{role}\0{norm}".encode()).hexdigest()
 
 
@@ -255,16 +268,31 @@ def call(role: str, prompt: str, *, tools: Tools | str = Tools.NONE, cwd: Path, 
     harness = settings().harness
     with _COUNT_LOCK:
         CALLS[role] += 1
+    # a tool-using agent (the proof agent) leaves sandbox exec records that its reply cites by id; they are recorded
+    # with the reply and restored on replay, so the replayed proof checks against the same records
+    execs = cwd.parent / "exec"
     if harness == "replay":
         key = reply_key(role, prompt, cwd)
         f = Path(options.value("replay_dir")) / f"{key}.json"
         if not f.exists():
             raise HarnessError(f"replay miss {role} {key[:12]}")
-        return json.loads(f.read_text())["reply"]
+        rec = json.loads(f.read_text())
+        for name, text in rec.get("exec", {}).items():
+            execs.mkdir(parents=True, exist_ok=True)
+            (execs / name).write_text(text.replace("<CWD>", str(cwd)).replace("<RUN>", str(cwd.parent)))
+        return rec["reply"]
+    before = {f.name for f in execs.iterdir()} if execs.is_dir() and tools != Tools.NONE else set()
     reply = _fake(role) if harness == "fake" else _run(role, prompt, tools, cwd, timeout)
     if d := options.value("record_dir"):
+        made = sorted({f.name for f in execs.iterdir()} - before) if execs.is_dir() and tools != Tools.NONE else []
+        rec = {"role": role, "reply": reply}
+        if made:
+            norm = {
+                n: (execs / n).read_text().replace(str(cwd), "<CWD>").replace(str(cwd.parent), "<RUN>") for n in made
+            }
+            rec["exec"] = norm
         Path(d).mkdir(parents=True, exist_ok=True)
-        (Path(d) / f"{reply_key(role, prompt, cwd)}.json").write_text(json.dumps({"role": role, "reply": reply}))
+        (Path(d) / f"{reply_key(role, prompt, cwd)}.json").write_text(json.dumps(rec))
     return reply
 
 
