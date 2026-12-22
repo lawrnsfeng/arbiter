@@ -43,6 +43,7 @@ from .harness import Tools
 from .model import (
     Axis,
     Decompose,
+    DiffFile,
     Effort,
     ExecRecord,
     Finding,
@@ -951,6 +952,82 @@ def _property_test(run: RunDir, t: statecheck.Target, m: statecheck.Machine, s: 
     return res, rec["exec_id"]
 
 
+def _guard_coverage(s: ToolSpec, rec: ExecRecord, m: statecheck.Machine, names: list[str], g: dict[str, Any]) -> None:
+    """One arbiter-guard-coverage finding per action whose guard no traced call meets while false (T-61 P5)."""
+    for name in names:
+        a = next(a for a in m["actions"] if a["name"] == name)
+        g["findings"].append(
+            gate_finding(
+                len(g["findings"]) + 1,
+                s,
+                rec,
+                path=a["code"].rpartition(":")[0],
+                line=int(a["code"].rpartition(":")[2]),
+                claim=f"{name}'s guard {statecheck.cond_text(a['guard'])} is never refused by any test: no "
+                "traced call meets it while the guard is false",
+                axis=Axis.TESTS,
+                sev=Severity.SHOULD_FIX,
+                rung=Rung.E1,
+                rule="arbiter-guard-coverage",
+            )
+        )
+
+
+def _guard_mutants(
+    run: RunDir,
+    s: ToolSpec,
+    *,
+    t: statecheck.Target,
+    m: statecheck.Machine,
+    hit: dict[str, set[int]],
+    g: dict[str, Any],
+) -> dict[str, int]:
+    """Run the project's tests once per guard mutant (T-55a); a survivor is an arbiter-state-guard-mutant finding,
+    at most one per line. The worktree file is restored after each run."""
+    wt, ran, survived = run / "wt", 0, set()
+    for mu in statecheck.guard_mutants(wt, t, m, hit):
+        if (mu["path"], mu["line"]) in survived:
+            continue  # at most one finding per line
+        original = (wt / mu["path"]).read_text()
+        (wt / mu["path"]).write_text(mu["text"])
+        try:
+            mrec = sandbox.exec_(run.path, s["cmd"], timeout=900, sub=s.get("root", ""))
+        finally:
+            (wt / mu["path"]).write_text(original)
+        ran += 1
+        if mrec["exit_code"] != 0 or mrec["timed_out"]:
+            continue
+        survived.add((mu["path"], mu["line"]))
+        a = next(a for a in m["actions"] if a["name"] == mu["action"])
+        how = "made always false" if mu["kind"] == "false" else "removed"
+        g["findings"].append(
+            gate_finding(
+                len(g["findings"]) + 1,
+                s,
+                mrec,
+                path=mu["path"],
+                line=mu["line"],
+                claim=f"{mu['action']}()'s guard can be {how} and every test still passes: no test checks that "
+                f"{mu['action']}() refuses when {statecheck.cond_text(a['guard'])} fails",
+                axis=Axis.TESTS,
+                sev=Severity.SHOULD_FIX,
+                rung=Rung.E7,
+                rule="arbiter-state-guard-mutant",
+            )
+        )
+    return {"run": ran, "survived": len(survived)}
+
+
+def _mark_property_violation(m: statecheck.Machine, res: str, exec_id: str, raw: list[dict[str, Any]]) -> None:
+    """A generated property test's `violated: <inv>` appended to the matching ST candidate's claim."""
+    if not res.startswith("violated: "):
+        return
+    inv = res.removeprefix("violated: ")
+    for c in raw:
+        if c["claim"].startswith(f"state machine {m['name']}: {inv} ("):
+            c["claim"] += f"; a generated seeded property test reached it (exec {exec_id})"
+
+
 def _state_tests(
     run: RunDir,
     p: Plan,
@@ -968,67 +1045,15 @@ def _state_tests(
     out: dict[str, Any] = {}
     if traces := tests.traces.get(t["id"]):
         out["untested_guards"] = statecheck.untested_guards(m, traces)
-        for name in out["untested_guards"]:
-            a = next(a for a in m["actions"] if a["name"] == name)
-            g["findings"].append(
-                gate_finding(
-                    len(g["findings"]) + 1,
-                    s,
-                    rec,
-                    path=a["code"].rpartition(":")[0],
-                    line=int(a["code"].rpartition(":")[2]),
-                    claim=f"{name}'s guard {statecheck.cond_text(a['guard'])} is never refused by any test: no "
-                    "traced call meets it while the guard is false",
-                    axis=Axis.TESTS,
-                    sev=Severity.SHOULD_FIX,
-                    rung=Rung.E1,
-                    rule="arbiter-guard-coverage",
-                )
-            )
+        _guard_coverage(s, rec, m, out["untested_guards"], g)
     if rec["exit_code"] != 0 or rec["timed_out"]:
         out["mutants"] = "not run: the unmutated tests do not pass"  # a failing baseline kills every mutant
     elif p["effort"] == Effort.QUICK:
         out["mutants"] = "not run: quick effort"
     else:
-        wt, ran, survived = run / "wt", 0, set()
-        for mu in statecheck.guard_mutants(wt, t, m, tests.hit):
-            if (mu["path"], mu["line"]) in survived:
-                continue  # at most one finding per line
-            original = (wt / mu["path"]).read_text()
-            (wt / mu["path"]).write_text(mu["text"])
-            try:
-                mrec = sandbox.exec_(run.path, s["cmd"], timeout=900, sub=s.get("root", ""))
-            finally:
-                (wt / mu["path"]).write_text(original)
-            ran += 1
-            if mrec["exit_code"] != 0 or mrec["timed_out"]:
-                continue
-            survived.add((mu["path"], mu["line"]))
-            a = next(a for a in m["actions"] if a["name"] == mu["action"])
-            how = "made always false" if mu["kind"] == "false" else "removed"
-            g["findings"].append(
-                gate_finding(
-                    len(g["findings"]) + 1,
-                    s,
-                    mrec,
-                    path=mu["path"],
-                    line=mu["line"],
-                    claim=f"{mu['action']}()'s guard can be {how} and every test still passes: no test checks that "
-                    f"{mu['action']}() refuses when {statecheck.cond_text(a['guard'])} fails",
-                    axis=Axis.TESTS,
-                    sev=Severity.SHOULD_FIX,
-                    rung=Rung.E7,
-                    rule="arbiter-state-guard-mutant",
-                )
-            )
-        out["mutants"] = {"run": ran, "survived": len(survived)}
-    res, exec_id = _property_test(run, t, m, s)
-    out["property"] = res
-    if res.startswith("violated: "):
-        inv = res.removeprefix("violated: ")
-        for c in r.get("raw", []):
-            if c["claim"].startswith(f"state machine {m['name']}: {inv} ("):
-                c["claim"] += f"; a generated seeded property test reached it (exec {exec_id})"
+        out["mutants"] = _guard_mutants(run, s, t=t, m=m, hit=tests.hit, g=g)
+    out["property"], exec_id = _property_test(run, t, m, s)
+    _mark_property_violation(m, out["property"], exec_id, r.get("raw", []))
     return out
 
 
@@ -1186,10 +1211,95 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
     )
 
 
+def _behaviour_files(p: Plan, root: str) -> list[DiffFile]:
+    """The changed Python files under the pytest root: CrossHair imports them as modules from there."""
+    return [
+        f
+        for f in p["files"]
+        if not f["excluded"]
+        and langmod.of(f["path"]) == Lang.PYTHON
+        and f["path"].startswith(f"{root}/" if root else "")
+    ]
+
+
+def _diff_candidate(f: DiffFile, name: str, line: int, given: str, exec_id: str) -> dict[str, Any]:
+    return {
+        "axis": "spec",
+        "severity": "should-fix",
+        "file": f["path"],
+        "line": line,
+        "claim": f"{name}() behaves differently from the base version although the change says it keeps behaviour; "
+        f"CrossHair (exec {exec_id}): {given[:300]}",
+        "trigger": given[:300],
+        "evidence_lines": [f"{f['path']}:{line}"],
+        "proof_plan": {
+            "rung": "E4",
+            "idea": f"call {name} with CrossHair's input on the base and on HEAD and assert the same result; the "
+            "stated intent (no behaviour change) is the oracle",
+        },
+        "agent": "crosshair",
+        "pass": 0,
+        "unit": "run",
+    }
+
+
+def _diffbehavior(run: RunDir, root: str, mod: str, base_mod: str, name: str) -> tuple[str, str | None, str]:
+    """One `crosshair diffbehavior` of HEAD's and the base's `name`: (CrossHair's `Given:` line or "", why the
+    comparison did not finish or None, exec id). A run that times out or fails without a `Given:` line compared
+    nothing: it is never "no difference"."""
+    rec = sandbox.exec_(
+        run.path,
+        [
+            *("env", "PYTHONPATH=.", str(CROSSHAIR), "-m", "crosshair", "diffbehavior"),
+            *("--per_condition_timeout", "10", f"{mod}.{name}", f"{base_mod}.{name}"),
+        ],
+        timeout=60,
+        sub=root,
+    )
+    given = next((x.strip() for x in rec["stdout_tail"].splitlines() if x.strip().startswith("Given:")), "")
+    if given:
+        return given, None, rec["exec_id"]
+    if rec["timed_out"]:
+        return "", "timed out", rec["exec_id"]
+    return "", None if rec["exit_code"] == 0 else f"exit {rec['exit_code']}", rec["exec_id"]
+
+
+def _behaviour_file(
+    run: RunDir, p: Plan, f: DiffFile, root: str, budget: int
+) -> tuple[list[dict[str, Any]], int, list[str]]:
+    """CrossHair on up to `budget` changed pure functions of one file, the base version copied beside it and
+    deleted after. (candidates, functions compared, functions not checked with the reason)."""
+    wt = run / "wt"
+    base_src = git(p["repo"], "show", f"{p['base']}:{f['old_path'] or f['path']}", check=False)
+    fns = statecheck.pure_functions(wt, f, base_src)[:budget] if base_src else []
+    if not fns:
+        return [], 0, []
+    rel = Path(f["path"]).relative_to(root) if root else Path(f["path"])
+    base_file = wt / root / rel.with_name(f"_arbiter_base_{rel.stem}.py")
+    mod, base_mod = (".".join(x.with_suffix("").parts) for x in (rel, base_file.relative_to(wt / root)))
+    base_file.write_text(base_src)
+    raw: list[dict[str, Any]] = []
+    unchecked: list[str] = []
+    done = 0
+    try:
+        for name, line in fns:
+            given, failed, exec_id = _diffbehavior(run, root, mod, base_mod, name)
+            if failed:
+                unchecked.append(f"{f['path']}:{line} {name}: {failed} (exec {exec_id})")
+                continue
+            done += 1
+            if given:
+                raw.append(_diff_candidate(f, name, line, given, exec_id))
+    finally:
+        base_file.unlink(missing_ok=True)
+    return raw, done, unchecked
+
+
 def behaviour(run: RunDir, p: Plan) -> None:
     """For a change that says it keeps behaviour (T-57 TBD-2): `crosshair diffbehavior` of each changed pure Python
     function, HEAD against the base version copied beside it, in the sandbox. A difference becomes a `spec`
-    candidate with CrossHair's input; "no difference found" is never reported, since it proves nothing."""
+    candidate with CrossHair's input; "no difference found" is never reported, since it proves nothing, and a run
+    that did not finish is listed as not checked."""
     said = "\n".join(p["commits"]) + "\n" + json.dumps(run.load("intent.json", {}))
     if p["effort"] == Effort.QUICK or not NO_CHANGE.search(said):
         return
@@ -1199,63 +1309,16 @@ def behaviour(run: RunDir, p: Plan) -> None:
     if not CROSSHAIR.exists():
         run.cov(behaviour={"status": "not run: crosshair not installed (arbiter prefetch)"})
         return
-    wt = run / "wt"
     root = next((s.get("root", "") for s in p["tools"] if s["name"] == "pytest"), "")
     raw, checked = run.load("state_raw.json", []), 0
-    for f in p["files"]:
-        if (
-            f["excluded"]
-            or langmod.of(f["path"]) != Lang.PYTHON
-            or not f["path"].startswith(f"{root}/" if root else "")
-        ):
-            continue
-        base_src = git(p["repo"], "show", f"{p['base']}:{f['old_path'] or f['path']}", check=False)
-        fns = statecheck.pure_functions(wt, f, base_src)[: MAX_DIFF_FUNCTIONS - checked] if base_src else []
-        if not fns:
-            continue
-        rel = Path(f["path"]).relative_to(root) if root else Path(f["path"])
-        base_file = wt / root / rel.with_name(f"_arbiter_base_{rel.stem}.py")
-        mod, base_mod = (".".join(x.with_suffix("").parts) for x in (rel, base_file.relative_to(wt / root)))
-        base_file.write_text(base_src)
-        try:
-            for name, line in fns:
-                checked += 1
-                rec = sandbox.exec_(
-                    run.path,
-                    [
-                        *("env", "PYTHONPATH=.", str(CROSSHAIR), "-m", "crosshair", "diffbehavior"),
-                        *("--per_condition_timeout", "10", f"{mod}.{name}", f"{base_mod}.{name}"),
-                    ],
-                    timeout=60,
-                    sub=root,
-                )
-                given = next((x.strip() for x in rec["stdout_tail"].splitlines() if x.strip().startswith("Given:")), "")
-                if not given:
-                    continue
-                raw.append(
-                    {
-                        "axis": "spec",
-                        "severity": "should-fix",
-                        "file": f["path"],
-                        "line": line,
-                        "claim": f"{name}() behaves differently from the base version although the change says it "
-                        f"keeps behaviour; CrossHair (exec {rec['exec_id']}): {given[:300]}",
-                        "trigger": given[:300],
-                        "evidence_lines": [f"{f['path']}:{line}"],
-                        "proof_plan": {
-                            "rung": "E4",
-                            "idea": f"call {name} with CrossHair's input on the base and on HEAD and assert the same "
-                            "result; the stated intent (no behaviour change) is the oracle",
-                        },
-                        "agent": "crosshair",
-                        "pass": 0,
-                        "unit": "run",
-                    }
-                )
-        finally:
-            base_file.unlink(missing_ok=True)
+    unchecked: list[str] = []
+    for f in _behaviour_files(p, root):
+        got, done, failed = _behaviour_file(run, p, f, root, MAX_DIFF_FUNCTIONS - checked - len(unchecked))
+        raw += got
+        checked += done
+        unchecked += failed
     run.save("state_raw.json", raw)
-    run.cov(behaviour={"status": "ran", "functions": checked})
+    run.cov(behaviour={"status": "ran", "functions": checked, "not_checked": unchecked})
 
 
 def _py_exec_lines(text: str, path: str) -> set[int]:

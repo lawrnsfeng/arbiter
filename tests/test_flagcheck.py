@@ -40,6 +40,15 @@ def test_flagd_registry_inherits_set_metadata_and_defaults_to_release(tmp_path: 
     ]
 
 
+def test_non_string_expiry_is_malformed_not_a_crash(tmp_path: Path) -> None:
+    reg = tmp_path / "flags.flagd.json"
+    meta = {"kind": "release", "owner": "a", "expires": 20261201}
+    reg.write_text(json.dumps({"flags": {"x": {"metadata": meta}, "y": {"metadata": meta | {"expires": "soon"}}}}))
+    code = tmp_path / "a.py"
+    code.write_text('client.get_boolean_value("x", False)\nclient.get_boolean_value("y", False)\n')
+    assert flagcheck.check(reg, [code], TODAY) == []
+
+
 def test_discover_prefers_named_registries_and_skips_other_json(tmp_path: Path) -> None:
     (tmp_path / "package.json").write_text('{"name": "x"}')
     (tmp_path / "conf.json").write_text('{"flags": {"a": {}}}')

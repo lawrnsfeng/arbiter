@@ -20,6 +20,10 @@ for (const e of SPEC) {
   if (!BY_URL.has(url)) BY_URL.set(url, []);
   BY_URL.get(url).push(e);
 }
+// The recorder's only state: append-only logs, never a lifecycle. Each observed object gets its own run per target
+// (RUNS), opened at its first watched call while the target has fewer than caps[0] runs, else that object stays
+// untraced; a run stops growing at caps[1] observations. Overlapping async calls on one object are not serialised:
+// each settlement appends the state read when it settles, as covplugin does for coroutines.
 const TRACES = {}; // target -> [run], a run is the list of one object's observations
 const RUNS = new WeakMap(); // object -> {target: run}
 const NAME = /^[A-Za-z_$][\w$]*$/;

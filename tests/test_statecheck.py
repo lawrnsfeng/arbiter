@@ -13,7 +13,7 @@ from typing import Any, cast
 
 import pytest
 
-from arbiter import agents, pipeline, statecheck, tools
+from arbiter import agents, pipeline, sandbox, statecheck, tools
 from arbiter import findings as F
 from arbiter import lang as langmod
 from arbiter.model import DiffFile, Effort, Hunk, Lang, Rung
@@ -1779,3 +1779,115 @@ def test_pure_functions_picks_changed_typed_stateless_functions(tmp_path: Path) 
 )
 def test_no_change_claim(text: str, said: bool) -> None:
     assert bool(pipeline.NO_CHANGE.search(text)) is said
+
+
+@pytest.mark.parametrize(
+    ("timed_out", "exit_code", "stdout", "want"),
+    [
+        (True, -9, "", ["m.py:4 price: timed out (exec x1)"]),
+        (False, 2, "Traceback (most recent call last):", ["m.py:4 price: exit 2 (exec x1)"]),
+        (False, 0, "", []),
+    ],
+)
+def test_behaviour_counts_an_unfinished_crosshair_run_as_not_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, timed_out: bool, exit_code: int, stdout: str, want: list[str]
+) -> None:
+    base = "def price(n: int) -> int:\n    return n * 2\n"
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "m.py").write_text(base)
+    for cmd in (["init", "-q"], ["add", "m.py"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a"]):
+        subprocess.run(["git", "-C", str(repo), *cmd], check=True)
+    run, p = _plan_run(tmp_path)
+    head = "\n\n\n" + base.replace("n * 2", "n + n")
+    files = _files(run.path / "wt", {"m.py": head})
+    p.update({"repo": str(repo), "base": "HEAD", "files": files, "commits": ["refactor: simpler price"], "tools": []})
+    rec = {"exec_id": "x1", "stdout_tail": stdout, "stderr_tail": "", "exit_code": exit_code, "timed_out": timed_out}
+    monkeypatch.setattr(sandbox, "available", lambda _run: True)
+    monkeypatch.setattr(sandbox, "exec_", lambda *_a, **_k: rec)
+    monkeypatch.setattr(pipeline, "CROSSHAIR", repo / "m.py")  # any existing file: the run itself is faked
+    pipeline.behaviour(run, p)
+    cov = run.load("coverage.json", {})["behaviour"]
+    assert (cov["functions"], cov["not_checked"]) == (0 if want else 1, want)
+    assert run.load("state_raw.json", []) == []
+    assert not (run.path / "wt" / "_arbiter_base_m.py").exists()
+
+
+def test_behaviour_reports_crosshair_difference(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run, p = _plan_run(tmp_path)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "m.py").write_text("def price(n: int) -> int:\n    return n * 2\n")
+    for cmd in (["init", "-q"], ["add", "m.py"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a"]):
+        subprocess.run(["git", "-C", str(repo), *cmd], check=True)
+    files = _files(run.path / "wt", {"m.py": "def price(n: int) -> int:\n    return n + 1\n"})
+    p.update(
+        {"repo": str(repo), "base": "HEAD", "files": files, "commits": ["fix: x\nno behaviour change"], "tools": []}
+    )
+    given = "Given: (n=0),\n  m.price : returns 1\n  _arbiter_base_m.price : returns 0"
+    rec = {"exec_id": "x2", "stdout_tail": given, "stderr_tail": "", "exit_code": 1, "timed_out": False}
+    monkeypatch.setattr(sandbox, "available", lambda _run: True)
+    monkeypatch.setattr(sandbox, "exec_", lambda *_a, **_k: rec)
+    monkeypatch.setattr(pipeline, "CROSSHAIR", repo / "m.py")
+    pipeline.behaviour(run, p)
+    [c] = run.load("state_raw.json", [])
+    f = F.validate_candidate(c)
+    assert (f["axis"], f["file"], f["line"]) == ("spec", "m.py", 1) and "Given: (n=0)," in f["claim"]
+    assert run.load("coverage.json", {})["behaviour"] == {"status": "ran", "functions": 1, "not_checked": []}
+
+
+TS_ASYNC_ORDER = """export class Order {
+  paid = false;
+  shipped = false;
+  async pay(): Promise<void> {
+    await new Promise((r) => setTimeout(r, 5));
+    this.paid = true;
+  }
+  ship(): void {
+    if (!this.paid) throw new Error("unpaid");
+    this.shipped = true;
+  }
+}
+"""
+TS_CAPS_TEST = """import { test } from "node:test";
+import { Order } from "./order.ts";
+
+test("caps", async () => {
+  const a = new Order();
+  await Promise.all([a.pay(), a.pay()]);
+  a.ship();
+  a.ship();
+  a.ship();
+  const b = new Order();
+  await b.pay();
+  try {
+    new Order().ship();
+  } catch {}
+});
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_tsobserve_keeps_one_run_per_object_within_its_caps(tmp_path: Path) -> None:
+    """Runs are per object (the third object is over the 2-run cap and untraced), steps stop at the step cap, and
+    two overlapping async calls on one object record one pre-state and one labelled step per settlement."""
+    (tmp_path / "order.ts").write_text(TS_ASYNC_ORDER)
+    (tmp_path / "order.test.ts").write_text(TS_CAPS_TEST)
+    vars_ = [{"name": n, "expr": f"this.{n}", "map": JS_BOOL} for n in ("paid", "shipped")]
+    calls = {"Order.pay": "pay", "Order.ship": "ship"}
+    spec = [{"target": "s01", "file": str(tmp_path / "order.ts"), "calls": calls, "vars": vars_, "caps": [2, 4]}]
+    (tmp_path / "spec.json").write_text(json.dumps(spec))
+    (out := tmp_path / "out").mkdir()
+    env = {**os.environ, "ARBITER_OBSERVE": str(tmp_path / "spec.json"), "ARBITER_OBSERVE_OUT": str(out)}
+    hook = Path(statecheck.__file__).with_name("tsobserve.mjs")
+    p = subprocess.run(
+        ["node", "--import", str(hook), "--test", "order.test.ts"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert p.returncode == 0, p.stdout + p.stderr
+    runs = statecheck.clean_traces(statecheck.ts_traces(out))["s01"]
+    assert [[o.get("action") for o in r] for r in runs] == [[None, "pay", "pay", "ship"], [None, "pay"]]
+    assert runs[0][-1]["state"] == {"paid": "true", "shipped": "true"}

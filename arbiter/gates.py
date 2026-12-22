@@ -7,6 +7,7 @@ it is attached later as E2 supporting evidence.
 
 import datetime
 import re
+import secrets
 import shlex
 import shutil
 import subprocess
@@ -278,9 +279,14 @@ def _project(wt: Path, f: str, markers: tuple[str, ...]) -> Path | None:
     return next((d for d in (wt / f).parents if d.is_relative_to(wt) and any((d / m).exists() for m in markers)), None)
 
 
-def _coq_load_path(project: str) -> list[str]:
-    """The load-path flags of a _CoqProject (-Q/-R dir name, -I dir); it also lists source files and other args."""
-    toks, out, i = shlex.split(project, comments=True), [], 0
+def _coq_load_path(project: str) -> list[str] | None:
+    """The load-path flags of a _CoqProject (-Q/-R dir name, -I dir); it also lists source files and other args.
+    None when the file does not tokenize (an unbalanced quote)."""
+    try:
+        toks = shlex.split(project, comments=True)
+    except ValueError:
+        return None
+    out, i = [], 0
     while i < len(toks):
         n = {"-Q": 3, "-R": 3, "-I": 2}.get(toks[i], 1)
         out += toks[i : i + n] if n > 1 else []
@@ -288,11 +294,73 @@ def _coq_load_path(project: str) -> list[str]:
     return out
 
 
+def _inside(wt: Path, f: str) -> bool:
+    """A regular file of the worktree: a symlink could point at any host file, which must never reach a probe."""
+    p = wt / f
+    return not p.is_symlink() and p.is_file() and p.resolve().is_relative_to(wt.resolve())
+
+
+def _lean_cmd(wt: Path, f: str, note: Callable[[str], None]) -> tuple[Path, list[str]] | None:
+    """(project root, checker argv without the file) for a Lean file; None (with a note) when it cannot run."""
+    if not (tools.BIN / "lean").exists():
+        note(f"proof-integrity {f}: no result, elan install failed")
+        return None
+    root = _project(wt, f, LEAN_ROOT) or (wt / f).parent
+    if (root / "lean-toolchain").is_file() and not (root / "lean-toolchain").is_symlink():
+        # host, network on: elan only downloads the toolchain; repo code runs in the sandbox
+        tc = (root / "lean-toolchain").read_text(errors="replace").strip()
+        cmd = [str(tools.BIN / "elan"), "toolchain", "install", tc]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+            err = p.stderr.strip()[-200:] if p.returncode else None
+        except (OSError, subprocess.TimeoutExpired) as e:  # elan vanished, or a hung download
+            err = str(e)[-200:]
+        if err is not None:
+            note(f"proof-integrity {f}: no result, elan toolchain install {tc}: {err}")
+            return None
+    lake = (root / "lakefile.lean").exists() or (root / "lakefile.toml").exists()
+    return root, [*([str(tools.BIN / "lake"), "env"] if lake else []), str(tools.BIN / "lean")]
+
+
+def _rocq_cmd(wt: Path, f: str, note: Callable[[str], None]) -> tuple[Path, list[str]] | None:
+    """(project root, checker argv without the file) for a Rocq file; None (with a note) when it cannot run."""
+    if not (rocq := shutil.which("rocq") or shutil.which("coqc")):
+        note(f"proof-integrity {f}: Print Assumptions skipped, rocq/coqc not installed (Admitted grep only)")
+        return None
+    root = _project(wt, f, ("_CoqProject",)) or (wt / f).parent
+    proj = root / "_CoqProject"
+    load = _coq_load_path(proj.read_text(errors="replace")) if _inside(wt, str(proj.relative_to(wt))) else []
+    if load is None:
+        note(f"proof-integrity {f}: no result, {proj.relative_to(wt)} does not parse (unbalanced quote)")
+        return None
+    return root, [rocq, *(["compile"] if Path(rocq).name == "rocq" else []), *load]
+
+
+def _run_probe(
+    run: RunDir, wt: Path, f: str, text: str, lean: bool, *, root: Path, cmd: list[str]
+) -> tuple[ExecRecord, list[proofcheck.Failure] | None]:
+    """Check a probed copy of f in the sandbox (the probe and its build outputs are removed after); the record and
+    proofcheck.failures' verdict on its output."""
+    nonce = secrets.token_hex(8)
+    src = wt / f
+    probe = src.with_name(f"{src.stem}_arbiter_probe{src.suffix}")
+    probe.write_text(proofcheck.probe(text, lean, nonce))
+    try:
+        r = sandbox.exec_(
+            run.path,
+            [*cmd, str(probe.relative_to(root))],
+            timeout=900,
+            sub=str(root.relative_to(wt)) if root != wt else "",
+        )
+    finally:
+        for junk in probe.parent.glob(f"*{probe.stem}*"):
+            junk.unlink(missing_ok=True)
+    return r, proofcheck.failures(text, f"{r['stdout_tail']}\n{r['stderr_tail']}", r["exit_code"], lean, nonce)
+
+
 def _proof_gate(run: RunDir, wt: Path, added: dict[str, set[int]], add: Add, note: Callable[[str], None]) -> None:
     """T-58 P1: theorems of changed Lean and Rocq files must rest on no `sorry`, custom axiom or `Admitted`."""
-    texts = {
-        f: (wt / f).read_text(errors="replace") for f in added if f.endswith((".lean", ".v")) and (wt / f).is_file()
-    }
+    texts = {f: (wt / f).read_text(errors="replace") for f in added if f.endswith((".lean", ".v")) and _inside(wt, f)}
     files = {f: f.endswith(".lean") for f, t in texts.items() if f.endswith(".lean") or proofcheck.is_rocq(t)}
     if not files:
         return
@@ -321,42 +389,10 @@ def _proof_gate(run: RunDir, wt: Path, added: dict[str, set[int]], add: Add, not
         return
     if any(files.values()) and not (tools.BIN / "lean").exists():
         tools.prefetch(note, only=frozenset({"elan"}))  # lazy: the Lean toolchain is about 3 GB
-    rocq = shutil.which("rocq") or shutil.which("coqc")
     for f, lean in files.items():
-        if lean and not (tools.BIN / "lean").exists():
-            note(f"proof-integrity {f}: no result, elan install failed")
+        if (how := (_lean_cmd if lean else _rocq_cmd)(wt, f, note)) is None:
             continue
-        if not lean and not rocq:
-            note(f"proof-integrity {f}: Print Assumptions skipped, rocq/coqc not installed (Admitted grep only)")
-            continue
-        root = _project(wt, f, LEAN_ROOT if lean else ("_CoqProject",)) or (wt / f).parent
-        if lean and (root / "lean-toolchain").exists():
-            # host, network on: elan only downloads the toolchain; repo code runs in the sandbox below
-            tc = (root / "lean-toolchain").read_text().strip()
-            p = subprocess.run(
-                [str(tools.BIN / "elan"), "toolchain", "install", tc], capture_output=True, text=True, timeout=1800
-            )
-            if p.returncode:
-                note(f"proof-integrity {f}: no result, elan toolchain install {tc}: {p.stderr.strip()[-200:]}")
-                continue
-        src = wt / f
-        probe = src.with_name(f"{src.stem}_arbiter_probe{src.suffix}")
-        probe.write_text(proofcheck.probe(texts[f], lean))
-        rel = str(probe.relative_to(root))
-        if lean:
-            lake = (root / "lakefile.lean").exists() or (root / "lakefile.toml").exists()
-            cmd = [*([str(tools.BIN / "lake"), "env"] if lake else []), str(tools.BIN / "lean"), rel]
-        else:
-            assert rocq  # files without a checker were skipped above
-            proj = root / "_CoqProject"
-            load = _coq_load_path(proj.read_text()) if proj.exists() else []
-            cmd = [rocq, *(["compile"] if Path(rocq).name == "rocq" else []), *load, rel]
-        try:
-            r = sandbox.exec_(run.path, cmd, timeout=900, sub=str(root.relative_to(wt)) if root != wt else "")
-        finally:
-            for junk in probe.parent.glob(f"*{probe.stem}*"):
-                junk.unlink(missing_ok=True)
-        found = proofcheck.failures(texts[f], f"{r['stdout_tail']}\n{r['stderr_tail']}", r["exit_code"], lean)
+        r, found = _run_probe(run, wt, f, texts[f], lean, root=how[0], cmd=how[1])
         if found is None:
             note(f"proof-integrity {f}: no result, the checker could not load the project's dependencies")
             continue

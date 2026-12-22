@@ -79,10 +79,13 @@ def keys(line: str) -> list[str]:
     return list(dict.fromkeys([*CALL.findall(line), *(m.group(m.re.groups) for m in KEY_CALL.finditer(line))]))
 
 
-def _expired(expires: str, today: datetime.date) -> bool:
+def _expired(expires: object, today: datetime.date) -> bool:
+    """Registry data is repo input: a malformed date (a number, a bad string) is not an expiry."""
+    if not isinstance(expires, str):
+        return False
     try:
         return datetime.date.fromisoformat(expires) < today
-    except ValueError:  # registry data is repo input; a malformed date is not an expiry
+    except ValueError:
         return False
 
 
