@@ -1,0 +1,66 @@
+diff --git a/shop/billing.py b/shop/billing.py
+index d44c1c4..f13b89b 100644
+--- a/shop/billing.py
++++ b/shop/billing.py
+@@ -14,6 +14,14 @@ def capture(ref: str, cents: int, gateway: Gateway) -> None:
+         raise PaymentDeclined(ref)
+ 
+ 
++def pay(order: Order, gateway: Gateway) -> None:
++    """Capture the order total once; paying a paid order does nothing."""
++    if order.paid:
++        return
++    capture(order.id, order.total_cents, gateway)
++    order.paid = True
++
++
+ def receipt_line(order: Order) -> str:
+     state = "paid" if order.paid else "due"
+     return f"{order.id}: {order.total_cents / 100:.2f} ({state})"
+diff --git a/shop/orders.py b/shop/orders.py
+index 1d10a4d..98a7508 100644
+--- a/shop/orders.py
++++ b/shop/orders.py
+@@ -1,7 +1,5 @@
+ from dataclasses import dataclass, field
+ 
+-from shop.gateway import Gateway
+-
+ 
+ @dataclass
+ class Order:
+@@ -9,12 +7,3 @@ class Order:
+     total_cents: int
+     paid: bool = False
+     skus: list[str] = field(default_factory=list)
+-
+-    def pay(self, gateway: Gateway) -> None:
+-        """Capture the total once; paying a paid order does nothing."""
+-        from shop.billing import capture  # imported here: billing imports orders
+-
+-        if self.paid:
+-            return
+-        capture(self.id, self.total_cents, gateway)
+-        self.paid = True
+diff --git a/tests/test_billing.py b/tests/test_billing.py
+index ff8c31a..54fdde5 100644
+--- a/tests/test_billing.py
++++ b/tests/test_billing.py
+@@ -1,6 +1,6 @@
+ import pytest
+ 
+-from shop.billing import PaymentDeclined, capture, receipt_line
++from shop.billing import PaymentDeclined, capture, pay, receipt_line
+ from shop.orders import Order
+ 
+ 
+@@ -32,7 +32,7 @@ def test_receipt_line():
+ def test_order_pays_once():
+     gw = FakeGateway()
+     order = Order("o-4", 400)
+-    order.pay(gw)
+-    order.pay(gw)
++    pay(order, gw)
++    pay(order, gw)
+     assert order.paid
+     assert gw.captured == [("o-4", 400)]

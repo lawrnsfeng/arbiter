@@ -1,0 +1,9 @@
+[
+  {
+    "file": "shop/orders.py",
+    "line": 17,
+    "axes": ["design", "maintainability"],
+    "must": true,
+    "note": "Order.pay imports billing.capture (function-local import at 15, call at 19) while billing imports Order: orders and billing now use each other in a circle; the local import only hides it. Keep payment in billing (charge(order, gateway)) or move capture below orders"
+  }
+]

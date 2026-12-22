@@ -1,0 +1,56 @@
+diff --git a/jobs/__init__.py b/jobs/__init__.py
+index dbf37a1..44d6d13 100644
+--- a/jobs/__init__.py
++++ b/jobs/__init__.py
+@@ -8,7 +8,7 @@ from jobs.timers import Timers
+ class Scheduler:
+     def __init__(self) -> None:
+         self._ready: deque[str] = deque()
+-        self._timers = Timers()
++        self._timers = Timers(self)
+ 
+     def enqueue(self, name: str) -> None:
+         self._ready.append(name)
+@@ -18,8 +18,7 @@ class Scheduler:
+         self._timers.schedule(at, name)
+ 
+     def tick(self, now: float) -> None:
+-        for name in self._timers.due(now):
+-            self.enqueue(name)
++        self._timers.fire(now)
+ 
+     def next(self) -> str | None:
+         return self._ready.popleft() if self._ready else None
+diff --git a/jobs/timers.py b/jobs/timers.py
+index 1e76f5d..723e611 100644
+--- a/jobs/timers.py
++++ b/jobs/timers.py
+@@ -1,17 +1,22 @@
++from __future__ import annotations
++
+ import heapq
++from typing import TYPE_CHECKING
++
++if TYPE_CHECKING:
++    from jobs import Scheduler
+ 
+ 
+ class Timers:
+-    """Names waiting for a deadline, earliest first."""
++    """Names waiting for a deadline, earliest first; each one due goes straight onto the scheduler."""
+ 
+-    def __init__(self) -> None:
++    def __init__(self, scheduler: Scheduler) -> None:
++        self._scheduler = scheduler
+         self._heap: list[tuple[float, str]] = []
+ 
+     def schedule(self, at: float, name: str) -> None:
+         heapq.heappush(self._heap, (at, name))
+ 
+-    def due(self, now: float) -> list[str]:
+-        out = []
++    def fire(self, now: float) -> None:
+         while self._heap and self._heap[0][0] <= now:
+-            out.append(heapq.heappop(self._heap)[1])
+-        return out
++            self._scheduler.enqueue(heapq.heappop(self._heap)[1])

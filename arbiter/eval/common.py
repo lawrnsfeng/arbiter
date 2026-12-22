@@ -26,7 +26,15 @@ NON_WORD = re.compile(r"\W+")
 GIT_TIMEOUT_S = 900
 # eval versions N-X (#33 P2): bump N when cases, gold, matching tolerance or judge prompt change (scores across
 # different N are not comparable); bump X for anything else
-EVAL_VERSIONS = {"seeded": "1-0", "martian": "1-0", "swr": "1-0", "aacr": "1-0", "refactor": "1-0", "evolve": "1-0"}
+EVAL_VERSIONS = {
+    "seeded": "1-0",
+    "martian": "1-0",
+    "swr": "1-0",
+    "aacr": "1-0",
+    "refactor": "1-0",
+    "evolve": "1-0",
+    "slop": "1-0",
+}
 # agent calls and tokens of the child reviews since apply_models, summed from their coverage.json
 _USAGE_LOCK = threading.Lock()
 _CHILD_CALLS: Counter[str] = Counter()
@@ -212,9 +220,14 @@ def _first_line(*cmd: str) -> str | None:
 
 def _judge_prompt_sha(suite: str) -> str | None:
     """sha256 of the source text that builds the suite's judge prompt; None for a suite without a judge."""
-    from . import aacr, martian, swr  # they import this module
+    from . import aacr, martian, slopharvest, swr  # they import this module
 
-    judges: dict[str, Callable[..., Any]] = {"aacr": aacr._llm_judge, "martian": martian._judge, "swr": swr.judge}
+    judges: dict[str, Callable[..., Any]] = {
+        "aacr": aacr._llm_judge,
+        "martian": martian._judge,
+        "swr": swr.judge,
+        "slop": slopharvest.judge_prompt,
+    }
     judge = judges.get(suite)
     return hashlib.sha256(inspect.getsource(judge).encode()).hexdigest() if judge else None
 

@@ -1,0 +1,45 @@
+diff --git a/src/signup.ts b/src/signup.ts
+index e4c2e51..6c63c84 100644
+--- a/src/signup.ts
++++ b/src/signup.ts
+@@ -6,17 +6,32 @@ export interface Signup {
+   newsletter: boolean;
+ }
+ 
++function alert(error?: string): string {
++  return error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : "";
++}
++
++function credentials(): string {
++  return `<label>Email <input name="email" type="email" required autocomplete="email"></label>
++  <label>Password <input name="password" type="password" required minlength="12"></label>`;
++}
++
++function consent(): string {
++  return `<label><input name="newsletter" type="checkbox" value="yes"> Send me product news</label>
++  <p>By signing up you accept the <a href="/terms">terms</a> and the <a href="/privacy">privacy policy</a>.</p>`;
++}
++
++function actions(): string {
++  return `<button type="submit" data-testid="signup-submit">Create account</button>
++  <a href="/login">I already have an account</a>`;
++}
++
+ /** The signup page form; `error` is shown above the fields after a failed attempt. */
+ export function renderSignup(error?: string): string {
+-  const alert = error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : "";
+   return `<form id="signup" method="post" action="/signup" data-testid="signup-form">
+-  ${alert}
+-  <label>Email <input name="email" type="email" required autocomplete="email"></label>
+-  <label>Password <input name="password" type="password" required minlength="12"></label>
+-  <label><input name="newsletter" type="checkbox" value="yes"> Send me product news</label>
+-  <p>By signing up you accept the <a href="/terms">terms</a> and the <a href="/privacy">privacy policy</a>.</p>
+-  <button type="submit" data-testid="signup-submit">Create account</button>
+-  <a href="/login">I already have an account</a>
++  ${alert(error)}
++  ${credentials()}
++  ${consent()}
++  ${actions()}
+ </form>`;
+ }
+ 

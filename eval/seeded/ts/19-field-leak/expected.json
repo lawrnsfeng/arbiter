@@ -1,0 +1,9 @@
+[
+  {
+    "file": "src/checkout/login.ts",
+    "line": 6,
+    "axes": ["design", "maintainability", "logic", "edge"],
+    "must": true,
+    "note": "cartAfterLogin reaches into Cart.items (iterates, sets, clears) instead of going through Cart: the merge skips add()'s MAX_PER_SKU cap, so a merged line can exceed 10. Give Cart a merge method and keep items inside it"
+  }
+]

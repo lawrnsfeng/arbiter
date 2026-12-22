@@ -1,0 +1,38 @@
+diff --git a/src/checkout/login.ts b/src/checkout/login.ts
+index 7f7409d..e130205 100644
+--- a/src/checkout/login.ts
++++ b/src/checkout/login.ts
+@@ -1,6 +1,10 @@
+ import type { Cart } from "../cart/cart.ts";
+ 
+-/** The cart a shopper keeps once signed in. */
++/** The cart a shopper keeps once signed in: the user's, with the guest's items added. */
+ export function cartAfterLogin(guest: Cart, user: Cart): Cart {
+-  return guest.count() === 0 ? user : guest;
++  for (const [sku, qty] of guest.items) {
++    user.items.set(sku, (user.items.get(sku) ?? 0) + qty);
++  }
++  guest.items.clear();
++  return user;
+ }
+diff --git a/test/cart.test.ts b/test/cart.test.ts
+index 511a6a2..04bd229 100644
+--- a/test/cart.test.ts
++++ b/test/cart.test.ts
+@@ -15,8 +15,14 @@ test("add rejects a non-positive quantity", () => {
+   assert.throws(() => new Cart().add("tea", 0), RangeError);
+ });
+ 
+-test("login keeps the user's cart when the guest cart is empty", () => {
++test("login merges the guest's items into the user's cart", () => {
++  const guest = new Cart();
+   const user = new Cart();
++  guest.add("tea", 2);
+   user.add("tea", 1);
+-  assert.equal(cartAfterLogin(new Cart(), user), user);
++  user.add("mug", 1);
++  const merged = cartAfterLogin(guest, user);
++  assert.equal(merged, user);
++  assert.equal(merged.count(), 4);
++  assert.equal(guest.count(), 0);
+ });

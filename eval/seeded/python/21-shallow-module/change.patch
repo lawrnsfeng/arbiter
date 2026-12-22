@@ -1,0 +1,106 @@
+diff --git a/notes/__init__.py b/notes/__init__.py
+index 21a3d0c..2e592e8 100644
+--- a/notes/__init__.py
++++ b/notes/__init__.py
+@@ -1,18 +1,26 @@
+ """Notes kept as JSON files under a root directory, with an index of names."""
+ 
+-from pathlib import Path
+-
+-from notes import codec, store
+-
+-
+-def save(root: Path, name: str, note: dict) -> None:
+-    store.write_raw(root, name, codec.serialize(note))
+-    store.index_add(root, name)
+-
+-
+-def load(root: Path, name: str) -> dict | None:
+-    return codec.parse(store.read_raw(root, name)) if store.exists(root, name) else None
+-
+-
+-def names(root: Path) -> list[str]:
+-    return store.index_names(root)
++from notes.codec import parse, serialize
++from notes.store import (
++    delete_raw,
++    exists,
++    index_add,
++    index_names,
++    index_remove,
++    path_for,
++    read_raw,
++    write_raw,
++)
++
++__all__ = [
++    "delete_raw",
++    "exists",
++    "index_add",
++    "index_names",
++    "index_remove",
++    "parse",
++    "path_for",
++    "read_raw",
++    "serialize",
++    "write_raw",
++]
+diff --git a/tests/test_handlers.py b/tests/test_handlers.py
+index 2b2731d..63699e1 100644
+--- a/tests/test_handlers.py
++++ b/tests/test_handlers.py
+@@ -1,4 +1,4 @@
+-from web.handlers import get_note, list_notes, put_note
++from web.handlers import get_note, list_notes, put_note, rename_note
+ 
+ 
+ def test_put_then_get(tmp_path):
+@@ -9,3 +9,11 @@ def test_put_then_get(tmp_path):
+ 
+ def test_missing_note_is_404(tmp_path):
+     assert get_note(tmp_path, "nope") == (404, {})
++
++
++def test_rename_moves_note(tmp_path):
++    put_note(tmp_path, "a", {"text": "hi"})
++    assert rename_note(tmp_path, "a", "b") == 204
++    assert get_note(tmp_path, "b") == (200, {"text": "hi"})
++    assert get_note(tmp_path, "a") == (404, {})
++    assert list_notes(tmp_path) == (200, ["b"])
+diff --git a/web/handlers.py b/web/handlers.py
+index d222a2e..1566d5d 100644
+--- a/web/handlers.py
++++ b/web/handlers.py
+@@ -4,14 +4,28 @@ import notes
+ 
+ 
+ def put_note(root: Path, name: str, body: dict) -> int:
+-    notes.save(root, name, body)
++    notes.write_raw(root, name, notes.serialize(body))
++    notes.index_add(root, name)
+     return 204
+ 
+ 
+ def get_note(root: Path, name: str) -> tuple[int, dict]:
+-    note = notes.load(root, name)
+-    return (404, {}) if note is None else (200, note)
++    if not notes.exists(root, name):
++        return 404, {}
++    return 200, notes.parse(notes.read_raw(root, name))
+ 
+ 
+ def list_notes(root: Path) -> tuple[int, list[str]]:
+-    return 200, notes.names(root)
++    return 200, notes.index_names(root)
++
++
++def rename_note(root: Path, old: str, new: str) -> int:
++    if not notes.exists(root, old):
++        return 404
++    if notes.path_for(root, new).exists():
++        return 409
++    notes.write_raw(root, new, notes.read_raw(root, old))
++    notes.index_add(root, new)
++    notes.delete_raw(root, old)
++    notes.index_remove(root, old)
++    return 204

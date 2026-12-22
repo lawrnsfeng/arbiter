@@ -1,0 +1,16 @@
+[
+  {
+    "file": "src/notes/index.ts",
+    "line": 2,
+    "axes": ["design", "maintainability"],
+    "must": true,
+    "note": "notes drops save/load/names and re-exports every codec and store helper: the module now shows all nine functions it has and hides nothing, so each caller must know the key layout, the index and the codec. Keep a few deep functions (save, load, names, rename) and hide the helpers"
+  },
+  {
+    "file": "src/web/handlers.ts",
+    "line": 15,
+    "axes": ["design", "maintainability"],
+    "must": false,
+    "note": "handlers now spell out the write+index steps notes.save used to own; renameNote repeats the same sequence"
+  }
+]

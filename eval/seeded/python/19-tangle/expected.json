@@ -1,0 +1,16 @@
+[
+  {
+    "file": "jobs/__init__.py",
+    "line": 11,
+    "axes": ["design", "maintainability"],
+    "must": true,
+    "note": "Scheduler now hands itself to Timers(self) and Timers calls back scheduler.enqueue: the two classes know each other in a circle across jobs and jobs.timers. Before, Scheduler.tick pulled due names and Timers knew nothing above it; keep that direction"
+  },
+  {
+    "file": "jobs/timers.py",
+    "line": 21,
+    "axes": ["design", "maintainability"],
+    "must": false,
+    "note": "the back-call half of the same tangle: Timers.fire pushes into the scheduler instead of returning what is due"
+  }
+]

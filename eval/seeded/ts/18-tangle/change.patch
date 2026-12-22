@@ -1,0 +1,52 @@
+diff --git a/src/jobs/index.ts b/src/jobs/index.ts
+index adf4eba..536389c 100644
+--- a/src/jobs/index.ts
++++ b/src/jobs/index.ts
+@@ -3,7 +3,7 @@ import { Timers } from "./timers.ts";
+ /** In-process job scheduler: jobs run in the order they become ready. */
+ export class Scheduler {
+   private readonly ready: string[] = [];
+-  private readonly timers = new Timers();
++  private readonly timers = new Timers(this);
+ 
+   enqueue(name: string): void {
+     this.ready.push(name);
+@@ -15,7 +15,7 @@ export class Scheduler {
+   }
+ 
+   tick(now: number): void {
+-    for (const name of this.timers.due(now)) this.enqueue(name);
++    this.timers.fire(now);
+   }
+ 
+   next(): string | undefined {
+diff --git a/src/jobs/timers.ts b/src/jobs/timers.ts
+index fddca25..ce8525a 100644
+--- a/src/jobs/timers.ts
++++ b/src/jobs/timers.ts
+@@ -1,15 +1,20 @@
+-/** Names waiting for a deadline, earliest first. */
++import type { Scheduler } from "./index.ts";
++
++/** Names waiting for a deadline, earliest first; each one due goes straight onto the scheduler. */
+ export class Timers {
+   private readonly waiting: { at: number; name: string }[] = [];
++  private readonly scheduler: Scheduler;
++
++  constructor(scheduler: Scheduler) {
++    this.scheduler = scheduler;
++  }
+ 
+   schedule(at: number, name: string): void {
+     this.waiting.push({ at, name });
+     this.waiting.sort((a, b) => a.at - b.at);
+   }
+ 
+-  due(now: number): string[] {
+-    const out: string[] = [];
+-    while (this.waiting.length > 0 && this.waiting[0]!.at <= now) out.push(this.waiting.shift()!.name);
+-    return out;
++  fire(now: number): void {
++    while (this.waiting.length > 0 && this.waiting[0]!.at <= now) this.scheduler.enqueue(this.waiting.shift()!.name);
+   }
+ }

@@ -1,0 +1,9 @@
+[
+  {
+    "file": "src/orders.ts",
+    "line": 17,
+    "axes": ["design", "maintainability"],
+    "must": true,
+    "note": "Order.pay imports capture from billing (import at line 1, call at 18) while billing imports Order: orders and billing now depend on each other in a circle. Keep payment in billing (pay(order, gateway)) so orders stays the lower layer"
+  }
+]
