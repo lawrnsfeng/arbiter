@@ -1,4 +1,11 @@
 [
   {"name": "deslop-please", "repo": "deterministic-machines/deslop-please", "tag": "v0.3.0", "commit": "a2945f2f1b6414fd4e32accdaa9fa232b7be67a4", "licence": "MIT", "installer": "cargo", "used_by": "MA-10, MA-11"},
-  {"name": "unslop-anything", "repo": "erkamyaman/unslop-anything", "tag": "v4.0.0", "commit": "8d23bbf9f3dbe877ebd1f934147da6d534c17b06", "licence": "MIT", "installer": "npm", "used_by": "T-76, A-28"}
+  {"name": "unslop-anything", "repo": "erkamyaman/unslop-anything", "tag": "v4.0.0", "commit": "8d23bbf9f3dbe877ebd1f934147da6d534c17b06", "licence": "MIT", "installer": "npm", "used_by": "T-76, A-28"},
+  {"name": "cargo-fuzz", "repo": "rust-fuzz/cargo-fuzz", "tag": "0.13.2", "commit": "984c861c8dfea28055254c5f1d2659ab2cd63f76", "licence": "Apache-2.0", "installer": "cargo", "used_by": "T-53"},
+  {"name": "jazzer", "repo": "CodeIntelligenceTesting/jazzer.js", "tag": "v4.0.0", "commit": "f3eb99cb0ea20fe45356535b1f60f86741974e72", "licence": "Apache-2.0", "installer": "npm", "used_by": "T-53"},
+  {"name": "oasdiff", "repo": "oasdiff/oasdiff", "tag": "v1.46.0", "commit": "b2472076c1c99085d3e84afe87a712ff448150f3", "licence": "Apache-2.0", "installer": "go", "used_by": "T-54"},
+  {"name": "buf", "repo": "bufbuild/buf", "tag": "v1.76.0", "commit": "494aebd61a97f37ecc89458445b1a659d9d23633", "licence": "Apache-2.0", "installer": "go", "used_by": "T-54"},
+  {"name": "promtool", "repo": "prometheus/prometheus", "tag": "v3.17.0", "commit": "09044a3c117f4690a75518ae0ef591a9c7181939", "licence": "Apache-2.0", "installer": "go", "used_by": "T-62"},
+  {"name": "crosshair", "repo": "pschanely/CrossHair", "tag": "v0.0.118", "commit": "960888f9631ae82be72790e16aad19e7509426af", "licence": "MIT", "installer": "venv", "used_by": "T-57"},
+  {"name": "elan", "repo": "leanprover/elan", "tag": "v4.5.0", "commit": "36ddaff586712bd1b667caf5ee2a55137eb5a89a", "licence": "Apache-2.0", "installer": "elan", "used_by": "T-58"}
 ]

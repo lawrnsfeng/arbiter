@@ -1,0 +1,118 @@
+"""Flag keys read in code against the repo's flag registry (ledger T-63e).
+
+Ported from research/examples/feature-flags/flag-registry/flagcheck.py; the four rules are unchanged: an unknown key
+read in code, a temporary flag with no owner, a temporary flag with no expiry, and an expired temporary flag still
+read. A registry is a list of {key, kind, owner, expires} objects or a flagd file ({"flags": {key: {...}}}).
+"""
+
+import datetime
+import json
+import re
+from pathlib import Path
+from typing import Any, TypedDict
+
+from .triggers import FLAG_CALL
+
+# OpenFeature evaluation calls in Python (snake_case) and TypeScript (camelCase) with a literal key
+CALL = re.compile(
+    r"\b(?:get|Get)_?(?:boolean|string|integer|float|number|object)_?(?:value|details)(?:_async)?\(\s*[\"']([^\"']+)[\"']",
+    re.IGNORECASE,
+)
+# triggers.FLAG_CALL's methods (LaunchDarkly variation, isEnabled helpers), with the first string-literal argument
+KEY_CALL = re.compile(FLAG_CALL.pattern + r"""\s*["'`]([^"'`]+)["'`]""")
+PERMANENT = {"kill-switch", "permission"}  # long-lived by design (Hodgson; Unleash flag types)
+CODE = frozenset({".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".go", ".rs"})
+REGISTRY_NAMES = re.compile(r"(^|.*\.)flags\.json$|^feature-flags\.json$|\.flagd\.json$")
+MAX_JSON = 1_000_000  # bytes; a registry is small, lockfiles and fixtures are not
+
+
+class Flag(TypedDict):
+    key: str
+    kind: str
+    owner: str | None
+    expires: str | None
+
+
+class Diagnostic(TypedDict):
+    path: str
+    line: int  # 0: the registry file, as a whole
+    key: str
+    msg: str
+
+
+def load(path: Path) -> list[Flag] | None:
+    """The flags of a registry file, or None when the file is not a registry."""
+    try:
+        data: Any = json.loads(path.read_text(errors="replace"))
+    except (OSError, ValueError):
+        return None
+    fields = {"key", "kind", "owner", "expires"}
+    if isinstance(data, list) and data and all(isinstance(f, dict) and fields <= f.keys() for f in data):
+        return [Flag(key=f["key"], kind=f["kind"], owner=f["owner"], expires=f["expires"]) for f in data]
+    if isinstance(data, dict) and isinstance(flags := data.get("flags"), dict):
+        top = data["metadata"] if isinstance(data.get("metadata"), dict) else {}
+        out = []
+        for key, f in flags.items():
+            # flagd: flag-level metadata overrides the flag set's
+            own = f.get("metadata") if isinstance(f, dict) else None
+            meta = {**top, **own} if isinstance(own, dict) else top
+            out.append(
+                Flag(key=key, kind=meta.get("kind", "release"), owner=meta.get("owner"), expires=meta.get("expires"))
+            )
+        return out
+    return None
+
+
+def discover(wt: Path, tracked: list[str]) -> Path | None:
+    """The first registry among the tracked files: a flags.json-style name first, then any JSON with a top-level
+    "flags" object."""
+    named = sorted(p for p in tracked if REGISTRY_NAMES.search(Path(p).name))
+    rest = sorted(p for p in tracked if p.endswith(".json") and p not in named)
+    for p in [*named, *rest]:
+        if (wt / p).is_file() and (wt / p).stat().st_size <= MAX_JSON and load(wt / p) is not None:
+            return wt / p
+    return None
+
+
+def keys(line: str) -> list[str]:
+    """Flag keys read on one line, in order, each once."""
+    return list(dict.fromkeys([*CALL.findall(line), *(m.group(m.re.groups) for m in KEY_CALL.finditer(line))]))
+
+
+def _expired(expires: str, today: datetime.date) -> bool:
+    try:
+        return datetime.date.fromisoformat(expires) < today
+    except ValueError:  # registry data is repo input; a malformed date is not an expiry
+        return False
+
+
+def check(registry: Path, files: list[Path], today: datetime.date) -> list[Diagnostic]:
+    """Registry rule violations for the flags read in `files` (paths as given)."""
+    flags = {f["key"]: f for f in load(registry) or []}
+    used: dict[str, list[tuple[str, int]]] = {}
+    for path in sorted(files):
+        if path.suffix in CODE:
+            for n, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+                for key in keys(line):
+                    used.setdefault(key, []).append((str(path), n))
+    out: list[Diagnostic] = []
+    for key, where in used.items():
+        if key not in flags:
+            msg = f"unknown flag {key!r}: not in the registry, so it always evaluates to the default"
+            out.append(Diagnostic(path=where[0][0], line=where[0][1], key=key, msg=msg))
+    reg = str(registry)
+    for key, f in flags.items():
+        temporary = f["kind"] not in PERMANENT
+        if not f["owner"]:
+            out.append(Diagnostic(path=reg, line=0, key=key, msg=f"flag {key!r} has no owner"))
+        if temporary and not f["expires"]:
+            out.append(Diagnostic(path=reg, line=0, key=key, msg=f"{f['kind']} flag {key!r} has no expiry date"))
+        if temporary and f["expires"] and _expired(f["expires"], today) and key in used:
+            at, n = used[key][0]
+            msg = f"{f['kind']} flag {key!r} expired {f['expires']} and is still read"
+            out.append(Diagnostic(path=at, line=n, key=key, msg=msg))
+    return out
+
+
+def render(d: Diagnostic) -> str:
+    return f"{d['path']}:{d['line']}: {d['msg']}" if d["line"] else f"{d['path']}: {d['msg']}"

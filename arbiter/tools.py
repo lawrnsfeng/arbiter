@@ -23,6 +23,16 @@ BIN = CACHE / "bin"
 SEMGREP_RULES = CACHE / "semgrep"
 # pinned upstream tools (docs/upstream.json; `arbiter upstream check` reports drift)
 UPSTREAM = {u["name"]: u for u in json.loads((HOME / "docs" / "upstream.json").read_text())}
+
+
+def _pin(name: str) -> str:
+    return UPSTREAM[name]["tag"].lstrip("v")
+
+
+# Prometheus tags v3.X.Y publish the Go module as v0.3XX.Y (its go.mod has no /v3 suffix)
+_PROM = tuple(int(n) for n in _pin("promtool").split("."))
+# elan release tarball digest (GitHub's asset digest); bump with the elan tag in docs/upstream.json
+ELAN_SHA256 = "797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4"
 # name -> (installer, package); installed into CACHE, never into the reviewed project
 EPHEMERAL = {
     "ruff": ("uv", "ruff"),
@@ -49,13 +59,36 @@ EPHEMERAL = {
     "deslop-please": ("cargo", f"deslop-please@{UPSTREAM['deslop-please']['tag'].lstrip('v')}"),
     # UI detector and wiring recorder (ledger T-76); npm: launchers in NPM_LAUNCHERS
     "unslop-anything": ("npm", f"unslop-anything@{UPSTREAM['unslop-anything']['tag'].lstrip('v')}"),
+    # fuzz engines for E6 proofs (ledger T-53); atheris has no GitHub releases, so its pin lives here
+    "atheris": ("venv", "atheris==3.1.0"),
+    "cargo-fuzz": ("cargo", f"cargo-fuzz@{_pin('cargo-fuzz')}"),
+    "jazzer": ("npm", f"@jazzer.js/core@{_pin('jazzer')}"),
+    # schema diffs for wire-contract breaks (ledger T-54); graphql-inspector's GitHub tags are build ids, not versions
+    "oasdiff": ("go", f"github.com/oasdiff/oasdiff@v{_pin('oasdiff')}"),
+    "buf": ("go", f"github.com/bufbuild/buf/cmd/buf@v{_pin('buf')}"),
+    "graphql-inspector": ("npm", "@graphql-inspector/cli@8.0.1"),
+    # alerting and recording rule checks (ledger T-62)
+    "promtool": ("go", f"github.com/prometheus/prometheus/cmd/promtool@v0.{_PROM[0]}{_PROM[1]:02d}.{_PROM[2]}"),
+    # symbolic equivalence of refactored pure functions (ledger T-57); BIN/crosshair is the venv's python
+    "crosshair": ("venv", f"crosshair-tool=={_pin('crosshair')}"),
+    # Lean toolchain manager for the proof-integrity gate (ledger T-58), installed only when a run changes .lean files.
+    # elan: "<url> <sha256> <default toolchain>"
+    "elan": (
+        "elan",
+        f"https://github.com/leanprover/elan/releases/download/v{_pin('elan')}/elan-x86_64-unknown-linux-gnu.tar.gz "
+        f"{ELAN_SHA256} leanprover/lean4:v4.37.1",
+    ),
 }
+# the Lean toolchain is about 3 GB: only `prefetch(only=...)` installs these, never a plain prefetch
+LAZY = frozenset({"elan"})
 # npm package -> launcher name in BIN -> script inside the package
 NPM_LAUNCHERS = {
     "unslop-anything": {
         "unslop-anything": "skills/unslop-anything/scripts/detect.js",
         "unslop-wiring": "skills/unslop-anything/scripts/record.js",
-    }
+    },
+    "jazzer": {"jazzer": "dist/cli.js"},
+    "graphql-inspector": {"graphql-inspector": "cjs/index.js"},
 }
 INSTALLED = ("golangci-lint", "govulncheck", "cargo-deny")
 SEMGREP_PACKS = {Lang.PYTHON: "p/python", Lang.RUST: "p/rust", Lang.TYPESCRIPT: "p/typescript"}
@@ -64,6 +97,11 @@ PY_TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
 TS_TEST_FILE = re.compile(r"(^|/)(__tests__/.*|[^/]*\.(test|spec)\.[cm]?[jt]sx?)$")
 GOLANGCI_CONFIG = re.compile(r"\.golangci\.(ya?ml|toml|json)")
 ESLINT_CONFIG = re.compile(r"(eslint\.config\.[cm]?[jt]s|\.eslintrc(\.\w+)?)")
+YAML = re.compile(r"\.ya?ml$")
+OPENAPI = re.compile(r"(openapi|swagger)[^\n]*\.(ya?ml|json)$", re.IGNORECASE)
+PROM_GROUPS = re.compile(r"^groups:", re.MULTILINE)
+PROM_RULE = re.compile(r"^\s*(?:-\s*)?(?:alert|record):", re.MULTILINE)
+PROM_TESTS = re.compile(r"^rule_files:", re.MULTILINE)
 
 type Reader = Callable[[str], str | None]
 
@@ -287,6 +325,64 @@ DETECTORS: dict[Lang, Callable[[Project], list[ToolSpec]]] = {
 }
 
 
+def _base(root: str) -> str:
+    """The base worktree's `root`, relative to the HEAD worktree's `root` (sandbox.WORKTREES are siblings)."""
+    parts = PurePosixPath(root).parts
+    return "/".join([".."] * (len(parts) + 1) + ["wt-base", *parts])
+
+
+def prom_rules(text: str | None) -> bool:
+    """Whether a YAML text is a Prometheus rule file (a `groups:` list holding alerting or recording rules)."""
+    return bool(text and PROM_GROUPS.search(text) and PROM_RULE.search(text))
+
+
+def prom_tests(tree: set[str], read: Reader, rules: list[str], changed: list[str]) -> list[str]:
+    """`promtool test rules` files among the changed files or beside a changed rule file.
+    shortcut: only test files in the same directory as a changed rule file; widen if repos keep tests elsewhere."""
+    dirs = {PurePosixPath(f).parent for f in rules}
+    near = [p for p in tree if YAML.search(p) and PurePosixPath(p).parent in dirs]
+    return sorted(p for p in {*near, *changed} if p in tree and (t := read(p)) and PROM_TESTS.search(t))
+
+
+def _agnostic(tree: set[str], read: Reader, changed: list[str]) -> list[ToolSpec]:
+    """Language-agnostic gates and analyzers on changed rule and schema files; their cmd runs from the repo root, or
+    from a buf module root."""
+    out: list[ToolSpec] = []
+    yaml = [f for f in changed if YAML.search(f) and f in tree]
+    rules = [f for f in yaml if prom_rules(read(f))]
+    if rules:
+        out.append(
+            _spec("promtool check rules", ToolKind.LINT, ["promtool", "check", "rules", *rules], needs="promtool")
+        )
+    if tests := prom_tests(tree, read, rules, yaml):
+        out.append(_spec("promtool test rules", ToolKind.TEST, ["promtool", "test", "rules", *tests], needs="promtool"))
+    out += [
+        _spec(
+            f"oasdiff {f}",
+            ToolKind.ANALYZER,
+            ["oasdiff", "breaking", f"{_base('')}/{f}", f, "--format", "json"],
+            parse="oasdiff",
+            needs="oasdiff",
+        )
+        for f in changed
+        if OPENAPI.search(f) and f in tree
+    ]
+    modules: dict[str, list[str]] = {}
+    for f in changed:
+        if f.endswith(".proto") and f in tree:
+            modules.setdefault(project_root(f, tree, ("buf.yaml",)), []).append(f)
+    for root, protos in sorted(modules.items()):
+        paths = [a for p in _rel(protos, root) for a in ("--path", p)]
+        cmd = ["buf", "breaking", "--against", _base(root), *paths]
+        s = _spec(f"buf breaking {root or '.'}", ToolKind.ANALYZER, cmd, parse="buf", needs="buf")
+        s["root"] = root
+        out.append(s)
+    for s in out:
+        s.setdefault("root", "")
+        s["source"] = "ephemeral"
+    return out
+
+
 def detect(tree: set[str], read: Reader, changed: dict[str, list[str]], affected: list[str]) -> list[ToolSpec]:
     """tree: HEAD paths; read(path): file text at HEAD or None; changed: lang -> changed file paths;
     affected: test files from codegraph (may be empty). Returns tool specs whose cmd runs from `root`."""
@@ -304,7 +400,7 @@ def detect(tree: set[str], read: Reader, changed: dict[str, list[str]], affected
                 s["lang"], s["root"] = lang, root
                 s.setdefault("source", "ephemeral" if s.get("needs") else "project")
                 out.append(s)
-    return out
+    return out + _agnostic(tree, read, [f for fs in changed.values() for f in fs])
 
 
 def resolve(spec: ToolSpec) -> ToolSpec:
@@ -398,6 +494,43 @@ def _install_npm(name: str, pkg: str, env: dict[str, str]) -> str | None:
     return None
 
 
+def _install_elan(url: str, sha256: str, toolchain: str, env: dict[str, str]) -> str | None:
+    """Install the pinned elan into CACHE/elan with `toolchain` as its default, and put elan, lean and lake launchers
+    in BIN that set ELAN_HOME (the sandbox clears the environment); None or the error text."""
+    import hashlib
+    import tarfile
+    import urllib.request
+
+    home, unpack = CACHE / "elan", CACHE / "dl" / "elan"
+    unpack.mkdir(parents=True, exist_ok=True)
+    try:
+        with urllib.request.urlopen(url, timeout=300) as r:
+            data = r.read()
+        if (got := hashlib.sha256(data).hexdigest()) != sha256:
+            return f"sha256 {got} does not match the pinned {sha256}"
+        (CACHE / "dl" / "elan.tar.gz").write_bytes(data)
+        with tarfile.open(CACHE / "dl" / "elan.tar.gz") as t:
+            t.extractall(unpack, filter="data")
+        p = subprocess.run(
+            [str(unpack / "elan-init"), "-y", "--no-modify-path", "--default-toolchain", toolchain],
+            env={**env, "ELAN_HOME": str(home)},
+            capture_output=True,
+            text=True,
+            timeout=1800,
+        )
+    except (OSError, tarfile.TarError, subprocess.TimeoutExpired) as e:
+        return str(e)
+    if p.returncode:
+        return p.stderr.strip()[-300:]
+    for exe in ("elan", "lean", "lake"):
+        (BIN / exe).unlink(missing_ok=True)
+        (BIN / exe).write_text(
+            f'#!/bin/sh\nELAN_HOME={shlex.quote(str(home))} exec {shlex.quote(str(home / "bin" / exe))} "$@"\n'
+        )
+        (BIN / exe).chmod(0o755)
+    return None
+
+
 def _install(name: str, installer: str, pkg: str, env: dict[str, str]) -> str | None:
     """Install one EPHEMERAL entry with its installer; None or the error text."""
     match installer:
@@ -411,6 +544,9 @@ def _install(name: str, installer: str, pkg: str, env: dict[str, str]) -> str | 
             return _install_venv(name, pkg, env)
         case "npm":
             return _install_npm(name, pkg, env)
+        case "elan":
+            url, sha256, toolchain = pkg.split()
+            return _install_elan(url, sha256, toolchain, env)
         case _:
             return _install_zip(name, *pkg.split())
     try:
@@ -428,16 +564,17 @@ def prefetch(log: Callable[[str], None], *, only: frozenset[str] | None = None) 
     env = {**os.environ, "UV_TOOL_DIR": str(CACHE / "uvtools"), "UV_TOOL_BIN_DIR": str(BIN), "GOBIN": str(BIN)}
     versions = {}
     for name, (installer, pkg) in EPHEMERAL.items():
-        if only is not None and name not in only:
+        if name in LAZY if only is None else name not in only:
             continue
         marker = CACHE / "installed" / name
-        # cargo, zip, venv and npm installs record their spec, so a changed spec (version, features) reinstalls once
-        stale = installer in ("cargo", "zip", "venv", "npm") and (not marker.exists() or marker.read_text() != pkg)
+        # cargo, zip, venv, npm and elan installs record their spec, so a changed spec (version, features) reinstalls
+        recorded = installer in ("cargo", "zip", "venv", "npm", "elan")
+        stale = recorded and (not marker.exists() or marker.read_text() != pkg)
         if stale or not (BIN / name).exists():
             if (err := _install(name, installer, pkg, env)) is not None:
                 log(f"prefetch {name} failed: {err}")
                 continue
-            if installer in ("cargo", "zip", "venv", "npm"):
+            if recorded:
                 marker.parent.mkdir(parents=True, exist_ok=True)
                 marker.write_text(pkg)
         # venv and npm launchers do not answer --version for the package; the pinned spec names what is installed
@@ -493,6 +630,8 @@ DIAG_RE = re.compile(
 HAS_EXT = re.compile(r"\.\w+$")
 LINT_CODE = re.compile(r"([A-Z]{1,4}\d{3,4})\b")
 LINT_TAG = re.compile(r"\(([a-z][\w-]+)\)$")
+BUF_LINE = re.compile(r"^(?P<path>[^:\s][^:]*\.proto):(?P<line>\d+):\d+:(?P<msg>.*)$")
+BASE_PREFIX = re.compile(r"^(\.\./)+wt-base/")
 
 
 def _repo_path(path: str, wt: str, root: str) -> str:
@@ -536,12 +675,26 @@ def diagnostics(spec: ToolSpec, stdout: str, stderr: str, wt: str) -> list[Diagn
 
 
 def analyzer_hits(spec: ToolSpec, stdout: str, wt: str) -> list[Diagnostic]:
-    """Findings of semgrep, bandit or gosec JSON output, as repo-relative diagnostics."""
+    """Findings of semgrep, bandit, gosec or oasdiff JSON output, or buf's `path:line:col:message` lines, as
+    repo-relative diagnostics."""
     try:
-        data = json.loads(stdout or "{}")
+        data = {} if spec.get("parse") == "buf" else json.loads(stdout or "{}")
     except json.JSONDecodeError:
         return []
     match spec.get("parse"):
+        case "buf":
+            rows = [
+                (m["path"], int(m["line"]), "buf-breaking", m["msg"])
+                for m in map(BUF_LINE.match, stdout.splitlines())
+                if m
+            ]
+        case "oasdiff":
+            # shortcut: a removal has only baseSource, so its line is the base file's; the hit lands on the head path
+            rows = [
+                (BASE_PREFIX.sub("", loc["file"]), loc["line"], c.get("id"), c.get("text", ""))
+                for c in (data if isinstance(data, list) else [])
+                if (loc := c.get("revisionSource") or c.get("baseSource"))
+            ]
         case "semgrep":
             rows = [
                 (r["path"], r["start"]["line"], r.get("check_id"), r.get("extra", {}).get("message", ""))
