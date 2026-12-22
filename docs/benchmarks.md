@@ -842,40 +842,43 @@ The five deleted switches were removed from the code on 2026-12-21; only T-72 (`
 **Setup.** Dev split of `eval/splits.json`: the 10 AACR PRs in Python, TS, JS, Go and Rust with the most changed
 lines (owner rule: benchmarks on at most 10 PRs). Haiku finders, Sonnet verifier, `standard` effort, AACR judge.
 The current arm ran from `feat/evolve` at `4dd5bb0`; the old arm reviewed with a `6676b9b` worktree
-(`--review-from`) and was scored by the current scorer. A/A: run 0 and run 1 on all 10 PRs, run 2 on the first 5
-only (stopped there to save the usage budget). The evolve cycle itself was not run (§ below).
+(`--review-from`) and was scored by the current scorer. A/A: three runs on all 10 PRs (run 2 on the last 5 PRs ran
+on 2026-12-22 from `fix/sandbox-stale-worktree`, which is master plus the sandbox fix below).
 
 | PR | refs | current covered (run 0, 1, 2) | old covered | Δ (mean current − old) | fp current | fp old |
 |---|---|---|---|---|---|---|
-| comfyanonymous/ComfyUI/pull/8446 | 18 | 5, 5, 5 | 6 | -1.0 | 10, 9 | 12 |
-| microsoft/typescript-go/pull/831 | 15 | 2, 1, 1 | 1 | +0.5 | 0, 0 | 0 |
-| langflow-ai/langflow/pull/6044 | 9 | 1, 2, 0 | 3 | -1.5 | 24, 28 | 30 |
-| google-gemini/gemini-cli/pull/4828 | 19 | 4, 4, 4 | 3 | +1.0 | 9, 9 | 10 |
-| bluewave-labs/Checkmate/pull/2883 | 25 | 4, 3, 6 | 4 | -0.5 | 13, 14 | 14 |
-| microsoft/typescript-go/pull/698 | 3 | 0, 0 | 0 | +0.0 | 0, 0 | 1 |
-| ollama/ollama/pull/9746 | 15 | 1, 4 | 3 | -0.5 | 12, 12 | 10 |
-| immich-app/immich/pull/17535 | 20 | 2†, 1 | 2 | -0.5 | 4, 4 | 1 |
-| facebook/react/pull/32499 | 11 | 0, 0 | 1 | -1.0 | 0, 0 | 0 |
-| gofr-dev/gofr/pull/1617 | 5 | 3, 2 | 3 | -0.5 | 4, 5 | 3 |
-| **total** | 140 | 22, 22 | 26 | -4.0 | 78.5 (mean) | 81.0 |
+| comfyanonymous/ComfyUI/pull/8446 | 18 | 5, 5, 5 | 6 | -1.0 | 10, 9, 10 | 12 |
+| microsoft/typescript-go/pull/831 | 15 | 2, 1, 1 | 1 | +0.5 | 0, 0, 0 | 0 |
+| langflow-ai/langflow/pull/6044 | 9 | 1, 2, 1† | 3 | -1.5 | 24, 28, 21 | 30 |
+| google-gemini/gemini-cli/pull/4828 | 19 | 4, 4, 4 | 3 | +1.0 | 9, 9, 10 | 10 |
+| bluewave-labs/Checkmate/pull/2883 | 25 | 4, 3, 6 | 4 | -0.5 | 13, 14, 8 | 14 |
+| microsoft/typescript-go/pull/698 | 3 | 0, 0, 0 | 0 | +0.0 | 0, 0, 0 | 1 |
+| ollama/ollama/pull/9746 | 15 | 1, 4, 3 | 3 | -0.5 | 12, 12, 14 | 10 |
+| immich-app/immich/pull/17535 | 20 | 2†, 1, 1 | 2 | -0.5 | 4, 4, 4 | 1 |
+| facebook/react/pull/32499 | 11 | 0, 0, 1 | 1 | -1.0 | 0, 0, 0 | 0 |
+| gofr-dev/gofr/pull/1617 | 5 | 3, 2, 3 | 3 | -0.5 | 4, 5, 2 | 3 |
+| **total** | 140 | 22, 22, 25 | 26 | -4.0 | 78.5 (mean of runs 0, 1) | 81.0 |
 
-† The first run 0 review exited 5 as an internal failure, not a withheld verdict. The usage watchdog had killed it
-mid-review, so `sandbox.clean` never ran. On resume, `git clone` refused the leftover `wt/` directory. `sandbox.prepare`
-now removes leftover worktrees first. The review was re-run on 2026-12-22 and covered 2 references; the table uses
-that result.
+† The first attempts at immich run 0 and langflow run 2 exited 5 as internal failures, not withheld verdicts. The
+usage watchdog had killed each review mid-run, so `sandbox.clean` never ran. On resume, `git clone` refused the
+leftover `wt/` directory. `sandbox.prepare` now removes leftover worktrees first. Both reviews were re-run on
+2026-12-22, and the table uses those results. Earlier versions of this section scored both as 0 covered, and
+langflow's crash also counted as 0 unmatched findings.
 
 **A/A noise.**
 
 | Set | Runs | Precision per run | Recall per run | Cases whose covered count flips | Recall spread | MDE (per-case recall) |
 |---|---|---|---|---|---|---|
-| 10 PRs | K=2 | 0.216, 0.198 | 0.157, 0.157 | 6/10 | ±0.0 | 0.127 |
-| first 5 PRs | K=3 | 0.222, 0.2, 0.364 | 0.186, 0.174, 0.208 | 3/5 | ±0.034 | 0.092 |
+| 10 PRs | K=3 | 0.216, 0.198, 0.258 | 0.157, 0.157, 0.179 | 7/10 | ±0.022 | 0.131 |
 
-- The headline recall barely moves between runs (±0.0 on 10 PRs), but 6 of 10 PRs change their covered count: per-PR
-  results are noisy, the sum is stable. Precision moves more (0.20 to 0.36 on 5 PRs) because a few PRs swing the
-  unmatched-finding count by up to 32.
-- MDE is 0.127 on the per-case recall scale at n=10, K=2 (`2.80·sqrt(between/n + within/(n·K))`), under #31's 0.20
-  target. It is an estimate from two runs; the 5-PR K=3 subset gives 0.092.
+- The headline recall barely moves between runs (±0.022), but 7 of 10 PRs change their covered count: per-PR results
+  are noisy, the sum is stable. Precision moves more (0.20 to 0.26) because a few PRs swing the unmatched-finding
+  count by up to 12.
+- MDE is 0.131 on the per-case recall scale at n=10, K=3 (`2.80·sqrt(between/n + within/(n·K))`), under #31's 0.20
+  target. The earlier 5-PR K=3 figure (0.092) came from the crashed langflow review and is withdrawn.
+- Most of that MDE is variance between PRs (0.022), not between runs (0.004), so more runs barely help: by the same
+  formula, 20 PRs give about 0.10, 40 about 0.07 and 60-100 about 0.05. The gate is paired, so the formula probably
+  overstates the noise; no candidate has reached the gate yet to measure the per-PR spread of an edit's effect.
 
 **Current vs `6676b9b`.** Exact one-sided paired sign-flip tests over the 10 per-PR differences in covered
 references (current = mean of runs 0 and 1):
@@ -887,13 +890,19 @@ references (current = mean of runs 0 and 1):
   barely exercise; the seeded cases built for it (§1) were not part of this run.
 
 **Evolve controls.**
-- `arbiter evolve null --permutations 200` on the K=2 A/A file: 0/200 accepts, bound 0.0241 (α = 0.01). The gate
+- `arbiter evolve null --permutations 200` on the K=3 A/A file: 0/200 accepts, bound 0.0241 (α = 0.01). The gate
   does not accept noise.
-- `arbiter evolve cycle` was **not run**: with 40-100 reviews it needs 2-4 usage windows, and the session ended
-  before. It is built and tested with the fake harness (`tests/test_evolve.py`) and starts from this A/A file.
+- Feedback for the cycle: a full seeded run on master `246ec0d` (all 49 cases, the whole feedback split) gave
+  precision 0.55, recall 0.786, evolvability recall 0.538 and 2 findings on clean cases, in 36 minutes. Of the 11
+  cases added in #36, only ts-13 was missed.
+- `arbiter evolve cycle` (cycle `c20261222153001`, from the K=2 A/A file with immich re-run) ran on 2026-12-22. The
+  proposer answered "no change" for the briefs and raised one non-brief issue (#40, merging duplicate findings);
+  the cycle published the issue and ledger row E-32 (PR #41). With no candidates, screen, gate and confirm did not
+  run, and the stop rule blocks the next cycle until a brief changes.
 
-**Cost.** 35 PR reviews (25 A/A, 10 old) and about 1.5 five-hour usage windows; the omp harness reports no token
-counts, so calls and tokens are not in the score files.
+**Cost.** 42 PR reviews (32 A/A including the two re-runs, 10 old), the 49-case seeded run and one proposer call:
+about 2 five-hour usage windows. The 2026-12-22 evening runs (seeded run, two re-runs, last 5 PRs of run 2, cycle)
+took the 7-day usage from 45% to 53%.
 
 ## 4. Verdict-level view (r2)
 
@@ -987,8 +996,8 @@ Reproduce with:
 uv run arbiter eval seeded build && uv run arbiter eval seeded run --effort standard
 uv run arbiter eval martian fetch && uv run arbiter eval martian run --repo sentry --limit 3
 ```
-| [`aa-20261222021738.json`](../eval/scores/aa-20261222021738.json) | §3.17 A/A, current code, K=2 on the 10 dev PRs |
-| [`aa-20261222021738-vs-old.json`](../eval/scores/aa-20261222021738-vs-old.json) | §3.17 per-PR table, K=3 subset, current vs 6676b9b tests |
+| [`aa-20261222021738.json`](../eval/scores/aa-20261222021738.json) | §3.17 A/A, current code, K=3 on the 10 dev PRs |
+| [`aa-20261222021738-vs-old.json`](../eval/scores/aa-20261222021738-vs-old.json) | §3.17 per-PR table, K=3 on 10 PRs, current vs 6676b9b tests |
 | [`aacr-20261222043320-old6676b9b.json`](../eval/scores/aacr-20261222043320-old6676b9b.json) | §3.17 6676b9b on the 10 dev PRs |
 | [`null-20261222101848.json`](../eval/scores/null-20261222101848.json) | §3.17 evolve null control, 200 permutations |
-| [`null-20261222152612.json`](../eval/scores/null-20261222152612.json) | §3.17 null control re-run on the corrected A/A file: 0/200 |
+| [`null-20261222171836.json`](../eval/scores/null-20261222171836.json) | §3.17 null control on the K=3, 10-PR A/A file: 0/200 |

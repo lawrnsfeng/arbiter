@@ -181,9 +181,6 @@
         "matched_new": 1,
         "unjudged": 0
       },
-      "https://github.com/langflow-ai/langflow/pull/6044": {
-        "status": "arbiter exit 5"
-      },
       "https://github.com/google-gemini/gemini-cli/pull/4828": {
         "status": "ok",
         "covered": 4,
@@ -198,6 +195,54 @@
         "refs": 25,
         "findings": 14,
         "matched_new": 6,
+        "unjudged": 0
+      },
+      "https://github.com/microsoft/typescript-go/pull/698": {
+        "status": "ok",
+        "covered": 0,
+        "refs": 3,
+        "findings": 0,
+        "matched_new": 0,
+        "unjudged": 0
+      },
+      "https://github.com/ollama/ollama/pull/9746": {
+        "status": "ok",
+        "covered": 3,
+        "refs": 15,
+        "findings": 17,
+        "matched_new": 3,
+        "unjudged": 0
+      },
+      "https://github.com/immich-app/immich/pull/17535": {
+        "status": "ok",
+        "covered": 1,
+        "refs": 20,
+        "findings": 5,
+        "matched_new": 1,
+        "unjudged": 0
+      },
+      "https://github.com/facebook/react/pull/32499": {
+        "status": "ok",
+        "covered": 1,
+        "refs": 11,
+        "findings": 1,
+        "matched_new": 1,
+        "unjudged": 0
+      },
+      "https://github.com/gofr-dev/gofr/pull/1617": {
+        "status": "ok",
+        "covered": 3,
+        "refs": 5,
+        "findings": 4,
+        "matched_new": 2,
+        "unjudged": 0
+      },
+      "https://github.com/langflow-ai/langflow/pull/6044": {
+        "status": "ok",
+        "covered": 1,
+        "refs": 9,
+        "findings": 22,
+        "matched_new": 1,
         "unjudged": 0
       }
     }
