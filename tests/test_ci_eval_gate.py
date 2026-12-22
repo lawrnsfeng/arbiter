@@ -135,8 +135,38 @@ def test_noise_reports_spread_and_flaky_cases(tmp_path: Path, capsys: pytest.Cap
     assert "Suggested --min-effect: 0.141" in out
 
 
-def test_malformed_row_is_rejected(tmp_path: Path) -> None:
+def test_malformed_row_is_no_verdict_not_a_regression(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     bad = tmp_path / "bad.jsonl"
     bad.write_text('{"case": "x", "status": "ok", "pass": "yes"}\n')
-    with pytest.raises(SystemExit, match="pass a boolean"):
-        gate.load(str(bad))
+    with pytest.raises(SystemExit) as e:
+        gate.main(["compare", "--baseline", str(bad), "--candidate", str(bad), *_noise(tmp_path)])
+    assert e.value.code == gate.NO_VERDICT
+    assert "pass a boolean" in capsys.readouterr().err
+
+
+def test_critical_case_with_no_graded_rep_is_no_verdict(tmp_path: Path) -> None:
+    b = _run(tmp_path / "b.jsonl", _cases(40, 40), frozenset({"c03"}))
+    c = _run(tmp_path / "c.jsonl", _cases(40, 40) | {"c03": [None, None]}, frozenset({"c03"}))  # 2 of 80 errors
+    assert gate.main(["compare", "--baseline", b, "--candidate", c, *_noise(tmp_path)]) == gate.NO_VERDICT
+
+
+def test_tiny_llm_app_example_reports_its_recorded_drop(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """skills/ci-eval/examples/tiny-llm-app: the worked example the skill points to does what its README says."""
+    app = GATE.parent.parent / "examples" / "tiny-llm-app"
+    spec = importlib.util.spec_from_file_location("tiny_llm_runner", app / "runner.py")
+    assert spec and spec.loader
+    runner = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(app))  # runner imports app.py beside it
+    try:
+        spec.loader.exec_module(runner)
+    finally:
+        sys.path.remove(str(app))
+    a, b = str(tmp_path / "a.jsonl"), str(tmp_path / "b.jsonl")
+    assert runner.main(["--out", a]) == 0
+    assert runner.main(["--out", b, "--model-file", str(app / "fixtures" / "model-worse.json")]) == 0
+    capsys.readouterr()
+    assert gate.main(["compare", "--baseline", a, "--candidate", b]) == gate.PASS
+    out = capsys.readouterr().out
+    assert out.startswith("## Gate (report only)") and "entirely below zero" in out
+    assert "other-refund-policy, refund-cancel, refund-late" in out
+    assert gate.main(["compare", "--baseline", a, "--candidate", b, "--block"]) == gate.USAGE

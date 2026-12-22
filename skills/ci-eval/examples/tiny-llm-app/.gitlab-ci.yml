@@ -92,6 +92,7 @@ nightly:                    # T2: full regression set, report-only capability se
       python ../../templates/gate.py compare --block --noise noise.md --baseline baseline/smoke.jsonl \
         --candidate eval-nightly/regression.jsonl --report eval-nightly/gate.md || status=$?
       echo "$status" > eval-nightly/status
+      [ "$status" -le 1 ] || exit "$status"   # 2 usage, 3 no verdict: the nightly itself is broken
   artifacts:
     when: always
     expire_in: 30 days

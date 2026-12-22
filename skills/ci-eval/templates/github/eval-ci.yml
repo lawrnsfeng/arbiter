@@ -151,6 +151,7 @@ jobs:
           if [ "$status" = 1 ]; then
             gh issue create --repo "$GITHUB_REPOSITORY" --title "eval: nightly regression" --body-file results/gate.md
           fi
+          [ "$status" -le 1 ] || exit "$status"   # 2 usage, 3 no verdict: the nightly itself is broken
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4; the next PRs use this as their baseline
         with:
