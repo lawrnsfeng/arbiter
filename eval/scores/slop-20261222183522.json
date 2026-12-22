@@ -1,0 +1,2632 @@
+{
+ "benchmark": "slop harvest (AACR-Bench positive samples)",
+ "source": {
+  "repo": "alibaba/aacr-bench",
+  "sha": "07ba1b35102110404f6a931bf05dea33e6d89389",
+  "license": "Apache-2.0",
+  "snapshots": {
+   "repo": "Alibaba-Aone/aacr-bench-repos",
+   "revision": "6f0a49005a246a3df5369731c7445968052801e2"
+  },
+  "fetched": "2026-11-25T03:26:50Z"
+ },
+ "tools": {
+  "deslop-please": "deslop-please 0.3.0",
+  "unslop-anything": "unslop-anything@4.0.0"
+ },
+ "deslop_ignore": "wide-directory,long-file",
+ "totals": {
+  "prs": 48,
+  "scanned": 48,
+  "with_findings": 20,
+  "findings": 398,
+  "by_detector": {
+   "deslop": 37,
+   "unslop": 28,
+   "unslop-wiring": 333
+  },
+  "by_rule": {
+   "deslop/field-leak": 8,
+   "deslop/module-cycle": 12,
+   "deslop/tangle": 12,
+   "deslop/time-in-test": 5,
+   "unslop-wiring/handler": 198,
+   "unslop-wiring/id": 65,
+   "unslop-wiring/link": 28,
+   "unslop-wiring/route": 3,
+   "unslop-wiring/testid": 39,
+   "unslop/clickable-div": 9,
+   "unslop/decorative-pulse": 2,
+   "unslop/focus-removed": 3,
+   "unslop/glow-shadow": 1,
+   "unslop/img-no-alt": 2,
+   "unslop/placeholder-label": 2,
+   "unslop/reduced-motion": 3,
+   "unslop/slop-gradient": 1,
+   "unslop/transition-all": 4,
+   "unslop/vague-button": 1
+  },
+  "by_status": {
+   "ok": 44,
+   "partial": 4
+  }
+ },
+ "provenance": {
+  "arbiter_commit": "3b97218a98dba7f4e28801e062c4f5ebf96622de",
+  "dirty": true,
+  "harness_version": "omp/19.8.9",
+  "eval_version": "1-0",
+  "judge_model": "anthropic/claude-sonnet-5-5",
+  "judge_prompt_sha": "99daec955f731d1744a11b271c2db50de9b943807a6857ddf15268955ec317e8",
+  "calls": {},
+  "tokens": null,
+  "started": null,
+  "finished": "2026-12-22T18:35:24Z"
+ },
+ "label_provenance": {
+  "arbiter_commit": "3b97218a98dba7f4e28801e062c4f5ebf96622de",
+  "dirty": true,
+  "harness_version": "omp/19.8.9",
+  "eval_version": "1-0",
+  "judge_model": "anthropic/claude-sonnet-5-5",
+  "judge_prompt_sha": "99daec955f731d1744a11b271c2db50de9b943807a6857ddf15268955ec317e8",
+  "calls": {
+   "finder": 1,
+   "V": 1,
+   "judge": 141
+  },
+  "tokens": null,
+  "started": "2026-12-22T19:46:01Z",
+  "finished": "2026-12-22T19:48:42Z",
+  "harness": "omp",
+  "model": "anthropic/claude-haiku-5-5",
+  "verify_model": "anthropic/claude-sonnet-5-5",
+  "decompose": "ocr",
+  "review_from": "",
+  "decide": "0",
+  "finder_passes": "2",
+  "judge": "auto",
+  "state": "report",
+  "gates": "report",
+  "cap": 10,
+  "seed": 20261223
+ },
+ "precision": {
+  "pooled": {
+   "deslop": {
+    "findings": 37,
+    "judged": 37,
+    "valid": 3,
+    "precision": 0.081,
+    "ci95": [
+     0.028,
+     0.213
+    ],
+    "matched_reference": 0
+   },
+   "deslop/field-leak": {
+    "findings": 8,
+    "judged": 8,
+    "valid": 0,
+    "precision": 0.0,
+    "ci95": [
+     0.0,
+     0.324
+    ],
+    "matched_reference": 0
+   },
+   "deslop/module-cycle": {
+    "findings": 12,
+    "judged": 12,
+    "valid": 1,
+    "precision": 0.083,
+    "ci95": [
+     0.015,
+     0.354
+    ],
+    "matched_reference": 0
+   },
+   "deslop/tangle": {
+    "findings": 12,
+    "judged": 12,
+    "valid": 0,
+    "precision": 0.0,
+    "ci95": [
+     0.0,
+     0.243
+    ],
+    "matched_reference": 0
+   },
+   "deslop/time-in-test": {
+    "findings": 5,
+    "judged": 5,
+    "valid": 2,
+    "precision": 0.4,
+    "ci95": [
+     0.118,
+     0.769
+    ],
+    "matched_reference": 0
+   },
+   "unslop": {
+    "findings": 24,
+    "judged": 24,
+    "valid": 9,
+    "precision": 0.375,
+    "ci95": [
+     0.212,
+     0.573
+    ],
+    "matched_reference": 0
+   },
+   "unslop-wiring": {
+    "findings": 80,
+    "judged": 80,
+    "valid": 8,
+    "precision": 0.1,
+    "ci95": [
+     0.052,
+     0.185
+    ],
+    "matched_reference": 0
+   },
+   "unslop-wiring/handler": {
+    "findings": 54,
+    "judged": 54,
+    "valid": 4,
+    "precision": 0.074,
+    "ci95": [
+     0.029,
+     0.176
+    ],
+    "matched_reference": 0
+   },
+   "unslop-wiring/id": {
+    "findings": 16,
+    "judged": 16,
+    "valid": 1,
+    "precision": 0.062,
+    "ci95": [
+     0.011,
+     0.283
+    ],
+    "matched_reference": 0
+   },
+   "unslop-wiring/link": {
+    "findings": 4,
+    "judged": 4,
+    "valid": 1,
+    "precision": 0.25,
+    "ci95": [
+     0.046,
+     0.699
+    ],
+    "matched_reference": 0
+   },
+   "unslop-wiring/testid": {
+    "findings": 6,
+    "judged": 6,
+    "valid": 2,
+    "precision": 0.333,
+    "ci95": [
+     0.097,
+     0.7
+    ],
+    "matched_reference": 0
+   },
+   "unslop/clickable-div": {
+    "findings": 8,
+    "judged": 8,
+    "valid": 6,
+    "precision": 0.75,
+    "ci95": [
+     0.409,
+     0.929
+    ],
+    "matched_reference": 0
+   },
+   "unslop/focus-removed": {
+    "findings": 3,
+    "judged": 3,
+    "valid": 2,
+    "precision": 0.667,
+    "ci95": [
+     0.208,
+     0.939
+    ],
+    "matched_reference": 0
+   },
+   "unslop/glow-shadow": {
+    "findings": 1,
+    "judged": 1,
+    "valid": 0,
+    "precision": 0.0,
+    "ci95": [
+     0.0,
+     0.793
+    ],
+    "matched_reference": 0
+   },
+   "unslop/img-no-alt": {
+    "findings": 2,
+    "judged": 2,
+    "valid": 1,
+    "precision": 0.5,
+    "ci95": [
+     0.095,
+     0.905
+    ],
+    "matched_reference": 0
+   },
+   "unslop/placeholder-label": {
+    "findings": 2,
+    "judged": 2,
+    "valid": 0,
+    "precision": 0.0,
+    "ci95": [
+     0.0,
+     0.658
+    ],
+    "matched_reference": 0
+   },
+   "unslop/reduced-motion": {
+    "findings": 3,
+    "judged": 3,
+    "valid": 0,
+    "precision": 0.0,
+    "ci95": [
+     0.0,
+     0.562
+    ],
+    "matched_reference": 0
+   },
+   "unslop/slop-gradient": {
+    "findings": 1,
+    "judged": 1,
+    "valid": 0,
+    "precision": 0.0,
+    "ci95": [
+     0.0,
+     0.793
+    ],
+    "matched_reference": 0
+   },
+   "unslop/transition-all": {
+    "findings": 3,
+    "judged": 3,
+    "valid": 0,
+    "precision": 0.0,
+    "ci95": [
+     0.0,
+     0.562
+    ],
+    "matched_reference": 0
+   },
+   "unslop/vague-button": {
+    "findings": 1,
+    "judged": 1,
+    "valid": 0,
+    "precision": 0.0,
+    "ci95": [
+     0.0,
+     0.793
+    ],
+    "matched_reference": 0
+   }
+  },
+  "macro": {
+   "deslop": {
+    "prs": 16,
+    "precision": 0.071
+   },
+   "unslop": {
+    "prs": 5,
+    "precision": 0.29
+   },
+   "unslop-wiring": {
+    "prs": 12,
+    "precision": 0.068
+   }
+  }
+ },
+ "rows": [
+  {
+   "url": "https://github.com/comfyanonymous/ComfyUI/pull/7952",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 6,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/comfyanonymous/ComfyUI/pull/8446",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 7,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/comfyanonymous/ComfyUI/pull/6033",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 10,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/comfyanonymous/ComfyUI/pull/9560",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 6,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/comfyanonymous/ComfyUI/pull/6542",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 5,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/mrdoob/three.js/pull/31402",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 87,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/mrdoob/three.js/pull/30750",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 134,
+   "findings": [
+    {
+     "detector": "unslop",
+     "rule": "img-no-alt",
+     "file": "docs/page.js",
+     "line": 176,
+     "message": "Image without alt text.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The edit-button img is injected by a script that was moved or added as a new file in this PR, with no reference review noting it. The missing alt on an icon-only button is a minor accessibility nit and not a defect introduced by the PR's intent.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/5177",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 5,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/5955",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 7,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/4676",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 14,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/settings/OpenRouterModelPicker.tsx",
+     "line": 66,
+     "message": "the PR removes handler `onInput setIsSearchInputDirty` (was webview-ui/src/components/settings/OpenRouterModelPicker.tsx:263); 1 on base, 0 on HEAD",
+     "value": "onInput setIsSearchInputDirty",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removed the whole dirty-flag mechanism (state, sync effect, reset timer, and the onInput call) together, so the removed handler call is an intentional cleanup, not an accidental unwiring.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/2347",
+   "lang": "TypeScript",
+   "status": "partial",
+   "notes": [
+    "deslop python cline-cline-pull-2347-head: deslop-please: no python workspace found in `/home/lawrence/relic/arbiter-slop/eval/results/slop/wt/cline-cline-pull-2347-head` (root .)",
+    "deslop python cline-cline-pull-2347-base: deslop-please: no python workspace found in `/home/lawrence/relic/arbiter-slop/eval/results/slop/wt/cline-cline-pull-2347-base` (root .)"
+   ],
+   "wall_s": 16,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "src/core/Cline.ts",
+     "line": 95,
+     "message": "2 modules in `claude-dev/src/core` use each other in a circle",
+     "key": "claude-dev/src/core/Cline,claude-dev/src/core/webview",
+     "label": {
+      "valid": false,
+      "reason": "The Cline <-> ClineProvider cycle is a long-standing design (Cline holds a WeakRef to its provider) that this PR restores by reverting the earlier decoupling, and no reviewer raised it, so it is not a new actionable defect.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "src/shared/ExtensionMessage.ts",
+     "line": 62,
+     "message": "2 modules in `claude-dev/src` use each other in a circle",
+     "key": "claude-dev/src/shared,claude-dev/src/utils",
+     "label": {
+      "valid": false,
+      "reason": "The shared<->utils import of GitCommit is a type-only dependency that this PR's diff did not introduce (the diff only removes lines), so it's a pre-existing, low-impact cycle rather than a PR-introduced problem.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "src/core/Cline.ts",
+     "line": 1285,
+     "message": "5 things know each other in a circle, across 5 modules",
+     "key": "claude-dev/src/core/Cline/Cline,claude-dev/src/core/prompts/system/SYSTEM_PROMPT,claude-dev/src/core/webview/ClineProvider/ClineProvider,claude-dev/src/integrations/workspace/WorkspaceTracker/WorkspaceTracker,claude-dev/src/services/mcp/McpHub/McpHub",
+     "label": {
+      "valid": false,
+      "reason": "The Cline/ClineProvider/McpHub/WorkspaceTracker/SYSTEM_PROMPT circular dependency is a pre-existing architecture; this PR (a rename that reverts to an older layout) does not meaningfully introduce the cycle and the flagged line is an ordinary call.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "field-leak",
+     "file": "src/integrations/checkpoints/CheckpointTracker-old.ts",
+     "line": 89,
+     "message": "`ClineProvider::context` is known outside `ClineProvider`: 1 place in 1 module",
+     "key": "claude-dev/src/core/webview/ClineProvider/ClineProvider::context",
+     "label": {
+      "valid": false,
+      "reason": "The PR only changes an import path, and accessing `provider.context` in `doesShadowGitExist` was already there before, so this is not a new problem and it is not a real field leak for a reviewer to flag.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "field-leak",
+     "file": "src/core/Cline.ts",
+     "line": 169,
+     "message": "`BrowserSession::browserSettings` is known outside `BrowserSession`: 1 place in 1 module",
+     "key": "claude-dev/src/services/browser/BrowserSession/BrowserSession::browserSettings",
+     "label": {
+      "valid": false,
+      "reason": "The PR is a revert/rename that restores the pre-existing pattern of Cline assigning browserSession.browserSettings directly (a trivial public field write), and nothing in the PR shows it as a harmful encapsulation problem a reviewer would flag.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/account/AccountView.tsx",
+     "line": 123,
+     "message": "the PR removes handler `onClick vscode.postMessage` (was webview-ui/src/components/account/AccountView.tsx:134, webview-ui/src/components/chat/BrowserSessionRow.tsx:399, webview-ui/src/components/chat",
+     "value": "onClick vscode.postMessage",
+     "label": {
+      "valid": false,
+      "reason": "The finding is a detector count of removed onClick postMessage handlers across many files, which is not a concrete defect; the AccountView change itself removes the refresh button along with the credits UI, and nothing shows a dangling or unwired handler.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/chat/ChatTextArea.tsx",
+     "line": 6,
+     "message": "the PR removes handler `onKeyDown handleKeyDown` (was webview-ui/src/components/chat/ChatTextArea.tsx:1205, webview-ui/src/components/chat/UserMessage.tsx:98, webview-ui/src/components/cline-rules/New",
+     "value": "onKeyDown handleKeyDown",
+     "label": {
+      "valid": false,
+      "reason": "The detector flags a handler removal at the import lines, but the diff shows handleKeyDown still exists in ChatTextArea.tsx (only the slash-command branch was removed), so the wiring finding is wrong or misattributed.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/chat/ServersToggleModal.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick setIsVisible` (was webview-ui/src/components/chat/ServersToggleModal.tsx:47, webview-ui/src/components/cline-rules/ClineRulesToggleModal.tsx:67); 2 on base, 0 on HEAD",
+     "value": "onClick setIsVisible",
+     "label": {
+      "valid": false,
+      "reason": "The detector flags the removal of onClick handlers only because the whole ServersToggleModal component file was deleted (consolidated in the PR), so the handlers did not lose wiring; this is intentional deletion, not a problem.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/chat/UserMessage.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick handleRestoreWorkspace` (was webview-ui/src/components/chat/UserMessage.tsx:125, webview-ui/src/components/chat/UserMessage.tsx:134, webview-ui/src/components/common/Ch",
+     "value": "onClick handleRestoreWorkspace",
+     "label": {
+      "valid": false,
+      "reason": "The PR deleted the whole UserMessage.tsx file, so the handler's removal is just that deletion and the finding does not identify a defect.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/mcp/configuration/McpConfigurationView.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick onClick` (was webview-ui/src/components/mcp/configuration/McpConfigurationView.tsx:118, webview-ui/src/components/settings/FeaturedModelCard.tsx:55, webview-ui/src/comp",
+     "value": "onClick onClick",
+     "label": {
+      "valid": false,
+      "reason": "The file was deleted wholesale (likely moved or refactored), so the handler count drop reflects removal of the component rather than a wiring defect introduced by the PR.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/mcp/configuration/tabs/add-server/AddRemoteServerForm.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onChange setServerUrl` (was webview-ui/src/components/mcp/configuration/tabs/add-server/AddRemoteServerForm.tsx:107); 1 on base, 0 on HEAD",
+     "value": "onChange setServerUrl",
+     "label": {
+      "valid": false,
+      "reason": "The file was deleted wholesale in the PR, so the removed onChange handler is just a consequence of deleting the component, not an accidental wiring loss.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/mcp/McpToolRow.tsx",
+     "line": 2,
+     "message": "the PR removes handler `onChange handleAutoApproveChange` (was webview-ui/src/components/mcp/configuration/tabs/installed/server-row/McpToolRow.tsx:44, webview-ui/src/components/mcp/configuration/tabs",
+     "value": "onChange handleAutoApproveChange",
+     "label": {
+      "valid": false,
+      "reason": "The handler `handleAutoApproveChange` was not removed; it was kept in the renamed file with a simplified signature, so the detector is flagging a rename/move rather than a lost wiring.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/settings/ApiOptions.tsx",
+     "line": 1355,
+     "message": "the PR removes handler `onChange setApiConfiguration` (was webview-ui/src/components/settings/ApiOptions.tsx:1582, webview-ui/src/components/settings/ApiOptions.tsx:1674); 2 on base, 0 on HEAD",
+     "value": "onChange setApiConfiguration",
+     "label": {
+      "valid": false,
+      "reason": "The finding is an artifact of a large revert-style rewrite where many onChange handlers calling setApiConfiguration were removed along with removed features, and it points at an unrelated blank line, so it does not identify a specific problem that a reviewer would flag.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/settings/OpenAiModelPicker.tsx",
+     "line": 6,
+     "message": "the PR removes handler `onInput handleModelChange` (was webview-ui/src/components/settings/OpenAiModelPicker.tsx:134, webview-ui/src/components/settings/OpenRouterModelPicker.tsx:243, webview-ui/src/c",
+     "value": "onInput handleModelChange",
+     "label": {
+      "valid": false,
+      "reason": "The finding flags a removed onInput handler, but the diff only changes import paths and a const-to-let; handleModelChange is still defined and nothing indicates the handler wiring was removed, so it looks like a false positive from the detector.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "webview-ui/src/components/settings/ThinkingBudgetSlider.tsx",
+     "line": 130,
+     "message": "the PR removes id `thinking-budget-slider` (was webview-ui/src/components/settings/ThinkingBudgetSlider.tsx:131); 1 on base, 0 on HEAD",
+     "value": "thinking-budget-slider",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the slider's id along with the label's htmlFor and the aria attributes, so the label is no longer associated with the range input and screen-reader accessibility regresses; the PR also appears to be a revert-style change unrelated to accessibility.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "webview-ui/src/components/mcp/LinkPreview.tsx",
+     "line": 107,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The PR adds a new clickable div (cursor: pointer, onClick opens the browser) with no role, tabIndex or key handler, so keyboard and screen reader users cannot activate the link preview; it should be an anchor or button.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "webview-ui/src/components/mcp/McpResponseDisplay.tsx",
+     "line": 381,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The newly added <img> has an onClick that opens the image in a browser but no role, tabIndex or key handler, so keyboard and screen-reader users cannot activate it; this is a real, if minor, accessibility gap introduced by the PR (the detector's 'div' wording is slightly off since the element is an img).",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "webview-ui/src/components/mcp/McpResponseDisplay.tsx",
+     "line": 435,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The new toggle switch is a clickable div with no role, tabIndex or key handler, so keyboard and screen reader users cannot operate the display-mode toggle; a real accessibility defect introduced by this PR.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "reduced-motion",
+     "file": "webview-ui/src/components/mcp/LinkPreview.tsx",
+     "line": 82,
+     "message": "Animation with no prefers-reduced-motion fallback (first use in this file).",
+     "severity": "minor",
+     "label": {
+      "valid": false,
+      "reason": "A small 16px loading spinner without a prefers-reduced-motion fallback is minor and a matter of taste, not a defect a senior reviewer would block the merge on, and no reference review comment raised it.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 55
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/4786",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 7,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/5524",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 11,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/1808",
+   "lang": "TypeScript",
+   "status": "partial",
+   "notes": [
+    "deslop python cline-cline-pull-1808-head: deslop-please: no python workspace found in `/home/lawrence/relic/arbiter-slop/eval/results/slop/wt/cline-cline-pull-1808-head` (root .)",
+    "deslop python cline-cline-pull-1808-base: deslop-please: no python workspace found in `/home/lawrence/relic/arbiter-slop/eval/results/slop/wt/cline-cline-pull-1808-base` (root .)"
+   ],
+   "wall_s": 13,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "src/core/Cline.ts",
+     "line": 90,
+     "message": "2 modules in `claude-dev/src/core` use each other in a circle",
+     "key": "claude-dev/src/core/Cline,claude-dev/src/core/webview",
+     "label": {
+      "valid": false,
+      "reason": "The Cline <-> ClineProvider circular dependency is the pre-existing design (the PR renames Task back to Cline and reverts to the provider-ref pattern), and the detector flags only the type-level import for the WeakRef, so this is not a newly introduced problem worth flagging.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "src/core/Cline.ts",
+     "line": 1267,
+     "message": "7 things know each other in a circle, across 7 modules",
+     "key": "claude-dev/src/core/Cline/Cline,claude-dev/src/core/prompts/system/SYSTEM_PROMPT,claude-dev/src/core/webview/ClineProvider/ClineProvider,claude-dev/src/integrations/checkpoints/CheckpointTracker/CheckpointTracker,claude-dev/src/integrations/workspace/WorkspaceTracker/WorkspaceTracker,claude-dev/src/services/auth/FirebaseAuthManager/FirebaseAuthManager,claude-dev/src/services/mcp/McpHub/McpHub",
+     "label": {
+      "valid": false,
+      "reason": "The Cline/ClineProvider/WorkspaceTracker/McpHub cycle is the long-standing architecture of this codebase, and this PR is a rename/revert of src/core/task/index.ts back to src/core/Cline.ts, so the finding is anchored on a SYSTEM_PROMPT call that is not a distinct new problem and no reference review comments raise it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "field-leak",
+     "file": "src/core/Cline.ts",
+     "line": 155,
+     "message": "`BrowserSession::browserSettings` is known outside `BrowserSession`: 1 place in 1 module",
+     "key": "claude-dev/src/services/browser/BrowserSession/BrowserSession::browserSettings",
+     "label": {
+      "valid": false,
+      "reason": "Cline.updateBrowserSettings assigning browserSession.browserSettings is a pre-existing pattern that this PR only moved (a rename/revert of the Task file), so it is not newly introduced and a reviewer would not flag it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/chat/ChatTextArea.tsx",
+     "line": 1096,
+     "message": "the PR removes handler `onMouseOver setShownTooltipMode` (was webview-ui/src/components/chat/ChatTextArea.tsx:1272, webview-ui/src/components/chat/ChatTextArea.tsx:1278); 2 on base, 0 on HEAD",
+     "value": "onMouseOver setShownTooltipMode",
+     "label": {
+      "valid": false,
+      "reason": "The onMouseOver setShownTooltipMode handler and its state were removed together with the tooltip, which is now handled by the Tooltip component, so nothing is left dangling; the wiring removal is intentional and no reviewer comment raises it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/chat/TaskFeedbackButtons.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick handleFeedback` (was webview-ui/src/components/chat/TaskFeedbackButtons.tsx:72, webview-ui/src/components/chat/TaskFeedbackButtons.tsx:86); 2 on base, 0 on HEAD",
+     "value": "onClick handleFeedback",
+     "label": {
+      "valid": false,
+      "reason": "The whole component file was deleted intentionally, so its onClick handler going from 2 to 0 is an expected consequence of removing the feature rather than a wiring regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/common/MermaidBlock.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick handleClick` (was webview-ui/src/components/common/MermaidBlock.tsx:159); 1 on base, 0 on HEAD",
+     "value": "onClick handleClick",
+     "label": {
+      "valid": false,
+      "reason": "The handler disappeared only because the PR deleted the whole MermaidBlock.tsx file, so this is an intentional removal of the component and not an accidentally unwired handler.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/mcp/configuration/McpConfigurationView.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick handleTabChange` (was webview-ui/src/components/mcp/configuration/McpConfigurationView.tsx:70, webview-ui/src/components/mcp/configuration/McpConfigurationView.tsx:74, ",
+     "value": "onClick handleTabChange",
+     "label": {
+      "valid": false,
+      "reason": "The file was deleted in the PR, so the handler removal is the expected consequence of deleting the component (presumably a refactor or relocation), not a lost wiring, and no reviewer concern is indicated.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/settings/BrowserSettingsSection.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onChange updateRemoteBrowserHost` (was webview-ui/src/components/settings/BrowserSettingsSection.tsx:273); 1 on base, 0 on HEAD",
+     "value": "onChange updateRemoteBrowserHost",
+     "label": {
+      "valid": false,
+      "reason": "The file was deleted wholesale (likely moved or replaced elsewhere), so the removed handler is a consequence of the file removal and not a dropped wiring that a reviewer would flag.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/settings/ClineAccountInfoCard.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick handleShowAccount` (was webview-ui/src/components/settings/ClineAccountInfoCard.tsx:30); 1 on base, 0 on HEAD",
+     "value": "onClick handleShowAccount",
+     "label": {
+      "valid": false,
+      "reason": "The whole component file was deleted deliberately, so the handler's removal is intentional cleanup rather than lost wiring, and nothing in the diff shows a dangling reference.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/settings/OpenAiModelPicker.tsx",
+     "line": 6,
+     "message": "the PR removes handler `onMouseEnter setSelectedIndex` (was webview-ui/src/components/settings/OpenAiModelPicker.tsx:166, webview-ui/src/components/settings/OpenRouterModelPicker.tsx:281, webview-ui/s",
+     "value": "onMouseEnter setSelectedIndex",
+     "label": {
+      "valid": false,
+      "reason": "The diff only changes import paths and a const-to-let; the onMouseEnter setSelectedIndex handler is not shown being removed in this file, so the finding appears to be a detector artifact or unrelated to this change.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "webview-ui/src/components/settings/OpenAiModelPicker.tsx",
+     "line": 6,
+     "message": "the PR removes id `model-search` (was webview-ui/src/components/settings/OpenAiModelPicker.tsx:131, webview-ui/src/components/settings/OpenRouterModelPicker.tsx:240, webview-ui/src/components/settings",
+     "value": "model-search",
+     "label": {
+      "valid": false,
+      "reason": "The 'model-search' id was removed from OpenAiModelPicker, but the PR diff only changes import paths and a const-to-let, so the finding likely stems from a stale or incorrect detector attribution and does not identify a real wiring problem introduced here.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "webview-ui/src/components/settings/ThinkingBudgetSlider.tsx",
+     "line": 1,
+     "message": "the PR removes id `thinking-budget-slider` (was webview-ui/src/components/settings/ThinkingBudgetSlider.tsx:131); 1 on base, 0 on HEAD",
+     "value": "thinking-budget-slider",
+     "label": {
+      "valid": false,
+      "reason": "The whole component file was deleted, so the id `thinking-budget-slider` disappearing is an expected consequence of the removal, not a wiring regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "webview-ui/src/components/settings/ThinkingBudgetSlider.tsx",
+     "line": 1,
+     "message": "the PR removes id `thinking-budget-description` (was webview-ui/src/components/settings/ThinkingBudgetSlider.tsx:150); 1 on base, 0 on HEAD",
+     "value": "thinking-budget-description",
+     "label": {
+      "valid": false,
+      "reason": "The whole component file was deleted in the PR, so the id disappeared together with the only element referencing it via aria-describedby; no dangling reference results.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 74
+  },
+  {
+   "url": "https://github.com/browser-use/browser-use/pull/1482",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 2,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/browser-use/browser-use/pull/857",
+   "lang": "Python",
+   "status": "partial",
+   "notes": [
+    "deslop typescript browser-use-browser-use-pull-857-head: deslop-please: no typescript workspace found in `/home/lawrence/relic/arbiter-slop/eval/results/slop/wt/browser-use-browser-use-pull-857-head` (root .)",
+    "deslop typescript browser-use-browser-use-pull-857-base: deslop-please: no typescript workspace found in `/home/lawrence/relic/arbiter-slop/eval/results/slop/wt/browser-use-browser-use-pull-857-base` (root .)"
+   ],
+   "wall_s": 2,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "browser_use/browser/browser.py",
+     "line": 125,
+     "message": "11 things know each other in a circle, across 6 modules",
+     "key": "browser_use.browser.browser.Browser,browser_use.browser.context.BrowserContext,browser_use.browser.context.BrowserSession,browser_use.browser.views.BrowserState,browser_use.dom.history_tree_processor.service.HistoryTreeProcessor,browser_use.dom.service.DomService,browser_use.dom.views.DOMBaseNode,browser_use.dom.views.DOMElementNode,browser_use.dom.views.DOMState,browser_use.dom.views.DOMTextNode,browser_use.dom.views.SelectorMap",
+     "label": {
+      "valid": false,
+      "reason": "The Browser\u2192BrowserContext dependency at line 125 already existed before this PR (the diff only changes how the config is built), and the cyclic coupling among browser and dom modules is a pre-existing architectural trait, not something this PR introduced.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "time-in-test",
+     "file": "browser_use/dom/tests/extraction_test.py",
+     "line": 47,
+     "message": "`browser_use.dom.tests.extraction_test.test_process_html_file` uses the real clock: `time.sleep`",
+     "key": "browser_use.dom.tests.extraction_test.test_process_html_file",
+     "label": {
+      "valid": false,
+      "reason": "This is a manual interactive script (uses input(), live websites, no assertions) that merely resembles a test; a blocking time.sleep for page settling is minor noise and no reviewer would flag it, and the earlier version already used time.sleep.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/browser-use/browser-use/pull/3172",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 3,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/nodejs/node/pull/57691",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 276,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/sveltejs/svelte/pull/15250",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 72,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "packages/svelte/src/internal/client/reactivity/deriveds.js",
+     "line": 145,
+     "message": "11 things know each other in a circle, across 2 modules",
+     "key": "svelte/src/internal/client/reactivity/deriveds/execute_derived,svelte/src/internal/client/reactivity/deriveds/update_derived,svelte/src/internal/client/runtime/check_dirtiness,svelte/src/internal/client/runtime/flush_queued_effects,svelte/src/internal/client/runtime/flush_queued_root_effects,svelte/src/internal/client/runtime/process_deferred,svelte/src/internal/client/runtime/process_effects,svelte/src/internal/client/runtime/schedule_effect,svelte/src/internal/client/runtime/schedule_possible_effect_self_invalidation,svelte/src/internal/client/runtime/update_effect,svelte/src/internal/client/runtime/update_reaction",
+     "label": {
+      "valid": false,
+      "reason": "The runtime<->deriveds circular dependency between update_reaction, execute_derived, check_dirtiness and the flush functions already existed in Svelte's reactivity core; the PR only exports execute_derived and adds imports, so it did not introduce the cycle.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "packages/svelte/tests/runtime-runes/samples/class-directive-mutations/_config.js",
+     "line": 1,
+     "message": "the PR removes id `main` (was packages/svelte/tests/runtime-runes/samples/class-directive-mutations/_config.js:18, packages/svelte/tests/runtime-runes/samples/class-directive-mutations/_config.js:32, ",
+     "value": "main",
+     "label": {
+      "valid": false,
+      "reason": "The whole test config file was deleted, so the removed `main` id is just part of removing the test and not a wiring problem the PR introduced.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/sveltejs/svelte/pull/16232",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 33,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/4828",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 29,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "packages/core/src/config/config.ts",
+     "line": 317,
+     "message": "50 things know each other in a circle, across 29 modules",
+     "key": "@google/gemini-cli-core/src/code_assist/codeAssist/createCodeAssistContentGenerator,@google/gemini-cli-core/src/code_assist/oauth2/getOauthClient,@google/gemini-cli-core/src/config/config/Config,@google/gemini-cli-core/src/core/client/GeminiClient,@google/gemini-cli-core/src/core/contentGenerator/createContentGenerator,@google/gemini-cli-core/src/core/contentGenerator/createContentGeneratorConfig,@google/gemini-cli-core/src/core/geminiChat/GeminiChat,@google/gemini-cli-core/src/core/prompts/getCoreSystemPrompt,@google/gemini-cli-core/src/core/turn/Turn,@google/gemini-cli-core/src/services/loopDetectionService/LoopDetectionService,@google/gemini-cli-core/src/telemetry/clearcut-logger/clearcut-logger/ClearcutLogger,@google/gemini-cli-core/src/telemetry/loggers/getCommonAttributes,@google/gemini-cli-core/src/telemetry/loggers/logApiError,@google/gemini-cli-core/src/telemetry/loggers/logApiRequest,@google/gemini-cli-core/src/telemetry/loggers/logApiResponse,@google/gemini-cli-core/src/telemetry/loggers/logFlashDecidedToContinue,@google/gemini-cli-core/src/telemetry/loggers/logLoopDetected,@google/gemini-cli-core/src/telemetry/metrics/getCommonAttributes,@google/gemini-cli-core/src/telemetry/metrics/initializeMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordApiErrorMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordApiResponseMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordFileOperationMetric,@google/gemini-cli-core/src/telemetry/metrics/recordTokenUsageMetrics,@google/gemini-cli-core/src/telemetry/sdk/initializeTelemetry,@google/gemini-cli-core/src/telemetry/sdk/shutdownTelemetry,@google/gemini-cli-core/src/telemetry/types/EndSessionEvent,@google/gemini-cli-core/src/telemetry/types/StartSessionEvent,@google/gemini-cli-core/src/tools/edit/EditTool,@google/gemini-cli-core/src/tools/glob/GlobTool,@google/gemini-cli-core/src/tools/grep/GrepTool,@google/gemini-cli-core/src/tools/ls/LSTool,@google/gemini-cli-core/src/tools/mcp-client/connectAndDiscover,@google/gemini-cli-core/src/tools/mcp-client/discoverMcpTools,@google/gemini-cli-core/src/tools/read-file/ReadFileTool,@google/gemini-cli-core/src/tools/read-many-files/ReadManyFilesTool,@google/gemini-cli-core/src/tools/shell/ShellTool,@google/gemini-cli-core/src/tools/tool-registry/DiscoveredTool,@google/gemini-cli-core/src/tools/tool-registry/ToolRegistry,@google/gemini-cli-core/src/tools/web-fetch/WebFetchTool,@google/gemini-cli-core/src/tools/web-search/WebSearchTool,@google/gemini-cli-core/src/tools/write-file/WriteFileTool,@google/gemini-cli-core/src/utils/editCorrector/correctNewString,@google/gemini-cli-core/src/utils/editCorrector/correctNewStringEscaping,@google/gemini-cli-core/src/utils/editCorrector/correctOldStringMismatch,@google/gemini-cli-core/src/utils/editCorrector/correctStringEscaping,@google/gemini-cli-core/src/utils/editCorrector/ensureCorrectEdit,@google/gemini-cli-core/src/utils/editCorrector/ensureCorrectFileContent,@google/gemini-cli-core/src/utils/editCorrector/findLastEditTimestamp,@google/gemini-cli-core/src/utils/nextSpeakerChecker/checkNextSpeaker,@google/gemini-cli-core/src/utils/summarizer/summarizeToolOutput",
+     "label": {
+      "valid": false,
+      "reason": "The PR only removes the IdeClient import and field from config.ts, so the Config/GeminiClient/contentGenerator import cycle was already there and this PR did not introduce it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "time-in-test",
+     "file": "packages/cli/src/ui/hooks/useCompletion.integration.test.ts",
+     "line": 199,
+     "message": "`packages/cli/src/ui/hooks/useCompletion.integration.test.ts` uses the real clock: `setTimeout`",
+     "key": "packages/cli/src/ui/hooks/useCompletion.integration.test.ts",
+     "label": {
+      "valid": true,
+      "reason": "The new test file waits on real `setTimeout(150)` calls to outlast the hook's debounce, which makes the tests slow and potentially flaky; `vi.useFakeTimers` with `advanceTimersByTime` would be deterministic.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/8797",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 46,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "packages/cli/src/config/settings.ts",
+     "line": 722,
+     "message": "2 modules in `@google/gemini-cli/src/config` use each other in a circle",
+     "key": "@google/gemini-cli/src/config/extension,@google/gemini-cli/src/config/settings",
+     "label": {
+      "valid": false,
+      "reason": "The settings/extension import cycle already existed before this PR; the diff only renames a migration-map target key and does not introduce or touch the cycle.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/4163",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 4,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/9177",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 27,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/components/DialogManager.tsx",
+     "line": 149,
+     "message": "the PR removes handler `onClose uiActions.closeModelDialog` (was packages/cli/src/ui/components/DialogManager.tsx:152); 1 on base, 0 on HEAD",
+     "value": "onClose uiActions.closeModelDialog",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removed the model dialog rendering branch (and its import) from DialogManager, so the removed onClose handler is an intentional deletion rather than a wiring regression, and no evidence shows a dangling reference.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/components/ModelDialog.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onSelect handleSelect` (was packages/cli/src/ui/components/ModelDialog.tsx:96); 1 on base, 0 on HEAD",
+     "value": "onSelect handleSelect",
+     "label": {
+      "valid": false,
+      "reason": "The whole ModelDialog.tsx file is deleted (likely moved or replaced), so the removed handler is not a wiring regression, and the detector's finding is just a side effect of the file removal.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/components/shared/DescriptiveRadioButtonSelect.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onSelect onSelect` (was packages/cli/src/ui/components/shared/DescriptiveRadioButtonSelect.tsx:57); 1 on base, 0 on HEAD",
+     "value": "onSelect onSelect",
+     "label": {
+      "valid": false,
+      "reason": "The whole component file was deleted, so the removed onSelect handler is just part of the intentional deletion rather than wiring that was dropped from a component that still exists.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/components/shared/DescriptiveRadioButtonSelect.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onHighlight onHighlight` (was packages/cli/src/ui/components/shared/DescriptiveRadioButtonSelect.tsx:58); 1 on base, 0 on HEAD",
+     "value": "onHighlight onHighlight",
+     "label": {
+      "valid": false,
+      "reason": "The PR deleted the whole component file, so the handler disappeared with it; that is intentional removal rather than a wiring regression.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/5819",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 57,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "packages/core/src/config/config.ts",
+     "line": 132,
+     "message": "9 modules in `@google/gemini-cli-core/src` use each other in a circle",
+     "key": "@google/gemini-cli-core/src/code_assist,@google/gemini-cli-core/src/config,@google/gemini-cli-core/src/core,@google/gemini-cli-core/src/mcp,@google/gemini-cli-core/src/prompts,@google/gemini-cli-core/src/services,@google/gemini-cli-core/src/telemetry,@google/gemini-cli-core/src/tools,@google/gemini-cli-core/src/utils",
+     "label": {
+      "valid": false,
+      "reason": "The config\u2194mcp\u2194prompts\u2194tools cycle is a long-standing structural property of the codebase; the PR's diff only reshuffles imports and does not introduce the MCPOAuthConfig dependency or the cycle, so flagging it as a PR-introduced problem is noise.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "packages/core/src/tools/tool-registry.ts",
+     "line": 175,
+     "message": "2 modules in `@google/gemini-cli-core/src/tools` use each other in a circle",
+     "key": "@google/gemini-cli-core/src/tools/mcp-client,@google/gemini-cli-core/src/tools/tool-registry",
+     "label": {
+      "valid": false,
+      "reason": "The tool-registry <-> mcp-client import cycle already existed before this PR (the old code imported connectAndDiscover from mcp-client and mcp-client used ToolRegistry); the PR just reverted to an older discoverMcpTools entry point, so it introduced nothing new.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "packages/cli/src/ui/commands/types.ts",
+     "line": 37,
+     "message": "4 modules in `@google/gemini-cli/src/ui` use each other in a circle",
+     "key": "@google/gemini-cli/src/ui/commands,@google/gemini-cli/src/ui/components,@google/gemini-cli/src/ui/hooks,@google/gemini-cli/src/ui/utils",
+     "label": {
+      "valid": false,
+      "reason": "The commands\u2192hooks type import of UseHistoryManagerReturn already existed before the PR (the diff only changes import style), so the cycle is not introduced by this PR and is not a merge-blocking concern.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "packages/core/src/code_assist/codeAssist.ts",
+     "line": 23,
+     "message": "66 things know each other in a circle, across 35 modules",
+     "key": "@google/gemini-cli-core/src/code_assist/codeAssist/createCodeAssistContentGenerator,@google/gemini-cli-core/src/code_assist/oauth2/getOauthClient,@google/gemini-cli-core/src/config/config/Config,@google/gemini-cli-core/src/core/client/GeminiClient,@google/gemini-cli-core/src/core/contentGenerator/createContentGenerator,@google/gemini-cli-core/src/core/contentGenerator/createContentGeneratorConfig,@google/gemini-cli-core/src/core/geminiChat/GeminiChat,@google/gemini-cli-core/src/core/loggingContentGenerator/LoggingContentGenerator,@google/gemini-cli-core/src/core/nonInteractiveToolExecutor/executeToolCall,@google/gemini-cli-core/src/core/prompts/getCoreSystemPrompt,@google/gemini-cli-core/src/core/subagent/SubAgentScope,@google/gemini-cli-core/src/core/turn/Turn,@google/gemini-cli-core/src/services/loopDetectionService/LoopDetectionService,@google/gemini-cli-core/src/telemetry/clearcut-logger/clearcut-logger/ClearcutLogger,@google/gemini-cli-core/src/telemetry/loggers/getCommonAttributes,@google/gemini-cli-core/src/telemetry/loggers/logApiError,@google/gemini-cli-core/src/telemetry/loggers/logApiRequest,@google/gemini-cli-core/src/telemetry/loggers/logApiResponse,@google/gemini-cli-core/src/telemetry/loggers/logIdeConnection,@google/gemini-cli-core/src/telemetry/loggers/logLoopDetected,@google/gemini-cli-core/src/telemetry/loggers/logNextSpeakerCheck,@google/gemini-cli-core/src/telemetry/loggers/logToolCall,@google/gemini-cli-core/src/telemetry/metrics/getCommonAttributes,@google/gemini-cli-core/src/telemetry/metrics/initializeMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordApiErrorMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordApiResponseMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordFileOperationMetric,@google/gemini-cli-core/src/telemetry/metrics/recordTokenUsageMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordToolCallMetrics,@google/gemini-cli-core/src/telemetry/sdk/initializeTelemetry,@google/gemini-cli-core/src/telemetry/sdk/shutdownTelemetry,@google/gemini-cli-core/src/telemetry/types/EndSessionEvent,@google/gemini-cli-core/src/telemetry/types/StartSessionEvent,@google/gemini-cli-core/src/tools/edit/EditTool,@google/gemini-cli-core/src/tools/edit/EditToolInvocation,@google/gemini-cli-core/src/tools/glob/GlobTool,@google/gemini-cli-core/src/tools/glob/GlobToolInvocation,@google/gemini-cli-core/src/tools/grep/GrepTool,@google/gemini-cli-core/src/tools/grep/GrepToolInvocation,@google/gemini-cli-core/src/tools/ls/LSTool,@google/gemini-cli-core/src/tools/mcp-client/connectAndDiscover,@google/gemini-cli-core/src/tools/mcp-client/discoverMcpTools,@google/gemini-cli-core/src/tools/planning-tool/PlanningTool,@google/gemini-cli-core/src/tools/planning-tool/getPlanningTool,@google/gemini-cli-core/src/tools/read-file/ReadFileTool,@google/gemini-cli-core/src/tools/read-file/ReadFileToolInvocation,@google/gemini-cli-core/src/tools/read-many-files/ReadManyFilesTool,@google/gemini-cli-core/src/tools/shell/ShellTool,@google/gemini-cli-core/src/tools/tool-registry/DiscoveredTool,@google/gemini-cli-core/src/tools/tool-registry/ToolRegistry,@google/gemini-cli-core/src/tools/web-fetch/WebFetchTool,@google/gemini-cli-core/src/tools/web-search/WebSearchTool,@google/gemini-cli-core/src/tools/write-file/WriteFileTool,@google/gemini-cli-core/src/utils/editCorrector/correctNewString,@google/gemini-cli-core/src/utils/editCorrector/correctNewStringEscaping,@google/gemini-cli-core/src/utils/editCorrector/correctOldStringMismatch,@google/gemini-cli-core/src/utils/editCorrector/correctStringEscaping,@google/gemini-cli-core/src/utils/editCorrector/ensureCorrectEdit,@google/gemini-cli-core/src/utils/editCorrector/ensureCorrectFileContent,@google/gemini-cli-core/src/utils/editCorrector/findLastEditTimestamp,@google/gemini-cli-core/src/utils/environmentContext/getDirectoryContextString,@google/gemini-cli-core/src/utils/environmentContext/getEnvironmentContext,@google/gemini-cli-core/src/utils/nextSpeakerChecker/checkNextSpeaker,@google/gemini-cli-core/src/utils/shell-utils/checkCommandPermissions,@google/gemini-cli-core/src/utils/shell-utils/isCommandAllowed,@google/gemini-cli-core/src/utils/summarizer/summarizeToolOutput",
+     "label": {
+      "valid": false,
+      "reason": "The PR only changes `import type` to value imports in codeAssist.ts, and the type-only edges were already in the module graph, so the 66-member cycle was there before the PR and this change introduced no new coupling.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "field-leak",
+     "file": "packages/vscode-ide-companion/src/ide-server.ts",
+     "line": 67,
+     "message": "`OpenFilesManager::onDidChange` is known outside `OpenFilesManager`: 1 place in 1 module",
+     "key": "gemini-cli-vscode-ide-companion/src/open-files-manager/OpenFilesManager::onDidChange",
+     "label": {
+      "valid": false,
+      "reason": "`onDidChange` is the public VS Code event API of OpenFilesManager, and subscribing to it from the server is its intended use. This is not a leaked field, and the call was already there before the PR, which only re-indented it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "time-in-test",
+     "file": "packages/cli/src/ui/App.test.tsx",
+     "line": 375,
+     "message": "`packages/cli/src/ui/App.test.tsx` uses the real clock: `setTimeout`",
+     "key": "packages/cli/src/ui/App.test.tsx",
+     "label": {
+      "valid": true,
+      "reason": "The PR replaces condition-based waitFor polling with fixed 10ms real-clock sleeps before asserting, which makes these tests timing-dependent and potentially flaky (and the not-called assertions could pass vacuously), a regression a reviewer would flag.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "time-in-test",
+     "file": "packages/core/src/core/nonInteractiveToolExecutor.test.ts",
+     "line": 169,
+     "message": "`packages/core/src/core/nonInteractiveToolExecutor.test.ts` uses the real clock: `setTimeout`",
+     "key": "packages/core/src/core/nonInteractiveToolExecutor.test.ts",
+     "label": {
+      "valid": false,
+      "reason": "The setTimeout is never reached in practice because the signal is aborted before the call, so the first branch rejects immediately; it is a harmless fallback guard rather than a real clock dependency, and no reference review comment raised it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/App.tsx",
+     "line": 907,
+     "message": "the PR removes handler `onSelect handleFolderTrustSelect` (was packages/cli/src/ui/App.tsx:991); 1 on base, 0 on HEAD",
+     "value": "onSelect handleFolderTrustSelect",
+     "label": {
+      "valid": false,
+      "reason": "The removed `onSelect handleFolderTrustSelect` handler belongs to the FolderTrustDialog, which the PR deliberately removes together with its hook and import (this diff reads like a revert), so no wiring is left dangling.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/App.tsx",
+     "line": 909,
+     "message": "the PR removes handler `onSelect confirmationRequest.onConfirm` (was packages/cli/src/ui/App.tsx:1006); 1 on base, 0 on HEAD",
+     "value": "onSelect confirmationRequest.onConfirm",
+     "label": {
+      "valid": false,
+      "reason": "The removed `confirmationRequest` onSelect/onConfirm handler is part of a wholesale revert of the confirmation-dialog, settings dialog and message-queue features in App.tsx, so it is intentional removal rather than a wiring bug introduced by the PR, and no reviewer comment raises it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/App.tsx",
+     "line": 928,
+     "message": "the PR removes handler `onSelect closeSettingsDialog` (was packages/cli/src/ui/App.tsx:1035); 1 on base, 0 on HEAD",
+     "value": "onSelect closeSettingsDialog",
+     "label": {
+      "valid": false,
+      "reason": "The removed `onSelect closeSettingsDialog` handler belongs to the SettingsDialog, which this PR removes along with its hook and the whole settings-dialog feature, so the handler's disappearance is a consequence of that removal and not a wiring bug.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/App.tsx",
+     "line": 928,
+     "message": "the PR removes handler `onRestartRequest process.exit` (was packages/cli/src/ui/App.tsx:1036); 1 on base, 0 on HEAD",
+     "value": "onRestartRequest process.exit",
+     "label": {
+      "valid": false,
+      "reason": "The removed `onRestartRequest process.exit` handler belonged to the folder-trust restart flow (useFolderTrust/FolderTrustDialog), which this PR deliberately reverted as a whole, so its removal is intended and not an unwired handler.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/App.tsx",
+     "line": 1071,
+     "message": "the PR removes handler `onEscapePromptChange handleEscapePromptChange` (was packages/cli/src/ui/App.tsx:1212); 1 on base, 0 on HEAD",
+     "value": "onEscapePromptChange handleEscapePromptChange",
+     "label": {
+      "valid": false,
+      "reason": "The handler removal is part of a deliberate revert of the escape-prompt feature, so the prop and its state were removed together and nothing is left dangling.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/components/EditorSettingsDialog.tsx",
+     "line": 7,
+     "message": "the PR removes handler `onSelect handleScopeSelect` (was packages/cli/src/ui/components/EditorSettingsDialog.tsx:138, packages/cli/src/ui/components/SettingsDialog.tsx:771, packages/cli/src/ui/compone",
+     "value": "onSelect handleScopeSelect",
+     "label": {
+      "valid": false,
+      "reason": "The diff only changes imports and swaps useKeypress for useInput in EditorSettingsDialog; it does not touch any `onSelect handleScopeSelect` handler, so the finding is likely a detector artifact and names no real problem introduced here.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/components/FolderTrustDialog.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onSelect onSelect` (was packages/cli/src/ui/components/FolderTrustDialog.tsx:84); 1 on base, 0 on HEAD",
+     "value": "onSelect onSelect",
+     "label": {
+      "valid": false,
+      "reason": "The file was deleted wholesale in the PR (likely moved or replaced), so the removed onSelect handler is an intentional consequence of removing the component, not an accidentally unwired handler.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/components/SettingsDialog.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onHighlight handleScopeHighlight` (was packages/cli/src/ui/components/SettingsDialog.tsx:772, packages/cli/src/ui/components/ThemeDialog.tsx:249); 2 on base, 1 on HEAD",
+     "value": "onHighlight handleScopeHighlight",
+     "label": {
+      "valid": false,
+      "reason": "The PR deletes SettingsDialog.tsx entirely (likely moved or replaced), so the handler count dropping from 2 to 1 is the expected result of removing the file, not a wiring defect.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/core/src/utils/workspaceContext.ts",
+     "line": 18,
+     "message": "the PR removes handler `onDirectoriesChangedListeners new` (was packages/core/src/utils/workspaceContext.ts:22); 1 on base, 0 on HEAD",
+     "value": "onDirectoriesChangedListeners new",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the onDirectoriesChanged listener mechanism (listeners set, subscribe/notify) from WorkspaceContext, so any consumer relying on change notifications silently loses them; this is a real regression-prone removal, though no reference review comment flagged it.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/8154",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 61,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "packages/core/src/config/config.ts",
+     "line": 471,
+     "message": "11 modules in `@google/gemini-cli-core/src` use each other in a circle",
+     "key": "@google/gemini-cli-core/src/code_assist,@google/gemini-cli-core/src/config,@google/gemini-cli-core/src/core,@google/gemini-cli-core/src/fallback,@google/gemini-cli-core/src/ide,@google/gemini-cli-core/src/mcp,@google/gemini-cli-core/src/prompts,@google/gemini-cli-core/src/services,@google/gemini-cli-core/src/telemetry,@google/gemini-cli-core/src/tools,@google/gemini-cli-core/src/utils",
+     "label": {
+      "valid": false,
+      "reason": "The cycle among config, core, fallback, code_assist and other modules already existed before the PR; this diff mostly removes imports and adds only an ide-client import, and the flagged line (a type import for UserTierId) is unchanged.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "packages/core/src/config/config.ts",
+     "line": 262,
+     "message": "97 things know each other in a circle, across 41 modules",
+     "key": "@google/gemini-cli-core/src/code_assist/codeAssist/createCodeAssistContentGenerator,@google/gemini-cli-core/src/code_assist/oauth2/getOauthClient,@google/gemini-cli-core/src/code_assist/oauth2/initOauthClient,@google/gemini-cli-core/src/config/config/Config,@google/gemini-cli-core/src/core/baseLlmClient/BaseLlmClient,@google/gemini-cli-core/src/core/client/GeminiClient,@google/gemini-cli-core/src/core/contentGenerator/createContentGenerator,@google/gemini-cli-core/src/core/contentGenerator/createContentGeneratorConfig,@google/gemini-cli-core/src/core/geminiChat/GeminiChat,@google/gemini-cli-core/src/core/loggingContentGenerator/LoggingContentGenerator,@google/gemini-cli-core/src/core/prompts/getCoreSystemPrompt,@google/gemini-cli-core/src/core/turn/Turn,@google/gemini-cli-core/src/fallback/handler/activateFallbackMode,@google/gemini-cli-core/src/fallback/handler/handleFallback,@google/gemini-cli-core/src/services/chatRecordingService/ChatRecordingService,@google/gemini-cli-core/src/services/loopDetectionService/LoopDetectionService,@google/gemini-cli-core/src/telemetry/clearcut-logger/clearcut-logger/ClearcutLogger,@google/gemini-cli-core/src/telemetry/loggers/getCommonAttributes,@google/gemini-cli-core/src/telemetry/loggers/logApiError,@google/gemini-cli-core/src/telemetry/loggers/logApiRequest,@google/gemini-cli-core/src/telemetry/loggers/logApiResponse,@google/gemini-cli-core/src/telemetry/loggers/logChatCompression,@google/gemini-cli-core/src/telemetry/loggers/logCliConfiguration,@google/gemini-cli-core/src/telemetry/loggers/logContentRetry,@google/gemini-cli-core/src/telemetry/loggers/logContentRetryFailure,@google/gemini-cli-core/src/telemetry/loggers/logFileOperation,@google/gemini-cli-core/src/telemetry/loggers/logFlashFallback,@google/gemini-cli-core/src/telemetry/loggers/logIdeConnection,@google/gemini-cli-core/src/telemetry/loggers/logInvalidChunk,@google/gemini-cli-core/src/telemetry/loggers/logLoopDetected,@google/gemini-cli-core/src/telemetry/loggers/logMalformedJsonResponse,@google/gemini-cli-core/src/telemetry/loggers/logNextSpeakerCheck,@google/gemini-cli-core/src/telemetry/loggers/logRipgrepFallback,@google/gemini-cli-core/src/telemetry/metrics/getCommonAttributes,@google/gemini-cli-core/src/telemetry/metrics/initializeMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordApiErrorMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordApiResponseMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordChatCompressionMetrics,@google/gemini-cli-core/src/telemetry/metrics/recordContentRetry,@google/gemini-cli-core/src/telemetry/metrics/recordContentRetryFailure,@google/gemini-cli-core/src/telemetry/metrics/recordFileOperationMetric,@google/gemini-cli-core/src/telemetry/metrics/recordInvalidChunk,@google/gemini-cli-core/src/telemetry/metrics/recordTokenUsageMetrics,@google/gemini-cli-core/src/telemetry/sdk/initializeTelemetry,@google/gemini-cli-core/src/telemetry/sdk/shutdownTelemetry,@google/gemini-cli-core/src/telemetry/types/StartSessionEvent,@google/gemini-cli-core/src/tools/edit/EditTool,@google/gemini-cli-core/src/tools/edit/EditToolInvocation,@google/gemini-cli-core/src/tools/glob/GlobTool,@google/gemini-cli-core/src/tools/glob/GlobToolInvocation,@google/gemini-cli-core/src/tools/grep/GrepTool,@google/gemini-cli-core/src/tools/grep/GrepToolInvocation,@google/gemini-cli-core/src/tools/ls/LSTool,@google/gemini-cli-core/src/tools/ls/LSToolInvocation,@google/gemini-cli-core/src/tools/mcp-client-manager/McpClientManager,@google/gemini-cli-core/src/tools/mcp-client/McpClient,@google/gemini-cli-core/src/tools/mcp-client/connectAndDiscover,@google/gemini-cli-core/src/tools/mcp-client/discoverTools,@google/gemini-cli-core/src/tools/mcp-tool/DiscoveredMCPTool,@google/gemini-cli-core/src/tools/mcp-tool/DiscoveredMCPToolInvocation,@google/gemini-cli-core/src/tools/read-file/ReadFileTool,@google/gemini-cli-core/src/tools/read-file/ReadFileToolInvocation,@google/gemini-cli-core/src/tools/read-many-files/ReadManyFilesTool,@google/gemini-cli-core/src/tools/read-many-files/ReadManyFilesToolInvocation,@google/gemini-cli-core/src/tools/read-many-files/getDefaultExcludes,@google/gemini-cli-core/src/tools/ripGrep/GrepToolInvocation,@google/gemini-cli-core/src/tools/ripGrep/RipGrepTool,@google/gemini-cli-core/src/tools/shell/ShellTool,@google/gemini-cli-core/src/tools/shell/ShellToolInvocation,@google/gemini-cli-core/src/tools/smart-edit/EditToolInvocation,@google/gemini-cli-core/src/tools/smart-edit/SmartEditTool,@google/gemini-cli-core/src/tools/smart-edit/getErrorReplaceResult,@google/gemini-cli-core/src/tools/tool-registry/DiscoveredTool,@google/gemini-cli-core/src/tools/tool-registry/DiscoveredToolInvocation,@google/gemini-cli-core/src/tools/tool-registry/ToolRegistry,@google/gemini-cli-core/src/tools/web-fetch/WebFetchTool,@google/gemini-cli-core/src/tools/web-fetch/WebFetchToolInvocation,@google/gemini-cli-core/src/tools/web-search/WebSearchTool,@google/gemini-cli-core/src/tools/web-search/WebSearchToolInvocation,@google/gemini-cli-core/src/tools/write-file/WriteFileTool,@google/gemini-cli-core/src/tools/write-file/WriteFileToolInvocation,@google/gemini-cli-core/src/tools/write-file/getCorrectedFileContent,@google/gemini-cli-core/src/utils/editCorrector/correctNewString,@google/gemini-cli-core/src/utils/editCorrector/correctNewStringEscaping,@google/gemini-cli-core/src/utils/editCorrector/correctOldStringMismatch,@google/gemini-cli-core/src/utils/editCorrector/correctStringEscaping,@google/gemini-cli-core/src/utils/editCorrector/ensureCorrectEdit,@google/gemini-cli-core/src/utils/editCorrector/ensureCorrectFileContent,@google/gemini-cli-core/src/utils/editCorrector/findLastEditTimestamp,@google/gemini-cli-core/src/utils/environmentContext/getDirectoryContextString,@google/gemini-cli-core/src/utils/environmentContext/getEnvironmentContext,@google/gemini-cli-core/src/utils/ignorePatterns/FileExclusions,@google/gemini-cli-core/src/utils/llm-edit-fixer/FixLLMEditWithInstruction,@google/gemini-cli-core/src/utils/nextSpeakerChecker/checkNextSpeaker,@google/gemini-cli-core/src/utils/shell-utils/checkCommandPermissions,@google/gemini-cli-core/src/utils/shell-utils/isCommandAllowed,@google/gemini-cli-core/src/utils/summarizer/summarizeToolOutput",
+     "label": {
+      "valid": false,
+      "reason": "The Config/BaseLlmClient/GeminiClient import cycle already existed before the PR, and the diff at line 262 only removes unrelated members, so the PR did not introduce it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/IdeIntegrationNudge.tsx",
+     "line": 12,
+     "message": "the PR removes handler `onSelect onComplete` (was packages/cli/src/ui/IdeIntegrationNudge.tsx:95, packages/cli/src/ui/components/LoopDetectionConfirmation.tsx:81); 2 on base, 1 on HEAD",
+     "value": "onSelect onComplete",
+     "label": {
+      "valid": false,
+      "reason": "The finding claims a handler `onSelect onComplete` was removed, but the diff shows only theme color changes and `<RadioButtonSelect onSelect={onComplete}>` remains; the handler wiring is intact, so the detector's claim is wrong.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/components/DialogManager.tsx",
+     "line": 85,
+     "message": "the PR removes handler `onComplete uiState.loopDetectionConfirmationRequest.onComplete` (was packages/cli/src/ui/components/DialogManager.tsx:90); 1 on base, 0 on HEAD",
+     "value": "onComplete uiState.loopDetectionConfirmationRequest.onComplete",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removes the loop-detection confirmation dialog branch (along with its import and a theme revert), so the removed handler is an intended feature removal rather than a wiring bug, and no reviewer comment raised it.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/infiniflow/ragflow/pull/7151",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 13,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/infiniflow/ragflow/pull/6691",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 14,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/infiniflow/ragflow/pull/6553",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 35,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "web/public/iconfont.js",
+     "line": 1,
+     "message": "the PR removes id `icon-md` (was web/public/iconfont.js:2); 1 on base, 0 on HEAD",
+     "value": "icon-md",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately deletes the whole iconfont.js file, so the removed `icon-md` id is an intentional part of that deletion, and the finding gives no evidence of a remaining reference that would break.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "web/public/iconfont.js",
+     "line": 1,
+     "message": "the PR removes id `icon-png` (was web/public/iconfont.js:2); 1 on base, 0 on HEAD",
+     "value": "icon-png",
+     "label": {
+      "valid": false,
+      "reason": "The whole iconfont.js file was deliberately deleted in this PR, so removing the `icon-png` id is an expected part of that deletion and not a wiring regression the PR introduced.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/components/chunk-method-dialog/dynamic-page-range.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick append` (was web/src/components/chunk-method-dialog/dynamic-page-range.tsx:77); 1 on base, 0 on HEAD",
+     "value": "onClick append",
+     "label": {
+      "valid": false,
+      "reason": "The whole file was deleted in the PR, so the removed onClick append handler is part of an intentional component removal rather than a lost wiring, and nothing indicates a regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/components/ui/async-tree-select.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick handleNodeClick` (was web/src/components/ui/async-tree-select.tsx:101); 1 on base, 0 on HEAD",
+     "value": "onClick handleNodeClick",
+     "label": {
+      "valid": false,
+      "reason": "The whole component file was deleted, so the removed onClick handler is an expected consequence of the deletion, not a wiring regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/components/ui/async-tree-select.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick handleArrowClick` (was web/src/components/ui/async-tree-select.tsx:115); 1 on base, 0 on HEAD",
+     "value": "onClick handleArrowClick",
+     "label": {
+      "valid": false,
+      "reason": "The whole component file was deleted, so the removed onClick handler is just a consequence of deleting the component, not a wiring regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "web/src/layouts/next-header.tsx",
+     "line": 29,
+     "message": "the PR removes link `/user-setting/team` (was web/src/layouts/next-header.tsx:74); 1 on base, 0 on HEAD",
+     "value": "/user-setting/team",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the header's team-invite bell navigation to /user-setting/team along with language switching, theme toggle, help link and real user data (replaced by hardcoded avatar/email/version), which is a functional regression and not an intentional-looking cleanup.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/layouts/next-header.tsx",
+     "line": 83,
+     "message": "the PR removes handler `onClick handleDocHelpCLick` (was web/src/layouts/next-header.tsx:154); 1 on base, 0 on HEAD",
+     "value": "onClick handleDocHelpCLick",
+     "label": {
+      "valid": true,
+      "reason": "The PR silently drops the docs-help button (handleDocHelpCLick) along with the language switcher, theme toggle, and tenant invite bell from the header, and replaces them with hardcoded placeholder content (a shadcn avatar, a fixed email, 'V 0.13.0'), which is a real user-facing regression a reviewer would flag.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/chat/chat-configuration-modal/index.tsx",
+     "line": 173,
+     "message": "the PR removes handler `onKeyDown handleKeyDown` (was web/src/pages/chat/chat-configuration-modal/index.tsx:186, web/src/pages/flow/list/create-agent-modal.tsx:53, web/src/pages/knowledge/knowledge-cr",
+     "value": "onKeyDown handleKeyDown",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removed the Enter-to-submit keydown handler from these modals as a behavior change; the handler is intentionally deleted, not orphaned or unwired, so the finding is just a description of the removal and not a defect.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/dataset/dataset/parsing-status-cell.tsx",
+     "line": 79,
+     "message": "the PR removes handler `onClick handleShowSetMetaModal` (was web/src/pages/dataset/dataset/parsing-status-cell.tsx:71); 1 on base, 0 on HEAD",
+     "value": "onClick handleShowSetMetaModal",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the set-metadata click handler and leaves a 'setMetaData' MenuItem with no onClick, so the menu entry is now dead UI and the feature is unreachable from this cell.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/files/move-dialog.tsx",
+     "line": 48,
+     "message": "the PR removes handler `onChange setTreeValue` (was web/src/pages/files/move-dialog.tsx:67); 1 on base, 0 on HEAD",
+     "value": "onChange setTreeValue",
+     "label": {
+      "valid": true,
+      "reason": "The PR replaces the working async folder tree and its onChange/submit wiring with a hardcoded placeholder tree and an inert 'Save changes' button, so the selection is never captured and onOk is never called, breaking the move feature.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "focus-removed",
+     "file": "web/src/components/ui/single-tree-select.tsx",
+     "line": 66,
+     "message": "Focus outline removed with nothing in its place.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The new trigger button uses `focus:outline-none` with no `focus-visible`/ring replacement, so keyboard users lose the focus indicator on a newly added component (accessibility regression).",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "focus-removed",
+     "file": "web/src/components/ui/single-tree-select.tsx",
+     "line": 74,
+     "message": "Focus outline removed with nothing in its place.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The nested delete button uses `focus:outline-none` with no replacement focus style (e.g. focus-visible ring), so keyboard users get no focus indicator; the PR newly introduced it, though the nested button inside a button is a bigger issue and the finding is minor.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "focus-removed",
+     "file": "web/src/components/ui/single-tree-select.tsx",
+     "line": 87,
+     "message": "Focus outline removed with nothing in its place.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The focus:outline-none is on the dropdown content container (a Radix menu panel that is not itself a keyboard focus target; items handle focus styling), so it is a common pattern and not a real accessibility regression at this line; the more relevant trigger/delete buttons are at other lines.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "img-no-alt",
+     "file": "web/src/layouts/next-header.tsx",
+     "line": 127,
+     "message": "Image without alt text.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The PR adds an AvatarImage with no alt text (and a hardcoded placeholder URL), which is a genuine accessibility gap introduced here, though minor given the AvatarFallback.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "web/src/pages/dataset/dataset/parsing-status-cell.tsx",
+     "line": 34,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The PR replaced Radix DropdownMenuItem (keyboard accessible) with a plain div that has an onClick handler and no role, tabIndex or key handler, so keyboard and screen reader users can no longer reach the chunk method action, which is a real accessibility regression introduced by this PR.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "slop-gradient",
+     "file": "web/src/pages/home/applications.tsx",
+     "line": 85,
+     "message": "Purple, indigo, or pink gradient: the default AI palette.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The gradient is a deliberate design-spec color choice (blue\u2192purple\u2192indigo) for app icon tiles, and a reviewer would not block a merge over it; the real issues in this PR (hardcoded mock data, removed i18n/routing) are different concerns.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "glow-shadow",
+     "file": "web/src/pages/dataset/sidebar/index.tsx",
+     "line": 58,
+     "message": "Colored glow shadow.",
+     "severity": "minor",
+     "label": {
+      "valid": false,
+      "reason": "The glow is a deliberate design accent on the active-item indicator (a stylistic choice); the PR's real problems are the hardcoded mock data and removed i18n, not this shadow, and no reviewer raised it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "vague-button",
+     "file": "web/src/pages/datasets/datasets-filter-popover.tsx",
+     "line": 124,
+     "message": "Button label that does not say what happens.",
+     "severity": "minor",
+     "label": {
+      "valid": false,
+      "reason": "\"Submit\" on a filter form's submit button is a conventional label whose action is clear from context, so this is a stylistic nit rather than a real problem.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 34
+  },
+  {
+   "url": "https://github.com/infiniflow/ragflow/pull/5065",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 22,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/facebook/react/pull/32499",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 598,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "packages/react-reconciler/src/ReactFiber.js",
+     "line": 930,
+     "message": "122 things know each other in a circle, across 7 modules",
+     "key": "react-reconciler/src/ReactFiber/createFiberFromLegacyHidden,react-reconciler/src/ReactFiber/createFiberFromOffscreen,react-reconciler/src/ReactFiber/createFiberFromTypeAndProps,react-reconciler/src/ReactFiberBeginWork/attemptEarlyBailoutIfNoScheduledUpdate,react-reconciler/src/ReactFiberBeginWork/beginWork,react-reconciler/src/ReactFiberBeginWork/mountLazyComponent,react-reconciler/src/ReactFiberBeginWork/mountSuspenseFallbackAfterRetryWithoutHydrating,react-reconciler/src/ReactFiberBeginWork/mountSuspenseFallbackChildren,react-reconciler/src/ReactFiberBeginWork/mountSuspensePrimaryChildren,react-reconciler/src/ReactFiberBeginWork/mountWorkInProgressOffscreenFiber,react-reconciler/src/ReactFiberBeginWork/retrySuspenseComponentWithoutHydrating,react-reconciler/src/ReactFiberBeginWork/updateActivityComponent,react-reconciler/src/ReactFiberBeginWork/updateDehydratedSuspenseComponent,react-reconciler/src/ReactFiberBeginWork/updateMemoComponent,react-reconciler/src/ReactFiberBeginWork/updateSuspenseComponent,react-reconciler/src/ReactFiberCommitEffects/commitClassCallbacks,react-reconciler/src/ReactFiberCommitEffects/commitClassDidMount,react-reconciler/src/ReactFiberCommitEffects/commitClassHiddenCallbacks,react-reconciler/src/ReactFiberCommitEffects/commitClassLayoutLifecycles,react-reconciler/src/ReactFiberCommitEffects/commitClassSnapshot,react-reconciler/src/ReactFiberCommitEffects/commitHookEffectListMount,react-reconciler/src/ReactFiberCommitEffects/commitHookEffectListUnmount,react-reconciler/src/ReactFiberCommitEffects/commitHookLayoutEffects,react-reconciler/src/ReactFiberCommitEffects/commitHookLayoutUnmountEffects,react-reconciler/src/ReactFiberCommitEffects/commitHookPassiveMountEffects,react-reconciler/src/ReactFiberCommitEffects/commitHookPassiveUnmountEffects,react-reconciler/src/ReactFiberCommitEffects/commitProfilerPostCommit,react-reconciler/src/ReactFiberCommitEffects/commitProfilerUpdate,react-reconciler/src/ReactFiberCommitEffects/commitRootCallbacks,react-reconciler/src/ReactFiberCommitEffects/safelyAttachRef,react-reconciler/src/ReactFiberCommitEffects/safelyCallComponentWillUnmount,react-reconciler/src/ReactFiberCommitEffects/safelyCallDestroy,react-reconciler/src/ReactFiberCommitEffects/safelyDetachRef,react-reconciler/src/ReactFiberCommitHostEffects/commitHostHydratedContainer,react-reconciler/src/ReactFiberCommitHostEffects/commitHostHydratedSuspense,react-reconciler/src/ReactFiberCommitHostEffects/commitHostMount,react-reconciler/src/ReactFiberCommitHostEffects/commitHostPlacement,react-reconciler/src/ReactFiberCommitHostEffects/commitHostPortalContainerChildren,react-reconciler/src/ReactFiberCommitHostEffects/commitHostRemoveChild,react-reconciler/src/ReactFiberCommitHostEffects/commitHostRemoveChildFromContainer,react-reconciler/src/ReactFiberCommitHostEffects/commitHostResetTextContent,react-reconciler/src/ReactFiberCommitHostEffects/commitHostRootContainerChildren,react-reconciler/src/ReactFiberCommitHostEffects/commitHostSingletonAcquisition,react-reconciler/src/ReactFiberCommitHostEffects/commitHostTextUpdate,react-reconciler/src/ReactFiberCommitHostEffects/commitHostUpdate,react-reconciler/src/ReactFiberCommitHostEffects/commitShowHideHostInstance,react-reconciler/src/ReactFiberCommitHostEffects/commitShowHideHostTextInstance,react-reconciler/src/ReactFiberCommitWork/attachOffscreenInstance,react-reconciler/src/ReactFiberCommitWork/commitBeforeMutationEffects,react-reconciler/src/ReactFiberCommitWork/commitBeforeMutationEffectsOnFiber,react-reconciler/src/ReactFiberCommitWork/commitBeforeMutationEffects_begin,react-reconciler/src/ReactFiberCommitWork/commitBeforeMutationEffects_complete,react-reconciler/src/ReactFiberCommitWork/commitDeletionEffects,react-reconciler/src/ReactFiberCommitWork/commitDeletionEffectsOnFiber,react-reconciler/src/ReactFiberCommitWork/commitLayoutEffectOnFiber,react-reconciler/src/ReactFiberCommitWork/commitLayoutEffects,react-reconciler/src/ReactFiberCommitWork/commitMutationEffects,react-reconciler/src/ReactFiberCommitWork/commitMutationEffectsOnFiber,react-reconciler/src/ReactFiberCommitWork/commitPassiveMountEffects,react-reconciler/src/ReactFiberCommitWork/commitPassiveMountOnFiber,react-reconciler/src/ReactFiberCommitWork/commitPassiveUnmountEffects,react-reconciler/src/ReactFiberCommitWork/commitPassiveUnmountEffectsInsideOfDeletedTree_begin,react-reconciler/src/ReactFiberCommitWork/commitPassiveUnmountInsideDeletedTreeOnFiber,react-reconciler/src/ReactFiberCommitWork/commitPassiveUnmountOnFiber,react-reconciler/src/ReactFiberCommitWork/commitReconciliationEffects,react-reconciler/src/ReactFiberCommitWork/commitSuspenseHydrationCallbacks,react-reconciler/src/ReactFiberCommitWork/detachOffscreenInstance,react-reconciler/src/ReactFiberCommitWork/disappearLayoutEffects,react-reconciler/src/ReactFiberCommitWork/disconnectPassiveEffect,react-reconciler/src/ReactFiberCommitWork/hideOrUnhideAllChildren,react-reconciler/src/ReactFiberCommitWork/invokeLayoutEffectMountInDEV,react-reconciler/src/ReactFiberCommitWork/invokeLayoutEffectUnmountInDEV,react-reconciler/src/ReactFiberCommitWork/invokePassiveEffectMountInDEV,react-reconciler/src/ReactFiberCommitWork/invokePassiveEffectUnmountInDEV,react-reconciler/src/ReactFiberCommitWork/reappearLayoutEffects,react-reconciler/src/ReactFiberCommitWork/reconnectPassiveEffects,react-reconciler/src/ReactFiberCommitWork/recursivelyTraverseDeletionEffects,react-reconciler/src/ReactFiberCommitWork/recursivelyTraverseDisappearLayoutEffects,react-reconciler/src/ReactFiberCommitWork/recursivelyTraverseDisconnectPassiveEffects,react-reconciler/src/ReactFiberCommitWork/recursivelyTraverseLayoutEffects,react-reconciler/src/ReactFiberCommitWork/recursivelyTraverseMutationEffects,react-reconciler/src/ReactFiberCommitWork/recursivelyTraversePassiveMountEffects,react-reconciler/src/ReactFiberCommitWork/recursivelyTraversePassiveUnmountEffects,react-reconciler/src/ReactFiberCommitWork/recursivelyTraverseReappearLayoutEffects,react-reconciler/src/ReactFiberCommitWork/recursivelyTraverseReconnectPassiveEffects,react-reconciler/src/ReactFiberRootScheduler/ensureRootIsScheduled,react-reconciler/src/ReactFiberRootScheduler/flushSyncWorkAcrossRoots_impl,react-reconciler/src/ReactFiberRootScheduler/flushSyncWorkOnAllRoots,react-reconciler/src/ReactFiberRootScheduler/flushSyncWorkOnLegacyRootsOnly,react-reconciler/src/ReactFiberRootScheduler/performSyncWorkOnRoot,react-reconciler/src/ReactFiberRootScheduler/processRootScheduleInImmediateTask,react-reconciler/src/ReactFiberRootScheduler/processRootScheduleInMicrotask,react-reconciler/src/ReactFiberRootScheduler/scheduleImmediateRootScheduleTask,react-reconciler/src/ReactFiberWorkLoop/captureCommitPhaseError,react-reconciler/src/ReactFiberWorkLoop/captureCommitPhaseErrorOnRoot,react-reconciler/src/ReactFiberWorkLoop/commitDoubleInvokeEffectsInDEV,react-reconciler/src/ReactFiberWorkLoop/commitGestureOnRoot,react-reconciler/src/ReactFiberWorkLoop/commitRoot,react-reconciler/src/ReactFiberWorkLoop/commitRootWhenReady,react-reconciler/src/ReactFiberWorkLoop/doubleInvokeEffectsInDEVIfNecessary,react-reconciler/src/ReactFiberWorkLoop/doubleInvokeEffectsOnFiber,react-reconciler/src/ReactFiberWorkLoop/finishConcurrentRender,react-reconciler/src/ReactFiberWorkLoop/flushGestureAnimations,react-reconciler/src/ReactFiberWorkLoop/flushLayoutEffects,react-reconciler/src/ReactFiberWorkLoop/flushMutationEffects,react-reconciler/src/ReactFiberWorkLoop/flushPassiveEffects,react-reconciler/src/ReactFiberWorkLoop/flushPassiveEffectsImpl,react-reconciler/src/ReactFiberWorkLoop/flushPendingEffects,react-reconciler/src/ReactFiberWorkLoop/flushSpawnedWork,react-reconciler/src/ReactFiberWorkLoop/legacyCommitDoubleInvokeEffectsInDEV,react-reconciler/src/ReactFiberWorkLoop/performUnitOfWork,react-reconciler/src/ReactFiberWorkLoop/performWorkOnRoot,react-reconciler/src/ReactFiberWorkLoop/recoverFromConcurrentError,react-reconciler/src/ReactFiberWorkLoop/recursivelyTraverseAndDoubleInvokeEffectsInDEV,react-reconciler/src/ReactFiberWorkLoop/renderRootConcurrent,react-reconciler/src/ReactFiberWorkLoop/renderRootSync,react-reconciler/src/ReactFiberWorkLoop/replayBeginWork,react-reconciler/src/ReactFiberWorkLoop/replaySuspendedUnitOfWork,react-reconciler/src/ReactFiberWorkLoop/scheduleUpdateOnFiber,react-reconciler/src/ReactFiberWorkLoop/workLoopConcurrent,react-reconciler/src/ReactFiberWorkLoop/workLoopConcurrentByScheduler,react-reconciler/src/ReactFiberWorkLoop/workLoopSync",
+     "label": {
+      "valid": false,
+      "reason": "The tangle is the pre-existing circular dependency between ReactFiber, BeginWork and CommitWork (the flagged attach/detachOffscreenInstance lines are unchanged by this PR), and the PR only adds a small createFiberFromActivity without meaningfully worsening it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "compiler/packages/babel-plugin-react-compiler/src/HIR/Globals.ts",
+     "line": 708,
+     "message": "6 modules in `babel-plugin-react-compiler/src/HIR` use each other in a circle",
+     "key": "babel-plugin-react-compiler/src/HIR/Environment,babel-plugin-react-compiler/src/HIR/Globals,babel-plugin-react-compiler/src/HIR/HIR,babel-plugin-react-compiler/src/HIR/ObjectShape,babel-plugin-react-compiler/src/HIR/TypeSchema,babel-plugin-react-compiler/src/HIR/Types",
+     "label": {
+      "valid": false,
+      "reason": "The PR only removes the Array.from entry and edits a comment in Globals.ts; the Environment/Globals/HIR/ObjectShape/Types import cycle was already there and this PR did not introduce it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "fixtures/dom/src/components/fixtures/fragment-refs/index.js",
+     "line": 1,
+     "message": "the PR removes handler `onClick setExtraChildCount` (was fixtures/dom/src/components/fixtures/fragment-refs/index.js:59); 1 on base, 0 on HEAD",
+     "value": "onClick setExtraChildCount",
+     "label": {
+      "valid": false,
+      "reason": "The file was deliberately deleted (likely moved/replaced as part of the PR), so the handler 'removal' is just the whole file going away, not a wiring regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "fixtures/dom/src/components/fixtures/fragment-refs/index.js",
+     "line": 1,
+     "message": "the PR removes handler `onClick fragmentRef.current.addEventListener` (was fixtures/dom/src/components/fixtures/fragment-refs/index.js:65); 1 on base, 0 on HEAD",
+     "value": "onClick fragmentRef.current.addEventListener",
+     "label": {
+      "valid": false,
+      "reason": "The whole fixture file was deleted (likely moved or replaced), so the removed handler is an intentional deletion rather than lost wiring, and no review comment raised a concern.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "fixtures/dom/src/components/fixtures/fragment-refs/index.js",
+     "line": 1,
+     "message": "the PR removes handler `onClick fragmentRef.current.removeEventListener` (was fixtures/dom/src/components/fixtures/fragment-refs/index.js:71); 1 on base, 0 on HEAD",
+     "value": "onClick fragmentRef.current.removeEventListener",
+     "label": {
+      "valid": false,
+      "reason": "The whole file was deleted (presumably moved or replaced), so the removed onClick handler is an expected consequence of the deletion rather than lost wiring, and no real problem is shown.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "fixtures/dom/src/components/fixtures/fragment-refs/index.js",
+     "line": 1,
+     "message": "the PR removes id `control-box` (was fixtures/dom/src/components/fixtures/fragment-refs/index.js:56); 1 on base, 0 on HEAD",
+     "value": "control-box",
+     "label": {
+      "valid": false,
+      "reason": "The PR deletes the whole fixture file, so the `control-box` id disappears with it; that is an intended removal rather than a broken wiring reference.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "fixtures/dom/src/components/fixtures/fragment-refs/index.js",
+     "line": 1,
+     "message": "the PR removes id `child-a` (was fixtures/dom/src/components/fixtures/fragment-refs/index.js:78); 1 on base, 0 on HEAD",
+     "value": "child-a",
+     "label": {
+      "valid": false,
+      "reason": "The file was deleted wholesale (likely moved or replaced as part of the PR), so the removed `child-a` id is not a dangling reference problem and no remaining wiring appears broken.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "fixtures/dom/src/components/fixtures/fragment-refs/index.js",
+     "line": 1,
+     "message": "the PR removes id `child-b` (was fixtures/dom/src/components/fixtures/fragment-refs/index.js:81); 1 on base, 0 on HEAD",
+     "value": "child-b",
+     "label": {
+      "valid": false,
+      "reason": "The whole fixture file was intentionally deleted, so the removed id 'child-b' is an expected consequence of the deletion rather than a broken wiring reference introduced by the PR.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "fixtures/dom/src/components/fixtures/fragment-refs/index.js",
+     "line": 1,
+     "message": "the PR removes id `child-c` (was fixtures/dom/src/components/fixtures/fragment-refs/index.js:85); 1 on base, 0 on HEAD",
+     "value": "child-c",
+     "label": {
+      "valid": false,
+      "reason": "The whole fixture file was deleted (likely moved or replaced), so the id disappearing is an inherent consequence of the deletion and not a wiring regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "fixtures/dom/src/components/fixtures/fragment-refs/index.js",
+     "line": 1,
+     "message": "the PR removes id `extra-child-` (was fixtures/dom/src/components/fixtures/fragment-refs/index.js:91); 1 on base, 0 on HEAD",
+     "value": "extra-child-",
+     "label": {
+      "valid": false,
+      "reason": "The file was deliberately deleted in this PR (probably moved or replaced), so the 'removed id' is just a consequence of the deletion and not a wiring regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/react-reconciler/src/ReactFiberWorkLoop.js",
+     "line": 3520,
+     "message": "the PR removes handler `onRecoverableError root.onRecoverableError` (was packages/react-reconciler/src/ReactFiberWorkLoop.js:3531, packages/react-reconciler/src/ReactFiberWorkLoop.js:3741); 2 on base,",
+     "value": "onRecoverableError root.onRecoverableError",
+     "label": {
+      "valid": false,
+      "reason": "The removed `onRecoverableError` call lived only in `reportViewTransitionError`, which the PR deliberately deletes together with its callers; the other `root.onRecoverableError` use remains, so nothing is left unwired and this is a coherent revert rather than a wiring regression.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/facebook/react/pull/33059",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 172,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/14777",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 18,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/17535",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 16,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "server/src/entities/asset.entity.ts",
+     "line": 50,
+     "message": "5 modules in `immich/src/entities` use each other in a circle",
+     "key": "immich/src/entities/album.entity,immich/src/entities/asset-job-status.entity,immich/src/entities/asset.entity,immich/src/entities/shared-link.entity,immich/src/entities/stack.entity",
+     "label": {
+      "valid": false,
+      "reason": "The entity import cycle already existed before the PR; the PR only swapped AssetFaceEntity for AssetFace and removed an import, so it did not introduce or worsen the cycle.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "server/src/entities/asset.entity.ts",
+     "line": 50,
+     "message": "5 things know each other in a circle, across 5 modules",
+     "key": "immich/src/entities/album.entity/AlbumEntity,immich/src/entities/asset-job-status.entity/AssetJobStatusEntity,immich/src/entities/asset.entity/AssetEntity,immich/src/entities/shared-link.entity/SharedLinkEntity,immich/src/entities/stack.entity/StackEntity",
+     "label": {
+      "valid": false,
+      "reason": "The entity import cycle among Album, Asset, SharedLink, Stack and AssetJobStatus predates the PR; the PR only swaps AssetFaceEntity for the AssetFace type, which removes one cyclic dependency rather than adding one.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/18043",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 41,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "time-in-test",
+     "file": "server/test/medium/specs/services/sync.service.spec.ts",
+     "line": 36,
+     "message": "`immich/test/medium/specs/services/sync.service.spec/setup` uses the real clock: `setTimeout`",
+     "key": "immich/test/medium/specs/services/sync.service.spec/setup",
+     "label": {
+      "valid": false,
+      "reason": "The 1ms real-clock wait is a deliberate, documented delay so database timestamps are visible to the sync query in a medium test against a real database; it is not a flakiness risk or a problem a reviewer would block on.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "docs/docusaurus.config.js",
+     "line": 126,
+     "message": "the PR removes link `https://buy.immich.app` (was docs/docusaurus.config.js:131, docs/src/pages/privacy-policy.tsx:39); 2 on base, 1 on HEAD",
+     "value": "https://buy.immich.app",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removed the 'Buy Immich' navbar button, and the link still exists on the privacy-policy page, so this is an intentional change rather than a broken or orphaned link.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "docs/src/pages/index.tsx",
+     "line": 16,
+     "message": "the PR removes link `https://futo.org` (was docs/src/pages/index.tsx:16); 1 on base, 0 on HEAD",
+     "value": "https://futo.org",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately reverts the homepage header to the older logo without the FUTO link, so removing the futo.org anchor is an intended design change rather than accidental wiring loss.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "docs/src/pages/index.tsx",
+     "line": 39,
+     "message": "the PR removes link `docs/overview/quick-start` (was docs/src/pages/index.tsx:43); 1 on base, 0 on HEAD",
+     "value": "docs/overview/quick-start",
+     "label": {
+      "valid": false,
+      "reason": "The link was deliberately retargeted from docs/overview/quick-start to docs/overview/introduction, so nothing is broken, and this looks like an intentional homepage revert and not a wiring defect worth flagging.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/lib/managers/modal-manager.svelte.ts",
+     "line": 1,
+     "message": "the PR removes handler `onClose async` (was web/src/lib/managers/modal-manager.svelte.ts:17); 1 on base, 0 on HEAD",
+     "value": "onClose async",
+     "label": {
+      "valid": false,
+      "reason": "The file was deleted wholesale (the modal manager was removed or replaced), so the handler's disappearance is an intentional consequence of removing the module, not an accidentally unwired handler.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/14874",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 13,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/16893",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 15,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/17879",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 24,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/vllm-project/vllm/pull/12608",
+   "lang": "Python",
+   "status": "partial",
+   "notes": [
+    "deslop typescript vllm-project-vllm-pull-12608-head: deslop-please: no typescript workspace found in `/home/lawrence/relic/arbiter-slop/eval/results/slop/wt/vllm-project-vllm-pull-12608-head` (root .)",
+    "deslop typescript vllm-project-vllm-pull-12608-base: deslop-please: no typescript workspace found in `/home/lawrence/relic/arbiter-slop/eval/results/slop/wt/vllm-project-vllm-pull-12608-base` (root .)"
+   ],
+   "wall_s": 18,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "vllm/attention/backends/abstract.py",
+     "line": 56,
+     "message": "245 things know each other in a circle, across 88 modules",
+     "key": "vllm.attention.backends.abstract.AttentionBackend,vllm.attention.backends.abstract.AttentionState,vllm.attention.backends.blocksparse_attn.BlocksparseFlashAttentionBackend,vllm.attention.backends.blocksparse_attn.BlocksparseFlashAttentionImpl,vllm.attention.backends.blocksparse_attn.BlocksparseFlashAttentionMetadataBuilder,vllm.attention.backends.blocksparse_attn.BlocksparseParams,vllm.attention.backends.flash_attn.FlashAttentionBackend,vllm.attention.backends.flash_attn.FlashAttentionImpl,vllm.attention.backends.flash_attn.FlashAttentionMetadata,vllm.attention.backends.flash_attn.FlashAttentionMetadataBuilder,vllm.attention.backends.placeholder_attn.PlaceholderAttentionBackend,vllm.attention.backends.placeholder_attn.PlaceholderAttentionMetadata,vllm.attention.backends.placeholder_attn.PlaceholderAttentionMetadataBuilder,vllm.attention.backends.utils.CommonAttentionState,vllm.attention.backends.utils.CommonMetadataBuilder,vllm.attention.layer.Attention,vllm.attention.selector._cached_get_attn_backend,vllm.attention.selector.get_attn_backend,vllm.compilation.backends.PiecewiseBackend,vllm.compilation.backends.PiecewiseCompileInterpreter,vllm.compilation.backends.VllmBackend,vllm.compilation.backends.wrap_inductor,vllm.compilation.fix_functionalization.FixFunctionalizationPass,vllm.compilation.fusion.FusionPass,vllm.compilation.monitor.end_monitoring_torch_compile,vllm.compilation.pass_manager.PostGradPassManager,vllm.compilation.reshapes.RedundantReshapesPass,vllm.compilation.vllm_inductor_pass.VllmInductorPass,vllm.config.CacheConfig,vllm.config.CompilationConfig,vllm.config.LoRAConfig,vllm.config.LoadConfig,vllm.config.ModelConfig,vllm.config.ParallelConfig,vllm.config.PromptAdapterConfig,vllm.config.SpeculativeConfig,vllm.config.VllmConfig,vllm.config._current_vllm_config,vllm.config.get_current_vllm_config,vllm.config.set_current_vllm_config,vllm.distributed.communication_op.tensor_model_parallel_all_gather,vllm.distributed.communication_op.tensor_model_parallel_all_reduce,vllm.distributed.communication_op.tensor_model_parallel_gather,vllm.distributed.device_communicators.custom_all_reduce.CustomAllreduce,vllm.distributed.device_communicators.custom_all_reduce._can_p2p,vllm.distributed.device_communicators.custom_all_reduce_utils.gpu_p2p_access_check,vllm.distributed.parallel_state.GroupCoordinator,vllm.distributed.parallel_state._PP,vllm.distributed.parallel_state._TP,vllm.distributed.parallel_state._WORLD,vllm.distributed.parallel_state._groups,vllm.distributed.parallel_state._register_group,vllm.distributed.parallel_state.get_pp_group,vllm.distributed.parallel_state.get_tensor_model_parallel_rank,vllm.distributed.parallel_state.get_tensor_model_parallel_world_size,vllm.distributed.parallel_state.get_tp_group,vllm.distributed.parallel_state.get_world_group,vllm.distributed.parallel_state.graph_capture,vllm.distributed.parallel_state.model_parallel_is_initialized,vllm.executor.executor_base.ExecutorBase,vllm.forward_context.set_forward_context,vllm.inputs.INPUT_REGISTRY,vllm.inputs.registry.DummyDataFactory,vllm.inputs.registry.InputContext,vllm.inputs.registry.InputProcessingContext,vllm.inputs.registry.InputProcessor,vllm.inputs.registry.InputRegistry,vllm.lora.fully_sharded_layers.ColumnParallelLinearWithShardedLoRA,vllm.lora.fully_sharded_layers.MergedColumnParallelLinearWithShardedLoRA,vllm.lora.fully_sharded_layers.MergedQKVParallelLinearWithShardedLora,vllm.lora.fully_sharded_layers.QKVParallelLinearWithShardedLora,vllm.lora.fully_sharded_layers.RowParallelLinearWithShardedLoRA,vllm.lora.layers.BaseLayerWithLoRA,vllm.lora.layers.BaseLinearLayerWithLoRA,vllm.lora.layers.ColumnParallelLinearWithLoRA,vllm.lora.layers.LinearScalingRotaryEmbeddingWithLora,vllm.lora.layers.LogitsProcessorWithLoRA,vllm.lora.layers.MergedColumnParallelLinearWithLoRA,vllm.lora.layers.MergedQKVParallelLinearWithLora,vllm.lora.layers.QKVParallelLinearWithLora,vllm.lora.layers.ReplicatedLinearWithLoRA,vllm.lora.layers.RowParallelLinearWithLoRA,vllm.lora.layers.VocabParallelEmbeddingWithLoRA,vllm.lora.lora.LoRALayerWeights,vllm.lora.lora.PackedLoRALayerWeights,vllm.lora.models.LRUCacheLoRAModelManager,vllm.lora.models.LoRALRUCache,vllm.lora.models.LoRAModel,vllm.lora.models.LoRAModelManager,vllm.lora.models.create_lora_manager,vllm.lora.peft_helper.PEFTHelper,vllm.lora.utils._all_lora_classes,vllm.lora.utils.from_layer,vllm.lora.utils.from_layer_logits_processor,vllm.lora.worker_manager.LRUCacheWorkerLoRAManager,vllm.lora.worker_manager.WorkerLoRAManager,vllm.model_executor.custom_op.CustomOp,vllm.model_executor.layers.fused_moe.layer.FusedMoE,vllm.model_executor.layers.fused_moe.layer.UnquantizedFusedMoEMethod,vllm.model_executor.layers.linear.ColumnParallelLinear,vllm.model_executor.layers.linear.MergedColumnParallelLinear,vllm.model_executor.layers.linear.QKVParallelLinear,vllm.model_executor.layers.linear.RowParallelLinear,vllm.model_executor.layers.logits_processor.LogitsProcessor,vllm.model_executor.layers.quantization.awq.AWQConfig,vllm.model_executor.layers.quantization.awq.AWQLinearMethod,vllm.model_executor.layers.quantization.awq_marlin.AWQMarlinConfig,vllm.model_executor.layers.quantization.awq_marlin.AWQMarlinLinearMethod,vllm.model_executor.layers.quantization.awq_marlin.AWQMoEMethod,vllm.model_executor.layers.quantization.compressed_tensors.compressed_tensors.CompressedTensorsConfig,vllm.model_executor.layers.quantization.compressed_tensors.compressed_tensors.CompressedTensorsKVCacheMethod,vllm.model_executor.layers.quantization.compressed_tensors.compressed_tensors_moe.CompressedTensorsMoEMethod,vllm.model_executor.layers.quantization.compressed_tensors.compressed_tensors_moe.CompressedTensorsW8A8Fp8MoEMethod,vllm.model_executor.layers.quantization.compressed_tensors.compressed_tensors_moe.CompressedTensorsWNA16MoEMethod,vllm.model_executor.layers.quantization.compressed_tensors.schemes.compressed_tensors_24.CompressedTensors24,vllm.model_executor.layers.quantization.compressed_tensors.schemes.compressed_tensors_w4a16_24.CompressedTensorsW4A16Sparse24,vllm.model_executor.layers.quantization.compressed_tensors.schemes.compressed_tensors_w8a16_fp8.CompressedTensorsW8A16Fp8,vllm.model_executor.layers.quantization.compressed_tensors.schemes.compressed_tensors_w8a8_fp8.CompressedTensorsW8A8Fp8,vllm.model_executor.layers.quantization.compressed_tensors.schemes.compressed_tensors_w8a8_int8.CompressedTensorsW8A8Int8,vllm.model_executor.layers.quantization.compressed_tensors.schemes.compressed_tensors_wNa16.CompressedTensorsWNA16,vllm.model_executor.layers.quantization.experts_int8.ExpertsInt8Config,vllm.model_executor.layers.quantization.experts_int8.ExpertsInt8MoEMethod,vllm.model_executor.layers.quantization.fbgemm_fp8.FBGEMMFp8Config,vllm.model_executor.layers.quantization.fbgemm_fp8.FBGEMMFp8LinearMethod,vllm.model_executor.layers.quantization.fp8.Fp8Config,vllm.model_executor.layers.quantization.fp8.Fp8KVCacheMethod,vllm.model_executor.layers.quantization.fp8.Fp8LinearMethod,vllm.model_executor.layers.quantization.fp8.Fp8MoEMethod,vllm.model_executor.layers.quantization.get_quantization_config,vllm.model_executor.layers.quantization.gguf.GGUFConfig,vllm.model_executor.layers.quantization.gptq.GPTQConfig,vllm.model_executor.layers.quantization.gptq.GPTQLinearMethod,vllm.model_executor.layers.quantization.gptq_marlin.GPTQMarlinConfig,vllm.model_executor.layers.quantization.gptq_marlin.GPTQMarlinLinearMethod,vllm.model_executor.layers.quantization.gptq_marlin.GPTQMarlinMoEMethod,vllm.model_executor.layers.quantization.gptq_marlin_24.GPTQMarlin24Config,vllm.model_executor.layers.quantization.gptq_marlin_24.GPTQMarlin24LinearMethod,vllm.model_executor.layers.quantization.hqq_marlin.HQQMarlinConfig,vllm.model_executor.layers.quantization.hqq_marlin.HQQMarlinMethod,vllm.model_executor.layers.quantization.hqq_marlin.HQQZeroScaleParameter,vllm.model_executor.layers.quantization.hqq_marlin.HQQweightParameter,vllm.model_executor.layers.quantization.ipex_quant.IPEXAWQLinearMethod,vllm.model_executor.layers.quantization.ipex_quant.IPEXConfig,vllm.model_executor.layers.quantization.ipex_quant.IPEXGPTQLinearMethod,vllm.model_executor.layers.quantization.marlin.MarlinConfig,vllm.model_executor.layers.quantization.marlin.MarlinLinearMethod,vllm.model_executor.layers.quantization.modelopt.ModelOptFp8Config,vllm.model_executor.layers.quantization.modelopt.ModelOptFp8KVCacheMethod,vllm.model_executor.layers.quantization.modelopt.ModelOptFp8LinearMethod,vllm.model_executor.layers.quantization.qqq.QQQConfig,vllm.model_executor.layers.quantization.qqq.QQQLinearMethod,vllm.model_executor.layers.quantization.quark.quark.QuarkConfig,vllm.model_executor.layers.quantization.quark.quark.QuarkKVCacheMethod,vllm.model_executor.layers.quantization.quark.quark_moe.QuarkMoEMethod,vllm.model_executor.layers.quantization.quark.quark_moe.QuarkW8A8Fp8MoEMethod,vllm.model_executor.layers.quantization.quark.schemes.quark_w8a8_fp8.QuarkW8A8Fp8,vllm.model_executor.layers.quantization.quark.schemes.quark_w8a8_int8.QuarkW8A8Int8,vllm.model_executor.layers.quantization.tpu_int8.Int8TpuConfig,vllm.model_executor.layers.quantization.tpu_int8.TPUInt8LinearMethod,vllm.model_executor.layers.rotary_embedding.LinearScalingRotaryEmbedding,vllm.model_executor.layers.rotary_embedding.MRotaryEmbedding,vllm.model_executor.layers.rotary_embedding.RotaryEmbedding,vllm.model_executor.layers.vocab_parallel_embedding.ParallelLMHead,vllm.model_executor.layers.vocab_parallel_embedding.VocabParallelEmbedding,vllm.model_executor.model_loader.get_model,vllm.model_executor.model_loader.loader.BaseModelLoader,vllm.model_executor.model_loader.loader.BitsAndBytesModelLoader,vllm.model_executor.model_loader.loader.DefaultModelLoader,vllm.model_executor.model_loader.loader.DummyModelLoader,vllm.model_executor.model_loader.loader.GGUFModelLoader,vllm.model_executor.model_loader.loader.RunaiModelStreamerLoader,vllm.model_executor.model_loader.loader.ShardedStateLoader,vllm.model_executor.model_loader.loader.TensorizerLoader,vllm.model_executor.model_loader.loader._initialize_model,vllm.model_executor.model_loader.loader.get_model_loader,vllm.model_executor.model_loader.tensorizer.TensorizerAgent,vllm.model_executor.model_loader.tensorizer.TensorizerConfig,vllm.model_executor.model_loader.tensorizer.is_vllm_tensorized,vllm.model_executor.model_loader.tensorizer.load_with_tensorizer,vllm.model_executor.model_loader.tensorizer.serialize_vllm_model,vllm.model_executor.model_loader.utils.get_model_architecture,vllm.model_executor.model_loader.weight_utils.get_quant_config,vllm.model_executor.models.adapters._create_pooling_model_cls,vllm.model_executor.models.adapters.as_classification_model,vllm.model_executor.models.adapters.as_embedding_model,vllm.model_executor.models.adapters.as_reward_model,vllm.model_executor.models.interfaces_base.VllmModel,vllm.model_executor.models.interfaces_base.VllmModelForPooling,vllm.model_executor.models.interfaces_base.is_pooling_model,vllm.model_executor.models.interfaces_base.is_vllm_model,vllm.model_executor.parameter.BlockQuantScaleParameter,vllm.model_executor.parameter.ChannelQuantScaleParameter,vllm.model_executor.parameter.GroupQuantScaleParameter,vllm.model_executor.parameter.ModelWeightParameter,vllm.model_executor.parameter.PackedColumnParameter,vllm.model_executor.parameter.PackedvLLMParameter,vllm.model_executor.parameter.RowvLLMParameter,vllm.model_executor.parameter._ColumnvLLMParameter,vllm.multimodal.MULTIMODAL_REGISTRY,vllm.multimodal.audio.AudioPlugin,vllm.multimodal.base.MultiModalInputMapper,vllm.multimodal.base.MultiModalPlugin,vllm.multimodal.base.MultiModalTokensCalc,vllm.multimodal.image.ImagePlugin,vllm.multimodal.processing.BaseMultiModalProcessor,vllm.multimodal.processing.BaseProcessingInfo,vllm.multimodal.processing._I,vllm.multimodal.profiling.BaseDummyInputsBuilder,vllm.multimodal.profiling.MultiModalProfiler,vllm.multimodal.profiling._I,vllm.multimodal.registry.DummyInputsBuilderFactory,vllm.multimodal.registry.MultiModalProcessorFactory,vllm.multimodal.registry.MultiModalRegistry,vllm.multimodal.registry.ProcessingInfoFactory,vllm.multimodal.registry._I,vllm.multimodal.registry._I_co,vllm.multimodal.registry._MultiModalLimits,vllm.multimodal.registry._ProcessorFactories,vllm.multimodal.video.VideoPlugin,vllm.platforms.cuda.CudaPlatform,vllm.platforms.cuda.CudaPlatformBase,vllm.platforms.cuda.NonNvmlCudaPlatform,vllm.platforms.cuda.NvmlCudaPlatform,vllm.prompt_adapter.layers.VocabParallelEmbeddingWithPromptAdapter,vllm.prompt_adapter.models.LRUCachePromptAdapterModelManager,vllm.prompt_adapter.models.PromptAdapterLRUCache,vllm.prompt_adapter.models.PromptAdapterModel,vllm.prompt_adapter.models.PromptAdapterModelManager,vllm.prompt_adapter.models.create_prompt_adapter_manager,vllm.prompt_adapter.worker_manager.LRUCacheWorkerPromptAdapterManager,vllm.prompt_adapter.worker_manager.WorkerPromptAdapterManager,vllm.transformers_utils.config._CONFIG_REGISTRY,vllm.transformers_utils.config.get_config,vllm.transformers_utils.config.maybe_register_config_serialize_by_value,vllm.transformers_utils.config.try_get_generation_config,vllm.transformers_utils.configs.ultravox.UltravoxConfig,vllm.worker.model_runner.CUDAGraphRunner,vllm.worker.model_runner.GPUModelRunnerBase,vllm.worker.model_runner.ModelInputForGPU,vllm.worker.model_runner.ModelInputForGPUBuilder,vllm.worker.model_runner.ModelInputForGPUWithSamplingMetadata,vllm.worker.model_runner_base.BroadcastableModelInput,vllm.worker.model_runner_base.ModelRunnerBase,vllm.worker.model_runner_base.ModelRunnerInputBase,vllm.worker.model_runner_base._init_attn_metadata_from_tensor_dict",
+     "label": {
+      "valid": false,
+      "reason": "The PR only removed MLAAttentionImpl from abstract.py and did not introduce the large pre-existing circular dependency among attention backends, so the tangle finding is not attributable to this change.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/vllm-project/vllm/pull/15998",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 16,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/vllm-project/vllm/pull/19756",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 21,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "field-leak",
+     "file": "vllm/v1/sample/tpu/metadata.py",
+     "line": 122,
+     "message": "`InputBatch::min_p_cpu_tensor` is known outside `InputBatch`: 1 place in 1 module",
+     "key": "vllm.v1.worker.gpu_input_batch.InputBatch::min_p_cpu_tensor",
+     "label": {
+      "valid": false,
+      "reason": "The PR only changes the InputBatch import path; accessing min_p_cpu_tensor (alongside the other sampling tensors) in from_input_batch is pre-existing code, so the finding is not introduced by this PR and is mere taste.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "field-leak",
+     "file": "vllm/v1/sample/tpu/metadata.py",
+     "line": 114,
+     "message": "`InputBatch::temperature_cpu_tensor` is known outside `InputBatch`: 1 place in 1 module",
+     "key": "vllm.v1.worker.gpu_input_batch.InputBatch::temperature_cpu_tensor",
+     "label": {
+      "valid": false,
+      "reason": "The PR only changes an import path from tpu_input_batch to gpu_input_batch; the access to InputBatch.temperature_cpu_tensor and similar fields already existed before, so the PR did not introduce this leak.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "field-leak",
+     "file": "vllm/v1/sample/tpu/metadata.py",
+     "line": 120,
+     "message": "`InputBatch::top_k_cpu_tensor` is known outside `InputBatch`: 1 place in 1 module",
+     "key": "vllm.v1.worker.gpu_input_batch.InputBatch::top_k_cpu_tensor",
+     "label": {
+      "valid": false,
+      "reason": "The PR only swaps the InputBatch import to the shared gpu_input_batch; reading top_k_cpu_tensor from the batch in a from_input_batch factory was already there, so it is not a new leak and is arguably the intended data flow.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "field-leak",
+     "file": "vllm/v1/sample/tpu/metadata.py",
+     "line": 118,
+     "message": "`InputBatch::top_p_cpu_tensor` is known outside `InputBatch`: 1 place in 1 module",
+     "key": "vllm.v1.worker.gpu_input_batch.InputBatch::top_p_cpu_tensor",
+     "label": {
+      "valid": false,
+      "reason": "The PR only changes the InputBatch import path, so the existing access to top_p_cpu_tensor (alongside the other sampling tensors) in from_input_batch predates it, and reading these fields from the batch is the function's intended purpose.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/vllm-project/vllm/pull/17425",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 17,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/bluewave-labs/Checkmate/pull/1897",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 3,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/bluewave-labs/Checkmate/pull/2883",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 6,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/langflow-ai/langflow/pull/6044",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 15,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "src/backend/base/langflow/graph/utils.py",
+     "line": 122,
+     "message": "4 modules in `langflow.graph` use each other in a circle",
+     "key": "langflow.graph.edge,langflow.graph.graph,langflow.graph.utils,langflow.graph.vertex",
+     "label": {
+      "valid": false,
+      "reason": "The import cycle among edge, graph, utils and vertex already existed before the PR (the flagged `source.graph.flow_id` usage and TYPE_CHECKING imports are unchanged), since the PR only swaps serialization helpers.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/langflow-ai/langflow/pull/5388",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 28,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "module-cycle",
+     "file": "src/backend/base/langflow/graph/schema.py",
+     "line": 26,
+     "message": "5 modules in `langflow.graph` use each other in a circle",
+     "key": "langflow.graph.edge,langflow.graph.graph,langflow.graph.schema,langflow.graph.utils,langflow.graph.vertex",
+     "label": {
+      "valid": true,
+      "reason": "The PR replaced the direct `langflow.serialization.serialize` import in schema.py with `langflow.graph.utils.serialize_field`, which adds the schema->utils edge that closes the graph/schema/utils/vertex/edge import cycle.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "src/backend/base/langflow/base/tools/component_tool.py",
+     "line": 217,
+     "message": "98 things know each other in a circle, across 57 modules",
+     "key": "langflow.base.prompts.utils.dict_values_to_string,langflow.base.tools.component_tool.ComponentToolkit,langflow.base.tools.component_tool._build_output_async_function,langflow.base.tools.component_tool._build_output_function,langflow.base.tools.component_tool._get_input_type,langflow.base.tools.component_tool._patch_send_message_decorator,langflow.base.tools.component_tool.build_description,langflow.base.tools.component_tool.send_message_noop,langflow.custom.code_parser.code_parser.CodeParser,langflow.custom.custom_component.base_component.BaseComponent,langflow.custom.custom_component.component.Component,langflow.custom.custom_component.component._get_component_toolkit,langflow.custom.custom_component.custom_component.CustomComponent,langflow.custom.eval.eval_custom_component_code,langflow.graph.edge.base.CycleEdge,langflow.graph.edge.base.Edge,langflow.graph.graph.base.Graph,langflow.graph.graph.schema.VertexBuildResult,langflow.graph.utils._vertex_to_primitive_dict,langflow.graph.utils.log_transaction,langflow.graph.utils.log_vertex_build,langflow.graph.vertex.base.Vertex,langflow.graph.vertex.types.ComponentVertex,langflow.graph.vertex.types.InterfaceVertex,langflow.graph.vertex.types.StateVertex,langflow.helpers.flow.find_flow,langflow.helpers.flow.list_flows,langflow.helpers.flow.load_flow,langflow.helpers.flow.run_flow,langflow.inputs.inputs.InputTypes,langflow.inputs.inputs.MessageInput,langflow.inputs.inputs.MessageTextInput,langflow.inputs.inputs.MultilineInput,langflow.inputs.inputs.MultilineSecretInput,langflow.inputs.inputs.SecretStrInput,langflow.interface.initialize.loading.build_component,langflow.interface.initialize.loading.build_custom_component,langflow.interface.initialize.loading.get_instance_results,langflow.interface.initialize.loading.instantiate_class,langflow.interface.initialize.loading.update_params_with_load_from_db_fields,langflow.io.schema.create_input_schema,langflow.memory.aadd_messages,langflow.memory.aadd_messagetables,langflow.memory.astore_message,langflow.memory.aupdate_messages,langflow.memory.delete_message,langflow.schema.artifact.get_artifact_type,langflow.schema.image.Image,langflow.schema.image.get_file_paths,langflow.schema.image.get_files,langflow.schema.message.ErrorMessage,langflow.schema.message.Message,langflow.schema.schema.build_output_logs,langflow.schema.schema.get_type,langflow.services.database.factory.DatabaseServiceFactory,langflow.services.database.models.api_key.model.ApiKey,langflow.services.database.models.flow.model.Flow,langflow.services.database.models.folder.model.Folder,langflow.services.database.models.message.model.MessageBase,langflow.services.database.models.message.model.MessageTable,langflow.services.database.models.transactions.crud.log_transaction,langflow.services.database.models.transactions.model.TransactionTable,langflow.services.database.models.user.crud.get_user_by_username,langflow.services.database.models.user.model.User,langflow.services.database.models.variable.model.Variable,langflow.services.database.models.vertex_builds.crud.log_vertex_build,langflow.services.database.models.vertex_builds.model.VertexBuildTable,langflow.services.database.service.DatabaseService,langflow.services.database.utils.session_getter,langflow.services.deps.get_db_service,langflow.services.deps.get_storage_service,langflow.services.deps.get_tracing_service,langflow.services.deps.get_variable_service,langflow.services.deps.session_scope,langflow.services.session.service.SessionService,langflow.services.storage.factory.StorageServiceFactory,langflow.services.storage.local.LocalStorageService,langflow.services.storage.s3.S3StorageService,langflow.services.storage.service.StorageService,langflow.services.tracing.arize_phoenix.ArizePhoenixTracer,langflow.services.tracing.base.BaseTracer,langflow.services.tracing.factory.TracingServiceFactory,langflow.services.tracing.langfuse.LangFuseTracer,langflow.services.tracing.langsmith.LangSmithTracer,langflow.services.tracing.langwatch.LangWatchTracer,langflow.services.tracing.service.TracingService,langflow.services.tracing.service._get_arize_phoenix_tracer,langflow.services.tracing.service._get_langfuse_tracer,langflow.services.tracing.service._get_langsmith_tracer,langflow.services.tracing.service._get_langwatch_tracer,langflow.services.utils.teardown_superuser,langflow.services.variable.base.VariableService,langflow.services.variable.factory.VariableServiceFactory,langflow.services.variable.kubernetes.KubernetesSecretService,langflow.services.variable.service.DatabaseVariableService,langflow.template.frontend_node.base.FrontendNode,langflow.template.frontend_node.custom_components.ComponentFrontendNode,langflow.template.template.base.Template",
+     "label": {
+      "valid": false,
+      "reason": "The PR only removes code from component_tool.py (a revert of flow-mode and commands features), and the import cycle across 57 modules is pre-existing architecture rather than something this PR introduced.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/CustomNodes/GenericNode/components/NodeDescription/index.tsx",
+     "line": 157,
+     "message": "the PR removes handler `onDoubleClick handleDoubleClickFn` (was src/frontend/src/CustomNodes/GenericNode/components/NodeDescription/index.tsx:190); 1 on base, 0 on HEAD",
+     "value": "onDoubleClick handleDoubleClickFn",
+     "label": {
+      "valid": false,
+      "reason": "The named handler wasn't dropped: the PR replaced the named `handleDoubleClickFn` with an inline `onDoubleClick` that still enters edit mode and takes a snapshot, so there is no lost wiring, only a style change (a revert of a prior refactor).",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/CustomNodes/GenericNode/components/NodeDialogComponent/index.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick onClose` (was src/frontend/src/CustomNodes/GenericNode/components/NodeDialogComponent/index.tsx:106); 1 on base, 0 on HEAD",
+     "value": "onClick onClose",
+     "label": {
+      "valid": false,
+      "reason": "The whole NodeDialog component file was deleted, so the removed onClick handler went with it; this is an intentional removal of the component, not a lost wiring.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx",
+     "line": 117,
+     "message": "the PR removes testid `menu_flow_bar` (was src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx:238); 1 on base, 0 on HEAD",
+     "value": "menu_flow_bar",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately reverted the FlowMenu to a simpler version, and removing the `menu_flow_bar` testid is an intended part of that change, not a wiring regression; no reference review comment flags it and the finding does not show any remaining test depending on it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx",
+     "line": 173,
+     "message": "the PR removes testid `menu_import_flow_button` (was src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx:399); 1 on base, 0 on HEAD",
+     "value": "menu_import_flow_button",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the `menu_import_flow_button` testid (along with other menu testids) from the FlowMenu, which existing e2e tests likely depend on, so the removal can break tests without a matching update.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx",
+     "line": 117,
+     "message": "the PR removes id `menu_flow_bar_navigation` (was src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx:239); 1 on base, 0 on HEAD",
+     "value": "menu_flow_bar_navigation",
+     "label": {
+      "valid": false,
+      "reason": "The id `menu_flow_bar_navigation` was removed along with its data-testid as part of an intentional FlowMenu refactor (inline rename removed), and the finding shows no remaining reference to the id that would break.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/ThemeButtons/index.tsx",
+     "line": 72,
+     "message": "the PR removes id `menu_dark_button` (was src/frontend/src/components/core/appHeaderComponent/components/ThemeButtons/index.tsx:76); 1 on base, 0 on HEAD",
+     "value": "menu_dark_button",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removes the data-testid/id attributes from all three theme buttons as test-selector cleanup, and the finding gives no evidence that anything still references menu_dark_button, so it is not shown to be a real problem.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/appHeaderComponent/index.tsx",
+     "line": 52,
+     "message": "the PR removes testid `header_left_section_wrapper` (was src/frontend/src/components/core/appHeaderComponent/index.tsx:60); 1 on base, 0 on HEAD",
+     "value": "header_left_section_wrapper",
+     "label": {
+      "valid": false,
+      "reason": "The removed `header_left_section_wrapper` testid is a minor test hook on a plain wrapper div, and the finding does not show anything on HEAD that still depends on it, so it is not a real problem a reviewer would flag.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/appHeaderComponent/index.tsx",
+     "line": 81,
+     "message": "the PR removes testid `header_right_section_wrapper` (was src/frontend/src/components/core/appHeaderComponent/index.tsx:92); 1 on base, 0 on HEAD",
+     "value": "header_right_section_wrapper",
+     "label": {
+      "valid": true,
+      "reason": "The PR deletes the `header_right_section_wrapper` data-testid (and `app-header`, `header_left_section_wrapper`) from the header, which can break e2e tests or selectors that rely on them, and the removal appears unrelated to the PR's other changes.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/inputListComponent/components/delete-button-input-list.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick removeInput` (was src/frontend/src/components/core/parameterRenderComponent/components/inputListComponent/components/delete-button-input-list.tsx:22, src/frontend/src/c",
+     "value": "onClick removeInput",
+     "label": {
+      "valid": false,
+      "reason": "The whole delete-button component file was deleted, so its onClick handler going from 2 to 0 is expected from the removal rather than a lost wiring, and the finding is not shown to be a real problem.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "src/frontend/src/icons/ScrapeGraphAI/ScrapeGraphAI.jsx",
+     "line": 1,
+     "message": "the PR removes id `path4` (was src/frontend/src/icons/ScrapeGraphAI/ScrapeGraphAI.jsx:43); 1 on base, 0 on HEAD",
+     "value": "path4",
+     "label": {
+      "valid": false,
+      "reason": "The whole ScrapeGraphAI.jsx icon file was deleted, so the id `path4` going from 1 to 0 is just a consequence of the deletion and not a wiring problem.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "src/frontend/src/modals/IOModal/components/IOFieldView/components/sessionSelector/index.tsx",
+     "line": 96,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The new SessionSelector's root div toggles session visibility via onClick with no role, tabIndex or key handler, so keyboard and screen-reader users cannot expand or select a session; this is a real accessibility gap introduced by the PR, though minor and in line with the surrounding codebase's patterns.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "placeholder-label",
+     "file": "src/frontend/src/modals/IOModal/components/chatView/chatInput/components/textAreaWrapper/index.tsx",
+     "line": 49,
+     "message": "Input uses a placeholder as its only label.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The textarea was moved verbatim into a new component from the existing chat input, so any missing accessible label was already there before this PR, and a missing label on a chat input is a minor accessibility matter rather than something to block the merge.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "src/frontend/src/modals/IOModal/components/chatView/chatMessage/index.tsx",
+     "line": 251,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The clickable div is real, but the file is newly added in the diff (likely a move or rename of existing code) and carries over the pre-existing click-to-toggle thought pattern, and no reference review raised it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "src/frontend/src/modals/IOModal/components/chatView/filePreviewChat/index.tsx",
+     "line": 98,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The new delete control is a clickable div that is only rendered on mouse hover, so keyboard and screen-reader users cannot reach or activate it; a button element should be used.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "src/frontend/src/modals/IOModal/index.tsx",
+     "line": 372,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The clickable div wrapping an icon is real but was moved into this file as part of a whole-file move (new file in the diff), not introduced as a new problem by this PR, and no reviewer raised it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "transition-all",
+     "file": "src/frontend/src/modals/IOModal/components/chatView/chatInput/components/uploadFileButton/index.tsx",
+     "line": 21,
+     "message": "Transition on every property (first use in this file).",
+     "severity": "minor",
+     "label": {
+      "valid": false,
+      "reason": "`transition-all` on a small icon button that only changes text color on hover is a minor stylistic nit, likely moved from existing code, and not a defect a reviewer would block on.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "reduced-motion",
+     "file": "src/frontend/src/modals/IOModal/components/chatView/chatMessage/index.tsx",
+     "line": 283,
+     "message": "Animation with no prefers-reduced-motion fallback (first use in this file).",
+     "severity": "minor",
+     "label": {
+      "valid": false,
+      "reason": "This is a new-file diff that appears to be a move/rename of an existing component, and a small animate-pulse loading indicator without a reduced-motion fallback is a minor stylistic concern that a senior reviewer would not block a merge on.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "transition-all",
+     "file": "src/frontend/src/modals/IOModal/components/chatView/chatMessage/index.tsx",
+     "line": 400,
+     "message": "Transition on every property (first use in this file).",
+     "severity": "minor",
+     "label": {
+      "valid": false,
+      "reason": "The file is newly added in this diff (likely a move/rename of existing code), and `transition-all` on a small chevron icon whose only animated property is rotation is a minor stylistic matter that no reviewer flagged.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "reduced-motion",
+     "file": "src/frontend/src/modals/IOModal/components/chatView/index.tsx",
+     "line": 308,
+     "message": "Animation with no prefers-reduced-motion fallback (first use in this file).",
+     "severity": "minor",
+     "label": {
+      "valid": false,
+      "reason": "The file appears as newly added in the diff (likely a move/rename of existing chat view code), and the animate-bounce icon is a minor decorative empty-state hint, so a missing reduced-motion fallback is a taste-level nit rather than a real regression this PR introduced.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "transition-all",
+     "file": "src/frontend/src/modals/IOModal/index.tsx",
+     "line": 252,
+     "message": "Transition on every property (first use in this file).",
+     "severity": "minor",
+     "label": {
+      "valid": false,
+      "reason": "A `transition-all duration-300` class on a static layout container is a stylistic nit with no functional impact, and the file is newly added in this PR so it's a taste matter rather than a real defect.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 94
+  },
+  {
+   "url": "https://github.com/langflow-ai/langflow/pull/5896",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 9,
+   "findings": [],
+   "unsampled": 0
+  },
+  {
+   "url": "https://github.com/langflow-ai/langflow/pull/6652",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 28,
+   "findings": [
+    {
+     "detector": "deslop",
+     "rule": "tangle",
+     "file": "src/backend/base/langflow/base/tools/component_tool.py",
+     "line": 250,
+     "message": "99 things know each other in a circle, across 57 modules",
+     "key": "langflow.base.prompts.utils.dict_values_to_string,langflow.base.tools.component_tool.ComponentToolkit,langflow.base.tools.component_tool._build_output_async_function,langflow.base.tools.component_tool._build_output_function,langflow.base.tools.component_tool._get_input_type,langflow.base.tools.component_tool._patch_send_message_decorator,langflow.base.tools.component_tool.build_description,langflow.base.tools.component_tool.send_message_noop,langflow.custom.code_parser.code_parser.CodeParser,langflow.custom.custom_component.base_component.BaseComponent,langflow.custom.custom_component.component.Component,langflow.custom.custom_component.component._get_component_toolkit,langflow.custom.custom_component.custom_component.CustomComponent,langflow.custom.eval.eval_custom_component_code,langflow.graph.edge.base.CycleEdge,langflow.graph.edge.base.Edge,langflow.graph.graph.base.Graph,langflow.graph.graph.schema.VertexBuildResult,langflow.graph.utils._vertex_to_primitive_dict,langflow.graph.utils.has_chat_output,langflow.graph.utils.log_transaction,langflow.graph.utils.log_vertex_build,langflow.graph.vertex.base.Vertex,langflow.graph.vertex.vertex_types.ComponentVertex,langflow.graph.vertex.vertex_types.InterfaceVertex,langflow.graph.vertex.vertex_types.StateVertex,langflow.helpers.flow.find_flow,langflow.helpers.flow.list_flows,langflow.helpers.flow.load_flow,langflow.helpers.flow.run_flow,langflow.inputs.inputs.InputTypes,langflow.inputs.inputs.MessageInput,langflow.inputs.inputs.MessageTextInput,langflow.inputs.inputs.MultilineInput,langflow.inputs.inputs.MultilineSecretInput,langflow.inputs.inputs.SecretStrInput,langflow.interface.initialize.loading.build_component,langflow.interface.initialize.loading.build_custom_component,langflow.interface.initialize.loading.get_instance_results,langflow.interface.initialize.loading.instantiate_class,langflow.interface.initialize.loading.update_params_with_load_from_db_fields,langflow.io.schema.create_input_schema,langflow.memory.aadd_messages,langflow.memory.aadd_messagetables,langflow.memory.astore_message,langflow.memory.aupdate_messages,langflow.memory.delete_message,langflow.schema.artifact.get_artifact_type,langflow.schema.image.Image,langflow.schema.image.get_file_paths,langflow.schema.image.get_files,langflow.schema.message.ErrorMessage,langflow.schema.message.Message,langflow.schema.schema.build_output_logs,langflow.schema.schema.get_type,langflow.services.database.factory.DatabaseServiceFactory,langflow.services.database.models.api_key.model.ApiKey,langflow.services.database.models.flow.model.Flow,langflow.services.database.models.folder.model.Folder,langflow.services.database.models.message.model.MessageBase,langflow.services.database.models.message.model.MessageTable,langflow.services.database.models.transactions.crud.log_transaction,langflow.services.database.models.transactions.model.TransactionTable,langflow.services.database.models.user.crud.get_user_by_username,langflow.services.database.models.user.model.User,langflow.services.database.models.variable.model.Variable,langflow.services.database.models.vertex_builds.crud.log_vertex_build,langflow.services.database.models.vertex_builds.model.VertexBuildTable,langflow.services.database.service.DatabaseService,langflow.services.database.utils.session_getter,langflow.services.deps.get_db_service,langflow.services.deps.get_storage_service,langflow.services.deps.get_tracing_service,langflow.services.deps.get_variable_service,langflow.services.deps.session_scope,langflow.services.session.service.SessionService,langflow.services.storage.factory.StorageServiceFactory,langflow.services.storage.local.LocalStorageService,langflow.services.storage.s3.S3StorageService,langflow.services.storage.service.StorageService,langflow.services.tracing.arize_phoenix.ArizePhoenixTracer,langflow.services.tracing.base.BaseTracer,langflow.services.tracing.factory.TracingServiceFactory,langflow.services.tracing.langfuse.LangFuseTracer,langflow.services.tracing.langsmith.LangSmithTracer,langflow.services.tracing.langwatch.LangWatchTracer,langflow.services.tracing.service.TracingService,langflow.services.tracing.service._get_arize_phoenix_tracer,langflow.services.tracing.service._get_langfuse_tracer,langflow.services.tracing.service._get_langsmith_tracer,langflow.services.tracing.service._get_langwatch_tracer,langflow.services.utils.teardown_superuser,langflow.services.variable.base.VariableService,langflow.services.variable.factory.VariableServiceFactory,langflow.services.variable.kubernetes.KubernetesSecretService,langflow.services.variable.service.DatabaseVariableService,langflow.template.frontend_node.base.FrontendNode,langflow.template.frontend_node.custom_components.ComponentFrontendNode,langflow.template.template.base.Template",
+     "label": {
+      "valid": false,
+      "reason": "The PR only removes status-based filtering in a metadata loop; the reported 99-member circular dependency across 57 modules is pre-existing import structure that this diff did not introduce.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/AccountMenu/index.tsx",
+     "line": 102,
+     "message": "the PR removes handler `onClick setIsCustomFeatureFlagsOpen` (was src/frontend/src/components/core/appHeaderComponent/components/AccountMenu/index.tsx:116); 1 on base, 0 on HEAD",
+     "value": "onClick setIsCustomFeatureFlagsOpen",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removes the custom feature flag dialog, its menu item and its state together, so the removed handler is intended cleanup with no dangling wiring left behind.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/copyFieldAreaComponent/index.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onClick handleCopy` (was src/frontend/src/components/core/parameterRenderComponent/components/copyFieldAreaComponent/index.tsx:120); 1 on base, 0 on HEAD",
+     "value": "onClick handleCopy",
+     "label": {
+      "valid": false,
+      "reason": "The handler disappears only because the whole component file was deleted in the PR, so this is an intentional removal, not an accidental loss of wiring.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/copyFieldAreaComponent/index.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onFocus setIsFocused` (was src/frontend/src/components/core/parameterRenderComponent/components/copyFieldAreaComponent/index.tsx:140, src/frontend/src/components/core/parameter",
+     "value": "onFocus setIsFocused",
+     "label": {
+      "valid": false,
+      "reason": "The file was deleted wholesale (a component removal/consolidation), so the missing onFocus handler is an artifact of deleting the component rather than a regression in wiring; the detector flags a removed duplicate, not a real problem.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/copyFieldAreaComponent/index.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onBlur setIsFocused` (was src/frontend/src/components/core/parameterRenderComponent/components/copyFieldAreaComponent/index.tsx:141, src/frontend/src/components/core/parameterR",
+     "value": "onBlur setIsFocused",
+     "label": {
+      "valid": false,
+      "reason": "The PR deleted the whole copyFieldAreaComponent file, so the removed onBlur handler is just a consequence of deleting the component (a deliberate removal or consolidation), not a wiring regression; a handler of the same kind remains in textAreaComponent.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/copyFieldAreaComponent/index.tsx",
+     "line": 1,
+     "message": "the PR removes handler `onChange handleInputChange` (was src/frontend/src/components/core/parameterRenderComponent/components/copyFieldAreaComponent/index.tsx:145, src/frontend/src/components/core/par",
+     "value": "onChange handleInputChange",
+     "label": {
+      "valid": false,
+      "reason": "The PR deletes the whole copyFieldAreaComponent file, so the removed onChange handler is just part of deleting the component, not a wiring regression, and the input was disabled anyway.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/tableComponent/components/tableAutoCellRender/index.tsx",
+     "line": 84,
+     "message": "the PR removes id `toggle` (was src/frontend/src/components/core/parameterRenderComponent/components/tableComponent/components/tableAutoCellRender/index.tsx:94); 1 on base, 0 on HEAD",
+     "value": "toggle",
+     "label": {
+      "valid": false,
+      "reason": "The removed `toggle` id was only an auto-generated DOM id on a ToggleShadComponent that the PR intentionally deleted in the boolean cell renderer, so no wiring is left dangling and the finding is noise.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/textAreaComponent/index.tsx",
+     "line": 148,
+     "message": "the PR removes handler `onCloseModal changeWebhookFormat` (was src/frontend/src/components/core/parameterRenderComponent/components/textAreaComponent/index.tsx:182); 1 on base, 0 on HEAD",
+     "value": "onCloseModal changeWebhookFormat",
+     "label": {
+      "valid": false,
+      "reason": "The handler removal is a deliberate part of the PR's removal of the webhook curl-format feature from the text area component (the helper, effect and readOnly were removed together), so it is not a wiring regression, and there are no reference comments flagging it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/textAreaComponent/index.tsx",
+     "line": 150,
+     "message": "the PR removes handler `onClick changeWebhookFormat` (was src/frontend/src/components/core/parameterRenderComponent/components/textAreaComponent/index.tsx:185); 1 on base, 0 on HEAD",
+     "value": "onClick changeWebhookFormat",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removes the webhook curl formatting feature from this component (including the handler, its imports and state), so the removed onClick handler is an intentional feature removal rather than an accidental wiring regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/ui/loading.tsx",
+     "line": 20,
+     "message": "the PR removes testid `loading-icon` (was src/frontend/src/components/ui/loading.tsx:21); 1 on base, 0 on HEAD",
+     "value": "loading-icon",
+     "label": {
+      "valid": false,
+      "reason": "Removing the hardcoded data-testid after {...props} lets callers pass their own testid, which looks intentional, and there is no evidence of a broken consumer or test.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/modals/secretKeyModal/components/content-render.tsx",
+     "line": 1,
+     "message": "the PR removes testid `api-key-input` (was src/frontend/src/modals/secretKeyModal/components/content-render.tsx:31); 1 on base, 0 on HEAD",
+     "value": "api-key-input",
+     "label": {
+      "valid": false,
+      "reason": "The whole component file was deleted, so the testid disappearing is a consequence of removing the component; the detector gives no evidence it is still referenced elsewhere or that any test depends on it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "placeholder-label",
+     "file": "src/frontend/src/modals/secretKeyModal/index.tsx",
+     "line": 130,
+     "message": "Input uses a placeholder as its only label.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The placeholder-only input was already the pre-PR behavior (the PR reverts a refactor that inlined the same form), so it is not a problem this PR introduced.",
+      "matches": []
+     }
+    }
+   ],
+   "unsampled": 0
+  }
+ ],
+ "slimmed_from": "slop-20261222183522.json (contexts dropped); only labelled findings kept, unsampled counted per row"
+}

@@ -68,7 +68,7 @@ Precedence: flag > environment > --preset > repo .arbiter.toml > your default pr
 | cochange |  | `ARBITER_COCHANGE` | `0` | 0, 1 | T-04 | co-change neighbour map |
 | sast_candidates |  | `ARBITER_SAST_CANDIDATES` | `0` | 0, 1 | T-01 | unreported analyzer hits become verifier candidates |
 | diffcov |  | `ARBITER_DIFFCOV` | `0` | 0, 1 | T-72 | changed lines no test runs |
-| deslop |  | `ARBITER_DESLOP` | `1` | 0, 1 | MA-10 | deslop-please structural findings new in this PR |
+| deslop |  | `ARBITER_DESLOP` | `0` | 0, 1 | MA-10 | deslop-please structural findings new in this PR |
 | unslop |  | `ARBITER_UNSLOP` | `0` | 0, 1 | T-76 | unslop-anything UI detector and wiring check on changed TS/JS |
 | preset | `--preset` | `ARBITER_PRESET` | `""` |  | A-29 | named preset; `none` disables presets |
 | cache |  | `ARBITER_CACHE` | `~/.cache/arbiter` |  |  | tool cache; environment only |

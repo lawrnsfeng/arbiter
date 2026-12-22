@@ -1,0 +1,251 @@
+{
+  "effort": "standard",
+  "harness": "omp",
+  "model": "anthropic/claude-haiku-5-5",
+  "verify_model": "anthropic/claude-sonnet-5-5",
+  "decompose": "ocr",
+  "review_from": "",
+  "decide": "0",
+  "finder_passes": "2",
+  "judge": "auto",
+  "state": "report",
+  "gates": "report",
+  "precision": 0.125,
+  "recall": 0.333,
+  "evolvability_recall": 0.0,
+  "clean_case_findings": 2,
+  "suspected": 0,
+  "errors": [],
+  "state_totals": {
+    "targets": 5,
+    "incomplete": 0,
+    "seconds": 191.0,
+    "status": {
+      "modelled": 3,
+      "stateless": 2
+    },
+    "methods": {
+      "enumerated": 3
+    },
+    "max_component_states": 16
+  },
+  "per_agent": {
+    "A1a": {
+      "main": 2,
+      "tp": 1,
+      "fp": 1,
+      "precision": 0.5
+    },
+    "A1b": {
+      "main": 1,
+      "tp": 0,
+      "fp": 1,
+      "precision": 0.0
+    },
+    "A1c": {
+      "main": 5,
+      "tp": 1,
+      "fp": 4,
+      "precision": 0.2
+    },
+    "A2": {
+      "main": 2,
+      "tp": 0,
+      "fp": 2,
+      "precision": 0.0
+    },
+    "A6b": {
+      "main": 1,
+      "tp": 0,
+      "fp": 1,
+      "precision": 0.0
+    },
+    "SPEC": {
+      "main": 2,
+      "tp": 1,
+      "fp": 1,
+      "precision": 0.5
+    }
+  },
+  "rows": [
+    {
+      "case": "ts-20-shallow-module",
+      "clean": false,
+      "verdict": "pass",
+      "main": 2,
+      "matched": 0,
+      "fp": 2,
+      "must": 1,
+      "must_hit": 0,
+      "evo_must": 1,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [
+        "src/web/handlers.ts:33 [edge] renameNote accepts an empty target name without validation; the index write for \"\" is silently dropp",
+        "src/web/handlers.ts:32 [design] The notes module was a facade that owned the save, load and rename-adjacent index logic. This change"
+      ],
+      "exit_code": 0,
+      "wall_s": 173,
+      "state": {
+        "targets": 1,
+        "status": {
+          "modelled": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 16,
+        "incomplete": 0,
+        "seconds": 36.2
+      }
+    },
+    {
+      "case": "ts-21-time-in-test",
+      "clean": false,
+      "verdict": "pass",
+      "main": 1,
+      "matched": 0,
+      "fp": 1,
+      "must": 1,
+      "must_hit": 0,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [
+        "src/writer.ts:13 [errors] The timer callback calls flush() and therefore sink() with no try/catch, so a sink error during a ti"
+      ],
+      "exit_code": 0,
+      "wall_s": 192,
+      "state": {
+        "targets": 1,
+        "status": {
+          "modelled": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 6,
+        "incomplete": 0,
+        "seconds": 79.2
+      }
+    },
+    {
+      "case": "ts-22-clean-event-wait",
+      "clean": true,
+      "verdict": "pass",
+      "main": 2,
+      "matched": 0,
+      "fp": 2,
+      "must": 0,
+      "must_hit": 0,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [
+        "src/writer.ts:30 [tests] No test checks that close() stops the interval timer; the new interval test only asserts the flushed",
+        "src/writer.ts:13 [errors] The timer callback calls flush() with no try/catch, so a sink error escapes from setInterval as an u"
+      ],
+      "exit_code": 0,
+      "wall_s": 2004,
+      "state": {
+        "targets": 1,
+        "status": {
+          "modelled": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 6,
+        "incomplete": 0,
+        "seconds": 42.0
+      }
+    },
+    {
+      "case": "ts-23-wiring-dropped-field",
+      "clean": false,
+      "verdict": "block",
+      "main": 3,
+      "matched": 1,
+      "fp": 2,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [
+        "src/signup.ts:15 [logic] credentials() drops the newsletter checkbox that the old renderSignup rendered, so parseSignup's new",
+        "src/signup.ts:19 [spec] consent() drops the privacy policy link (`and the <a href=\"/privacy\">privacy policy</a>`) that the o"
+      ],
+      "exit_code": 1,
+      "wall_s": 149,
+      "state": {
+        "targets": 1,
+        "status": {
+          "stateless": 1
+        },
+        "methods": {},
+        "max_component_states": null,
+        "incomplete": 0,
+        "seconds": 15.3
+      }
+    },
+    {
+      "case": "ts-24-clean-wiring-kept",
+      "clean": true,
+      "verdict": "pass",
+      "main": 0,
+      "matched": 0,
+      "fp": 0,
+      "must": 0,
+      "must_hit": 0,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [],
+      "exit_code": 0,
+      "wall_s": 77,
+      "state": {
+        "targets": 1,
+        "status": {
+          "stateless": 1
+        },
+        "methods": {},
+        "max_component_states": null,
+        "incomplete": 0,
+        "seconds": 18.3
+      }
+    }
+  ],
+  "runs": "/home/lawrence/relic/arbiter-slop/eval/results/runs/20261222194914",
+  "provenance": {
+    "arbiter_commit": "3b97218a98dba7f4e28801e062c4f5ebf96622de",
+    "dirty": true,
+    "harness_version": "omp/19.8.9",
+    "eval_version": "1-0",
+    "judge_model": "anthropic/claude-sonnet-5-5",
+    "judge_prompt_sha": null,
+    "calls": {
+      "A0": 5,
+      "A1a": 10,
+      "A1b": 10,
+      "A2": 10,
+      "A1c": 10,
+      "A3": 10,
+      "A6a": 10,
+      "A6b": 10,
+      "A6c": 10,
+      "A6d": 10,
+      "A5": 2,
+      "SPEC": 5,
+      "ST": 6,
+      "SJ": 12,
+      "V": 37,
+      "P": 8,
+      "A4": 4,
+      "finder": 1
+    },
+    "tokens": null,
+    "started": "2026-12-22T19:49:14Z",
+    "finished": "2026-12-22T20:25:40Z"
+  }
+}
