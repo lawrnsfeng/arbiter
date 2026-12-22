@@ -1,0 +1,11 @@
+{
+ "model": "fake-model-1",
+ "replies": {
+  "My order arrived broken, I want my money back.": "refund",
+  "You charged my card twice for one order, please return the extra charge.": "refund",
+  "The parcel came three weeks late and I no longer need it. Can I return it for a refund?": "refund",
+  "I cancelled before shipping, where is my money?": "refund",
+  "How do I change my delivery address?": "other",
+  "Just curious, how long does your refund policy last? I am happy with my order.": "other"
+ }
+}

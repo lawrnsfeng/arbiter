@@ -21,6 +21,12 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Added
 
+- The `ci-eval` skill with the `ci-eval-designer` and `ci-eval-auditor` agents: a guideline for CI evals in
+  any repository, each rule tagged Observed, Guidance or Design choice; `templates/gate.py` reports only unless
+  `--block` with a measured noise file; GitHub Actions and GitLab CI templates (`--forge`); record/replay for
+  T0; a worked example in `skills/ci-eval/examples/tiny-llm-app/` (ledger E-27, #33).
+  **Approach:** five projects read at pinned commits (Inspect Evals, goose, OpenHands, Aider, promptfoo-action);
+  none gates PRs on an eval score, so the gate's blocking mode is guidance-backed and off by default.
 - `vr render --copy-to DIR` now writes the HTML to `DIR/<kind>/<slug>.html`, and the new `--keep-days N` deletes
   `.html` reports older than N days from those kind folders. The skills copy reports to `Downloads\agent-reports\`
   instead of loose into Downloads. **Approach:** reports piled up loose in Downloads with nothing removing them;

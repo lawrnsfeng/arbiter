@@ -1,0 +1,12 @@
+{"case": "refund-damaged", "rep": 0, "critical": true, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "refund-damaged", "rep": 1, "critical": true, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "refund-charged-twice", "rep": 0, "critical": true, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "refund-charged-twice", "rep": 1, "critical": true, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "refund-late", "rep": 0, "critical": false, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "refund-late", "rep": 1, "critical": false, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "refund-cancel", "rep": 0, "critical": false, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "refund-cancel", "rep": 1, "critical": false, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "other-address", "rep": 0, "critical": false, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "other-address", "rep": 1, "critical": false, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "other-refund-policy", "rep": 0, "critical": false, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
+{"case": "other-refund-policy", "rep": 1, "critical": false, "model": "fake-model-1", "attempts": 1, "status": "ok", "pass": true}
