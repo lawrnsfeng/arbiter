@@ -4,6 +4,7 @@
 Every stage reads and writes JSON in the RUN directory, so any stage can be rerun alone.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -36,6 +37,7 @@ from . import (
 )
 from . import findings as F
 from . import lang as langmod
+from .diff import git
 from .gates import AnalyzerHit, gate_finding, gates
 from .harness import Tools
 from .model import (
@@ -116,7 +118,17 @@ JUDGE_REPAIRS = 2
 STATE_AXES = frozenset({Axis.LOGIC, Axis.EDGE, Axis.DATA, Axis.CONCURRENCY})
 TESTS_OK = frozenset({"ran", "not needed"})
 STATE_LINES = re.compile(r"\(lines ([\d, ]+)\)$")  # the lines an arbiter-state-coverage finding names
+SCHEMA_DIFF_TOOLS = frozenset({"oasdiff", "buf"})
 COVPLUGIN = Path(__file__).with_name("covplugin.py")
+TSOBSERVE = Path(__file__).with_name("tsobserve.mjs")
+PROPERTY_BROKEN = re.compile(r"(\w+) broken")  # the generated property tests' invariant failure message
+# the change says it keeps behaviour: a refactor commit, or "no (functional|behaviour) change" in commits or intent
+NO_CHANGE = re.compile(
+    r"\bno (functional |behaviou?r(al)? )?changes?\b|\bbehaviou?r[- ]preserving\b|^refactor(\([^)]*\))?!?:",
+    re.IGNORECASE | re.MULTILINE,
+)
+CROSSHAIR = tools.BIN / "crosshair"  # the cache venv's python, with crosshair-tool installed
+MAX_DIFF_FUNCTIONS = 10
 
 
 # package manager of a failed dependency fetch -> the language whose proofs it blocks
@@ -494,17 +506,20 @@ def _sast_candidates(run: RunDir, p: Plan, merged: list[Finding]) -> list[dict[s
         if any(f["file"] == h["path"] and abs(f["line"] - h["line"]) <= F.NEAR for f in merged):
             continue
         rule = h.get("rule") or ""
+        schema = h["tool"] in SCHEMA_DIFF_TOOLS  # T-54b: a breaking wire-contract change, not a security hit
         out.append(
             {
-                "axis": "security",
+                "axis": "api" if schema else "security",
                 "severity": "should-fix",
                 "file": h["path"],
                 "line": h["line"],
                 "claim": f"{h['tool']} {rule}: {str(h.get('msg', ''))[:200]}",
                 "trigger": SAST_TRIGGER,
                 "evidence_lines": [f"{h['path']}:{h['line']}"],
-                "cwe": int(m[1]) if (m := CWE.search(f"{rule} {h.get('msg', '')}")) else 0,
-                "proof_plan": {"rung": "E3", "idea": "run the flagged code path with attacker-controlled input"},
+                "cwe": 0 if schema else int(m[1]) if (m := CWE.search(f"{rule} {h.get('msg', '')}")) else 0,
+                "proof_plan": {"rung": "E1", "idea": "rerun the schema diff against the base file"}
+                if schema
+                else {"rung": "E3", "idea": "run the flagged code path with attacker-controlled input"},
                 "agent": "sast",
                 "pass": 0,
                 "unit": "run",
@@ -740,10 +755,35 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]], observe: list
     return TestRun("ran", rec["exec_id"], hit, (s, rec), statecheck.clean_traces(got.get("traces")))
 
 
-def _trace_ts(run: RunDir, p: Plan, lines: dict[str, set[int]], found: dict[str, set[int]] | None = None) -> TestRun:
+def _trace_ts(
+    run: RunDir,
+    p: Plan,
+    lines: dict[str, set[int]],
+    found: dict[str, set[int]] | None = None,
+    observe: list[dict[str, Any]] | None = None,
+) -> TestRun:
     """Run each TypeScript project's whole test suite in the sandbox with its runner's lcov coverage (vitest, jest or
-    node --test): executed lines only, plus every instrumented line into `found` when given. TypeScript runs are not
-    traced, so there are no observed runs."""
+    node --test): executed lines only, plus every instrumented line into `found` when given. With `observe`, node
+    preloads tsobserve.mjs (NODE_OPTIONS reaches node --test's child processes) and records the observed runs."""
+    if not observe:
+        return _ts_suites(run, p, lines, found, [])
+    d = run / "state"
+    shutil.copy(TSOBSERVE, hook := d / "arbiter_tsobserve.mjs")
+    (spec := d / "ts_observe.json").write_text(json.dumps(observe))
+    obs_out = tools.CACHE / "cov" / f"{run.path.name}-ts-observe"  # RUN is read-only in the sandbox; CACHE is writable
+    shutil.rmtree(obs_out, ignore_errors=True)
+    obs_out.mkdir(parents=True)
+    env = ["env", f"NODE_OPTIONS=--import={hook.resolve()}", f"ARBITER_OBSERVE={spec.resolve()}"]
+    try:
+        tr = _ts_suites(run, p, lines, found, [*env, f"ARBITER_OBSERVE_OUT={obs_out}"])
+        return tr._replace(traces=statecheck.clean_traces(statecheck.ts_traces(obs_out))) if tr.status == "ran" else tr
+    finally:
+        shutil.rmtree(obs_out, ignore_errors=True)
+
+
+def _ts_suites(
+    run: RunDir, p: Plan, lines: dict[str, set[int]], found: dict[str, set[int]] | None, env: list[str]
+) -> TestRun:
     if not any(lines.values()):
         return TestRun("not needed", "", {}, None, {})
     if not sandbox.available(run.path):
@@ -809,7 +849,7 @@ def _trace_ts(run: RunDir, p: Plan, lines: dict[str, set[int]], found: dict[str,
                 return TestRun("not run: test script runs neither vitest, jest nor node --test", "", {}, None, {})
         shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True)
-        rec = sandbox.exec_(run.path, cmd, timeout=900, sub=root)
+        rec = sandbox.exec_(run.path, [*env, *cmd], timeout=900, sub=root)
         first = first or (s, rec)
         ok = not rec["timed_out"] and rec["exit_code"] in (0, 1) and lcov.is_file()
         if ok:
@@ -859,10 +899,143 @@ def _conform(
     return {**r2, "conformance": res, "seconds": r.get("seconds", 0.0) + time.monotonic() - start}
 
 
+def _test_cmd(s: ToolSpec) -> list[str]:
+    """The project's own test command without the affected-test selection: everything up to `pytest`."""
+    cmd = s["cmd"]
+    return cmd[: cmd.index("pytest") + 1] if "pytest" in cmd else cmd
+
+
+def _property_test(run: RunDir, t: statecheck.Target, m: statecheck.Machine, s: ToolSpec) -> tuple[str, str]:
+    """Render the machine as a seeded property test (Hypothesis or fast-check, T-52), run it once in the sandbox
+    beside the target and delete it. (result, exec id): passed | violated: <invariant> | fails: ... | skipped: ..."""
+    wt, root = run / "wt", s.get("root", "")
+    if langmod.of(t["path"]) == Lang.TYPESCRIPT:
+        try:
+            pkg = json.loads((wt / root / "package.json").read_text())
+        except (OSError, json.JSONDecodeError):
+            pkg = {}
+        deps = {k for key in ("dependencies", "devDependencies") if isinstance(pkg.get(key), dict) for k in pkg[key]}
+        if "fast-check" not in deps:  # never installed into the reviewed repo
+            return "skipped: fast-check not installed in the repo", ""
+        text = statecheck.render_fastcheck(m, t)
+        f = (wt / t["path"]).parent / f"arbiter_state_{t['id']}.test.ts"
+        cmd = ["node", "--test", f.resolve().relative_to((wt / root).resolve()).as_posix()]
+    else:
+        try:
+            text = statecheck.render_hypothesis(m, t, root)
+        except ValueError:  # the target is outside the pytest root
+            text = None
+        f = wt / root / f"test_arbiter_state_{t['id']}.py"
+        # the worktree is read-only in the sandbox; /tmp is the sandbox's own tmpfs
+        cmd = ["env", "HYPOTHESIS_STORAGE_DIRECTORY=/tmp/arbiter-hypothesis", *_test_cmd(s)]
+        cmd += ["-q", "-p", "no:cacheprovider", f.name]
+    if text is None:
+        return "not observable", ""
+    f.write_text(text)
+    try:
+        rec = sandbox.exec_(run.path, cmd, timeout=600, sub=root)
+    finally:
+        f.unlink(missing_ok=True)
+    out = f"{rec['stdout_tail']}\n{rec['stderr_tail']}"
+    invs = {i["name"] for i in m["invariants"]}
+    if rec["timed_out"]:
+        res = "fails: timed out"
+    elif rec["exit_code"] == 0:
+        res = "passed"
+    elif "No module named 'hypothesis'" in out:
+        res = "skipped: hypothesis not installed in the repo"
+    elif F.RUNG_SIGNAL[Rung.E6].search(out) and (mt := PROPERTY_BROKEN.search(out)) and mt[1] in invs:
+        res = f"violated: {mt[1]}"
+    else:
+        res = f"fails: exit {rec['exit_code']}"
+    return res, rec["exec_id"]
+
+
+def _state_tests(
+    run: RunDir,
+    p: Plan,
+    *,
+    t: statecheck.Target,
+    m: statecheck.Machine,
+    tests: TestRun,
+    g: dict[str, Any],
+    r: dict[str, Any],
+) -> dict[str, Any]:
+    """The checks that need a passing test run: untested guards in the traces (T-61 P5), guard mutants (T-55a), and
+    the machine run as a generated property test (T-52). Gate findings go into g; a property-test violation marks
+    the matching ST candidate in r. Returns the target's state.json fields."""
+    s, rec = tests.ran
+    out: dict[str, Any] = {}
+    if traces := tests.traces.get(t["id"]):
+        out["untested_guards"] = statecheck.untested_guards(m, traces)
+        for name in out["untested_guards"]:
+            a = next(a for a in m["actions"] if a["name"] == name)
+            g["findings"].append(
+                gate_finding(
+                    len(g["findings"]) + 1,
+                    s,
+                    rec,
+                    path=a["code"].rpartition(":")[0],
+                    line=int(a["code"].rpartition(":")[2]),
+                    claim=f"{name}'s guard {statecheck.cond_text(a['guard'])} is never refused by any test: no "
+                    "traced call meets it while the guard is false",
+                    axis=Axis.TESTS,
+                    sev=Severity.SHOULD_FIX,
+                    rung=Rung.E1,
+                    rule="arbiter-guard-coverage",
+                )
+            )
+    if rec["exit_code"] != 0 or rec["timed_out"]:
+        out["mutants"] = "not run: the unmutated tests do not pass"  # a failing baseline kills every mutant
+    elif p["effort"] == Effort.QUICK:
+        out["mutants"] = "not run: quick effort"
+    else:
+        wt, ran, survived = run / "wt", 0, set()
+        for mu in statecheck.guard_mutants(wt, t, m, tests.hit):
+            if (mu["path"], mu["line"]) in survived:
+                continue  # at most one finding per line
+            original = (wt / mu["path"]).read_text()
+            (wt / mu["path"]).write_text(mu["text"])
+            try:
+                mrec = sandbox.exec_(run.path, s["cmd"], timeout=900, sub=s.get("root", ""))
+            finally:
+                (wt / mu["path"]).write_text(original)
+            ran += 1
+            if mrec["exit_code"] != 0 or mrec["timed_out"]:
+                continue
+            survived.add((mu["path"], mu["line"]))
+            a = next(a for a in m["actions"] if a["name"] == mu["action"])
+            how = "made always false" if mu["kind"] == "false" else "removed"
+            g["findings"].append(
+                gate_finding(
+                    len(g["findings"]) + 1,
+                    s,
+                    mrec,
+                    path=mu["path"],
+                    line=mu["line"],
+                    claim=f"{mu['action']}()'s guard can be {how} and every test still passes: no test checks that "
+                    f"{mu['action']}() refuses when {statecheck.cond_text(a['guard'])} fails",
+                    axis=Axis.TESTS,
+                    sev=Severity.SHOULD_FIX,
+                    rung=Rung.E7,
+                    rule="arbiter-state-guard-mutant",
+                )
+            )
+        out["mutants"] = {"run": ran, "survived": len(survived)}
+    res, exec_id = _property_test(run, t, m, s)
+    out["property"] = res
+    if res.startswith("violated: "):
+        inv = res.removeprefix("violated: ")
+        for c in r.get("raw", []):
+            if c["claim"].startswith(f"state machine {m['name']}: {inv} ("):
+                c["claim"] += f"; a generated seeded property test reached it (exec {exec_id})"
+    return out
+
+
 def state(run: RunDir, p: Plan, jobs: int) -> None:
     """The state-machine gate: model every changed Python and TypeScript/JavaScript target, check every reachable
-    state, trace the tests (Python) or read their line coverage (TypeScript), and check the Python models against the
-    traced runs."""
+    state, trace the tests (covplugin for pytest, tsobserve.mjs for node) with their line coverage, check the models
+    against the traced runs, then guard coverage, guard mutants and the model as a generated property test."""
     mode = options.value("state")
     if mode not in STATE_MODES:
         raise ArbiterExit(2, "arbiter: ARBITER_STATE must be enforce, report or off")
@@ -888,15 +1061,24 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
     ok = [t for t in ts if results[t["id"]]["status"] in STATE_DONE]
     machines = {t["id"]: m for t in ok if (m := (results[t["id"]]["ext"] or {}).get("machine"))}
     lines = statecheck.needed_lines(ok, {t["id"]: results[t["id"]]["ext"] for t in ok})
-    observe = [x for t in ok if t["id"] in machines for x in statecheck.observe_spec(run / "wt", t, machines[t["id"]])]
     # a target is one language (statecheck._build merges within a language): Python runs pytest with the tracer,
-    # TypeScript its own runner with lcov coverage
+    # TypeScript its own runner with lcov coverage and the tsobserve.mjs recorder
     py_ts = [t for t in ts if langmod.of(t["path"]) != Lang.TYPESCRIPT]
     ts_ts = [t for t in ts if langmod.of(t["path"]) == Lang.TYPESCRIPT]
+    obs = {t["id"]: statecheck.observe_spec(run / "wt", t, machines[t["id"]]) for t in ok if t["id"] in machines}
+    py_obs = [x for t in py_ts for x in obs.get(t["id"], [])]
+    ts_obs = [x for t in ts_ts for x in obs.get(t["id"], [])]
+    for t in ok:
+        if (m := machines.get(t["id"])) is not None:
+            # the machine's Lean statements (T-58 P6) and all-transitions call sequences (T-56 TBD-3) for the proof
+            # agent; no transition list over PY_MAX_STATES
+            (d / t["id"] / f"{m['name']}.lean").write_text(statecheck.render_lean(m))
+            with contextlib.suppress(F.Invalid):
+                (d / t["id"] / "transitions.json").write_text(json.dumps(statecheck.transition_tests(m), indent=1))
     py_lines = {k: v for k, v in lines.items() if langmod.of(k) != Lang.TYPESCRIPT}
     ts_lines = {k: v for k, v in lines.items() if langmod.of(k) == Lang.TYPESCRIPT}
-    tr = _trace_tests(run, p, py_lines, observe) if py_ts else TestRun("not needed", "", {}, None, {})
-    tsr = _trace_ts(run, p, ts_lines) if ts_ts else TestRun("not needed", "", {}, None, {})
+    tr = _trace_tests(run, p, py_lines, py_obs) if py_ts else TestRun("not needed", "", {}, None, {})
+    tsr = _trace_ts(run, p, ts_lines, observe=ts_obs) if ts_ts else TestRun("not needed", "", {}, None, {})
     untested: dict[str, list[int]] = {}
     g: dict[str, Any] | None = None
     for tests, group in ((tr, py_ts), (tsr, ts_ts)):
@@ -929,15 +1111,18 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
                     )
                 )
             untested[t["id"]] = missing_t
+    extra: dict[str, dict[str, Any]] = {}
+    for tests, group in ((tr, py_ts), (tsr, ts_ts)):
+        if not (tests.status == "ran" and tests.ran):
+            continue
+        for t in ok:
+            if t["id"] in machines and t in group:
+                results[t["id"]] = _conform(run, p, t, results[t["id"]], tr=tests.traces.get(t["id"], []), reqs=reqs)
+            r = results[t["id"]]
+            if t in group and r["status"] in STATE_DONE and (m := (r["ext"] or {}).get("machine")) and g is not None:
+                extra[t["id"]] = _state_tests(run, p, t=t, m=m, tests=tests, g=g, r=r)
     if g is not None:
         run.save("gates.json", g)
-    if tr.status == "ran" and tr.ran:
-        for t in ok:
-            if t["id"] in machines and t in py_ts:
-                results[t["id"]] = _conform(run, p, t, results[t["id"]], tr=tr.traces.get(t["id"], []), reqs=reqs)
-    for t in ts_ts:
-        if t["id"] in machines:  # TypeScript runs are not traced
-            results[t["id"]]["conformance"] = "not observable"
     run.save("state_raw.json", [c for r in results.values() for c in r.get("raw", [])])
     incomplete += [
         f"{t['id']} {t['path']}: {results[t['id']]['status']}"
@@ -973,6 +1158,7 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
                 "branches": len(t["branches"]),
                 "untested_lines": untested.get(t["id"], []),
                 "conformance": r.get("conformance", "not run"),
+                **extra.get(t["id"], {}),
                 "seconds": round(r.get("seconds", 0.0), 1),
             }
         )
@@ -998,6 +1184,78 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
         agents_run=[c for r in results.values() for c in r.get("calls", [])],
         agent_failures=[f for r in results.values() for f in r.get("failures", [])],
     )
+
+
+def behaviour(run: RunDir, p: Plan) -> None:
+    """For a change that says it keeps behaviour (T-57 TBD-2): `crosshair diffbehavior` of each changed pure Python
+    function, HEAD against the base version copied beside it, in the sandbox. A difference becomes a `spec`
+    candidate with CrossHair's input; "no difference found" is never reported, since it proves nothing."""
+    said = "\n".join(p["commits"]) + "\n" + json.dumps(run.load("intent.json", {}))
+    if p["effort"] == Effort.QUICK or not NO_CHANGE.search(said):
+        return
+    if run.worktree is None or not sandbox.available(run.path):
+        run.cov(behaviour={"status": "not run: no worktree or sandbox"})
+        return
+    if not CROSSHAIR.exists():
+        run.cov(behaviour={"status": "not run: crosshair not installed (arbiter prefetch)"})
+        return
+    wt = run / "wt"
+    root = next((s.get("root", "") for s in p["tools"] if s["name"] == "pytest"), "")
+    raw, checked = run.load("state_raw.json", []), 0
+    for f in p["files"]:
+        if (
+            f["excluded"]
+            or langmod.of(f["path"]) != Lang.PYTHON
+            or not f["path"].startswith(f"{root}/" if root else "")
+        ):
+            continue
+        base_src = git(p["repo"], "show", f"{p['base']}:{f['old_path'] or f['path']}", check=False)
+        fns = statecheck.pure_functions(wt, f, base_src)[: MAX_DIFF_FUNCTIONS - checked] if base_src else []
+        if not fns:
+            continue
+        rel = Path(f["path"]).relative_to(root) if root else Path(f["path"])
+        base_file = wt / root / rel.with_name(f"_arbiter_base_{rel.stem}.py")
+        mod, base_mod = (".".join(x.with_suffix("").parts) for x in (rel, base_file.relative_to(wt / root)))
+        base_file.write_text(base_src)
+        try:
+            for name, line in fns:
+                checked += 1
+                rec = sandbox.exec_(
+                    run.path,
+                    [
+                        *("env", "PYTHONPATH=.", str(CROSSHAIR), "-m", "crosshair", "diffbehavior"),
+                        *("--per_condition_timeout", "10", f"{mod}.{name}", f"{base_mod}.{name}"),
+                    ],
+                    timeout=60,
+                    sub=root,
+                )
+                given = next((x.strip() for x in rec["stdout_tail"].splitlines() if x.strip().startswith("Given:")), "")
+                if not given:
+                    continue
+                raw.append(
+                    {
+                        "axis": "spec",
+                        "severity": "should-fix",
+                        "file": f["path"],
+                        "line": line,
+                        "claim": f"{name}() behaves differently from the base version although the change says it "
+                        f"keeps behaviour; CrossHair (exec {rec['exec_id']}): {given[:300]}",
+                        "trigger": given[:300],
+                        "evidence_lines": [f"{f['path']}:{line}"],
+                        "proof_plan": {
+                            "rung": "E4",
+                            "idea": f"call {name} with CrossHair's input on the base and on HEAD and assert the same "
+                            "result; the stated intent (no behaviour change) is the oracle",
+                        },
+                        "agent": "crosshair",
+                        "pass": 0,
+                        "unit": "run",
+                    }
+                )
+        finally:
+            base_file.unlink(missing_ok=True)
+    run.save("state_raw.json", raw)
+    run.cov(behaviour={"status": "ran", "functions": checked})
 
 
 def _py_exec_lines(text: str, path: str) -> set[int]:
@@ -1482,6 +1740,7 @@ def run_all(
         it = intent(run, p)
         finders(run, p, it, jobs)
         state(run, p, jobs)
+        behaviour(run, p)
         diff_coverage(run, p)
         slop.deslop(run, p)
         slop.wiring(run, p)

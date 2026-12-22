@@ -617,6 +617,48 @@ def test_check_proof_requires_checker_output() -> None:
     assert check(Rung.E5, "xdev") is None
     assert check(Rung.E5, "clean") == "E5 run output shows no dynamic-checker report"
     assert check(Rung.E6, "clean") == "E6 run exited 0: no detector/counterexample/surviving-mutant signal"
+    recs["crosshair"] = _exec("crosshair", 1, "/m.py:3: Error: false when calling f(0) (which returns -1)")
+    recs["kani"] = _exec("kani", 1, "VERIFICATION:- FAILED")
+    recs["fastcheck"] = _exec("fastcheck", 1, "Error: Property failed after 3 tests\n{ seed: 42 }")
+    recs["drt"] = _exec("drt", 1, "disagree: model=2 code=3 at step 4")
+    for rid in ("crosshair", "kani", "fastcheck", "drt"):
+        assert check(Rung.E6, rid) is None, rid
+    assert check(Rung.E6, "fail") == "E6 run output shows no counterexample"
+
+
+def test_check_proof_e4_accepts_a_replayed_fuzz_input() -> None:
+    # T-53 TBD-1: the minimized fuzz input as a regression test fails on HEAD, passes after the fix
+    recs = {"before": _exec("before", 1, "Failing input: crash-abc\nFAIL"), "after": _exec("after", 0, "ok")}
+    proof: Proof = {
+        "rung": Rung.E4,
+        "result": ProofResult.CONFIRMED,
+        "before": {"exec_id": "before"},
+        "after": {"exec_id": "after"},
+    }
+    assert F.check_proof(proof, recs.get) is None
+
+
+def test_check_proof_e7_wrapper() -> None:
+    recs = {
+        "survived": _exec("survived", 1, "survived: a.py:12 `if self.shipped` -> `if False`"),
+        "killed": _exec("killed", 0, "killed: a.py:12"),
+        "nomarker": _exec("nomarker", 1, "FAIL"),
+    }
+
+    def check(exec_id: str) -> str | None:
+        return F.check_proof(
+            {"rung": Rung.E7, "result": ProofResult.CONFIRMED, "before": {"exec_id": exec_id}}, recs.get
+        )
+
+    assert check("survived") is None
+    assert check("killed") == "E7 run exited 0: no detector/counterexample/surviving-mutant signal"
+    assert check("nomarker") == "E7 run output shows no surviving mutant"
+
+
+def test_gate_observability_accepts_e1() -> None:
+    f = _verified(axis=Axis.OBSERVABILITY)
+    f["proof"] = {"rung": Rung.E1, "result": ProofResult.CONFIRMED}
+    assert F.gate(f, "standard", None)["placement"] == "main"
 
 
 # ---------------------------------------------------------------- agents
