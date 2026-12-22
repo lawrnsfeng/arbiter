@@ -11,6 +11,7 @@ import secrets
 import shlex
 import shutil
 import subprocess
+import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
@@ -343,9 +344,12 @@ def _run_probe(
     proofcheck.failures' verdict on its output."""
     nonce = secrets.token_hex(8)
     src = wt / f
-    probe = src.with_name(f"{src.stem}_arbiter_probe{src.suffix}")
-    probe.write_text(proofcheck.probe(text, lean, nonce))
+    # a fresh directory arbiter creates (mkdtemp: O_EXCL, mode 0700): no repo symlink can sit at the probe's path
+    tmp = Path(tempfile.mkdtemp(prefix=".arbiter-probe-", dir=src.parent))
+    probe = tmp / src.name
     try:
+        with probe.open("x", encoding="utf-8") as fh:
+            fh.write(proofcheck.probe(text, lean, nonce))
         r = sandbox.exec_(
             run.path,
             [*cmd, str(probe.relative_to(root))],
@@ -353,8 +357,7 @@ def _run_probe(
             sub=str(root.relative_to(wt)) if root != wt else "",
         )
     finally:
-        for junk in probe.parent.glob(f"*{probe.stem}*"):
-            junk.unlink(missing_ok=True)
+        shutil.rmtree(tmp, ignore_errors=True)  # the probe and its build outputs
     return r, proofcheck.failures(text, f"{r['stdout_tail']}\n{r['stderr_tail']}", r["exit_code"], lean, nonce)
 
 

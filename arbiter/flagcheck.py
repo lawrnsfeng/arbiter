@@ -31,6 +31,7 @@ class Flag(TypedDict):
     kind: str
     owner: str | None
     expires: str | None
+    malformed: str  # why the entry's values are unusable ("" when they are fine)
 
 
 class Diagnostic(TypedDict):
@@ -48,7 +49,7 @@ def load(path: Path) -> list[Flag] | None:
         return None
     fields = {"key", "kind", "owner", "expires"}
     if isinstance(data, list) and data and all(isinstance(f, dict) and fields <= f.keys() for f in data):
-        return [Flag(key=f["key"], kind=f["kind"], owner=f["owner"], expires=f["expires"]) for f in data]
+        return [_flag(f["key"], f["kind"], f["owner"], f["expires"]) for f in data]
     if isinstance(data, dict) and isinstance(flags := data.get("flags"), dict):
         top = data["metadata"] if isinstance(data.get("metadata"), dict) else {}
         out = []
@@ -56,11 +57,30 @@ def load(path: Path) -> list[Flag] | None:
             # flagd: flag-level metadata overrides the flag set's
             own = f.get("metadata") if isinstance(f, dict) else None
             meta = {**top, **own} if isinstance(own, dict) else top
-            out.append(
-                Flag(key=key, kind=meta.get("kind", "release"), owner=meta.get("owner"), expires=meta.get("expires"))
-            )
+            out.append(_flag(key, meta.get("kind", "release"), meta.get("owner"), meta.get("expires")))
         return out
     return None
+
+
+def _flag(key: object, kind: object, owner: object, expires: object) -> Flag:
+    """A registry entry; values of the wrong JSON type (registry data is repo input) mark it malformed."""
+    wrong = [
+        name
+        for name, v, optional in (
+            ("key", key, False),
+            ("kind", kind, False),
+            ("owner", owner, True),
+            ("expires", expires, True),
+        )
+        if not isinstance(v, str) and not (optional and v is None)
+    ]
+    return Flag(
+        key=key if isinstance(key, str) else json.dumps(key),
+        kind=kind if isinstance(kind, str) else "",
+        owner=owner if isinstance(owner, str) else None,
+        expires=expires if isinstance(expires, str) else None,
+        malformed=", ".join(f"{w} must be a string" for w in wrong),
+    )
 
 
 def discover(wt: Path, tracked: list[str]) -> Path | None:
@@ -89,31 +109,51 @@ def _expired(expires: object, today: datetime.date) -> bool:
         return False
 
 
-def check(registry: Path, files: list[Path], today: datetime.date) -> list[Diagnostic]:
-    """Registry rule violations for the flags read in `files` (paths as given)."""
-    flags = {f["key"]: f for f in load(registry) or []}
-    used: dict[str, list[tuple[str, int]]] = {}
+type Uses = dict[str, list[tuple[str, int]]]
+
+
+def _scan(files: list[Path]) -> Uses:
+    """Flag key -> (path, line) of each read, in file and line order."""
+    used: Uses = {}
     for path in sorted(files):
         if path.suffix in CODE:
             for n, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
                 for key in keys(line):
                     used.setdefault(key, []).append((str(path), n))
-    out: list[Diagnostic] = []
-    for key, where in used.items():
-        if key not in flags:
-            msg = f"unknown flag {key!r}: not in the registry, so it always evaluates to the default"
-            out.append(Diagnostic(path=where[0][0], line=where[0][1], key=key, msg=msg))
-    reg = str(registry)
-    for key, f in flags.items():
-        temporary = f["kind"] not in PERMANENT
-        if not f["owner"]:
-            out.append(Diagnostic(path=reg, line=0, key=key, msg=f"flag {key!r} has no owner"))
-        if temporary and not f["expires"]:
-            out.append(Diagnostic(path=reg, line=0, key=key, msg=f"{f['kind']} flag {key!r} has no expiry date"))
-        if temporary and f["expires"] and _expired(f["expires"], today) and key in used:
-            at, n = used[key][0]
-            msg = f"{f['kind']} flag {key!r} expired {f['expires']} and is still read"
-            out.append(Diagnostic(path=at, line=n, key=key, msg=msg))
+    return used
+
+
+def _entry_rules(reg: str, f: Flag, used: Uses, today: datetime.date) -> list[Diagnostic]:
+    """The registry rules for one entry: malformed values, no owner, no expiry, expired and still read."""
+    key = f["key"]
+    if f["malformed"]:
+        return [Diagnostic(path=reg, line=0, key=key, msg=f"flag {key!r} is malformed: {f['malformed']}")]
+    out = []
+    if not f["owner"]:
+        out.append(Diagnostic(path=reg, line=0, key=key, msg=f"flag {key!r} has no owner"))
+    if f["kind"] in PERMANENT:
+        return out
+    if not f["expires"]:
+        out.append(Diagnostic(path=reg, line=0, key=key, msg=f"{f['kind']} flag {key!r} has no expiry date"))
+    elif _expired(f["expires"], today) and key in used:
+        at, n = used[key][0]
+        msg = f"{f['kind']} flag {key!r} expired {f['expires']} and is still read"
+        out.append(Diagnostic(path=at, line=n, key=key, msg=msg))
+    return out
+
+
+def check(registry: Path, files: list[Path], today: datetime.date) -> list[Diagnostic]:
+    """Registry rule violations for the flags read in `files` (paths as given)."""
+    flags = {f["key"]: f for f in load(registry) or []}
+    used = _scan(files)
+    msg = "unknown flag {!r}: not in the registry, so it always evaluates to the default"
+    out = [
+        Diagnostic(path=where[0][0], line=where[0][1], key=key, msg=msg.format(key))
+        for key, where in used.items()
+        if key not in flags
+    ]
+    for f in flags.values():
+        out += _entry_rules(str(registry), f, used, today)
     return out
 
 

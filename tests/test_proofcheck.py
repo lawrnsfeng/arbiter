@@ -170,3 +170,51 @@ def test_elan_toolchain_install_failure_is_a_note(tmp_path: Path, monkeypatch: p
     notes: list[str] = []
     assert gates._lean_cmd(tmp_path, "A.lean", notes.append) is None
     assert len(notes) == 1 and notes[0].startswith("proof-integrity A.lean: no result, elan toolchain install")
+
+
+def test_primed_lean_names_are_parsed() -> None:
+    text = "theorem foo' : True := trivial\ntheorem bar'' : True := sorry\n"
+    out = "x.lean:3:0: info: 'foo'' does not depend on any axioms\n'bar''' depends on axioms: [sorryAx]\n" + DONE
+    assert proofcheck.lean_axioms(out) == {"foo'": [], "bar''": ["sorryAx"]}
+    got = _fail(text, out, 0, lean=True)
+    assert [f.line for f in got] == [2] and "sorryAx" in got[0].claim
+
+
+def test_a_dependency_error_line_never_hides_real_failures() -> None:
+    text = "theorem t : 1 = 2 := rfl\ntheorem u : True := trust_me\n"
+    env = "error: unknown package 'Mathlib'\n"
+    # the checker's own error in the file still fails
+    got = proofcheck.failures(text, env + "x.lean:1:21: error: type mismatch\n", 1, True, NONCE)
+    assert got is not None and [f.line for f in got] == [1] and "does not check" in got[0].claim
+    # an axiom result with a custom axiom still fails
+    got = proofcheck.failures(text, env + "'u' depends on axioms: [trust_me]\n", 1, True, NONCE)
+    assert got is not None and [f.line for f in got] == [2]
+    # the import error itself (an env error at a file line) is no proof failure: no result
+    imp = "import Mathlib\ntheorem t : 1 = 1 := rfl\n"
+    assert proofcheck.failures(imp, "x.lean:1:0: error: unknown module prefix 'Mathlib'\n", 1, True, NONCE) is None
+
+
+def test_probe_is_written_in_a_fresh_dir_never_through_a_repo_symlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wt = tmp_path / "wt"
+    wt.mkdir()
+    host = tmp_path / "host.txt"
+    host.write_text("host data\n")
+    (wt / "foo.lean").write_text("theorem t : True := trivial\n")
+    (wt / "foo_arbiter_probe.lean").symlink_to(host)  # the old probe path
+    seen: list[Path] = []
+
+    def exec_(run: Path, cmd: list[str], **kw: object) -> dict[str, Any]:
+        probe = wt / cmd[-1]
+        seen.append(probe)
+        assert probe.is_file() and not probe.is_symlink() and probe.parent.name.startswith(".arbiter-probe-")
+        out = f"'t' does not depend on any axioms\n{probe.read_text().rsplit(chr(34), 2)[1]}\n"
+        return {"exec_id": "x", "cmd": " ".join(cmd), "exit_code": 0, "stdout_tail": out, "stderr_tail": ""}
+
+    monkeypatch.setattr(sandbox, "exec_", exec_)
+    _, found = gates._run_probe(
+        RunDir(tmp_path), wt, "foo.lean", "theorem t : True := trivial\n", True, root=wt, cmd=["lean"]
+    )
+    assert found == [] and host.read_text() == "host data\n"
+    assert len(seen) == 1 and not seen[0].parent.exists()  # the probe dir is removed

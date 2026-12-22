@@ -46,7 +46,23 @@ def test_non_string_expiry_is_malformed_not_a_crash(tmp_path: Path) -> None:
     reg.write_text(json.dumps({"flags": {"x": {"metadata": meta}, "y": {"metadata": meta | {"expires": "soon"}}}}))
     code = tmp_path / "a.py"
     code.write_text('client.get_boolean_value("x", False)\nclient.get_boolean_value("y", False)\n')
-    assert flagcheck.check(reg, [code], TODAY) == []
+    # a number is the wrong type: malformed; an unparseable string is no expiry
+    assert _lines(flagcheck.check(reg, [code], TODAY)) == [f"{reg}: flag 'x' is malformed: expires must be a string"]
+
+
+def test_non_string_key_or_kind_is_a_malformed_entry(tmp_path: Path) -> None:
+    reg = tmp_path / "flags.json"
+    entries = [
+        {"key": ["a"], "kind": "release", "owner": "x", "expires": None},
+        {"key": "b", "kind": ["release"], "owner": {"team": "x"}, "expires": None},
+    ]
+    reg.write_text(json.dumps(entries))
+    code = tmp_path / "a.py"
+    code.write_text('client.get_boolean_value("b", False)\n')
+    assert _lines(flagcheck.check(reg, [code], TODAY)) == [
+        f"{reg}: flag '[\"a\"]' is malformed: key must be a string",
+        f"{reg}: flag 'b' is malformed: kind must be a string, owner must be a string",
+    ]
 
 
 def test_discover_prefers_named_registries_and_skips_other_json(tmp_path: Path) -> None:

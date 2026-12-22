@@ -15,7 +15,10 @@ LEAN_DECL = re.compile(
 )
 LEAN_NAMESPACE = re.compile(r"^\s*(namespace|section)\b\s*(\S*)")
 LEAN_END = re.compile(r"^\s*end\b")
-LEAN_AXIOMS = re.compile(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)")
+# a name may hold primes (`foo'`): it runs to the quote that precedes the axiom phrase
+LEAN_AXIOMS = re.compile(
+    r"(?:^|\s)'(\S+?)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)", re.MULTILINE
+)
 LEAN_ERROR = re.compile(r"^(?:[^\n]*?):(\d+):\d+: error:?\s*(.*)$", re.MULTILINE)
 ROCQ_DECL = re.compile(r"^\s*(?:Theorem|Lemma|Corollary|Proposition|Fact|Remark)\s+([\w']+)")
 # an interactive module (`Module M.`, `Module M (X : T) : S.`) qualifies names; `Module M := N.` opens nothing
@@ -115,41 +118,67 @@ def rocq_assumptions(out: str) -> dict[str, list[str]]:
     return found
 
 
-def failures(text: str, out: str, exit_code: int, lean: bool, nonce: str) -> list[Failure] | None:
-    """What the checker's output says is wrong with a probed file. A theorem with no axiom result fails (closed).
-    None only when the checker could not load the project's dependencies and a static read finds nothing open."""
-    done = f"{DONE}{nonce}" in out
-    if exit_code and not done and ENV_ERROR.search(out):
-        # shortcut: the reviewed file may have printed the error line itself, so fall back to the static read
-        return static(text, lean) or None
+def _file_errors(text: str, out: str, lean: bool, *, env: bool) -> tuple[dict[int, Failure], bool]:
+    """Checker errors inside the file (line -> failure) and whether the checker reported any error at all. An error
+    past the original lines is the probe's own query (a name it could not resolve), not the proof's; with `env`,
+    dependency-load errors are left out too."""
     whole = (1, len(text.splitlines()))
-    errors = LEAN_ERROR if lean else ROCQ_ERROR
-    reported = list(errors.finditer(out))
-    # an error past the original lines is the probe's own query (a name it could not resolve), not the proof's
+    reported = list((LEAN_ERROR if lean else ROCQ_ERROR).finditer(out))
     found = {
         int(m[1]): Failure(int(m[1]), whole, f"proof does not check: {m[2].strip()[:200]}")
         for m in reported
-        if int(m[1]) <= whole[1]
+        if int(m[1]) <= whole[1] and not (env and ENV_ERROR.search(m[0]))
     }
+    return found, bool(reported)
+
+
+def _verdict(name: str, span: tuple[int, int], axioms: list[str], lean: bool) -> Failure | None:
+    """A theorem's failure from its axiom result, or None when it rests on nothing but the allowed axioms."""
+    if lean and (bad := sorted(set(axioms) - STANDARD)):
+        why = "`sorry` (sorryAx)" if "sorryAx" in bad else f"non-standard axioms {', '.join(bad)}"
+        return Failure(span[0], span, f"theorem {name} is unproven: it depends on {why}")
+    if not lean and axioms:
+        claim = f"theorem {name} is not closed under the global context: it assumes {', '.join(axioms)}"
+        return Failure(span[0], span, claim)
+    return None
+
+
+def _theorem_failures(text: str, out: str, lean: bool, *, unresolved: str | None) -> dict[int, Failure]:
+    """Each theorem's failure from the axiom results; a theorem with no result fails with "could not check" when
+    `unresolved` gives the reason, and is skipped when it is None."""
     used = lean_axioms(out) if lean else rocq_assumptions(out)
-    file_error = bool(found)
+    found: dict[int, Failure] = {}
     for name, start, end in theorems(text, lean):
-        if start in found:
-            continue
-        if (axioms := used.get(name)) is None:
-            if file_error and not done:
-                continue  # the checker stopped at an error in the file, already a whole-file failure
-            why = "the checker stopped before" if not done else "the checker printed no axiom result for"
-            found[start] = Failure(start, (start, end), f"could not check {name}: {why} its axiom query")
-            continue
-        if lean and (bad := sorted(set(axioms) - STANDARD)):
-            why = "`sorry` (sorryAx)" if "sorryAx" in bad else f"non-standard axioms {', '.join(bad)}"
-            found[start] = Failure(start, (start, end), f"theorem {name} is unproven: it depends on {why}")
-        elif not lean and axioms:
-            claim = f"theorem {name} is not closed under the global context: it assumes {', '.join(axioms)}"
-            found[start] = Failure(start, (start, end), claim)
+        if (axioms := used.get(name)) is not None:
+            if fl := _verdict(name, (start, end), axioms, lean):
+                found[start] = fl
+        elif unresolved:
+            found[start] = Failure(start, (start, end), f"could not check {name}: {unresolved} its axiom query")
+    return found
+
+
+def failures(text: str, out: str, exit_code: int, lean: bool, nonce: str) -> list[Failure] | None:
+    """What the checker's output says is wrong with a probed file. A theorem with no axiom result fails (closed).
+    None only when the checker reports a dependency-load error and neither its output nor a static read of the file
+    shows any other failure."""
+    done = f"{DONE}{nonce}" in out
+    if exit_code and not done and ENV_ERROR.search(out):
+        # the reviewed file may have printed the dependency error itself: every other failure still counts
+        errors, _ = _file_errors(text, out, lean, env=True)
+        found = errors | _theorem_failures(text, out, lean, unresolved=None) | {f.line: f for f in static(text, lean)}
+        return sorted(found.values()) or None
+    errors, reported = _file_errors(text, out, lean, env=False)
+    # the checker stopped at an error in the file: that whole-file failure already covers the unchecked theorems
+    unresolved = (
+        None
+        if errors and not done
+        else "the checker printed no axiom result for"
+        if done
+        else "the checker stopped before"
+    )
+    found = _theorem_failures(text, out, lean, unresolved=unresolved) | errors
     if exit_code and not reported:
-        found[1] = Failure(1, whole, f"proof checker exits {exit_code}: {out.strip()[-200:]}")
+        found[1] = Failure(1, (1, len(text.splitlines())), f"proof checker exits {exit_code}: {out.strip()[-200:]}")
     return sorted(found.values())
 
 
