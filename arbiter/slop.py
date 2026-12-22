@@ -1,13 +1,16 @@
 """Slop checks from pinned upstream tools (docs/upstream.json): deslop-please structural findings new in the PR
-(ledger MA-10) and unslop-anything's wiring record of changed TS/JS UI files (ledger T-76)."""
+(ledger MA-10) and unslop-anything's wiring record of changed TS/JS UI files (ledger T-76); `arbiter slop` runs
+deslop and the unslop detector directly on a working tree."""
 
+import argparse
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
-from . import options, tools
+from . import ArbiterExit, options, tools
 from .gates import gate_finding
 from .model import Axis, DiffFile, Lang, Rung, Severity, ToolKind, ToolSpec
 from .plan import Plan
@@ -119,6 +122,91 @@ def deslop(run: RunDir, p: Plan) -> None:
             n_reported += 1
     run.save("gates.json", g)
     run.cov(deslop={"roots": len(roots), "head": n_head, "new": n_new, "reported": n_reported})
+
+
+TS_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
+
+
+def _unslop(repo: Path, files: list[str]) -> list[dict[str, Any]] | str:
+    """unslop-anything detector findings on files (repo-relative), or a note why there are none."""
+    try:
+        p = subprocess.run(
+            [str(tools.BIN / "unslop-anything"), "--json", *files],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            timeout=600,
+            stdin=subprocess.DEVNULL,
+        )
+        if p.returncode in (0, 2):
+            return json.loads(p.stdout)["findings"]
+        why = (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[0]
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, KeyError) as e:
+        why = str(e)
+    return f"unslop: {why[:200]}"
+
+
+def scan(repo: Path, paths: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
+    """deslop-please and the unslop-anything detector on the tracked files under paths, each finding with its
+    proposed fix; plus notes on what could not run."""
+    ls = subprocess.run(["git", "ls-files", "--", *paths], cwd=repo, capture_output=True, text=True)
+    if ls.returncode:
+        raise ArbiterExit(2, f"arbiter: git ls-files in {repo}: {ls.stderr.strip()[:200]}")
+    files = set(ls.stdout.splitlines())
+    out: list[dict[str, Any]] = []
+    notes: list[str] = []
+    for lang, ext in (("python", (".py",)), ("typescript", TS_EXT)):
+        if not any(f.endswith(ext) for f in files):
+            continue
+        diags = _deslop(repo, lang)
+        if isinstance(diags, str):
+            notes.append(diags)
+            continue
+        for d, path, line in new_findings(diags, [], files, ""):
+            out.append(
+                {
+                    "tool": "deslop",
+                    "rule": d["lint"],
+                    "severity": "should-fix",
+                    "path": path,
+                    "line": line,
+                    "message": d["message"],
+                    "fix": HINT[d["lint"]],
+                }
+            )
+    if ui := sorted(f for f in files if f.endswith(TS_EXT) and not tools.TS_TEST_FILE.search(f)):
+        found = _unslop(repo, ui)
+        if isinstance(found, str):
+            notes.append(found)
+        else:
+            keys = ("rule", "severity", "line", "message", "fix")
+            out += [{"tool": "unslop", "path": f["file"], **{k: f[k] for k in keys}} for f in found]
+    rank = {"critical": 0, "should-fix": 1, "noticeable": 1, "minor": 2}
+    out.sort(key=lambda f: (rank.get(f["severity"], 3), f["path"], f["line"]))
+    return out, notes
+
+
+def main(argv: list[str]) -> int:
+    """`arbiter slop [PATH...]`: run the slop checks directly on a working tree and print each finding with a
+    proposed fix. Exit 0 clean, 1 findings, 2 error."""
+    ap = argparse.ArgumentParser(prog="arbiter slop", description=main.__doc__)
+    ap.add_argument("paths", nargs="*", help="files or directories, relative to --repo (default: the whole repo)")
+    ap.add_argument("--repo", type=Path, default=Path())
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    tools.prefetch(lambda m: print(m, file=sys.stderr), only=frozenset({"deslop-please", "unslop-anything"}))
+    found, notes = scan(a.repo.resolve(), a.paths)
+    if a.json:
+        print(json.dumps({"findings": found, "notes": notes}, indent=2))
+    else:
+        for f in found:
+            print(f"{f['path']}:{f['line']}  {f['severity']}  {f['tool']}/{f['rule']}  {f['message']}")
+            print(f"    proposal: {f['fix']}")
+        for n in notes:
+            print(f"not run: {n}", file=sys.stderr)
+        by = {t: sum(f["tool"] == t for f in found) for t in ("deslop", "unslop")}
+        print(f"{len(found)} findings (deslop {by['deslop']}, unslop {by['unslop']})")
+    return 1 if found else 0
 
 
 def wiring_anchor(files: list[DiffFile], was: str, root: str) -> tuple[str, int] | None:

@@ -78,6 +78,35 @@ def test_unslop_wiring_record_check_reports_removed_link_and_field(tmp_path: Pat
     assert {m["kind"] for m in json.loads(r.stdout)["missing"]} == {"link", "field"}
 
 
+@pytest.mark.skipif(
+    not (tools.BIN / "deslop-please").exists() or not (tools.BIN / "unslop-anything").exists(),
+    reason="slop tools not installed",
+)
+def test_slop_scan_reports_both_tools_only_under_the_given_paths(tmp_path: Path) -> None:
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "web").mkdir()
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "p"\n')
+    (tmp_path / "package.json").write_text('{"name": "p", "dependencies": {"react": "18"}}\n')
+    (tmp_path / "pkg" / "__init__.py").write_text("")
+    (tmp_path / "pkg" / "q.py").write_text(
+        "class Q:\n    def __init__(self) -> None:\n        self.items: list[int] = []\n        self._n = 0\n\n"
+        "    def push(self, x: int) -> None:\n        self.items.append(x)\n"
+    )
+    (tmp_path / "pkg" / "u.py").write_text("from pkg.q import Q\n\n\ndef f(q: Q) -> None:\n    q.items.append(1)\n")
+    (tmp_path / "web" / "A.tsx").write_text("export const A = () => <p>Oops, something went wrong.</p>;\n")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
+    every, notes = slop.scan(tmp_path, [])
+    assert notes == []
+    assert {(f["tool"], f["rule"], f["path"]) for f in every} >= {
+        ("deslop", "field-leak", "pkg/u.py"),
+        ("unslop", "oops-error", "web/A.tsx"),
+    }
+    assert all(f["fix"] for f in every)
+    web, _ = slop.scan(tmp_path, ["web"])
+    assert {f["path"] for f in web} == {"web/A.tsx"}
+
+
 @pytest.mark.skipif(not (tools.BIN / "deslop-please").exists(), reason="deslop-please not installed")
 def test_deslop_binary_reports_a_field_leak_the_head_adds(tmp_path: Path) -> None:
     base, head = tmp_path / "base", tmp_path / "head"
