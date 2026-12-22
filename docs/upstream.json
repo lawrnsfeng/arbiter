@@ -1,0 +1,4 @@
+[
+  {"name": "deslop-please", "repo": "deterministic-machines/deslop-please", "tag": "v0.3.0", "commit": "a2945f2f1b6414fd4e32accdaa9fa232b7be67a4", "licence": "MIT", "installer": "cargo", "used_by": "MA-10, MA-11"},
+  {"name": "unslop-anything", "repo": "erkamyaman/unslop-anything", "tag": "v4.0.0", "commit": "8d23bbf9f3dbe877ebd1f934147da6d534c17b06", "licence": "MIT", "installer": "npm", "used_by": "T-76, A-28"}
+]

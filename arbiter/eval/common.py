@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .. import HOME, harness
+from .. import HOME, harness, options
 from . import clef
 
 RESULTS = HOME / "eval" / "results"
@@ -78,13 +78,14 @@ def copy_repo(src: Path, dst: Path) -> None:
 
 def _review_home() -> Path:
     """The arbiter checkout that reviews: --review-from DIR (an A/B arm), else this one."""
-    d = os.environ.get("ARBITER_REVIEW_FROM")
+    d = options.value("review_from")
     return Path(d).expanduser().resolve() if d else HOME
 
 
 def apply_models(a: argparse.Namespace) -> harness.Settings:
     """Resolve and preflight the models once, then export them and --decompose to the child `arbiter run`
     processes and the judge."""
+    os.environ["ARBITER_PRESET"] = "none"  # benchmark children never load the user's presets
     for flag, var in RUN_FLAGS:
         if value := getattr(a, flag, None):
             os.environ[var] = value
@@ -105,11 +106,11 @@ def models(s: harness.Settings) -> dict[str, Any]:
         "harness": s.harness,
         "model": s.model,
         "verify_model": s.verify_model,
-        "decompose": os.environ.get("ARBITER_DECOMPOSE", "ocr"),
-        "review_from": os.environ.get("ARBITER_REVIEW_FROM", ""),
-        "decide": os.environ.get("ARBITER_DECIDE", ""),
-        "finder_passes": os.environ.get("ARBITER_FINDER_PASSES", "2"),
-        "judge": os.environ.get("ARBITER_JUDGE", "auto"),
+        "decompose": options.value("decompose"),
+        "review_from": options.value("review_from"),
+        "decide": options.value("decide"),
+        "finder_passes": options.value("finder_passes"),
+        "judge": options.value("judge"),
         "state": os.environ.get("ARBITER_STATE", "report"),
         "gates": os.environ.get("ARBITER_GATES", "report"),
         **({"judge_clef": clef.stats()} if clef.STATS else {}),

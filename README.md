@@ -136,6 +136,43 @@ it, or the sandbox is unavailable, including after a failed dependency fetch on 
 `gates.json` and the report. Under `--gates enforce` (or `ARBITER_GATES`; default `enforce`) it withholds a passing
 verdict (exit 5); `report` keeps the verdict. Evals default to `report`.
 
+## Options
+
+<!-- options:begin (arbiter options render) -->
+Precedence: flag > environment > --preset > repo .arbiter.toml > your default preset > built-in default. Presets: balanced (built-in defaults), fast, thorough; arbiter preset list shows yours.
+
+| Option | Flag | Env | Default | Values | Ledger | What |
+|---|---|---|---|---|---|---|
+| effort | `--effort` | `ARBITER_EFFORT` | `standard` | quick, standard, deep |  | review depth: finders, panel, proof rungs |
+| decompose | `--decompose` | `ARBITER_DECOMPOSE` | `ocr` | ocr, hier, hier-split |  | how the diff is split into review units |
+| harness | `--harness` | `ARBITER_HARNESS` | `omp` | omp, claude, fake |  | agent harness |
+| model | `--model` | `ARBITER_MODEL` | `""` |  |  | finders, A0, SPEC (empty: omp role arbiter-finder, then smol, then Haiku) |
+| verify_model | `--verify-model` | `ARBITER_VERIFY_MODEL` | `""` |  |  | verifier, proof agent, eval judge (empty: omp role arbiter-verify, then Sonnet) |
+| blocked_models |  | `ARBITER_BLOCKED_MODELS` | `opus,fable` |  | M-04 | model-name parts refused (cost ceiling) |
+| decide | `--decide` | `ARBITER_DECIDE` | `0` | 0, 1 |  | one capped Opus decision call at the end |
+| decide_model |  | `ARBITER_DECIDE_MODEL` | `anthropic/claude-opus-5-5` |  |  | model of the decide call (Opus only) |
+| decide_max_usd |  | `ARBITER_DECIDE_MAX_USD` | `1.00` |  |  | cost cap of the decide call, (0, 5] |
+| finder_passes | `--finder-passes` | `ARBITER_FINDER_PASSES` | `2` | 1, 2 | T-03 | per-unit finder passes |
+| state | `--state` | `ARBITER_STATE` | `enforce` | enforce, report, off |  | state-machine gate |
+| gates | `--gates` | `ARBITER_GATES` | `enforce` | enforce, report | A-18 | gates with no result withhold a pass |
+| jobs | `--jobs` | `ARBITER_JOBS` | `8` |  |  | agent calls at once |
+| unit_budget |  | `ARBITER_UNIT_BUDGET` | `150` |  |  | churn per unit in hier modes |
+| base_reads |  | `ARBITER_BASE_READS` | `0` | 0, 1 | T-19 | finders may read the base checkout |
+| cochange |  | `ARBITER_COCHANGE` | `0` | 0, 1 | T-04 | co-change neighbour map |
+| sast_candidates |  | `ARBITER_SAST_CANDIDATES` | `0` | 0, 1 | T-01 | unreported analyzer hits become verifier candidates |
+| diffcov |  | `ARBITER_DIFFCOV` | `0` | 0, 1 | T-72 | changed lines no test runs |
+| deslop |  | `ARBITER_DESLOP` | `1` | 0, 1 | MA-10 | deslop-please structural findings new in this PR |
+| unslop |  | `ARBITER_UNSLOP` | `0` | 0, 1 | T-76 | unslop-anything UI detector and wiring check on changed TS/JS |
+| preset | `--preset` | `ARBITER_PRESET` | `""` |  | A-29 | named preset; `none` disables presets |
+| cache |  | `ARBITER_CACHE` | `~/.cache/arbiter` |  |  | tool cache; environment only |
+| judge | `--judge` | `ARBITER_JUDGE` | `auto` | auto, sonnet |  | eval judge |
+| clef_model |  | `ARBITER_CLEF_MODEL` | `clef` |  |  | Clef model name |
+| clef_min_conf |  | `ARBITER_CLEF_MIN_CONF` | `0.8` |  |  | minimum Clef confidence |
+| review_from | `--review-from` | `ARBITER_REVIEW_FROM` | `""` |  |  | arbiter checkout that reviews (A/B arm) |
+<!-- options:end -->
+
+Set up a preset with the arbiter-setup skill or `arbiter preset save`.
+
 Three recall techniques measured in wave 2a are off by default ([benchmarks §3.9](docs/benchmarks.md)):
 `ARBITER_BASE_READS=1` gives finders and the verifier the base checkout path, `ARBITER_COCHANGE=1` lists files
 that often changed together with each unit's files, and `ARBITER_SAST_CANDIDATES=1` turns analyzer hits on added
@@ -224,6 +261,8 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | A-25 | PR recaps carry no verdict: verdict words (`safe`, `low risk`, `mergeable`, `no impact`, `verified pr`, `safe to merge`) and `@status` are validate errors in kind `pr` | adopted |
 | A-26 | visual-report graphs are selectable: a node shows its links in both directions, its `@about` notes and questions in a side panel, and an Ask button that copies a grounded prompt | adopted: owner chose side panel, answered + open questions, Ask button (2026-12-13) |
 | A-27 | visual-report node anatomy and PR marks: kind/change tag, name, mono path; changed nodes tinted and numbered to match a change list; nodes more than one link from a change fade | adopted |
+| A-28 | Copy tells as visual-report validate warnings | adopted |
+| A-29 | One option registry: help, `arbiter options`, skill tables; named presets, repo `.arbiter.toml`, arbiter-setup skill | adopted |
 | M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24; enforced 2026-12-03: a Sonnet-class finder model is refused (owner rule, after a Sonnet-finder SWR run used most of the usage window) |
 | M-03 | Resolve models from omp roles (`arbiter-finder` or `smol`; `arbiter-verify`) | adopted |
 | M-04 | Cost ceiling `ARBITER_BLOCKED_MODELS` (default `opus,fable`) applied to the resolved model | adopted |
@@ -268,6 +307,9 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | MA-03 | Deterministic maintainability facts (Python `ast`, base vs head): complexity, nesting, length, params, file crossing 1,000 lines | adopted: wave 1 |
 | MA-04 | A6d readability agent: names, dead code, complexity, nesting, magic numbers, flag arguments | adopted: wave 1, open concern |
 | MA-05 | Blocking policy: a maintainability finding may block only with a block-eligible measured fact or a repo rule heading marked `[block]`; otherwise should-fix (user decision, 2026-11-24) | adopted: wave 1 |
+| MA-10 | deslop-please structural findings new in the PR (module-cycle, tangle, field-leak, shallow-module, time-in-test), should-fix, on by default | adopted: on by default since 2026-12-22; earlier benchmark runs had no deslop findings |
+| MA-11 | python-refactor runs deslop-please and fixes in-scope diagnostics holistically | adopted |
+| MA-12 | Fresh-context slop look after a refactor (unslop U11 / Hallmark) | adopted |
 <!-- techniques:end -->
 
 ## Models

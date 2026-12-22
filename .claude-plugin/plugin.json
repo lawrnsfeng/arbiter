@@ -1,6 +1,6 @@
 {
   "name": "arbiter",
-  "description": "Evidence-gated code review skills (arbiter-review, python-review, go-review, rust-review, ts-review; they need the arbiter CLI from `make install`), the python-refactor skill and refactorer agent that apply the owner's Python rulebook, and the e2e-design / e2e-judge skills and agents for ground-truth e2e suites, the state-check skill and state-judge agent, and the plan-intent skill with the intent-planner, impact-scout and plan-judge agents",
+  "description": "Evidence-gated code review skills (arbiter-review, python-review, go-review, rust-review, ts-review; they need the arbiter CLI from `make install`), the python-refactor skill and refactorer agent that apply the owner's Python rulebook, and the e2e-design / e2e-judge skills and agents for ground-truth e2e suites, the state-check skill and state-judge agent, and the plan-intent skill with the intent-planner, impact-scout and plan-judge agents, the arbiter-setup skill, and the slop-check skill",
   "author": {"name": "Lawrence Feng"},
   "repository": "https://github.com/lawrnsfeng/arbiter"
 }

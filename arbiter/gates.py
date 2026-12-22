@@ -5,14 +5,13 @@ Analyzer output is never shown to finders (SAST in prompts cut precision to 2.8%
 it is attached later as E2 supporting evidence.
 """
 
-import os
 import re
 import subprocess
 import time
 from pathlib import Path
 from typing import Any, TypedDict
 
-from . import ArbiterExit, sandbox, tools
+from . import ArbiterExit, options, sandbox, tools
 from .model import (
     Axis,
     ExecRecord,
@@ -32,7 +31,7 @@ from .rundir import RunDir
 
 # may run on the host when the sandbox is unavailable: their configs are data, never repo code
 # (eslint is excluded: eslint.config.js is JavaScript from the reviewed repo)
-STATIC_OK = frozenset({"ruff", "bandit", "gosec"})
+STATIC_OK = frozenset({"ruff", "bandit", "gosec", "unslop-anything"})
 FAILING_KINDS = frozenset({ToolKind.BUILD, ToolKind.TYPE, ToolKind.TEST})
 PYTEST_NO_TESTS = 5
 # a tool that never started: the shell cannot find it, npx refuses to fetch it offline, python has no such module
@@ -171,7 +170,7 @@ def gate_finding(
 
 
 def gates(run: RunDir, p: Plan) -> Gates:
-    mode = os.environ.get("ARBITER_GATES", "enforce")
+    mode = options.value("gates")
     if mode not in GATES_MODES:
         raise ArbiterExit(2, "arbiter: ARBITER_GATES must be enforce or report")
     added = {f["path"]: {n for h in f["hunks"] for n, _ in h["added"]} for f in p["files"] if not f["excluded"]}

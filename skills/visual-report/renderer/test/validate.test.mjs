@@ -172,3 +172,20 @@ test('plain-text arguments may hold angle brackets; Markdown arguments may not h
   const md = MINIMAL.status.replace('@status state=running', '@status state=running next="Restart <b>now</b>"');
   assert.match(check(md).errors.map((e) => e.message).join(), /next= holds raw HTML/);
 });
+
+test('a copy tell in the conclusion is a warning naming the tell', () => {
+  const t = MINIMAL.pr.replace('This PR moves rounding from the total to each line.', 'Delve into a new rounding flow.');
+  const w = check(t).warnings.filter((x) => /copy tell/.test(x.message));
+  assert.deepEqual(w.map((x) => [x.line, x.message]), [[lineOf(t, 'Delve'), 'copy tell "Delve" (buzzword)']]);
+});
+
+test('plain short sentences carry no copy tell', () => {
+  const t = MINIMAL.pr.replace('This PR moves rounding from the total to each line.', 'Ships today. Fixes the leak.');
+  assert.deepEqual(check(t).warnings.filter((x) => /copy tell/.test(x.message)), []);
+});
+
+test('an em dash, an exclamation and an oops are each a copy tell', () => {
+  const t = MINIMAL.pr.replace('This PR moves rounding from the total to each line.', 'Oops, rounding moved — per line now!');
+  const ids = check(t).warnings.filter((x) => /copy tell/.test(x.message)).map((x) => x.message.match(/\((\S+)\)$/)[1]);
+  assert.deepEqual(ids.sort(), ['em-dash', 'exclamation', 'oops']);
+});

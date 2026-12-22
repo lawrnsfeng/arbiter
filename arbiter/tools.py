@@ -1,5 +1,6 @@
 """Detect gates (build, lint, type, test) and analyzers per language; parse their diagnostics."""
 
+import argparse
 import json
 import os
 import re
@@ -13,12 +14,15 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, TypedDict, Unpack
 
+from . import HOME, ArbiterExit, options
 from .model import Lang, ToolKind, ToolSpec
 from .units import project_root
 
-CACHE = Path(os.environ.get("ARBITER_CACHE", Path.home() / ".cache" / "arbiter"))
+CACHE = Path(options.value("cache"))
 BIN = CACHE / "bin"
 SEMGREP_RULES = CACHE / "semgrep"
+# pinned upstream tools (docs/upstream.json; `arbiter upstream check` reports drift)
+UPSTREAM = {u["name"]: u for u in json.loads((HOME / "docs" / "upstream.json").read_text())}
 # name -> (installer, package); installed into CACHE, never into the reviewed project
 EPHEMERAL = {
     "ruff": ("uv", "ruff"),
@@ -41,6 +45,17 @@ EPHEMERAL = {
         "https://github.com/Z3Prover/z3/releases/download/z3-5.3.3/z3-5.3.3-x64-glibc-2.39.zip "
         "d56f60b06f432f33de5810f7f1a384a339131f361e2d54d08ea83eea14326880",
     ),
+    # structural linter (ledger MA-10, MA-11)
+    "deslop-please": ("cargo", f"deslop-please@{UPSTREAM['deslop-please']['tag'].lstrip('v')}"),
+    # UI detector and wiring recorder (ledger T-76); npm: launchers in NPM_LAUNCHERS
+    "unslop-anything": ("npm", f"unslop-anything@{UPSTREAM['unslop-anything']['tag'].lstrip('v')}"),
+}
+# npm package -> launcher name in BIN -> script inside the package
+NPM_LAUNCHERS = {
+    "unslop-anything": {
+        "unslop-anything": "skills/unslop-anything/scripts/detect.js",
+        "unslop-wiring": "skills/unslop-anything/scripts/record.js",
+    }
 }
 INSTALLED = ("golangci-lint", "govulncheck", "cargo-deny")
 SEMGREP_PACKS = {Lang.PYTHON: "p/python", Lang.RUST: "p/rust", Lang.TYPESCRIPT: "p/typescript"}
@@ -248,6 +263,17 @@ def _typescript(p: Project) -> list[ToolSpec]:
             cmd = [pm, "test"]
         out.append(_spec(f"{pm} test", ToolKind.TEST, cmd))
     out.append(_semgrep(Lang.TYPESCRIPT, p.changed))
+    if options.value("unslop") == "1" and (ui := [f for f in p.changed if not TS_TEST_FILE.search(f)]):
+        # T-76: the UI detector; it skips files it cannot read (plain .ts modules)
+        out.append(
+            _spec(
+                "unslop-anything",
+                ToolKind.LINT,
+                ["unslop-anything", "--json", *ui],
+                needs="unslop-anything",
+                parse="unslop",
+            )
+        )
     for s in out:
         s.setdefault("pm", pm)
     return out
@@ -346,44 +372,78 @@ def _install_venv(name: str, pkgs: str, env: dict[str, str]) -> str | None:
     return None
 
 
-def prefetch(log: Callable[[str], None]) -> dict[str, str]:
-    """Install ephemeral analyzers into CACHE (network on, outside the reviewed repo). Returns name -> version."""
+def _install_npm(name: str, pkg: str, env: dict[str, str]) -> str | None:
+    """npm-install the pinned package into CACHE/name and put a node launcher per script at BIN/<launcher>; None or
+    the error text."""
+    prefix = CACHE / name
+    try:
+        p = subprocess.run(
+            ["npm", "install", "--silent", "--no-audit", "--no-fund", "--prefix", str(prefix), pkg],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=900,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:  # npm not on PATH, or a hung registry
+        return str(e)
+    if p.returncode:
+        return p.stderr.strip()[-300:]
+    pkg_dir = prefix / "node_modules" / pkg.rpartition("@")[0]
+    for launcher, script in NPM_LAUNCHERS[name].items():
+        if not (pkg_dir / script).is_file():
+            return f"{script} not in the package"
+        (BIN / launcher).unlink(missing_ok=True)
+        (BIN / launcher).write_text(f'#!/bin/sh\nexec node {shlex.quote(str(pkg_dir / script))} "$@"\n')
+        (BIN / launcher).chmod(0o755)
+    return None
+
+
+def _install(name: str, installer: str, pkg: str, env: dict[str, str]) -> str | None:
+    """Install one EPHEMERAL entry with its installer; None or the error text."""
+    match installer:
+        case "uv":
+            cmd = ["uv", "tool", "install", "--quiet", pkg]
+        case "go":
+            cmd = ["go", "install", pkg]
+        case "cargo":  # --root CACHE installs into CACHE/bin, which is BIN
+            cmd = ["cargo", "install", "--quiet", "--locked", "--root", str(CACHE), *pkg.split()]
+        case "venv":
+            return _install_venv(name, pkg, env)
+        case "npm":
+            return _install_npm(name, pkg, env)
+        case _:
+            return _install_zip(name, *pkg.split())
+    try:
+        p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
+    except OSError as e:  # the installer (uv, go, cargo) is not on PATH
+        return str(e)
+    return p.stderr.strip()[-300:] if p.returncode else None
+
+
+def prefetch(log: Callable[[str], None], *, only: frozenset[str] | None = None) -> dict[str, str]:
+    """Install ephemeral analyzers into CACHE (network on, outside the reviewed repo). Returns name -> version.
+    `only`: install just these EPHEMERAL names (no semgrep packs, no INSTALLED versions)."""
     BIN.mkdir(parents=True, exist_ok=True)
     SEMGREP_RULES.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "UV_TOOL_DIR": str(CACHE / "uvtools"), "UV_TOOL_BIN_DIR": str(BIN), "GOBIN": str(BIN)}
     versions = {}
     for name, (installer, pkg) in EPHEMERAL.items():
+        if only is not None and name not in only:
+            continue
         marker = CACHE / "installed" / name
-        # cargo, zip and venv installs record their spec, so a changed spec (version, features) reinstalls once
-        stale = installer in ("cargo", "zip", "venv") and (not marker.exists() or marker.read_text() != pkg)
+        # cargo, zip, venv and npm installs record their spec, so a changed spec (version, features) reinstalls once
+        stale = installer in ("cargo", "zip", "venv", "npm") and (not marker.exists() or marker.read_text() != pkg)
         if stale or not (BIN / name).exists():
-            match installer:
-                case "uv":
-                    cmd = ["uv", "tool", "install", "--quiet", pkg]
-                case "go":
-                    cmd = ["go", "install", pkg]
-                case "cargo":  # --root CACHE installs into CACHE/bin, which is BIN
-                    cmd = ["cargo", "install", "--quiet", "--locked", "--root", str(CACHE), *pkg.split()]
-                case _:
-                    cmd = []
-            if cmd:
-                try:
-                    p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=900)
-                    err = p.stderr.strip()[-300:] if p.returncode else None
-                except OSError as e:  # the installer (uv, go, cargo) is not on PATH
-                    err = str(e)
-            elif installer == "venv":
-                err = _install_venv(name, pkg, env)
-            else:
-                err = _install_zip(name, *pkg.split())
-            if err is not None:
+            if (err := _install(name, installer, pkg, env)) is not None:
                 log(f"prefetch {name} failed: {err}")
                 continue
-            if installer in ("cargo", "zip", "venv"):
+            if installer in ("cargo", "zip", "venv", "npm"):
                 marker.parent.mkdir(parents=True, exist_ok=True)
                 marker.write_text(pkg)
-        # the venv's --version would be the interpreter's; its pinned spec names what is installed
-        versions[name] = pkg if installer == "venv" else _version([str(BIN / name)])
+        # venv and npm launchers do not answer --version for the package; the pinned spec names what is installed
+        versions[name] = pkg if installer in ("venv", "npm") else _version([str(BIN / name)])
+    if only is not None:
+        return versions
     for pack in SEMGREP_PACKS.values():
         dst = SEMGREP_RULES / f"{pack.replace('/', '-')}.yml"
         if dst.exists():
@@ -395,6 +455,24 @@ def prefetch(log: Callable[[str], None]) -> dict[str, str]:
             log(f"prefetch semgrep rules {pack} failed")
     versions |= {name: _version([name]) for name in INSTALLED if shutil.which(name)}
     return versions
+
+
+def main(argv: list[str]) -> int:
+    """`arbiter tools install NAME...`: install pinned ephemeral tools now and print each binary's path."""
+    ap = argparse.ArgumentParser(prog="arbiter tools")
+    sub = ap.add_subparsers(dest="action", required=True)
+    sub.add_parser("install", help="install ephemeral tools into the cache").add_argument("names", nargs="+")
+    a = ap.parse_args(argv)
+    if bad := [n for n in a.names if n not in EPHEMERAL]:
+        raise ArbiterExit(2, f"arbiter: unknown tool {', '.join(bad)} (one of {', '.join(EPHEMERAL)})")
+    prefetch(lambda m: print(m, file=sys.stderr), only=frozenset(a.names))
+    missing = False
+    for n in a.names:
+        if (BIN / n).exists():
+            print(BIN / n)
+        else:
+            missing = True
+    return 1 if missing else 0
 
 
 def _version(cmd: list[str]) -> str:
@@ -438,6 +516,15 @@ def diagnostics(spec: ToolSpec, stdout: str, stderr: str, wt: str) -> list[Diagn
                 for m in f.get("messages", [])
             ]
         except (json.JSONDecodeError, TypeError, KeyError):
+            return []
+    if spec.get("parse") == "unslop":
+        try:
+            return [
+                diag(f["file"], f["line"], f"{f['message']} Fix: {f['fix']}", f["rule"])
+                for f in json.loads(stdout or "{}").get("findings", [])
+                if f.get("severity") in ("critical", "noticeable")
+            ]
+        except (json.JSONDecodeError, TypeError, KeyError, AttributeError):
             return []
     out = []
     for ln in (*stdout.splitlines(), *stderr.splitlines()):
