@@ -19,7 +19,7 @@ EFFORTS = [e.value for e in Effort]
 DECOMPOSE = [d.value for d in Decompose]
 STAGES = ("gates", "merge", "tally", "gate", "report")
 # subcommands with their own parser: they get every argument after the name (REMAINDER drops a leading --flag)
-PASSTHROUGH = ("eval", "ledger", "behaviours", "owner", "tools", "upstream", "options", "preset", "slop")
+PASSTHROUGH = ("eval", "ledger", "behaviours", "owner", "tools", "upstream", "options", "preset", "slop", "evolve")
 EXEC_KEYS = ("exec_id", "cmd", "exit_code", "stdout_tail", "stderr_tail", "duration_s", "timed_out")
 
 
@@ -135,6 +135,10 @@ def _parser() -> argparse.ArgumentParser:
     ps.add_argument("rest", nargs=argparse.REMAINDER)
     sl = sub.add_parser("slop", help="[PATH...]: deslop and unslop checks on a working tree, each with a proposed fix")
     sl.add_argument("rest", nargs=argparse.REMAINDER)
+    ev = sub.add_parser(
+        "evolve", add_help=False, help="aa|cycle|null|guard|status: gated self-improvement of the briefs"
+    )
+    ev.add_argument("rest", nargs=argparse.REMAINDER)
     return ap
 
 
@@ -280,6 +284,10 @@ def _dispatch(a: argparse.Namespace) -> int:
             from .slop import main as slop_main
 
             return slop_main(a.rest)
+        case "evolve":
+            from .evolve import main as evolve_main
+
+            return evolve_main(a.rest)
     run = RunDir(a.run)
     p = _plan(run)
     match a.cmd:
