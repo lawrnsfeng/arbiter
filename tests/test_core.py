@@ -874,6 +874,32 @@ def test_sandbox_selftest(tmp_path: Path) -> None:
     assert ok, rows
 
 
+@pytest.mark.skipif(not shutil.which("bwrap"), reason="bwrap not installed")
+def test_sandbox_prepare_replaces_worktrees_left_by_a_killed_run(tmp_path: Path) -> None:
+    from arbiter import sandbox
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / "a.py").write_text("x = 1\n")
+    subprocess.run([*git, "add", "."], check=True)
+    subprocess.run([*git, "commit", "-qm", "base"], check=True)
+    (repo / "a.py").write_text("x = 2\n")
+    subprocess.run([*git, "commit", "-qam", "head"], check=True)
+    run = tmp_path / "run"
+    # the killed run: a registered worktree at the old head and a half-written plain directory
+    subprocess.run([*git, "worktree", "add", "-q", "--detach", str(run / "wt-base"), "HEAD"], check=True)
+    (run / "wt").mkdir(parents=True)
+    (run / "wt" / "stale.txt").write_text("left over")
+
+    st = sandbox.prepare(run, repo, base="HEAD~1", head="HEAD", roots=[], log=lambda _: None)
+
+    assert st["status"] != "unavailable", st
+    assert (run / "wt" / "a.py").read_text() == "x = 2\n" and not (run / "wt" / "stale.txt").exists()
+    assert (run / "wt-base" / "a.py").read_text() == "x = 1\n"
+
+
 # ---------------------------------------------------------------- self-review regressions
 
 

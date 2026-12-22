@@ -246,6 +246,7 @@ def prepare(
         st["notes"].append("bwrap not found")
         _save_state(run, st)
         return st
+    clean(run, repo)  # a review killed mid-run (usage watchdog, crash) leaves its worktrees; a rerun reuses the dir
     for name, rev in zip(WORKTREES, (head, base), strict=True):
         _worktree(repo, run / name, rev, st["notes"])
     st["status"] = State.PREPARED
