@@ -27,9 +27,9 @@ Exit criteria before Phase L starts:
 
 | # | Change | Why | Acceptance | Cost |
 |---|---|---|---|---|
-| P0.1 | Record tokens and cost per call in `coverage.json`: the harness's usage output, or a direct API client (see I1) | Budgets in this file are call counts only | `report.json` has tokens per role | none |
-| P0.2 | Attribute every main finding to its agents, and compute per-agent precision and recall in `arbiter eval` | Revisions so far were guessed from reading false positives; per-agent numbers say where to cut | Per-agent table printed by `eval seeded run` | none (re-scores existing runs) |
-| P0.3 | Split the seeded corpus into **dev** and **held-out**, and never tune on held-out | Briefs were tuned twice on the scoring set (benchmarks §5) | `eval seeded run --split dev\|heldout` | none |
+| P0.1 | Record tokens and cost per call in `coverage.json`: the harness's usage output, or a direct API client (see I1) | Budgets in this file are call counts only | `report.json` has tokens per role | done 2026-12-22 (E-29) |
+| P0.2 | Attribute every main finding to its agents, and compute per-agent precision and recall in `arbiter eval` | Revisions so far were guessed from reading false positives; per-agent numbers say where to cut | Per-agent table printed by `eval seeded run` | done 2026-12-22 (E-31) |
+| P0.3 | Split the seeded corpus into **dev** and **held-out**, and never tune on held-out | Briefs were tuned twice on the scoring set (benchmarks §5) | `eval seeded run --split dev\|heldout` | done 2026-12-22 (E-30) |
 | P0.4 | Run the r2 configuration 3× on the Python cases | Run-to-run variance is unmeasured | Mean and spread for P and R | about 3 × 7 × 16 ≈ 340 calls |
 
 ### P1. Core defects the data exposed

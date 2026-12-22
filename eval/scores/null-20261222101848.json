@@ -1,0 +1,24 @@
+{
+  "permutations": 200,
+  "alpha": 0.01,
+  "accepts": 0,
+  "rate": 0.0,
+  "bound": 0.0241,
+  "consistent": true,
+  "aa": "20261222021738",
+  "provenance": {
+    "arbiter_commit": "4dd5bb0bdc6e20487b0d210143be41a819a11f2f",
+    "dirty": true,
+    "harness_version": "omp/19.8.9",
+    "eval_version": "1-0",
+    "judge_model": "anthropic/claude-sonnet-5-5",
+    "judge_prompt_sha": "d629292de81e56a37d6d92d7245f0bbb3304dca01819260e906c989f7b6582ed",
+    "calls": {
+      "finder": 1,
+      "V": 1
+    },
+    "tokens": null,
+    "started": "2026-12-22T10:18:41Z",
+    "finished": "2026-12-22T10:18:48Z"
+  }
+}

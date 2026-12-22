@@ -27,6 +27,13 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
   T0; a worked example in `skills/ci-eval/examples/tiny-llm-app/` (ledger E-27, #33).
   **Approach:** five projects read at pinned commits (Inspect Evals, goose, OpenHands, Aider, promptfoo-action);
   none gates PRs on an eval score, so the gate's blocking mode is guidance-backed and off by default.
+- `arbiter evolve aa|cycle|null|guard|status` (#31, ledger E-25, E-30): a self-improvement loop for agent briefs
+  that proposes one-brief edits from anonymised seeded feedback, screens and gates them on the 10 most complex
+  AACR PRs with an exact paired sign-flip test, confirms once on a held-out set, and opens one PR per accepted
+  edit; nothing auto-merges, and CI's `evolve-guard` job fails a loop PR that touches anything but briefs.
+  Prerequisites: `eval/splits.json`, provenance and N-X eval versions in every score file, call and token
+  counts, record/replay harness, per-agent precision (E-29, E-31). **Approach:** the loop never sees dev or
+  held-out gold or the scorer; its null control (permuted A/A runs) must accept at the rate α.
 - Verification research T-51..T-64 built into review (#16): golden-file contracts and replay, property and
   stateful tests rendered from the state machine (Hypothesis and fast-check), guard mutants (E7 through a
   `survived:` wrapper), action properties in the TLA+ model, TypeScript traces and conformance, untested-guard

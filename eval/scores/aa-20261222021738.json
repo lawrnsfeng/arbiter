@@ -1,0 +1,325 @@
+{
+  "stamp": "20261222021738",
+  "runs": [
+    {
+      "precision": 0.209,
+      "recall": 0.167,
+      "f1": 0.185
+    },
+    {
+      "precision": 0.198,
+      "recall": 0.157,
+      "f1": 0.175
+    }
+  ],
+  "cases": {
+    "https://github.com/comfyanonymous/ComfyUI/pull/8446": {
+      "covered": [
+        5,
+        5
+      ],
+      "fp": [
+        10,
+        9
+      ],
+      "refs": 18,
+      "flip": false
+    },
+    "https://github.com/microsoft/typescript-go/pull/831": {
+      "covered": [
+        2,
+        1
+      ],
+      "fp": [
+        0,
+        0
+      ],
+      "refs": 15,
+      "flip": true
+    },
+    "https://github.com/langflow-ai/langflow/pull/6044": {
+      "covered": [
+        1,
+        2
+      ],
+      "fp": [
+        24,
+        28
+      ],
+      "refs": 9,
+      "flip": true
+    },
+    "https://github.com/google-gemini/gemini-cli/pull/4828": {
+      "covered": [
+        4,
+        4
+      ],
+      "fp": [
+        9,
+        9
+      ],
+      "refs": 19,
+      "flip": false
+    },
+    "https://github.com/bluewave-labs/Checkmate/pull/2883": {
+      "covered": [
+        4,
+        3
+      ],
+      "fp": [
+        13,
+        14
+      ],
+      "refs": 25,
+      "flip": true
+    },
+    "https://github.com/microsoft/typescript-go/pull/698": {
+      "covered": [
+        0,
+        0
+      ],
+      "fp": [
+        0,
+        0
+      ],
+      "refs": 3,
+      "flip": false
+    },
+    "https://github.com/ollama/ollama/pull/9746": {
+      "covered": [
+        1,
+        4
+      ],
+      "fp": [
+        12,
+        12
+      ],
+      "refs": 15,
+      "flip": true
+    },
+    "https://github.com/immich-app/immich/pull/17535": {
+      "covered": [
+        0,
+        1
+      ],
+      "fp": [
+        0,
+        4
+      ],
+      "refs": 20,
+      "flip": true
+    },
+    "https://github.com/facebook/react/pull/32499": {
+      "covered": [
+        0,
+        0
+      ],
+      "fp": [
+        0,
+        0
+      ],
+      "refs": 11,
+      "flip": false
+    },
+    "https://github.com/gofr-dev/gofr/pull/1617": {
+      "covered": [
+        3,
+        2
+      ],
+      "fp": [
+        4,
+        5
+      ],
+      "refs": 5,
+      "flip": true
+    }
+  },
+  "flip_rate": 0.6,
+  "flips": 6,
+  "spread": {
+    "recall": 0.01,
+    "f1": 0.01,
+    "recall_sd": 0.007,
+    "f1_sd": 0.007
+  },
+  "fp_spread": 9,
+  "mde": 0.131,
+  "n": 10,
+  "k": 2,
+  "rows": [
+    {
+      "https://github.com/comfyanonymous/ComfyUI/pull/8446": {
+        "status": "ok",
+        "covered": 5,
+        "refs": 18,
+        "findings": 15,
+        "matched_new": 5,
+        "unjudged": 0
+      },
+      "https://github.com/microsoft/typescript-go/pull/831": {
+        "status": "ok",
+        "covered": 2,
+        "refs": 15,
+        "findings": 2,
+        "matched_new": 2,
+        "unjudged": 0
+      },
+      "https://github.com/langflow-ai/langflow/pull/6044": {
+        "status": "ok",
+        "covered": 1,
+        "refs": 9,
+        "findings": 25,
+        "matched_new": 1,
+        "unjudged": 0
+      },
+      "https://github.com/google-gemini/gemini-cli/pull/4828": {
+        "status": "ok",
+        "covered": 4,
+        "refs": 19,
+        "findings": 13,
+        "matched_new": 4,
+        "unjudged": 0
+      },
+      "https://github.com/bluewave-labs/Checkmate/pull/2883": {
+        "status": "ok",
+        "covered": 4,
+        "refs": 25,
+        "findings": 17,
+        "matched_new": 4,
+        "unjudged": 0
+      },
+      "https://github.com/microsoft/typescript-go/pull/698": {
+        "status": "ok",
+        "covered": 0,
+        "refs": 3,
+        "findings": 0,
+        "matched_new": 0,
+        "unjudged": 0
+      },
+      "https://github.com/ollama/ollama/pull/9746": {
+        "status": "ok",
+        "covered": 1,
+        "refs": 15,
+        "findings": 13,
+        "matched_new": 1,
+        "unjudged": 0
+      },
+      "https://github.com/immich-app/immich/pull/17535": {
+        "status": "arbiter exit 5"
+      },
+      "https://github.com/facebook/react/pull/32499": {
+        "status": "ok",
+        "covered": 0,
+        "refs": 11,
+        "findings": 0,
+        "matched_new": 0,
+        "unjudged": 0
+      },
+      "https://github.com/gofr-dev/gofr/pull/1617": {
+        "status": "ok",
+        "covered": 3,
+        "refs": 5,
+        "findings": 6,
+        "matched_new": 2,
+        "unjudged": 0
+      }
+    },
+    {
+      "https://github.com/comfyanonymous/ComfyUI/pull/8446": {
+        "status": "ok",
+        "covered": 5,
+        "refs": 18,
+        "findings": 14,
+        "matched_new": 5,
+        "unjudged": 0
+      },
+      "https://github.com/microsoft/typescript-go/pull/831": {
+        "status": "ok",
+        "covered": 1,
+        "refs": 15,
+        "findings": 1,
+        "matched_new": 1,
+        "unjudged": 0
+      },
+      "https://github.com/langflow-ai/langflow/pull/6044": {
+        "status": "ok",
+        "covered": 2,
+        "refs": 9,
+        "findings": 30,
+        "matched_new": 2,
+        "unjudged": 0
+      },
+      "https://github.com/google-gemini/gemini-cli/pull/4828": {
+        "status": "ok",
+        "covered": 4,
+        "refs": 19,
+        "findings": 13,
+        "matched_new": 4,
+        "unjudged": 0
+      },
+      "https://github.com/bluewave-labs/Checkmate/pull/2883": {
+        "status": "ok",
+        "covered": 3,
+        "refs": 25,
+        "findings": 17,
+        "matched_new": 3,
+        "unjudged": 0
+      },
+      "https://github.com/microsoft/typescript-go/pull/698": {
+        "status": "ok",
+        "covered": 0,
+        "refs": 3,
+        "findings": 0,
+        "matched_new": 0,
+        "unjudged": 0
+      },
+      "https://github.com/ollama/ollama/pull/9746": {
+        "status": "ok",
+        "covered": 4,
+        "refs": 15,
+        "findings": 15,
+        "matched_new": 3,
+        "unjudged": 0
+      },
+      "https://github.com/immich-app/immich/pull/17535": {
+        "status": "ok",
+        "covered": 1,
+        "refs": 20,
+        "findings": 5,
+        "matched_new": 1,
+        "unjudged": 0
+      },
+      "https://github.com/facebook/react/pull/32499": {
+        "status": "ok",
+        "covered": 0,
+        "refs": 11,
+        "findings": 0,
+        "matched_new": 0,
+        "unjudged": 0
+      },
+      "https://github.com/gofr-dev/gofr/pull/1617": {
+        "status": "ok",
+        "covered": 2,
+        "refs": 5,
+        "findings": 6,
+        "matched_new": 1,
+        "unjudged": 0
+      }
+    }
+  ],
+  "provenance": {
+    "arbiter_commit": "4dd5bb0bdc6e20487b0d210143be41a819a11f2f",
+    "dirty": true,
+    "harness_version": "omp/19.8.9",
+    "eval_version": "1-0",
+    "judge_model": "anthropic/claude-sonnet-5-5",
+    "judge_prompt_sha": "d629292de81e56a37d6d92d7245f0bbb3304dca01819260e906c989f7b6582ed",
+    "calls": {
+      "finder": 1,
+      "V": 1
+    },
+    "tokens": null,
+    "started": "2026-12-22T10:18:41Z",
+    "finished": "2026-12-22T10:18:48Z"
+  }
+}

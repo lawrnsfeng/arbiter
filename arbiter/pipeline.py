@@ -1815,7 +1815,11 @@ def run_all(
             allf = decide(run, p, it, allf)
     finally:
         sandbox.clean(run.path, Path(p["repo"]))
-        run.cov(wall_time_s=round(time.monotonic() - t0, 1))
+        run.cov(
+            wall_time_s=round(time.monotonic() - t0, 1),
+            calls=dict(harness.CALLS),
+            tokens=dict(harness.TOKENS) or None,
+        )
     v = F.verdict(allf)
     if v == "pass" and (why := _withhold(run)):
         report.write(run.path, p, allf, "incomplete")

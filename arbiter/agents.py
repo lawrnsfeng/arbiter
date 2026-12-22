@@ -195,7 +195,7 @@ def build_prompt(agent_id: str, langs: Iterable[str], inputs: dict[str, str]) ->
     sections.append("# Inputs\n\n" + "\n\n".join(f"## {k}\n\n{v}" for k, v in inputs.items() if v))
     sections.append(f"# Output schema\n\n{schema_section(b.output)}")
     sections.append(f"TASK (repeated): {task}\nReply with only {b.output.wrapper}.")
-    return "\n\n---\n\n".join(sections), b
+    return harness.PROMPT_SECTION.join(sections), b
 
 
 def extract_json(text: str) -> object:
@@ -224,7 +224,7 @@ def _call(role: str, prompt: str, tools: Tools | str, cwd: Path, timeout: int) -
     try:
         return harness.call(role, prompt, tools=tools, cwd=cwd, timeout=timeout)
     except harness.HarnessError as e:
-        if "timeout" in str(e):
+        if "timeout" in str(e) or str(e).startswith("replay miss"):  # a miss is deterministic: no retry
             raise
         print(f"arbiter: {role} harness error, retrying in {RETRY_PAUSE_S}s: {str(e)[:200]}", file=sys.stderr)
         time.sleep(RETRY_PAUSE_S)  # provider hiccups and rate limits are transient; one paced retry
@@ -244,11 +244,7 @@ def run(
     """Call, parse and validate, with one retry that carries the error. Returns (value, error or None)."""
     err = None
     for attempt in (1, 2):
-        p = (
-            prompt
-            if attempt == 1
-            else f"{prompt}\n\nYour previous output was invalid: {err}. Reply with only the JSON."
-        )
+        p = prompt if attempt == 1 else f"{prompt}{harness.RETRY_NOTE} {err}. Reply with only the JSON."
         try:
             value = extract_json(_call(role, p, tools, cwd, timeout))
             validate(value)

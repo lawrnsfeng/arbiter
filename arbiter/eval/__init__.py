@@ -12,6 +12,7 @@ JUDGE = "auto (default): Clef first while the free Workers AI allowance lasts, e
 PASSES = "per-unit finder passes merged by location (exports ARBITER_FINDER_PASSES)"
 STATE = "state-machine gate mode for the reviews (exports ARBITER_STATE; default report)"
 STATE_MODES = ("enforce", "report", "off")
+SPLIT = "only the cases of this split (eval/splits.json)"
 
 
 def _non_negative(text: str) -> int:
@@ -27,6 +28,7 @@ def main(argv: list[str]) -> int:
     s.add_argument("action", choices=("build", "run"))
     s.add_argument("--lang", help="python,go,rust,ts")
     s.add_argument("--case", help="substring filter on <lang>-<slug>")
+    s.add_argument("--split", choices=("feedback",), help=SPLIT)
     s.add_argument("--effort", default="standard", choices=("quick", "standard", "deep"))
     s.add_argument("--harness")
     s.add_argument("--model")
@@ -77,6 +79,7 @@ def main(argv: list[str]) -> int:
     r.add_argument("--label", action="append", help="rescore: one name per --runs folder, in order")
     r.add_argument("--lang", help="python,ts,go,rust (or a dataset language name)")
     r.add_argument("--pr", action="append", help=PR_HELP)
+    r.add_argument("--split", choices=("dev", "heldout"), help=SPLIT)
     r.add_argument("--limit", type=int)
     r.add_argument("--effort", default="standard", choices=("quick", "standard", "deep"))
     r.add_argument("--harness")

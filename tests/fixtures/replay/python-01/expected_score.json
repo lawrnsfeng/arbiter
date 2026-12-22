@@ -1,0 +1,26 @@
+{
+  "case": "python-01-pagination-off-by-one",
+  "clean": false,
+  "verdict": "block",
+  "main": 2,
+  "matched": 1,
+  "fp": 1,
+  "must": 1,
+  "must_hit": 1,
+  "evo_must": 0,
+  "evo_hit": 0,
+  "suspected": 0,
+  "fp_findings": [
+    "tests/test_core.py:20 [tests] The only added success-path test, past_end_is_empty, asserts an empty result for a page beyond the d"
+  ],
+  "exit_code": 1,
+  "state": {
+    "targets": 1,
+    "status": {
+      "stateless": 1
+    },
+    "methods": {},
+    "max_component_states": null,
+    "incomplete": 0
+  }
+}

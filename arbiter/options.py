@@ -50,7 +50,9 @@ OPTIONS: dict[str, Option] = {
             ("ocr", "hier", "hier-split"),
             "--decompose",
         ),
-        Option("harness", "omp", "agent harness", ("omp", "claude", "fake"), "--harness"),
+        Option("harness", "omp", "agent harness", ("omp", "claude", "fake", "replay"), "--harness"),
+        Option("record_dir", "", "record every agent reply here (key: role + prompt hash)", ledger="E-29"),
+        Option("replay_dir", "", "replay recorded replies from here (harness replay)", ledger="E-29"),
         Option(
             "model", "", "finders, A0, SPEC (empty: omp role arbiter-finder, then smol, then Haiku)", flag="--model"
         ),
