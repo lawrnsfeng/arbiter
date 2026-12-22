@@ -137,3 +137,4 @@ agent, each building on the one before:
 - Is SPEC worth its cost on real PRs, given that PR text is often thin? Use the P0.2 per-agent numbers.
 - Settled 2026-11-24: every benchmark reports maintainability (evolvability) recall separately and next to functional recall (ledger MA-02).
 - Does k=3 at deep effort pay for its 3× finder cost on real PRs? Use Martian with deep vs standard on D2.
+- LLM-written Lean proofs stay out of review until VERINA or CLEVER pass@1 proof success is above 50% (ledger T-58 P5). Until then the proof gate only checks the axioms of proofs a repo already has.
