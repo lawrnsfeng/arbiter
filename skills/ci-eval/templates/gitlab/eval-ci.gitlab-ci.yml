@@ -1,0 +1,110 @@
+# CI eval pipeline template (skills/ci-eval). Copy into .gitlab-ci.yml (or include it) and replace every <…>.
+# Tiers (references/pipeline.md §1): T0 `checks` on MRs and the default branch, T1 `smoke` on same-project MRs
+# that change the system under test, T2 `nightly` on a schedule. Security rules: pipeline.md §3.2.
+#
+# Fork MRs: their pipelines run in the fork, without this project's variables. A fork MR is evaluated only
+# when a maintainer of this project reads the diff and starts its pipeline from the MR's Pipelines tab; each
+# new push needs a new maintainer run. Even then `smoke` stays off: its rule requires the MR's source project
+# to be this project, so the key is never spent on fork code automatically.
+#
+# Variables (Settings > CI/CD > Variables):
+#   MODEL_API_KEY      masked, protected: the model key, used only inside `script`, never echoed. A protected
+#                      variable reaches an MR pipeline only when source and target branches are protected and
+#                      the project allows MR pipelines to access protected variables.
+#   GITLAB_NOTE_TOKEN  masked, protected project access token (Reporter, api scope) for the MR note only.
+#   EVAL_GATE_BLOCK    "true" to let the gate block (needs evals/noise.md from `gate.py noise`, gates.md §3).
+# Images are pinned by digest; an `include:` must pin `ref:` to a full commit SHA.
+
+stages: [checks, eval]
+
+default:
+  image: python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
+  interruptible: true
+
+checks:                     # T0: deterministic, no model calls, no secrets
+  stage: checks
+  timeout: 15m
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - <unit tests, lint, runner + grader tests on recorded outputs (references/replay.md), gate.py tests>
+
+lint-ci:                    # T0: the pipeline file itself
+  stage: checks
+  image: registry.gitlab.com/gitlab-org/cli@sha256:564fdf43551311f571a7d1b6262d2eeb26c4a6c17c8ae0ce2f5417a8d3bdfa57
+  timeout: 5m
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - .gitlab-ci.yml
+  script:
+    - glab ci lint .gitlab-ci.yml
+
+smoke:                      # T1: same-project MRs that change the system under test
+  stage: eval
+  timeout: 60m
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID
+      changes:
+        - <prompts/**/*>
+        - <agent briefs, model config, SUT code, cases, grader globs>
+  script:
+    - <fetch evals/baseline/smoke.jsonl, or the latest nightly artifact; or run the base commit here (gates.md §6)>
+    - <runner> --set smoke --reps 2 --max-usd <cap> --out eval-smoke/candidate.jsonl
+    - |
+      if [ "$EVAL_GATE_BLOCK" = "true" ]; then block="--block --noise evals/noise.md"; else block=""; fi
+      # shellcheck disable=SC2086 # block is either empty or two flags
+      python evals/gate.py compare $block --baseline evals/baseline/smoke.jsonl \
+        --candidate eval-smoke/candidate.jsonl --report eval-smoke/gate.md
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths: [eval-smoke/]
+
+smoke-note:                 # posts the gate report as an MR note; the only job that sees the note token
+  stage: eval
+  needs: [smoke]
+  image: registry.gitlab.com/gitlab-org/cli@sha256:564fdf43551311f571a7d1b6262d2eeb26c4a6c17c8ae0ce2f5417a8d3bdfa57
+  timeout: 5m
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID
+      when: always
+  variables:
+    GITLAB_TOKEN: $GITLAB_NOTE_TOKEN
+  script:
+    - glab mr note "$CI_MERGE_REQUEST_IID" --message "$(cat eval-smoke/gate.md)"
+
+nightly:                    # T2: full regression set, report-only capability set, refreshes the baseline
+  stage: eval
+  timeout: 5h
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - <runner> --set regression --reps 3 --out eval-nightly/regression.jsonl
+    - <runner> --set capability --reps 1 --out eval-nightly/capability.jsonl
+    - |
+      status=0
+      python evals/gate.py compare --block --noise evals/noise.md --baseline <previous nightly> \
+        --candidate eval-nightly/regression.jsonl --report eval-nightly/gate.md || status=$?
+      echo "$status" > eval-nightly/status
+      [ "$status" -le 1 ] || exit "$status"   # 2 usage, 3 no verdict: the nightly itself is broken
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths: [eval-nightly/]
+
+nightly-issue:              # opens an issue on a confident drop (gate exit 1)
+  stage: eval
+  needs: [nightly]
+  image: registry.gitlab.com/gitlab-org/cli@sha256:564fdf43551311f571a7d1b6262d2eeb26c4a6c17c8ae0ce2f5417a8d3bdfa57
+  timeout: 5m
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  variables:
+    GITLAB_TOKEN: $GITLAB_NOTE_TOKEN
+  script:
+    - |
+      if [ "$(cat eval-nightly/status)" = 1 ]; then
+        glab issue create --yes --title "eval: nightly regression" --description "$(cat eval-nightly/gate.md)"
+      fi

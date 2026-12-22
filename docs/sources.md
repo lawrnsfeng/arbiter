@@ -34,6 +34,7 @@ Keys used in [methodology.md](methodology.md) and [benchmarks.md](benchmarks.md)
 | `AS` `DS` | `research/research-{assertions-invariants,deterministic-simulation}.md` (2026-12-12, ledger T-59, T-60) | §9 of each file; examples in `research/examples/<slug>/` |
 | `OB` `MT` `FF` `CN` | `research/research-{observability-rollout-traces,metrics-slo,feature-flags,canary-releases}.md` (2026-12-12, ledger T-61..T-64) | §9 of each file; examples in `research/examples/<slug>/` |
 | `PI` | `research/research-planning-intent.md` (2026-12-20, ledger PL-01..PL-22) | §9 (PI-1–PI-23); field log in `research/examples/planning-intent/` |
+| `R` | `research/research-ci-evals.md` (2026-12-21, ledger E-27, issue #33) | §5 (R1–R20); practices A1–H30 in §3, tagged Observed, Guidance or Design choice |
 
 Claims tagged `[from memory]` or `[secondary]` in the research files were not checked against a primary
 page. They are marked the same way here.

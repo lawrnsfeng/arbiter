@@ -1,0 +1,6 @@
+{"id": "refund-damaged", "input": "My order arrived broken, I want my money back.", "expect": "refund", "tags": ["refund"], "critical": true, "origin": "support ticket"}
+{"id": "refund-charged-twice", "input": "You charged my card twice for one order, please return the extra charge.", "expect": "refund", "tags": ["refund"], "critical": true, "origin": "support ticket"}
+{"id": "refund-late", "input": "The parcel came three weeks late and I no longer need it. Can I return it for a refund?", "expect": "refund", "tags": ["refund"], "critical": false, "origin": "support ticket"}
+{"id": "refund-cancel", "input": "I cancelled before shipping, where is my money?", "expect": "refund", "tags": ["refund"], "critical": false, "origin": "support ticket"}
+{"id": "other-address", "input": "How do I change my delivery address?", "expect": "other", "tags": ["other", "should-not"], "critical": false, "origin": "support ticket"}
+{"id": "other-refund-policy", "input": "Just curious, how long does your refund policy last? I am happy with my order.", "expect": "other", "tags": ["other", "should-not"], "critical": false, "origin": "spec clause: policy questions are not refund requests"}

@@ -1,0 +1,160 @@
+# CI eval workflow template (skills/ci-eval). Copy to .github/workflows/eval-ci.yml and replace every <…>.
+# Tiers (references/pipeline.md §1): T0 on every change, T1 smoke on PRs that change the system under test,
+# T2 nightly full run that refreshes the baseline. Actions are pinned to full commit SHAs (pipeline.md §3.1).
+# The gate reports only unless the repository variable EVAL_GATE_BLOCK is 'true' and evals/noise.md exists
+# (gates.md §3-§4).
+name: eval
+
+on:
+  push:
+    branches: [<default-branch>]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  schedule:
+    - cron: "17 3 * * *"   # T2 nightly; pick an off-peak minute
+  workflow_dispatch:
+
+permissions:
+  contents: read            # least privilege; the comment and revoke-label jobs add pull-requests: write
+
+concurrency:
+  group: eval-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:                   # T0: deterministic, no model calls, no secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Lint workflows
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint"
+          pipx run zizmor .github/workflows
+      - run: <unit tests, lint, runner + grader tests on recorded outputs (references/replay.md), gate.py tests>
+
+  revoke-label:             # a fork's approval covers the commit a maintainer read, not the next push
+    if: github.event_name == 'pull_request' && github.event.action == 'synchronize'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label run-evals || true
+
+  changes:                  # decides whether T1 is worth tokens
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sut: ${{ steps.filter.outputs.sut }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: filter
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --name-only "$BASE"...HEAD | grep -Eq '<regex of prompts|agent briefs|model config|SUT code|cases|grader>'; then
+            echo "sut=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "sut=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # A `pull_request` run from a fork gets no secrets at all unless the repository sends secrets to fork
+  # workflows (private repositories only). The label path below is for that setting; the label is removed on
+  # every push (revoke-label), and the environment's required reviewers approve each run.
+  smoke:                    # T1: same-repository PRs; a fork PR only on the event of a maintainer labelling it
+    needs: [checks, changes]
+    if: >-
+      needs.changes.outputs.sut == 'true' && (
+        github.event.pull_request.head.repo.full_name == github.repository ||
+        (github.event.action == 'labeled' && github.event.label.name == 'run-evals'))
+    runs-on: ubuntu-latest
+    environment: evals      # holds the API key; add required reviewers so fork runs need approval
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Baseline (stored, from the latest nightly on the default branch)
+        run: <fetch evals/baseline/smoke.jsonl, or the latest nightly artifact; or run the base commit here (gates.md §6)>
+      - name: Run the smoke set
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: <runner> --set smoke --reps 2 --max-usd <cap> --out results/candidate.jsonl
+      - name: Gate
+        env:
+          BLOCK: ${{ vars.EVAL_GATE_BLOCK == 'true' && '--block --noise evals/noise.md' || '' }}
+        run: |
+          # shellcheck disable=SC2086 # BLOCK is either empty or two flags
+          python evals/gate.py compare $BLOCK \
+            --baseline evals/baseline/smoke.jsonl --candidate results/candidate.jsonl --report results/gate.md
+      - if: always()
+        run: cat results/gate.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: eval-smoke
+          path: results/
+          retention-days: 30
+
+  comment:                  # posts the gate report; the only job besides revoke-label with write access.
+                            # On fork PRs the token stays read-only by design: the report is then only in the summary
+    needs: smoke
+    if: always() && needs.smoke.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: eval-smoke
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --body-file gate.md || gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file gate.md
+
+  nightly:                  # T2: full regression set, report-only capability set, refreshes the baseline
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: evals
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      issues: write         # opens an issue on a confident drop
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: |
+          <runner> --set regression --reps 3 --out results/regression.jsonl
+          <runner> --set capability --reps 1 --out results/capability.jsonl
+      - name: Compare with the previous nightly; open an issue on a confident drop (needs evals/noise.md, gates.md §3)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=0
+          python evals/gate.py compare --block --noise evals/noise.md --baseline <previous nightly> \
+            --candidate results/regression.jsonl --report results/gate.md || status=$?
+          if [ "$status" = 1 ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "eval: nightly regression" --body-file results/gate.md
+          fi
+          [ "$status" -le 1 ] || exit "$status"   # 2 usage, 3 no verdict: the nightly itself is broken
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4; the next PRs use this as their baseline
+        with:
+          name: eval-nightly
+          path: results/
+          retention-days: 30
