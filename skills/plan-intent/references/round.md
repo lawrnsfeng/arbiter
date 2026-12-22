@@ -32,6 +32,22 @@ Apply the ask gate in `owner-model.md` to every question before it goes under QU
 not pass is decided by its axis' lean and listed under DECIDED. Write questions as `questions.md` says, and ACs as
 `ac-grammar.md` says.
 
+## Invariants, signals and rollout
+Every READY draft carries these three sections; write `none: <reason>` when one does not apply.
+- **Invariants (always/never).** One line per stateful feature: the invariant, then its failure policy
+  `crash | raise before write | report`. A plan that adds a status, a pair of flags, or a check-then-act across an
+  `await` also carries the state machine as a Machine JSON (arbiter-review `schema.md` section Machine) in its
+  Decisions; `state-check` diffs it against the machine extracted from the code later.
+- **Signals.** For each new failure path, an AC line `Signal: <how the owner will know this is not working>`. Then the
+  SLI affected, the metrics added, renamed or removed, and the rules or dashboards that read them.
+- **Rollout.** Flag key, kind (`release | experiment | ops | kill-switch | permission`), safe default, owner, expiry
+  and the removal issue; or `no flag: <reason>`. Also whether the previous release can read what the new one writes
+  (rollback).
+
+A function-level AC may be written as a pre/postcondition in the repo's contract style (PEP 316 docstring,
+`kani::requires`/`ensures`, JSDoc `@pre`/`@post`). It comes from the owner's words or the issue text, never from the
+code. Offer "model + theorem + differential test" as an option only for a core the owner names; never by default.
+
 ## Report shape
 Return exactly this block. A host file may add sections.
 ```
@@ -46,7 +62,7 @@ QUESTIONS: ### Q<n>. <question?> / Today: … (path:line) / Options: A) <≤5-wo
 EXPLANATION: ### Q<n> — level <k>
 EXAMPLES: - E<n> (C<k>|AC<m>) [approved (owner, <date>) | unconfirmed (planner)]: given …, when …, then U: … · P: … · S: … · N: …
 ACS: - AC<n> (<test layer>; E<k>[, E<j>]): <feature> › <rule> › <case>
-DRAFT: (READY) per the host's template, else Goal, Why, Appetite, ACs, Examples, Entry points, Decisions, Impact, Out of scope, Assumptions
+DRAFT: (READY) per the host's template, else Goal, Why, Appetite, ACs, Examples, Entry points, Decisions, Invariants (always/never), Signals, Rollout, Impact, Out of scope, Assumptions
 ```
 - `Gate:` names which ask-gate condition the question passed: `owner-only` (1), `irreversible` (2), `split` (3).
 - In EXAMPLES, U is user-visible, P persisted, S side-effect, N negative (what must not happen).

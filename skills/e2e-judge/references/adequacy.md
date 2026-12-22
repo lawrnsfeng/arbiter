@@ -178,7 +178,7 @@ Base definitions are from tsDetect (https://testsmells.org/pages/testsmells.html
 | Over-mocking | `page.route('**/api/**', fulfill)` on *own* backend | the test exercises the stub, not the system. Playwright advises mocking only third parties you don't control | routes or mocks whose URL matches first-party hosts |
 | Status-only / visibility-only oracle | `expect(res.ok())`, `toBeVisible()` | pseudo-tests side effects | an oracle that checks neither the value nor the state change |
 | Missing negative assert | rejected submit with no check that nothing happened | "do not create / do not send" clauses go unverified | each "must not" clause needs an absence assertion |
-| Snapshot-only | whole-page screenshot | under- or over-specified, hard to trace | the snapshot is the only oracle for a requirement |
+| Snapshot-only | whole-page screenshot | under- or over-specified, hard to trace | the snapshot is the only oracle for a requirement, or its recorded values are not traced to an approved example |
 | Shared state / order dependence | tests reuse a logged-in DB state | masks failures, blocks per-test selection | Playwright recommends isolated contexts |
 
 ## 7. Unhappy-path oracle taxonomy (what "correct action" means)

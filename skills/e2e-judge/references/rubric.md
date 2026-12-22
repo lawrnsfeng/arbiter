@@ -36,4 +36,8 @@ How each row is applied:
   - the assertion discriminates against every other action type;
   - its fault test proves the fault fired;
   - the obligation has a killed mutant or a covered branch.
+
+  Two extra rules apply to R2:
+  - A concurrency obligation (two or more callers on shared state) needs a test that controls the schedule (held route, failpoint, seeded scheduler) and asserts the invariant. A plain `Promise.all` or goroutine fan-out whose order is left to the runtime is at most O2 and is reported `GAP-FLAKY`.
+  - When the change adds a failure mode, its unhappy test's S oracle asserts the failure counter's delta: exactly 1 on the failure, 0 on success. A suite with no counter assertion lets a removed `inc()` survive: `GAP-ORACLE`.
 - **Gap reports.** Each gap is written as `GAP-<TYPE> O<n> (<clause>): needs <exact assertion> on channel <channel>[; surviving mutant M<n> (<what it changes>)]`. Never report a percentage alone.

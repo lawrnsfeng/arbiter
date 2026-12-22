@@ -26,6 +26,9 @@ Note the RUN path printed first. `--state report` keeps the verdict when the ste
   actions, invariants, liveness properties, violations, dead values and actions, vacuous invariants, untested lines,
   `conformance`, seconds), `unparsed` (changed Python files this Python cannot parse, so not modelled), the
   test-trace status and `incomplete` reasons.
+- Test traces come from the repo's own test runs (`_trace_tests` runs every test). Seeded-interleaving and scheduler
+  tests the repo already has are traced like any other, so their interleavings are checked by `everystate conform`
+  too; arbiter never writes a simulation harness into the reviewed repo.
 - Per target `RUN/state/<id>/`: `machine.json` (the model), `<comp>.tla` and `<comp>.cfg` per component (rendered by
   arbiter), `enumeration.json` (reachable states, violations with shortest traces), `<comp>.checker.out`, `*.smt2`
   (z3 queries), `*.trace*.jsonl` (observed test runs given to `everystate conform`), `verdict.json` (SJ).
@@ -43,3 +46,8 @@ proved by enumeration, by checker plus BMC, by induction, or only depth-limited,
 liveness properties came from, what the model leaves out (numbers and collections abstracted to a few values,
 concurrency beyond the listed boundaries), whether the test runs conform to the model, and which changed lines no
 test executes.
+
+When a plan or issue carries its own Machine JSON (plan-intent's Invariants section), compare it with the extracted
+`RUN/state/<id>/machine.json`: list variables, domain values, actions, guards, invariants and action properties
+(`steps`) that one has and the other lacks or states differently. A planned invariant or guard the code lacks is a
+finding to retell as in §3; a state the code adds that the plan never named is a question for the owner.

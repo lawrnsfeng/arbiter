@@ -14,8 +14,8 @@ Source: `research/research-decompose-verify.md` §3a–3c, copied verbatim. Sour
 | E3 | Throwaway snippet / REPL run of the exact expression | seconds | Language-semantics claims ("this returns None", "slice aliases") | The claim is false. Drop it. |
 | E4 | **Reproduction test:** fails on HEAD, passes on a minimal fix | minutes | Behavioural bug, with certainty. Generated tests used as a filter **doubled** SWE-Agent precision (S16). | Unreproduced ≠ false. BRT Agent produced plausible repro tests for only 28% of 80 real Google bugs (S17). Downgrade the finding to "suspected", don't delete it. |
 | E5 | Dynamic checker: `-race`, Miri, TSan/ASan, `-X dev` | minutes (Miri and TSan are slow) | Race, UB or leak on an executed path. ASan "perfect verification" is the Naptime approach (S14). | Path not executed (S24, S27). Drive it with E4 or E6. |
-| E6 | Property test / fuzz with a minimized counterexample | minutes, time-boxed | Edge-case bug, with a shrunk input | Absence within the time box only |
-| E7 | Mutation testing on the diff (`--in-diff`, `--incremental`) | minutes to hours | "Tests don't cover X": surviving mutant = concrete proof | Killed mutants ≠ good assertions. Equivalent mutants are noise. Meta's LLM equivalence detector scored P 0.79 / R 0.47 raw (S18). |
+| E6 | Property test / fuzz with a minimized counterexample; a symbolic counterexample (CrossHair, Kani, hand-translated z3) or a model-vs-code disagreement, each replayed as a concrete call | minutes, time-boxed | Edge-case bug, with a shrunk input | Absence within the time box only. A tool's "proved" or "no counterexample" is never evidence. |
+| E7 | Mutation testing on the diff (`--in-diff`, `--incremental`), run through a wrapper that exits 1 and prints `survived: <mutant>` when the tests still pass | minutes to hours | "Tests don't cover X": surviving mutant = concrete proof | Killed mutants ≠ good assertions. Equivalent mutants are noise. Meta's LLM equivalence detector scored P 0.79 / R 0.47 raw (S18). No mutation-score gate: report only surviving mutants on changed lines, ≤1 per line; drop logging, time and message-string mutants; a repo-wide score never blocks. |
 | E8 | Benchmark A/B with statistics (benchstat ≥10 runs, criterion baseline) | minutes | Perf regression or win, with a significance figure | Noise. LLMs show near-zero recall on perf bugs (S4), so perf findings **require** E8. |
 | E9 | Integration / e2e (Playwright, containers) | 10+ minutes | Cross-boundary behaviour | Environment drift |
 
@@ -23,8 +23,8 @@ Source: `research/research-decompose-verify.md` §3a–3c, copied verbatim. Sour
 
 | Finding class | Minimum proof to report as "confirmed" | Stronger | Cost | Notes |
 |---|---|---|---|---|
-| Logic / functional bug | E4 repro test | E6 counterexample | M | The oracle must come from **spec, docs, caller contract**, not from the code under test. Buggy code steers LLM tests into asserting the bug (S20). Pass-oriented generators "validate bugs" (S21). |
-| Edge case / input validation | E3 snippet or E6 | E4 regression test with the minimized input | L–M | Go fuzz stores the failing input as a regression seed automatically (S25). |
+| Logic / functional bug | E4 repro test | E6 counterexample (engine, CrossHair, Kani, z3 or model-vs-code differential; it must replay as an E3 snippet or E4 test) | M | The oracle must come from **spec, docs, caller contract**, not from the code under test. Buggy code steers LLM tests into asserting the bug (S20). Pass-oriented generators "validate bugs" (S21). |
+| Edge case / input validation | E3 snippet or E6 | E4 regression test with the minimized input | L–M | Go fuzz stores the failing input as a regression seed automatically (S25). A symbolic counterexample counts only once it replays as a concrete call. |
 | Data race / concurrency | E5 `go test -race` / TSan / Miri report with both stacks | E4 stress test (`-count=100`) | M–H | Report the race output verbatim. No output = "suspected". |
 | Memory / UB (unsafe Rust, FFI) | E5 Miri or ASan | E6 fuzz under ASan | H | Miri's own README: no UB found ≠ sound (S27). |
 | Resource leak | E5 `-X dev` ResourceWarning plus tracemalloc site | E4 | L | S33 |
@@ -32,7 +32,7 @@ Source: `research/research-decompose-verify.md` §3a–3c, copied verbatim. Sour
 | Performance regression | E8 with benchstat/criterion delta and p-value | profile | M | Never report from reading alone (S4). |
 | API / semver break | E1-class tool: `cargo semver-checks`, `apidiff`, `griffe check` | E4 compile of a caller fixture | L | Deterministic, high precision. |
 | Type error | E1 `tsc --noEmit` / pyright strict / clippy | — | L | |
-| Weak / missing tests | E7 surviving mutant on changed lines | E4 test that kills it | M–H | Run on the diff only (S29, S30). |
+| Weak / missing tests | E7 surviving mutant on changed lines | E4 test that kills it | M–H | Run on the diff only (S29, S30). No mutation-score gate: only survivors on changed lines, ≤1 per line; drop logging, time and message-string mutants; a repo-wide score never blocks. |
 | Dead code / unused export | E1 compiler warning, or `codegraph callers` = 0 plus a grep for dynamic use | — | L | |
 | Idiom / style | E1 linter rule ID, or a cited canon rule plus exact line | — | L | No execution possible. Label "convention" and cite the rule. |
 | Design / clean code | Concrete counterfactual (what breaks or costs more, shown by a caller or a change scenario) plus a graph fact (fan-in, cycle via `codegraph cycles`, layering violation via import-linter / depcruise rule) | — | L–M | Label "judgment". Never gate merge on it alone. |
@@ -65,7 +65,7 @@ A verified functional finding reaches the main report only with a `confirmed` pr
 | data | E4, E9 |
 | tests | E4, E7 |
 | deps | E1 |
-| observability | E4 |
+| observability | E1 (a base-vs-head metric name diff joined with a grep hit, or a rule-test tool run), E4 |
 | ops | E1 |
 | portability | E1, E4 |
 | a11y | E1 |

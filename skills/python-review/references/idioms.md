@@ -86,6 +86,10 @@
 | Testing | Heavy mocking of own code where an integration test is cheap | External services | EP3 Items 109, 111–112 |
 | Testing | Float equality in tests | — | EP3 Item 113 |
 | Testing | Test docstrings with "Tests that…" preambles | — | DJS |
+| Testing | Snapshot (syrupy `.ambr`, `snapshot ==`) updated in the same diff as the code it records, with no stated contract for the new value | Snapshot-only diffs; a docstring, issue or spec that states the new value | research-golden-tests.md [GT-4] |
+| Testing | Non-deterministic value (time, uuid, set or dict ordering) recorded in a snapshot without a matcher or exclusion | — | [GT-4] (`matcher`, `exclude`) |
+| Testing | Snapshot over 50 lines, or one snapshot for several behaviours | Characterization tests pinned before a refactor | [GT-1] [GT-14] |
+| Metric labels | Label value from unbounded input (raw path, user or tenant id, email, request id) | Bounded enums; a route template instead of the raw path | research-metrics-slo.md [MT-7] [MT-8] |
 | Docs | Docstring restating signature, non-imperative summary, missing Raises/side effects | Trivial private helpers | P257; GSG 3.8 |
 | Docs | Generator docstring with "Returns:" | — | GSG 2.9.4 ("Yields:") |
 | Docs | Subclass docstring not saying override vs extend | — | P257 |

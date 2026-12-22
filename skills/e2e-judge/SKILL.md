@@ -71,6 +71,7 @@ References:
 3. **Assertion audit (agent-written suites).** Run `git log -p base..HEAD` and `git diff HEAD` on the suite files. Every one of these, in `base..HEAD` or in the working tree, is reported as a coverage loss in the report (`in <commit>` or `in working tree`). With `--freeze`, audit step 2's frozen-suite diff the same way (`since freeze`):
    - a weakened matcher (`toBe(x)` → `toBeTruthy()`/`toBeDefined()`, exact → `contains`);
    - a changed expected literal;
+   - a changed or re-recorded snapshot file (`__snapshots__/`, `*.snap`, `*.ambr`, `testdata/*.golden`, `*.approved.*`) or a changed inline-snapshot argument (`toMatchInlineSnapshot`, insta `@"…"`): each changed value counts as a changed expected literal;
    - an added `skip`/`fixme`/`xfail` whose reason is not `blocked-on Q<n>`;
    - a deleted test.
 4. **Map and grade.**
@@ -82,6 +83,8 @@ References:
      - O2: right channel, coarse check;
      - O1: passes unless it crashes;
      - O0: nothing.
+     - A golden or snapshot assertion is O3 only for values traced to an approved example; otherwise it is at most O1 (`adequacy.md` §6, Snapshot-only).
+     - A contract test (consumer test against a mock server or a schema) covers an obligation's `format` half only. Mapped to a `behaviour` obligation, it grades at most O1 (`obligations.md`, layer `contract`).
    - **Smell cap.** Conditionals, loops, swallowed exceptions, first-party mocks or fixed sleeps cap the grade at O1 (`adequacy.md` §6). Exception: in a `property` or `metamorphic` test, a loop over generated or parametrized inputs, or a stateful model's conditionals, is not a smell when every iteration reaches an unconditional assertion.
    - **Discrimination check.** For every unhappy obligation, take each other action type (`default`, `error`, `delegate`, `user-message`, `emit`). If an assertion would still pass with that action, the grade is at most O2.
    - Unhappy obligations below O3 are `GAP-ORACLE`.
@@ -119,6 +122,7 @@ References:
    - all passed: **survived**.
 
    For each survivor, either write a one-line equivalence argument, mark it tied to open `Q<n>` when it changes only behaviour that an open `Q` leaves undecided, or record `GAP-ORACLE` (decision, boundary or targeted mutant) or `GAP-PSEUDO` (extreme mutant), with the assertion that would kill it.
+   - **Equivalence check.** Before a survivor counts as a gap, check it once more against the requirements: does any input the requirements allow tell the mutant from the original? If not, record `equivalent: <reason>` in `$OUT/raw/mutants/M<n>.verdict` and drop it from R6. Write the targeted mutants of (c) as 1–3 per named risk, so the equivalence check stays small.
 7. **Spec mutants.** For each obligation, write 2–4 `SM<n>`:
    - negate the condition;
    - shift a boundary by one;
