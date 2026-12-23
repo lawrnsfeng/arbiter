@@ -60,8 +60,8 @@ def _rows(n: int) -> list[dict[str, Any]]:
             "url": f"u{k}",
             "findings": [
                 {
-                    "detector": "deslop",
-                    "rule": "tangle",
+                    "detector": "unslop",
+                    "rule": "clickable-div",
                     "file": f"f{k}-{j}.py",
                     "line": 1,
                     "message": "m",
@@ -87,13 +87,13 @@ def test_precision_skips_unjudged_and_groups_by_detector_and_rule() -> None:
 
     p = sh.precision(
         [
-            f("deslop", "tangle", True, [0]),
-            f("deslop", "tangle", False, []),
-            f("deslop", "cycle", None, []),
-            f("unslop", "x", True, []),
+            f("unslop", "clickable-div", True, [0]),
+            f("unslop", "clickable-div", False, []),
+            f("unslop", "focus-removed", None, []),
+            f("unslop-wiring", "x", True, []),
         ]
     )
-    assert p["deslop"] == {
+    assert p["unslop"] == {
         "findings": 3,
         "judged": 2,
         "valid": 1,
@@ -101,8 +101,8 @@ def test_precision_skips_unjudged_and_groups_by_detector_and_rule() -> None:
         "ci95": sh.wilson(1, 2),
         "matched_reference": 1,
     }
-    assert p["deslop/cycle"]["precision"] is None and p["deslop/cycle"]["ci95"] is None
-    assert p["unslop/x"]["valid"] == 1
+    assert p["unslop/focus-removed"]["precision"] is None and p["unslop/focus-removed"]["ci95"] is None
+    assert p["unslop-wiring/x"]["valid"] == 1
 
 
 def test_totals_count_findings_per_detector_and_rule() -> None:
@@ -111,7 +111,7 @@ def test_totals_count_findings_per_detector_and_rule() -> None:
         r["status"] = "ok"
     t = sh.totals(rows)
     assert t["prs"] == 3 and t["scanned"] == 2 and t["with_findings"] == 2
-    assert t["by_detector"] == {"deslop": 4} and t["by_rule"] == {"deslop/tangle": 4}
+    assert t["by_detector"] == {"unslop": 4} and t["by_rule"] == {"unslop/clickable-div": 4}
 
 
 def test_changes_feed_wiring_anchor_through_a_rename(tmp_path: Path) -> None:
@@ -138,25 +138,13 @@ def test_changes_feed_wiring_anchor_through_a_rename(tmp_path: Path) -> None:
     assert slop.wiring_anchor(files, "a.tsx:15", "") == ("b.tsx", 14)
 
 
-def test_deslop_roots_group_changed_files_by_nearest_marker() -> None:
-    tree = {"server/package.json", "web/package.json", "py/pyproject.toml", "py/pkg/a.py", "tools/b.py", "README.md"}
-    changed = {"server/src/x.ts", "web/src/y.tsx", "web/src/z.ts", "py/pkg/a.py", "tools/b.py", "README.md", "root.js"}
-    assert sh.deslop_roots(changed, tree) == [
-        ("python", ""),
-        ("python", "py"),
-        ("typescript", ""),
-        ("typescript", "server"),
-        ("typescript", "web"),
-    ]
-
-
 def _many(det: str, n: int) -> list[dict[str, Any]]:
     return [{"detector": det, "rule": "r", "n": k} for k in range(n)]
 
 
 def test_cap_sample_limits_each_pr_and_detector_and_is_seeded() -> None:
     def rows() -> list[dict[str, Any]]:
-        return [{"url": "a", "findings": _many("unslop-wiring", 100) + _many("deslop", 3)}]
+        return [{"url": "a", "findings": _many("unslop-wiring", 100) + _many("unslop", 3)}]
 
     x, y, z = rows(), rows(), rows()
     sh.cap_sample(x, 10, 1)

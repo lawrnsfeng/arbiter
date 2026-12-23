@@ -79,7 +79,7 @@ def test_options_broken_toml_is_a_usage_error(setup: Path) -> None:
 
 
 def test_preset_save_from_a_builtin_writes_the_user_file_and_default() -> None:
-    assert options.preset_main(["save", "p1", "--default", "--from", "fast", "deslop=0"]) == 0
+    assert options.preset_main(["save", "p1", "--default", "--from", "fast", "unslop=0"]) == 0
     data = tomllib.loads(options.user_file().read_text())
     assert data["default"] == "p1"
     assert data["presets"]["p1"] == {
@@ -87,7 +87,7 @@ def test_preset_save_from_a_builtin_writes_the_user_file_and_default() -> None:
         "finder_passes": "1",
         "state": "report",
         "gates": "report",
-        "deslop": "0",
+        "unslop": "0",
     }
 
 

@@ -1,5 +1,5 @@
 [
-  {"name": "deslop-please", "repo": "deterministic-machines/deslop-please", "tag": "v0.3.0", "commit": "a2945f2f1b6414fd4e32accdaa9fa232b7be67a4", "licence": "MIT", "installer": "cargo", "used_by": "MA-10, MA-11"},
+  {"name": "deslop-please", "repo": "deterministic-machines/deslop-please", "tag": "v0.3.0", "commit": "a2945f2f1b6414fd4e32accdaa9fa232b7be67a4", "licence": "MIT", "installer": "cargo", "used_by": "MA-11"},
   {"name": "unslop-anything", "repo": "erkamyaman/unslop-anything", "tag": "v4.0.0", "commit": "8d23bbf9f3dbe877ebd1f934147da6d534c17b06", "licence": "MIT", "installer": "npm", "used_by": "T-76, A-28"},
   {"name": "cargo-fuzz", "repo": "rust-fuzz/cargo-fuzz", "tag": "0.13.2", "commit": "984c861c8dfea28055254c5f1d2659ab2cd63f76", "licence": "Apache-2.0", "installer": "cargo", "used_by": "T-53"},
   {"name": "jazzer", "repo": "CodeIntelligenceTesting/jazzer.js", "tag": "v4.0.0", "commit": "f3eb99cb0ea20fe45356535b1f60f86741974e72", "licence": "Apache-2.0", "installer": "npm", "used_by": "T-53"},

@@ -26,6 +26,25 @@ def test_deslop_new_findings_anchor_through_a_note_or_drop() -> None:
     assert slop.new_findings([via_note, elsewhere], [], {"pkg/u.py"}, "") == [(via_note, "pkg/u.py", 9)]
 
 
+def test_wiring_skips_files_the_pr_deletes_but_follows_renames(tmp_path: Path) -> None:
+    base, head = tmp_path / "base", tmp_path / "head"
+    for d, names in ((base, ("a.tsx", "gone.tsx", "old.tsx")), (head, ("a.tsx", "new.tsx", "added.tsx"))):
+        d.mkdir()
+        for n in names:
+            (d / n).write_text("x")
+    pairs = [("a.tsx", "a.tsx"), ("gone.tsx", "gone.tsx"), ("old.tsx", "new.tsx"), ("added.tsx", "added.tsx")]
+    assert slop.wiring_files(pairs, base, head) == (["a.tsx", "old.tsx"], ["a.tsx", "added.tsx", "new.tsx"])
+
+
+def test_wiring_rebound_handler_is_kept_only_when_the_event_is_still_bound_as_often() -> None:
+    base = "<a onDoubleClick={handleDoubleClickFn}/> <b onClick={x}/> <c onClick={y}/>"
+    inline = "<a onDoubleClick={() => setEditing(true)}/> <b onClick={x}/> <c onClick={y}/>"
+    dropped = "<a onDoubleClick={() => setEditing(true)}/> <b onClick={x}/>"
+    assert slop.rebound({"kind": "handler", "value": "onDoubleClick handleDoubleClickFn"}, base, inline)
+    assert not slop.rebound({"kind": "handler", "value": "onClick y"}, base, dropped)
+    assert not slop.rebound({"kind": "link", "value": "onClick y"}, base, inline)  # only handlers rebind
+
+
 def test_unslop_wiring_anchor_maps_a_base_line_to_its_hunk_on_head() -> None:
     hunk = Hunk(old_start=10, old_count=3, new_start=12, new_count=1, added=[], removed=[])
     f = DiffFile(

@@ -1805,7 +1805,6 @@ def run_all(
         state(run, p, jobs)
         behaviour(run, p)
         diff_coverage(run, p)
-        slop.deslop(run, p)
         slop.wiring(run, p)
         merge(run, p)
         verify(run, p, it, jobs)

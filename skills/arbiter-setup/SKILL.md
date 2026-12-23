@@ -22,8 +22,8 @@ values and yours).
    - **Strictness**: `gates` (enforce / report) and `state` (enforce / report / off).
    - **Experimental recall switches** (checkboxes): `base_reads` (T-19), `cochange` (T-04), `sast_candidates`
      (T-01), `diffcov` (T-72). Label each one with its ledger id and "lower precision".
-   - **Slop checks**: `deslop` on/off (structural findings new in the PR, on by default), `unslop` on/off (TS/JS UI
-     detector and wiring check).
+   - **Slop checks**: `unslop` on/off (TS/JS UI detector, on by default), `unslop_wiring` on/off (links, fields,
+     handlers and ids the PR drops; off by default, lower precision).
    - **Preset name**: default `mine`, or the name in `$ARGUMENTS`.
    - **Scope**: your default (every repo), or this repo only (default when `$ARGUMENTS` has `--repo`).
 3. Write the answers, passing only those that differ from the chosen profile:
@@ -31,8 +31,7 @@ values and yours).
    - This repo only: write `.arbiter.toml` at the repo root with `preset = "<profile>"` and an `[options]` table
      holding the differing keys. Never overwrite an existing `.arbiter.toml` without showing its current content in
      the form first.
-4. If `deslop` or `unslop` is on, run `arbiter tools install deslop-please` and/or
-   `arbiter tools install unslop-anything`. Report a failure verbatim.
+4. If `unslop` or `unslop_wiring` is on, run `arbiter tools install unslop-anything`. Report a failure verbatim.
 5. Print `arbiter options` and one line: "flags and ARBITER_* environment variables still override the preset;
    `--preset NAME` picks another for one run".
 6. With no question tool (non-interactive), run `arbiter preset save mine --default --from balanced` and say so.

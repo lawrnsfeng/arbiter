@@ -84,8 +84,14 @@ OPTIONS: dict[str, Option] = {
         Option("cochange", "0", "co-change neighbour map", ON_OFF, ledger="T-04"),
         Option("sast_candidates", "0", "unreported analyzer hits become verifier candidates", ON_OFF, ledger="T-01"),
         Option("diffcov", "0", "changed lines no test runs", ON_OFF, ledger="T-72"),
-        Option("deslop", "0", "deslop-please structural findings new in this PR", ON_OFF, ledger="MA-10"),
-        Option("unslop", "0", "unslop-anything UI detector and wiring check on changed TS/JS", ON_OFF, ledger="T-76"),
+        Option("unslop", "1", "unslop-anything UI detector on changed TS/JS", ON_OFF, ledger="T-76"),
+        Option(
+            "unslop_wiring",
+            "0",
+            "links, fields, handlers and ids the PR drops (unslop-anything)",
+            ON_OFF,
+            ledger="T-76",
+        ),
         Option("preset", "", "named preset; `none` disables presets", flag="--preset", ledger="A-29"),
         Option("cache", "~/.cache/arbiter", "tool cache; environment only", scope="install"),
         Option("judge", "auto", "eval judge", ("auto", "sonnet"), "--judge", "eval"),
@@ -115,7 +121,6 @@ BUILTIN_PRESETS: dict[str, dict[str, str]] = {
         "cochange": "1",
         "sast_candidates": "1",
         "diffcov": "1",
-        "unslop": "1",
     },
 }
 REPO_FILE = ".arbiter.toml"

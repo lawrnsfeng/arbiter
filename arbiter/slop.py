@@ -1,6 +1,6 @@
-"""Slop checks from pinned upstream tools (docs/upstream.json): deslop-please structural findings new in the PR
-(ledger MA-10) and unslop-anything's wiring record of changed TS/JS UI files (ledger T-76); `arbiter slop` runs
-deslop and the unslop detector directly on a working tree."""
+"""Slop checks from pinned upstream tools (docs/upstream.json): unslop-anything's wiring record of changed TS/JS UI
+files in the review (ledger T-76); `arbiter slop` runs deslop-please and the unslop detector directly on a working
+tree. deslop is not a review step (MA-10): python-refactor runs it (MA-11)."""
 
 import argparse
 import json
@@ -69,59 +69,6 @@ def new_findings(
                 out.append((d, rel(m["path"]), int(m["line"])))
                 break
     return out
-
-
-def deslop(run: RunDir, p: Plan) -> None:
-    """MA-10 (ARBITER_DESLOP, on by default): deslop-please structural findings the PR adds, as should-fix gate
-    findings. Base and head are linted whole; a finding is new when its stable (lint, key) is not on the base."""
-    if options.value("deslop") != "1":
-        return
-    if not (tools.BIN / "deslop-please").exists():
-        run.cov(notes=["deslop: not installed (arbiter tools install deslop-please)"])
-        return
-    wt, wt_base = run / "wt", run / "wt-base"
-    if run.worktree is None or not wt_base.is_dir():
-        run.cov(notes=["deslop: no base worktree"])
-        return
-    changed = {f["path"] for f in p["files"] if not f["excluded"]}
-    roots = sorted({(s.get("root", ""), s["lang"]) for s in p["tools"] if s.get("lang") in DESLOP_LANG})
-    g = run.load("gates.json", {"findings": [], "preexisting": [], "results": [], "analyzer_hits": []})
-    n_head = n_new = n_reported = 0
-    for root, lang in roots:
-        head, base = _deslop(wt / root, DESLOP_LANG[lang]), _deslop(wt_base / root, DESLOP_LANG[lang])
-        if isinstance(head, str) or isinstance(base, str):
-            run.cov(notes=[x for x in (head, base) if isinstance(x, str)])
-            continue
-        n_head += len(head)
-        n_new += len({(d["lint"], d["key"]) for d in head} - {(d["lint"], d["key"]) for d in base})
-        cmd = _cmd(DESLOP_LANG[lang])
-        spec = ToolSpec(name="deslop-please", kind=ToolKind.ANALYZER, cmd=cmd)
-        for d, path, line in new_findings(head, base, changed, root):
-            rec = {
-                "exec_id": "",
-                "cmd": " ".join(cmd),
-                "exit_code": 1,
-                "stdout_tail": "\n".join([d["message"], *d.get("notes", [])]),
-                "stderr_tail": "",
-                "timed_out": False,
-            }
-            g["findings"].append(
-                gate_finding(
-                    len(g["findings"]) + 1,
-                    spec,
-                    rec,
-                    path=path,
-                    line=line,
-                    claim=f"deslop-please {d['lint']}: {d['message']}; fix: {HINT[d['lint']]}",
-                    axis=Axis.TESTS if d["lint"] == "time-in-test" else Axis.DESIGN,
-                    sev=Severity.SHOULD_FIX,
-                    rung=Rung.E1,
-                    rule=f"deslop-{d['lint']}",
-                )
-            )
-            n_reported += 1
-    run.save("gates.json", g)
-    run.cov(deslop={"roots": len(roots), "head": n_head, "new": n_new, "reported": n_reported})
 
 
 TS_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
@@ -244,10 +191,30 @@ def wiring_check(
         return [], str(e)[:200] or type(e).__name__, check
 
 
+def rebound(m: dict[str, Any], base_text: str, head_text: str) -> bool:
+    """A missing handler whose event HEAD still binds as often as base did: the PR renamed it or made it inline."""
+    if m["kind"] != "handler":
+        return False
+    attr = re.compile(rf"\b{re.escape(m['value'].split()[0])}\s*=")
+    return len(attr.findall(head_text)) >= len(attr.findall(base_text))
+
+
+def read_all(root: Path, files: list[str]) -> str:
+    return "\n".join((root / f).read_text(errors="replace") for f in files)
+
+
+def wiring_files(pairs: list[tuple[str, str]], base: Path, head: Path) -> tuple[list[str], list[str]]:
+    """Base and head files to compare, from (base path, head path) pairs: a file the PR deletes takes its wiring
+    with it, so only files HEAD still has are recorded on base."""
+    kept = [(b, h) for b, h in pairs if (head / h).is_file()]
+    return sorted({b for b, _ in kept if (base / b).is_file()}), sorted({h for _, h in kept})
+
+
 def wiring(run: RunDir, p: Plan) -> None:
-    """T-76 (ARBITER_UNSLOP=1): unslop-anything records the links, form fields, handlers, test ids, ids and routes of
-    the changed TS/JS files on base and checks HEAD still has them; each one gone is a should-fix gate finding."""
-    if options.value("unslop") != "1":
+    """T-76 (ARBITER_UNSLOP_WIRING=1): unslop-anything records the links, form fields, handlers, test ids, ids and
+    routes of the changed TS/JS files on base and checks HEAD still has them; each one gone is a should-fix gate
+    finding."""
+    if options.value("unslop_wiring") != "1":
         return
     exe = tools.BIN / "unslop-wiring"
     if not exe.exists():
@@ -271,8 +238,9 @@ def wiring(run: RunDir, p: Plan) -> None:
 
         store = tools.CACHE / "wiring" / f"{run.path.name}-{root.replace('/', '_') or 'root'}.json"
         store.parent.mkdir(parents=True, exist_ok=True)
-        base_files = sorted({b for f in fs if (wt_base / root / (b := rel(f["old_path"] or f["path"]))).is_file()})
-        head_files = sorted({h for f in fs if (wt / root / (h := rel(f["path"]))).is_file()})
+        base_files, head_files = wiring_files(
+            [(rel(f["old_path"] or f["path"]), rel(f["path"])) for f in fs], wt_base / root, wt / root
+        )
         if not base_files:
             continue
         missing, why, check = wiring_check(exe, store, (wt_base / root, base_files), (wt / root, head_files))
@@ -280,8 +248,13 @@ def wiring(run: RunDir, p: Plan) -> None:
             run.cov(notes=[f"unslop wiring {root or '.'}: {why}"])
             continue
         spec = ToolSpec(name="unslop-wiring", kind=ToolKind.ANALYZER, cmd=check)
+        texts = read_all(wt_base / root, base_files), read_all(wt / root, head_files)
         for m in missing:
-            if m["kind"] == "file" or (at := wiring_anchor(p["files"], m["was"][0], root)) is None:
+            if (
+                m["kind"] == "file"
+                or rebound(m, *texts)
+                or (at := wiring_anchor(p["files"], m["was"][0], root)) is None
+            ):
                 continue
             rec = {
                 "exec_id": "",
