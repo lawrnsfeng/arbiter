@@ -249,6 +249,7 @@ Evaluation: `research/research-code-quality-platforms.md`.
 | E-29 | 2026-12-22 | Provenance, eval versions N-X, call and token counts, record/replay T0 | adopted | research-ci-evals.md F23, C10, A2 (#33 P2-P4): Aider records the commit with -dirty, Inspect versions tasks N-X, goose and Aider replay recorded model traffic; every summary now carries provenance and comparable() refuses mixed N | `arbiter/eval/common.py` provenance, EVAL_VERSIONS; `arbiter/harness.py` CALLS, TOKENS, record/replay; `tests/fixtures/replay/` |
 | E-30 | 2026-12-22 | Splits (feedback/dev/held-out) and A/A noise | adopted | #31 P0.3 and #33 P5/P9: dev = 10 most complex AACR PRs, held-out = ranks 11-20 (owner rule: benchmarks on at most 10 PRs), feedback = the seeded corpus; `arbiter evolve aa` measures flip rate, spread and MDE | `eval/splits.json`, `arbiter/eval/splits.py`, `arbiter/evolve.py` aa |
 | E-31 | 2026-12-22 | Per-agent precision table | adopted | #31 P0.2: revisions were guessed from reading false positives; seeded and aacr summaries now count main findings, TP and FP per agent (a shared finding counts for each of its agents) | `arbiter/eval/common.py` per_agent |
+| E-32 | 2026-12-22 | Duplicate design findings are not merged | proposed | evolve cycle c20261222153001: https://github.com/lawrnsfeng/arbiter/issues/40 | issue |
 
 ## 7b. Planning with a human
 
