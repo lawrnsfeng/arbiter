@@ -251,6 +251,7 @@ Evaluation: `research/research-code-quality-platforms.md`.
 | E-31 | 2026-12-22 | Per-agent precision table | adopted | #31 P0.2: revisions were guessed from reading false positives; seeded and aacr summaries now count main findings, TP and FP per agent (a shared finding counts for each of its agents) | `arbiter/eval/common.py` per_agent |
 | E-32 | 2026-12-22 | Duplicate design findings are not merged | proposed | evolve cycle c20261222153001: https://github.com/lawrnsfeng/arbiter/issues/40 | issue |
 | E-33 | 2026-12-23 | Judge calibration: blind labelling sheets stratified by the judge's verdict, scored as TPR and TNR | adopted, sheets built for AACR, Martian and SWR-Bench; human labels owed (#38) | research-ci-evals.md D16-D18, R4, R19 (#38): plain accuracy hides a judge that always says match when matches are rare; half judge-positive, half judge-negative pairs give both rates a usable sample | `arbiter/eval/calibrate.py`, `arbiter eval calibrate sheet\|score`, docs/benchmarks.md §2.3 · next: label the sheets, score them, publish the rates next to each judged score; a judge below 0.90 on clear cases does not gate |
+| E-34 | 2026-12-23 | A6b under-reports layer-move refactors because the bug-overlap exclusion suppresses them; clarifying that a layer move is reported independently should raise design recall. | dropped, gate | target skills/arbiter-review/references/agents/A6b.md; reason gate; runs c20261223045558-1-0, c20261223045558-1-1, c20261223045558-1-2 | `skills/arbiter-review/references/agents/A6b.md` |
 
 ## 7b. Planning with a human
 
