@@ -115,6 +115,31 @@ Targets from the plan: precision ≥ 0.80, recall ≥ 0.70, and 0 findings on cl
   - Only 3 PRs per repo were run.
   - The numbers are therefore indicative, not comparable to the published leaderboard.
 
+### 2.3 Judge calibration (#38)
+
+The AACR, Martian and SWR-Bench scores rest on an LLM judge. `arbiter eval calibrate` measures each judge against
+blind human labels.
+
+1. `arbiter eval calibrate sheet --judge aacr|martian|swr [--n 60] [--seed 1] [--max-judged 600]` pairs each
+   main-section finding of the local runs under `eval/results/<benchmark>/` with the references that benchmark's
+   scorer compares it to: AACR comments on the same file, every Martian golden comment of the PR, every SWR-Bench
+   ground-truth change of the PR. It draws pairs in seeded order and asks the benchmark's own judge until half
+   the sample is judge-positive and half judge-negative, or the candidates or the judge-call cap run out. AACR and
+   Martian ask Clef first; the key records whether Clef or the LLM judge decided each pair. SWR-Bench asks its
+   official prompt with a one-finding review.
+2. It writes `eval/results/calibrate-<judge>-<stamp>.csv` (shuffled rows: pair_id, benchmark, file, finding,
+   reference, and empty human_label, clear, note), a Markdown twin for reading, and the hidden key
+   `calibrate-<judge>-<stamp>-key.json` (verdicts, deciding judge, judge model, `judge_prompt_sha`, provenance).
+   Do not open the key before labelling.
+3. The labeller fills `human_label` with `match` or `no-match` and `clear` with `yes` when the call is not a
+   judgement call. Rows left unlabelled are skipped.
+4. `arbiter eval calibrate score --sheet eval/results/calibrate-<judge>-<stamp>.csv` reports the true-positive
+   rate (judge says match when the human says match) and the true-negative rate, each with a Wilson 95% interval,
+   over all labelled rows, over the clear rows, and per deciding judge. It writes
+   `calibrate-<judge>-<stamp>-score.json`. A judge below 0.90 TPR or TNR on clear cases is not used to gate.
+
+Results: none yet; the labels are owed.
+
 ## 3. Results
 
 ### 3.1 Seeded corpus: summary

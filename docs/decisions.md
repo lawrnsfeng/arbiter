@@ -250,6 +250,7 @@ Evaluation: `research/research-code-quality-platforms.md`.
 | E-30 | 2026-12-22 | Splits (feedback/dev/held-out) and A/A noise | adopted | #31 P0.3 and #33 P5/P9: dev = 10 most complex AACR PRs, held-out = ranks 11-20 (owner rule: benchmarks on at most 10 PRs), feedback = the seeded corpus; `arbiter evolve aa` measures flip rate, spread and MDE | `eval/splits.json`, `arbiter/eval/splits.py`, `arbiter/evolve.py` aa |
 | E-31 | 2026-12-22 | Per-agent precision table | adopted | #31 P0.2: revisions were guessed from reading false positives; seeded and aacr summaries now count main findings, TP and FP per agent (a shared finding counts for each of its agents) | `arbiter/eval/common.py` per_agent |
 | E-32 | 2026-12-22 | Duplicate design findings are not merged | proposed | evolve cycle c20261222153001: https://github.com/lawrnsfeng/arbiter/issues/40 | issue |
+| E-33 | 2026-12-23 | Judge calibration: blind labelling sheets stratified by the judge's verdict, scored as TPR and TNR | adopted, sheets built for AACR, Martian and SWR-Bench; human labels owed (#38) | research-ci-evals.md D16-D18, R4, R19 (#38): plain accuracy hides a judge that always says match when matches are rare; half judge-positive, half judge-negative pairs give both rates a usable sample | `arbiter/eval/calibrate.py`, `arbiter eval calibrate sheet\|score`, docs/benchmarks.md §2.3 · next: label the sheets, score them, publish the rates next to each judged score; a judge below 0.90 on clear cases does not gate |
 
 ## 7b. Planning with a human
 

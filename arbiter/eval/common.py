@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import inspect
 import json
+import math
 import os
 import re
 import shutil
@@ -34,6 +35,7 @@ EVAL_VERSIONS = {
     "refactor": "1-0",
     "evolve": "1-0",
     "slop": "1-0",
+    "calibrate": "1-0",
 }
 # agent calls and tokens of the child reviews since apply_models, summed from their coverage.json
 _USAGE_LOCK = threading.Lock()
@@ -304,6 +306,17 @@ def ratio(num: int, den: int) -> float:
 def share(num: int, den: int) -> float | None:
     """A recall over a subset that may be empty: None (no references of that kind), not 0.0 (all missed)."""
     return round(num / den, 3) if den else None
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
+    """Wilson score interval for k successes in n trials (95% at z=1.96); None for n=0."""
+    if n <= 0:
+        return None
+    p, z2 = k / n, z * z
+    d = 1 + z2 / n
+    c = (p + z2 / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / d
+    return round(max(c - h, 0.0), 3), round(min(c + h, 1.0), 3)
 
 
 def fbeta(precision: float, recall: float, beta: float) -> float:
