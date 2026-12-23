@@ -1,0 +1,1624 @@
+{
+ "benchmark": "slop harvest (AACR-Bench positive samples)",
+ "source": {
+  "repo": "alibaba/aacr-bench",
+  "sha": "07ba1b35102110404f6a931bf05dea33e6d89389",
+  "license": "Apache-2.0",
+  "snapshots": {
+   "repo": "Alibaba-Aone/aacr-bench-repos",
+   "revision": "6f0a49005a246a3df5369731c7445968052801e2"
+  },
+  "fetched": "2026-11-25T03:26:50Z"
+ },
+ "tools": {
+  "unslop-anything": "unslop-anything@4.0.0"
+ },
+ "totals": {
+  "prs": 48,
+  "scanned": 48,
+  "with_findings": 11,
+  "findings": 163,
+  "by_detector": {
+   "unslop": 17,
+   "unslop-wiring": 146
+  },
+  "by_rule": {
+   "unslop-wiring/handler": 54,
+   "unslop-wiring/id": 29,
+   "unslop-wiring/link": 24,
+   "unslop-wiring/route": 1,
+   "unslop-wiring/testid": 38,
+   "unslop/clickable-div": 9,
+   "unslop/focus-removed": 3,
+   "unslop/img-no-alt": 2,
+   "unslop/placeholder-label": 2,
+   "unslop/slop-gradient": 1
+  },
+  "by_status": {
+   "ok": 48
+  }
+ },
+ "provenance": {
+  "arbiter_commit": "05ea476590ad1d34b5a007cfd321e6f722a5d69c",
+  "dirty": true,
+  "harness_version": "omp/19.8.9",
+  "eval_version": "1-0",
+  "judge_model": "anthropic/claude-sonnet-5-5",
+  "judge_prompt_sha": "99daec955f731d1744a11b271c2db50de9b943807a6857ddf15268955ec317e8",
+  "calls": {},
+  "tokens": null,
+  "started": null,
+  "finished": "2026-12-23T02:40:44Z"
+ },
+ "label_provenance": {
+  "arbiter_commit": "05ea476590ad1d34b5a007cfd321e6f722a5d69c",
+  "dirty": true,
+  "harness_version": "omp/19.8.9",
+  "eval_version": "1-0",
+  "judge_model": "anthropic/claude-sonnet-5-5",
+  "judge_prompt_sha": "99daec955f731d1744a11b271c2db50de9b943807a6857ddf15268955ec317e8",
+  "calls": {
+   "finder": 1,
+   "V": 1,
+   "judge": 1
+  },
+  "tokens": null,
+  "started": "2026-12-23T02:40:44Z",
+  "finished": "2026-12-23T02:40:54Z",
+  "harness": "omp",
+  "model": "anthropic/claude-haiku-5-5",
+  "verify_model": "anthropic/claude-sonnet-5-5",
+  "decompose": "ocr",
+  "review_from": "",
+  "decide": "0",
+  "finder_passes": "2",
+  "judge": "auto",
+  "state": "report",
+  "gates": "report",
+  "cap": 10,
+  "seed": 20261223
+ },
+ "precision": {
+  "pooled": {
+   "unslop": {
+    "findings": 17,
+    "judged": 17,
+    "valid": 9,
+    "precision": 0.529,
+    "ci95": [
+     0.31,
+     0.738
+    ],
+    "matched_reference": 0
+   },
+   "unslop-wiring": {
+    "findings": 57,
+    "judged": 57,
+    "valid": 13,
+    "precision": 0.228,
+    "ci95": [
+     0.138,
+     0.352
+    ],
+    "matched_reference": 0
+   },
+   "unslop-wiring/handler": {
+    "findings": 33,
+    "judged": 33,
+    "valid": 5,
+    "precision": 0.152,
+    "ci95": [
+     0.067,
+     0.309
+    ],
+    "matched_reference": 0
+   },
+   "unslop-wiring/id": {
+    "findings": 6,
+    "judged": 6,
+    "valid": 1,
+    "precision": 0.167,
+    "ci95": [
+     0.03,
+     0.564
+    ],
+    "matched_reference": 0
+   },
+   "unslop-wiring/link": {
+    "findings": 10,
+    "judged": 10,
+    "valid": 3,
+    "precision": 0.3,
+    "ci95": [
+     0.108,
+     0.603
+    ],
+    "matched_reference": 0
+   },
+   "unslop-wiring/testid": {
+    "findings": 8,
+    "judged": 8,
+    "valid": 4,
+    "precision": 0.5,
+    "ci95": [
+     0.215,
+     0.785
+    ],
+    "matched_reference": 0
+   },
+   "unslop/clickable-div": {
+    "findings": 9,
+    "judged": 9,
+    "valid": 6,
+    "precision": 0.667,
+    "ci95": [
+     0.354,
+     0.879
+    ],
+    "matched_reference": 0
+   },
+   "unslop/focus-removed": {
+    "findings": 3,
+    "judged": 3,
+    "valid": 2,
+    "precision": 0.667,
+    "ci95": [
+     0.208,
+     0.939
+    ],
+    "matched_reference": 0
+   },
+   "unslop/img-no-alt": {
+    "findings": 2,
+    "judged": 2,
+    "valid": 1,
+    "precision": 0.5,
+    "ci95": [
+     0.095,
+     0.905
+    ],
+    "matched_reference": 0
+   },
+   "unslop/placeholder-label": {
+    "findings": 2,
+    "judged": 2,
+    "valid": 0,
+    "precision": 0.0,
+    "ci95": [
+     0.0,
+     0.658
+    ],
+    "matched_reference": 0
+   },
+   "unslop/slop-gradient": {
+    "findings": 1,
+    "judged": 1,
+    "valid": 0,
+    "precision": 0.0,
+    "ci95": [
+     0.0,
+     0.793
+    ],
+    "matched_reference": 0
+   }
+  },
+  "macro": {
+   "unslop": {
+    "prs": 5,
+    "precision": 0.4
+   },
+   "unslop-wiring": {
+    "prs": 10,
+    "precision": 0.137
+   }
+  }
+ },
+ "rows": [
+  {
+   "url": "https://github.com/comfyanonymous/ComfyUI/pull/7952",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 1,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/comfyanonymous/ComfyUI/pull/8446",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 2,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/comfyanonymous/ComfyUI/pull/6033",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 2,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/comfyanonymous/ComfyUI/pull/9560",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 2,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/comfyanonymous/ComfyUI/pull/6542",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 2,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/mrdoob/three.js/pull/31402",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 19,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/mrdoob/three.js/pull/30750",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 29,
+   "unsampled": 0,
+   "findings": [
+    {
+     "detector": "unslop",
+     "rule": "img-no-alt",
+     "file": "docs/page.js",
+     "line": 176,
+     "message": "Image without alt text.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The edit-button img is injected by a script that was moved or added as a new file in this PR, with no reference review noting it. The missing alt on an icon-only button is a minor accessibility nit and not a defect introduced by the PR's intent.",
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/5177",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 2,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/5955",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 2,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/4676",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 3,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/2347",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 8,
+   "unsampled": 7,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "webview-ui/src/components/account/AccountView.tsx",
+     "line": 167,
+     "message": "the PR removes link `https://cline.bot/tos` (was webview-ui/src/components/account/AccountView.tsx:168); 1 on base, 0 on HEAD",
+     "value": "https://cline.bot/tos",
+     "label": {
+      "valid": false,
+      "reason": "The PR is a wholesale revert of the account view (credits, balance and history UI removed along with the ToS/Privacy sign-up blurb), so the dropped ToS link is an intended part of that revert rather than accidental broken wiring, and no reviewer comment raised it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/chat/AutoApproveMenu.tsx",
+     "line": 223,
+     "message": "the PR removes handler `onChange const` (was webview-ui/src/components/chat/AutoApproveMenu.tsx:338, webview-ui/src/components/chat/AutoApproveMenu.tsx:364, webview-ui/src/components/chat/AutoApproveM",
+     "value": "onChange const",
+     "label": {
+      "valid": false,
+      "reason": "The handler count drop is just the PR collapsing duplicated checkbox branches into one map (and removing code elsewhere); the remaining onChange still calls updateAction, so no handler is orphaned or unwired.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/chat/AutoApproveMenu.tsx",
+     "line": 2,
+     "message": "the PR removes handler `onInput const` (was webview-ui/src/components/chat/AutoApproveMenu.tsx:402, webview-ui/src/components/history/HistoryView.tsx:176, webview-ui/src/components/settings/ApiOptions",
+     "value": "onInput const",
+     "label": {
+      "valid": false,
+      "reason": "The finding names a removed `onInput` handler in a file where the diff shows no onInput being removed, and this PR appears to be a revert/rewrite of AutoApproveMenu; the detector's wiring claim spans other files and is not a concrete problem introduced here.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/chat/ChatTextArea.tsx",
+     "line": 892,
+     "message": "the PR removes handler `onSelect handleSlashCommandsSelect` (was webview-ui/src/components/chat/ChatTextArea.tsx:1127); 1 on base, 0 on HEAD",
+     "value": "onSelect handleSlashCommandsSelect",
+     "label": {
+      "valid": false,
+      "reason": "The finding flags removal of the slash-command select handler, but the PR removes the whole slash-command feature along with the menu, state and key handling, so no dangling wiring is left behind; the flagged line is just the onDragOver prop.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/chat/ChatTextArea.tsx",
+     "line": 892,
+     "message": "the PR removes handler `onMouseDown handleMenuMouseDown` (was webview-ui/src/components/chat/ChatTextArea.tsx:1130, webview-ui/src/components/chat/ChatTextArea.tsx:1141); 2 on base, 1 on HEAD",
+     "value": "onMouseDown handleMenuMouseDown",
+     "label": {
+      "valid": false,
+      "reason": "The removed onMouseDown handler belonged to the slash-command menu, which this PR removes wholesale; the remaining context-menu usage still passes handleMenuMouseDown, so this is intentional feature removal and not a wiring bug.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "webview-ui/src/components/settings/ApiOptions.tsx",
+     "line": 735,
+     "message": "the PR removes link `https://aistudio.google.com/apikey` (was webview-ui/src/components/settings/ApiOptions.tsx:818); 1 on base, 0 on HEAD",
+     "value": "https://aistudio.google.com/apikey",
+     "label": {
+      "valid": true,
+      "reason": "The PR replaces the direct Gemini API key link (aistudio.google.com/apikey) with the generic https://ai.google.dev/ landing page, which is a regression in an otherwise unrelated revert-like change that also drops features like Doubao and the Gemini base URL.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "webview-ui/src/components/settings/ApiOptions.tsx",
+     "line": 986,
+     "message": "the PR removes link `https://app.requesty.ai/manage-api` (was webview-ui/src/components/settings/ApiOptions.tsx:1165); 1 on base, 0 on HEAD",
+     "value": "https://app.requesty.ai/manage-api",
+     "label": {
+      "valid": true,
+      "reason": "The PR drops the 'get API key at app.requesty.ai/manage-api' link and the RequestyModelPicker from the Requesty provider section, replacing them with a plain model ID field, which removes user-facing functionality and looks like an unintended regression from a bad merge/revert.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/settings/ApiOptions.tsx",
+     "line": 1355,
+     "message": "the PR removes handler `onChange setApiConfiguration` (was webview-ui/src/components/settings/ApiOptions.tsx:1582, webview-ui/src/components/settings/ApiOptions.tsx:1674); 2 on base, 0 on HEAD",
+     "value": "onChange setApiConfiguration",
+     "label": {
+      "valid": false,
+      "reason": "The finding is an artifact of a large revert-style rewrite where many onChange handlers calling setApiConfiguration were removed along with removed features, and it points at an unrelated blank line, so it does not identify a specific problem that a reviewer would flag.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "webview-ui/src/components/settings/ApiOptions.tsx",
+     "line": 1391,
+     "message": "the PR removes id `reasoning-effort-dropdown` (was webview-ui/src/components/settings/ApiOptions.tsx:1671); 1 on base, 0 on HEAD",
+     "value": "reasoning-effort-dropdown",
+     "label": {
+      "valid": false,
+      "reason": "The id `reasoning-effort-dropdown` was removed together with the whole reasoning-effort feature (state and UI) as part of a broad revert, so no dangling reference is evident and no wiring problem is shown.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "webview-ui/src/components/settings/ThinkingBudgetSlider.tsx",
+     "line": 144,
+     "message": "the PR removes id `thinking-budget-description` (was webview-ui/src/components/settings/ThinkingBudgetSlider.tsx:150); 1 on base, 0 on HEAD",
+     "value": "thinking-budget-description",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the id together with the aria-describedby, aria-label and label htmlFor wiring, leaving the slider without an accessible name or description, which is an accessibility regression a reviewer would flag.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "webview-ui/src/components/mcp/LinkPreview.tsx",
+     "line": 107,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The PR adds a new clickable div (cursor: pointer, onClick opens the browser) with no role, tabIndex or key handler, so keyboard and screen reader users cannot activate the link preview; it should be an anchor or button.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "webview-ui/src/components/mcp/McpResponseDisplay.tsx",
+     "line": 381,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The newly added <img> has an onClick that opens the image in a browser but no role, tabIndex or key handler, so keyboard and screen-reader users cannot activate it; this is a real, if minor, accessibility gap introduced by the PR (the detector's 'div' wording is slightly off since the element is an img).",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "webview-ui/src/components/mcp/McpResponseDisplay.tsx",
+     "line": 435,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The new toggle switch is a clickable div with no role, tabIndex or key handler, so keyboard and screen reader users cannot operate the display-mode toggle; a real accessibility defect introduced by this PR.",
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/4786",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 2,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/5524",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 3,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/cline/cline/pull/1808",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 7,
+   "unsampled": 22,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/account/AccountView.tsx",
+     "line": 72,
+     "message": "the PR removes handler `onClick handleLogin` (was webview-ui/src/components/account/AccountView.tsx:163, webview-ui/src/components/welcome/WelcomeView.tsx:50); 2 on base, 1 on HEAD",
+     "value": "onClick handleLogin",
+     "label": {
+      "valid": false,
+      "reason": "The finding is misleading: the `handleLogin` onClick handler still exists in AccountView.tsx at HEAD (line 75), and the count drop from 2 to 1 reflects removal of the WelcomeView usage and a rewrite of the component, not a dropped wiring in this file.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/browser/BrowserSettingsMenu.tsx",
+     "line": 102,
+     "message": "the PR removes handler `onClick toggleInfoPopover` (was webview-ui/src/components/browser/BrowserSettingsMenu.tsx:137); 1 on base, 0 on HEAD",
+     "value": "onClick toggleInfoPopover",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately replaces the connection-info popover with a settings menu (a different component design, apparently a revert), so removing the toggleInfoPopover handler is an intentional feature change rather than a wiring defect.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/browser/BrowserSettingsMenu.tsx",
+     "line": 102,
+     "message": "the PR removes handler `onClick openBrowserSettings` (was webview-ui/src/components/browser/BrowserSettingsMenu.tsx:178); 1 on base, 0 on HEAD",
+     "value": "onClick openBrowserSettings",
+     "label": {
+      "valid": false,
+      "reason": "The removed openBrowserSettings onClick is part of an intentional rewrite of the component (settings gear now toggles an inline menu with headless/viewport controls), so this is a deliberate replacement rather than a dropped or unwired handler.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/chat/AutoApproveMenu.tsx",
+     "line": 2,
+     "message": "the PR removes handler `onInput const` (was webview-ui/src/components/chat/AutoApproveMenu.tsx:402, webview-ui/src/components/history/HistoryView.tsx:176, webview-ui/src/components/settings/ApiOptions",
+     "value": "onInput const",
+     "label": {
+      "valid": false,
+      "reason": "The PR appears to be a revert that changes the file's import style and auto-approve options; the diff does not show the removed `onInput` handlers being dropped from this file, and at line 2 the finding points at an unrelated import line with no evidence of broken wiring.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/mcp/McpToolRow.tsx",
+     "line": 2,
+     "message": "the PR removes handler `onChange handleAutoApproveChange` (was webview-ui/src/components/mcp/configuration/tabs/installed/server-row/McpToolRow.tsx:44, webview-ui/src/components/mcp/configuration/tabs",
+     "value": "onChange handleAutoApproveChange",
+     "label": {
+      "valid": false,
+      "reason": "The handler `handleAutoApproveChange` was not removed; the file was renamed and the handler simplified in place, so the detector's 'removed handler' finding is a false positive from the file move.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "webview-ui/src/components/settings/ApiOptions.tsx",
+     "line": 375,
+     "message": "the PR removes link `https://console.volcengine.com/home` (was webview-ui/src/components/settings/ApiOptions.tsx:470); 1 on base, 0 on HEAD",
+     "value": "https://console.volcengine.com/home",
+     "label": {
+      "valid": false,
+      "reason": "The Doubao link was removed along with the entire Doubao provider section, so the missing link is an intentional consequence of the removal and not a wiring bug.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "webview-ui/src/components/settings/ApiOptions.tsx",
+     "line": 640,
+     "message": "the PR removes link `https://aistudio.google.com/apikey` (was webview-ui/src/components/settings/ApiOptions.tsx:790); 1 on base, 0 on HEAD",
+     "value": "https://aistudio.google.com/apikey",
+     "label": {
+      "valid": false,
+      "reason": "The Gemini key link changing from aistudio.google.com/apikey to ai.google.dev looks like part of a broad revert or merge of the file, not a distinct defect, and the link is still present and functional, so no clear regression is evident.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "webview-ui/src/components/settings/ApiOptions.tsx",
+     "line": 1048,
+     "message": "the PR removes link `https://docs.litellm.ai/docs/reasoning_content` (was webview-ui/src/components/settings/ApiOptions.tsx:1278); 1 on base, 0 on HEAD",
+     "value": "https://docs.litellm.ai/docs/reasoning_content",
+     "label": {
+      "valid": false,
+      "reason": "The removed LiteLLM reasoning_content docs link is one of many deletions in a wholesale revert-style PR that drops the LiteLLM reasoning/thinking UI along with other providers; no reviewer comment flags it, and the link is not a standalone wiring defect.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/settings/OpenAiModelPicker.tsx",
+     "line": 6,
+     "message": "the PR removes handler `onClick handleModelChange` (was webview-ui/src/components/settings/OpenAiModelPicker.tsx:145, webview-ui/src/components/settings/OpenAiModelPicker.tsx:167, webview-ui/src/compo",
+     "value": "onClick handleModelChange",
+     "label": {
+      "valid": false,
+      "reason": "The diff only changes import paths and a const-to-let; the handleModelChange definition is still present in OpenAiModelPicker.tsx, so no handler was actually removed from this file and the finding is a detector artifact.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "webview-ui/src/components/welcome/WelcomeView.tsx",
+     "line": 109,
+     "message": "the PR removes handler `onClick setShowApiOptions` (was webview-ui/src/components/welcome/WelcomeView.tsx:57); 1 on base, 0 on HEAD",
+     "value": "onClick setShowApiOptions",
+     "label": {
+      "valid": false,
+      "reason": "The diff reverts the welcome view to an older version where API options are always shown, so the `setShowApiOptions` handler was removed together with the `showApiOptions` state it controlled; nothing is left unwired, and the finding does not describe a defect.",
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://github.com/browser-use/browser-use/pull/1482",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 1,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/browser-use/browser-use/pull/857",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 1,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/browser-use/browser-use/pull/3172",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 1,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/nodejs/node/pull/57691",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 31,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/sveltejs/svelte/pull/15250",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 11,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/sveltejs/svelte/pull/16232",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 8,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/4828",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 3,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/8797",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 4,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/4163",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 1,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/9177",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 5,
+   "unsampled": 0,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/components/DialogManager.tsx",
+     "line": 149,
+     "message": "the PR removes handler `onClose uiActions.closeModelDialog` (was packages/cli/src/ui/components/DialogManager.tsx:152); 1 on base, 0 on HEAD",
+     "value": "onClose uiActions.closeModelDialog",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removed the model dialog rendering branch (and its import) from DialogManager, so the removed onClose handler is an intentional deletion rather than a wiring regression, and no evidence shows a dangling reference.",
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/5819",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 9,
+   "unsampled": 0,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/App.tsx",
+     "line": 907,
+     "message": "the PR removes handler `onSelect handleFolderTrustSelect` (was packages/cli/src/ui/App.tsx:991); 1 on base, 0 on HEAD",
+     "value": "onSelect handleFolderTrustSelect",
+     "label": {
+      "valid": false,
+      "reason": "The removed `onSelect handleFolderTrustSelect` handler belongs to the FolderTrustDialog, which the PR deliberately removes together with its hook and import (this diff reads like a revert), so no wiring is left dangling.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/App.tsx",
+     "line": 909,
+     "message": "the PR removes handler `onSelect confirmationRequest.onConfirm` (was packages/cli/src/ui/App.tsx:1006); 1 on base, 0 on HEAD",
+     "value": "onSelect confirmationRequest.onConfirm",
+     "label": {
+      "valid": false,
+      "reason": "The removed `confirmationRequest` onSelect/onConfirm handler is part of a wholesale revert of the confirmation-dialog, settings dialog and message-queue features in App.tsx, so it is intentional removal rather than a wiring bug introduced by the PR, and no reviewer comment raises it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/App.tsx",
+     "line": 928,
+     "message": "the PR removes handler `onSelect closeSettingsDialog` (was packages/cli/src/ui/App.tsx:1035); 1 on base, 0 on HEAD",
+     "value": "onSelect closeSettingsDialog",
+     "label": {
+      "valid": false,
+      "reason": "The removed `onSelect closeSettingsDialog` handler belongs to the SettingsDialog, which this PR removes along with its hook and the whole settings-dialog feature, so the handler's disappearance is a consequence of that removal and not a wiring bug.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/App.tsx",
+     "line": 928,
+     "message": "the PR removes handler `onRestartRequest process.exit` (was packages/cli/src/ui/App.tsx:1036); 1 on base, 0 on HEAD",
+     "value": "onRestartRequest process.exit",
+     "label": {
+      "valid": false,
+      "reason": "The removed `onRestartRequest process.exit` handler belonged to the folder-trust restart flow (useFolderTrust/FolderTrustDialog), which this PR deliberately reverted as a whole, so its removal is intended and not an unwired handler.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/App.tsx",
+     "line": 1071,
+     "message": "the PR removes handler `onEscapePromptChange handleEscapePromptChange` (was packages/cli/src/ui/App.tsx:1212); 1 on base, 0 on HEAD",
+     "value": "onEscapePromptChange handleEscapePromptChange",
+     "label": {
+      "valid": false,
+      "reason": "The handler removal is part of a deliberate revert of the escape-prompt feature, so the prop and its state were removed together and nothing is left dangling.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/core/src/utils/workspaceContext.ts",
+     "line": 18,
+     "message": "the PR removes handler `onDirectoriesChangedListeners new` (was packages/core/src/utils/workspaceContext.ts:22); 1 on base, 0 on HEAD",
+     "value": "onDirectoriesChangedListeners new",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the onDirectoriesChanged listener mechanism (listeners set, subscribe/notify) from WorkspaceContext, so any consumer relying on change notifications silently loses them; this is a real regression-prone removal, though no reference review comment flagged it.",
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://github.com/google-gemini/gemini-cli/pull/8154",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 5,
+   "unsampled": 0,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/cli/src/ui/components/DialogManager.tsx",
+     "line": 85,
+     "message": "the PR removes handler `onComplete uiState.loopDetectionConfirmationRequest.onComplete` (was packages/cli/src/ui/components/DialogManager.tsx:90); 1 on base, 0 on HEAD",
+     "value": "onComplete uiState.loopDetectionConfirmationRequest.onComplete",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removes the loop-detection confirmation dialog branch (along with its import and a theme revert), so the removed handler is an intended feature removal rather than a wiring bug, and no reviewer comment raised it.",
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://github.com/infiniflow/ragflow/pull/7151",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 3,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/infiniflow/ragflow/pull/6691",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 3,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/infiniflow/ragflow/pull/6553",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 6,
+   "unsampled": 2,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/datasets/datasets-pagination.tsx",
+     "line": 93,
+     "message": "the PR removes handler `onChange handlePageSizeChange` (was web/src/components/ui/ragflow-pagination.tsx:133); 1 on base, 0 on HEAD",
+     "value": "onChange handlePageSizeChange",
+     "label": {
+      "valid": false,
+      "reason": "The file was renamed and the page-size selector was deliberately dropped from the datasets-specific copy, so the removed handler reflects an intentional change rather than a wiring bug; the generic pagination component is likely still used elsewhere.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "web/src/layouts/next-header.tsx",
+     "line": 29,
+     "message": "the PR removes link `/user-setting/team` (was web/src/layouts/next-header.tsx:74); 1 on base, 0 on HEAD",
+     "value": "/user-setting/team",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the header's team-invite bell navigation to /user-setting/team along with language switching, theme toggle, help link and real user data (replaced by hardcoded avatar/email/version), which is a functional regression and not an intentional-looking cleanup.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/layouts/next-header.tsx",
+     "line": 29,
+     "message": "the PR removes handler `onThemeClick React.useCallback` (was web/src/layouts/next-header.tsx:69); 1 on base, 0 on HEAD",
+     "value": "onThemeClick React.useCallback",
+     "label": {
+      "valid": false,
+      "reason": "The PR rewrites the header as a redesign and removes the theme toggle along with its handler; the finding flags a deliberate removal, not a wiring defect, and no reviewer raised it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/add-knowledge/components/knowledge-file/index.tsx",
+     "line": 10,
+     "message": "the PR removes handler `onOk onCreateOk` (was web/src/pages/add-knowledge/components/knowledge-file/index.tsx:227, web/src/pages/dataset/dataset/index.tsx:109, web/src/pages/datasets/index.tsx:93); 3 ",
+     "value": "onOk onCreateOk",
+     "label": {
+      "valid": false,
+      "reason": "The flagged line is only an unused-import cleanup of Tooltip; the finding about handler 'onOk onCreateOk' counts does not correspond to any removed handler in this file's diff, so it is a detector misattribution rather than a real problem.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/add-knowledge/components/knowledge-file/index.tsx",
+     "line": 10,
+     "message": "the PR removes handler `onOk onSetMetaModalOk` (was web/src/pages/add-knowledge/components/knowledge-file/index.tsx:266, web/src/pages/dataset/dataset/dataset-table.tsx:209); 2 on base, 1 on HEAD",
+     "value": "onOk onSetMetaModalOk",
+     "label": {
+      "valid": false,
+      "reason": "The flagged line is only an unused-import cleanup (Tooltip removed) and the diff doesn't touch the onSetMetaModalOk handler or SetMetaModal wiring, so the 'removed handler' finding doesn't correspond to anything this PR changed in this file.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/chat/chat-configuration-modal/index.tsx",
+     "line": 173,
+     "message": "the PR removes handler `onKeyDown handleKeyDown` (was web/src/pages/chat/chat-configuration-modal/index.tsx:186, web/src/pages/flow/list/create-agent-modal.tsx:53, web/src/pages/knowledge/knowledge-cr",
+     "value": "onKeyDown handleKeyDown",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removed the Enter-to-submit keydown handler from these modals as a behavior change; the handler is intentionally deleted, not orphaned or unwired, so the finding is just a description of the removal and not a defect.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/dataset/dataset/dataset-table.tsx",
+     "line": 182,
+     "message": "the PR removes handler `onChange setPagination` (was web/src/pages/dataset/dataset/dataset-table.tsx:176, web/src/pages/files/files-table.tsx:317); 2 on base, 0 on HEAD",
+     "value": "onChange setPagination",
+     "label": {
+      "valid": true,
+      "reason": "The PR replaces the RAGFlowPagination component (with page-size selection and page jumping) with bare Previous/Next buttons and moves the table's data/state ownership and the SetMeta dialog out, a regression in pagination behavior; it also removes the explicit onChange setPagination wiring and relies on a custom onPaginationChange with inconsistent page indexing (pageIndex+1 in one branch, pageIndex in the other).",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/dataset/dataset/index.tsx",
+     "line": 21,
+     "message": "the PR removes handler `onChange handleFilterSubmit` (was web/src/pages/dataset/dataset/index.tsx:69, web/src/pages/datasets/index.tsx:63); 2 on base, 0 on HEAD",
+     "value": "onChange handleFilterSubmit",
+     "label": {
+      "valid": true,
+      "reason": "The PR removed the search/filter wiring (onChange handleFilterSubmit, search handler, filters) from ListFilterBar in both dataset pages, so filtering and search stop working, and the removal looks like unintended loss of functionality rather than a deliberate cleanup.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/dataset/dataset/use-bulk-operate-dataset.tsx",
+     "line": 5,
+     "message": "the PR removes handler `onChangeStatus useCallback` (was web/src/pages/dataset/dataset/use-bulk-operate-dataset.tsx:62); 1 on base, 0 on HEAD",
+     "value": "onChangeStatus useCallback",
+     "label": {
+      "valid": true,
+      "reason": "The PR replaces the bulk enable/disable/run/cancel/delete handlers (including onChangeStatus) with no-op `() => {}` callbacks, so the bulk action buttons silently stop working, which is a real functional regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "web/src/pages/files/move-dialog.tsx",
+     "line": 16,
+     "message": "the PR removes handler `onLoadData useCallback` (was web/src/pages/files/move-dialog.tsx:29); 1 on base, 0 on HEAD",
+     "value": "onLoadData useCallback",
+     "label": {
+      "valid": true,
+      "reason": "The PR replaces the working async folder loading, submit handler and onOk wiring with hardcoded placeholder tree data and a non-functional 'Save changes' button, so the move dialog can no longer move anything.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "focus-removed",
+     "file": "web/src/components/ui/single-tree-select.tsx",
+     "line": 66,
+     "message": "Focus outline removed with nothing in its place.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The new trigger button uses `focus:outline-none` with no `focus-visible`/ring replacement, so keyboard users lose the focus indicator on a newly added component (accessibility regression).",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "focus-removed",
+     "file": "web/src/components/ui/single-tree-select.tsx",
+     "line": 74,
+     "message": "Focus outline removed with nothing in its place.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The nested delete button uses `focus:outline-none` with no replacement focus style (e.g. focus-visible ring), so keyboard users get no focus indicator; the PR newly introduced it, though the nested button inside a button is a bigger issue and the finding is minor.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "focus-removed",
+     "file": "web/src/components/ui/single-tree-select.tsx",
+     "line": 87,
+     "message": "Focus outline removed with nothing in its place.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The focus:outline-none is on the dropdown content container (a Radix menu panel that is not itself a keyboard focus target; items handle focus styling), so it is a common pattern and not a real accessibility regression at this line; the more relevant trigger/delete buttons are at other lines.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "img-no-alt",
+     "file": "web/src/layouts/next-header.tsx",
+     "line": 127,
+     "message": "Image without alt text.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The PR adds an AvatarImage with no alt text (and a hardcoded placeholder URL), which is a genuine accessibility gap introduced here, though minor given the AvatarFallback.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "web/src/pages/dataset/dataset/parsing-status-cell.tsx",
+     "line": 34,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The PR replaced Radix DropdownMenuItem (keyboard accessible) with a plain div that has an onClick handler and no role, tabIndex or key handler, so keyboard and screen reader users can no longer reach the chunk method action, which is a real accessibility regression introduced by this PR.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "slop-gradient",
+     "file": "web/src/pages/home/applications.tsx",
+     "line": 85,
+     "message": "Purple, indigo, or pink gradient: the default AI palette.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The gradient is a deliberate design-spec color choice (blue\u2192purple\u2192indigo) for app icon tiles, and a reviewer would not block a merge over it; the real issues in this PR (hardcoded mock data, removed i18n/routing) are different concerns.",
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://github.com/infiniflow/ragflow/pull/5065",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 4,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/facebook/react/pull/32499",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 10,
+   "unsampled": 0,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "packages/react-reconciler/src/ReactFiberWorkLoop.js",
+     "line": 3520,
+     "message": "the PR removes handler `onRecoverableError root.onRecoverableError` (was packages/react-reconciler/src/ReactFiberWorkLoop.js:3531, packages/react-reconciler/src/ReactFiberWorkLoop.js:3741); 2 on base,",
+     "value": "onRecoverableError root.onRecoverableError",
+     "label": {
+      "valid": false,
+      "reason": "The removed `onRecoverableError` call lived only in `reportViewTransitionError`, which the PR deliberately deletes together with its callers; the other `root.onRecoverableError` use remains, so nothing is left unwired and this is a coherent revert rather than a wiring regression.",
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://github.com/facebook/react/pull/33059",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 5,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/14777",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 6,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/17535",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 7,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/18043",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 10,
+   "unsampled": 0,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "docs/docusaurus.config.js",
+     "line": 126,
+     "message": "the PR removes link `https://buy.immich.app` (was docs/docusaurus.config.js:131, docs/src/pages/privacy-policy.tsx:39); 2 on base, 1 on HEAD",
+     "value": "https://buy.immich.app",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removed the 'Buy Immich' navbar button, and the link still exists on the privacy-policy page, so this is an intentional change rather than a broken or orphaned link.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "docs/src/pages/index.tsx",
+     "line": 16,
+     "message": "the PR removes link `https://futo.org` (was docs/src/pages/index.tsx:16); 1 on base, 0 on HEAD",
+     "value": "https://futo.org",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately reverts the homepage header to the older logo without the FUTO link, so removing the futo.org anchor is an intended design change rather than accidental wiring loss.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "link",
+     "file": "docs/src/pages/index.tsx",
+     "line": 39,
+     "message": "the PR removes link `docs/overview/quick-start` (was docs/src/pages/index.tsx:43); 1 on base, 0 on HEAD",
+     "value": "docs/overview/quick-start",
+     "label": {
+      "valid": false,
+      "reason": "The link was deliberately retargeted from docs/overview/quick-start to docs/overview/introduction, so nothing is broken, and this looks like an intentional homepage revert and not a wiring defect worth flagging.",
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/14874",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 5,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/16893",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 5,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/immich-app/immich/pull/17879",
+   "lang": "TypeScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 7,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/vllm-project/vllm/pull/12608",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 4,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/vllm-project/vllm/pull/15998",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 5,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/vllm-project/vllm/pull/19756",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 4,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/vllm-project/vllm/pull/17425",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 4,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/bluewave-labs/Checkmate/pull/1897",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 1,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/bluewave-labs/Checkmate/pull/2883",
+   "lang": "JavaScript",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 1,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/langflow-ai/langflow/pull/6044",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 8,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/langflow-ai/langflow/pull/5388",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 13,
+   "unsampled": 58,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/GlobalVariableModal/GlobalVariableModal.tsx",
+     "line": 156,
+     "message": "the PR removes testid `credential-tab` (was src/frontend/src/components/core/GlobalVariableModal/GlobalVariableModal.tsx:153); 1 on base, 0 on HEAD",
+     "value": "credential-tab",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately reverts the tabs UI to a Select with a new testid (`select-type-global-variables`), so removing `credential-tab` is an intentional redesign rather than a wiring bug; the finding does not show that any remaining tests still depend on the old id.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/AccountMenu/index.tsx",
+     "line": 60,
+     "message": "the PR removes testid `menu_version_button` (was src/frontend/src/components/core/appHeaderComponent/components/AccountMenu/index.tsx:61); 1 on base, 0 on HEAD",
+     "value": "menu_version_button",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the `menu_version_button` test id (plus the other menu_* test ids) from the AccountMenu, which can break e2e tests or selectors that depend on them, and the removal appears unrelated to the PR's purpose.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/AccountMenu/index.tsx",
+     "line": 93,
+     "message": "the PR removes id `menu_docs_button` (was src/frontend/src/components/core/appHeaderComponent/components/AccountMenu/index.tsx:113); 1 on base, 0 on HEAD",
+     "value": "menu_docs_button",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removed the redundant span wrappers along with their data-testid/id attributes, and the finding does not show any remaining consumer (test or CSS) that depended on `menu_docs_button`, so it is not a demonstrated problem.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx",
+     "line": 117,
+     "message": "the PR removes testid `menu_flow_bar` (was src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx:238); 1 on base, 0 on HEAD",
+     "value": "menu_flow_bar",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately reverted the FlowMenu to a simpler version, and removing the `menu_flow_bar` testid is an intended part of that change, not a wiring regression; no reference review comment flags it and the finding does not show any remaining test depending on it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx",
+     "line": 195,
+     "message": "the PR removes testid `menu_refresh_flow_button` (was src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx:455); 1 on base, 0 on HEAD",
+     "value": "menu_refresh_flow_button",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the `menu_refresh_flow_button` testid (along with many other data-testids in this component, including ones for flow name and menu items) that existing e2e tests may select, and nothing in the diff shows those tests were updated.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx",
+     "line": 101,
+     "message": "the PR removes id `menu_status_saved_flow_button` (was src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx:128); 1 on base, 0 on HEAD",
+     "value": "menu_status_saved_flow_button",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately strips test ids and ids as part of a refactor of the flow menu (e.g. reverting inline name editing), so removing this id is an intended change and not an accidental wiring break that a reviewer would flag.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx",
+     "line": 195,
+     "message": "the PR removes id `menu_refresh_flow_button` (was src/frontend/src/components/core/appHeaderComponent/components/FlowMenu/index.tsx:456); 1 on base, 0 on HEAD",
+     "value": "menu_refresh_flow_button",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately strips test ids and DOM ids (and the refresh-flow menu item) as part of the FlowMenu rewrite, so the removed id is intended cleanup and not an accidental wiring break; no reviewer comment raised it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/ThemeButtons/index.tsx",
+     "line": 85,
+     "message": "the PR removes testid `menu_system_button` (was src/frontend/src/components/core/appHeaderComponent/components/ThemeButtons/index.tsx:90); 1 on base, 0 on HEAD",
+     "value": "menu_system_button",
+     "label": {
+      "valid": true,
+      "reason": "The PR removes the data-testid/id `menu_system_button` (and the light/dark siblings) from the theme buttons, which breaks any e2e tests or selectors depending on them unless they were updated or confirmed unused.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/appHeaderComponent/index.tsx",
+     "line": 50,
+     "message": "the PR removes testid `app-header` (was src/frontend/src/components/core/appHeaderComponent/index.tsx:55); 1 on base, 0 on HEAD",
+     "value": "app-header",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removes the `app-header` testid along with the dismiss-update hook, and the detector gives no sign that any test or other code still depends on that testid, so this looks like an intentional cleanup rather than a regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/core/appHeaderComponent/index.tsx",
+     "line": 81,
+     "message": "the PR removes testid `header_right_section_wrapper` (was src/frontend/src/components/core/appHeaderComponent/index.tsx:92); 1 on base, 0 on HEAD",
+     "value": "header_right_section_wrapper",
+     "label": {
+      "valid": true,
+      "reason": "The PR deletes the `header_right_section_wrapper` data-testid (and `app-header`, `header_left_section_wrapper`) from the header, which can break e2e tests or selectors that rely on them, and the removal appears unrelated to the PR's other changes.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "src/frontend/src/modals/IOModal/components/IOFieldView/components/sessionSelector/index.tsx",
+     "line": 96,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The new SessionSelector's root div toggles session visibility via onClick with no role, tabIndex or key handler, so keyboard and screen-reader users cannot expand or select a session; this is a real accessibility gap introduced by the PR, though minor and in line with the surrounding codebase's patterns.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "placeholder-label",
+     "file": "src/frontend/src/modals/IOModal/components/chatView/chatInput/components/textAreaWrapper/index.tsx",
+     "line": 49,
+     "message": "Input uses a placeholder as its only label.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The textarea was moved verbatim into a new component from the existing chat input, so any missing accessible label was already there before this PR, and a missing label on a chat input is a minor accessibility matter rather than something to block the merge.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "src/frontend/src/modals/IOModal/components/chatView/chatMessage/index.tsx",
+     "line": 251,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The clickable div is real, but the file is newly added in the diff (likely a move or rename of existing code) and carries over the pre-existing click-to-toggle thought pattern, and no reference review raised it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "src/frontend/src/modals/IOModal/components/chatView/filePreviewChat/index.tsx",
+     "line": 98,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": true,
+      "reason": "The new delete control is a clickable div that is only rendered on mouse hover, so keyboard and screen-reader users cannot reach or activate it; a button element should be used.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "src/frontend/src/modals/IOModal/index.tsx",
+     "line": 303,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The clickable div is an icon wrapper that was moved verbatim into a new file (a refactor), not introduced by this PR's logic, and no reviewer raised it; it's a minor pre-existing accessibility pattern rather than a merge-blocking issue.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "clickable-div",
+     "file": "src/frontend/src/modals/IOModal/index.tsx",
+     "line": 372,
+     "message": "Click handler on a non-interactive element such as a div, span or article. Keyboard and screen reader users cannot reach it.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The clickable div wrapping an icon is real but was moved into this file as part of a whole-file move (new file in the diff), not introduced as a new problem by this PR, and no reviewer raised it.",
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://github.com/langflow-ai/langflow/pull/5896",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 8,
+   "unsampled": 0,
+   "findings": []
+  },
+  {
+   "url": "https://github.com/langflow-ai/langflow/pull/6652",
+   "lang": "Python",
+   "status": "ok",
+   "notes": [],
+   "wall_s": 9,
+   "unsampled": 0,
+   "findings": [
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/appHeaderComponent/components/AccountMenu/index.tsx",
+     "line": 102,
+     "message": "the PR removes handler `onClick setIsCustomFeatureFlagsOpen` (was src/frontend/src/components/core/appHeaderComponent/components/AccountMenu/index.tsx:116); 1 on base, 0 on HEAD",
+     "value": "onClick setIsCustomFeatureFlagsOpen",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removes the custom feature flag dialog, its menu item and its state together, so the removed handler is intended cleanup with no dangling wiring left behind.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "id",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/tableComponent/components/tableAutoCellRender/index.tsx",
+     "line": 84,
+     "message": "the PR removes id `toggle` (was src/frontend/src/components/core/parameterRenderComponent/components/tableComponent/components/tableAutoCellRender/index.tsx:94); 1 on base, 0 on HEAD",
+     "value": "toggle",
+     "label": {
+      "valid": false,
+      "reason": "The removed `toggle` id was only an auto-generated DOM id on a ToggleShadComponent that the PR intentionally deleted in the boolean cell renderer, so no wiring is left dangling and the finding is noise.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/textAreaComponent/index.tsx",
+     "line": 148,
+     "message": "the PR removes handler `onCloseModal changeWebhookFormat` (was src/frontend/src/components/core/parameterRenderComponent/components/textAreaComponent/index.tsx:182); 1 on base, 0 on HEAD",
+     "value": "onCloseModal changeWebhookFormat",
+     "label": {
+      "valid": false,
+      "reason": "The handler removal is a deliberate part of the PR's removal of the webhook curl-format feature from the text area component (the helper, effect and readOnly were removed together), so it is not a wiring regression, and there are no reference comments flagging it.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "handler",
+     "file": "src/frontend/src/components/core/parameterRenderComponent/components/textAreaComponent/index.tsx",
+     "line": 150,
+     "message": "the PR removes handler `onClick changeWebhookFormat` (was src/frontend/src/components/core/parameterRenderComponent/components/textAreaComponent/index.tsx:185); 1 on base, 0 on HEAD",
+     "value": "onClick changeWebhookFormat",
+     "label": {
+      "valid": false,
+      "reason": "The PR deliberately removes the webhook curl formatting feature from this component (including the handler, its imports and state), so the removed onClick handler is an intentional feature removal rather than an accidental wiring regression.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop-wiring",
+     "rule": "testid",
+     "file": "src/frontend/src/components/ui/loading.tsx",
+     "line": 20,
+     "message": "the PR removes testid `loading-icon` (was src/frontend/src/components/ui/loading.tsx:21); 1 on base, 0 on HEAD",
+     "value": "loading-icon",
+     "label": {
+      "valid": false,
+      "reason": "Removing the hardcoded data-testid after {...props} lets callers pass their own testid, which looks intentional, and there is no evidence of a broken consumer or test.",
+      "matches": []
+     }
+    },
+    {
+     "detector": "unslop",
+     "rule": "placeholder-label",
+     "file": "src/frontend/src/modals/secretKeyModal/index.tsx",
+     "line": 130,
+     "message": "Input uses a placeholder as its only label.",
+     "severity": "noticeable",
+     "label": {
+      "valid": false,
+      "reason": "The placeholder-only input was already the pre-PR behavior (the PR reverts a refactor that inlined the same form), so it is not a problem this PR introduced.",
+      "matches": []
+     }
+    }
+   ]
+  }
+ ],
+ "slimmed_from": "slop-20261223024043.json (contexts dropped, labelled findings only; 81 labels carried from slop-20261222183522 and slop-20261223020658, 1 new)"
+}

@@ -1000,6 +1000,41 @@ findings do not dominate.
 **Cost.** The harvest used no tokens and took about 15 minutes. Labelling took 141 judge calls. The seeded runs
 took 37 reviews (30 plus 7 re-runs).
 
+**Re-measure after the decisions (2026-12-23).**
+- **What was re-run:** the harvest on the same 48 PRs, with the wiring fixes and with the detector limited to the
+  severities the review reports (critical and noticeable). Judge labels carried over by PR, file, line and
+  message; only 1 finding needed a new label.
+
+| Detector | Findings | Labelled | Precision | 95% CI | Macro over PRs |
+|---|---|---|---|---|---|
+| UI detector, as the review reports it | 17 | 17 | 0.529 | 0.31-0.74 | 0.40 (5 PRs) |
+| wiring check, after the fixes | 146 (was 333) | 57 | 0.228 (was 0.100) | 0.14-0.35 | 0.137 (10 PRs) |
+
+- **Why the UI detector's number rose:** the earlier 0.375 included unslop's minor rules: transition-all,
+  reduced-motion, glow, pulse and vague-button. They were 0 valid out of 11, and the review never reports them.
+  Among the reported rules, clickable-div is 6 of 9 valid and focus-removed 2 of 3.
+- **Wiring check:**
+  - The two fixes removed 56% of its findings and doubled its precision. Pooled, it now sits at the bottom of
+    arbiter's own range (0.20-0.26).
+  - Macro precision over PRs stays low, because most of what is left is deliberate feature removal.
+  - It stays off.
+- **UI detector on by default, in real reviews:** one review of each TS/JS dev PR (`aacr-20261223020102`),
+  compared with the A/A runs above, which had it off:
+
+| PR | Covered, on | Covered, A/A | Unmatched, on | Unmatched, A/A |
+|---|---|---|---|---|
+| gemini-cli#4828 | 5 | 4, 4, 4 | 6 | 9, 9, 10 |
+| react#32499 | 1 | 0, 0, 1 | 0 | 0, 0, 0 |
+| immich#17535 | 2 | 2, 1, 1 | 1 | 4, 4, 4 |
+| Checkmate#2883 | 5 | 4, 3, 6 | 9 | 13, 14, 8 |
+
+- **The detector itself added nothing to these four PRs.** It ran on every TypeScript root, at base and head, and
+  found no critical or noticeable rule on an added line. So the differences in the table come from run noise and
+  the code merged since the A/A runs, not from the detector. Turning it on cost no precision here, but four PRs
+  cannot show a gain.
+- **It failed once, on immich.** The PR deletes TypeScript files, and the detector exits 1 on a path it cannot
+  read, which dropped every finding for that root. It now gets only the files HEAD still has.
+
 ## 4. Verdict-level view (r2)
 
 - Of the 15 functional bug cases, 10 ended with a BLOCK verdict.
@@ -1101,3 +1136,5 @@ uv run arbiter eval martian fetch && uv run arbiter eval martian run --repo sent
 | [`seeded-20261222182049.json`](../eval/scores/seeded-20261222182049.json), [`seeded-20261222194911.json`](../eval/scores/seeded-20261222194911.json) | §3.18 slop cases, detectors on (second file: 429 re-runs) |
 | [`seeded-20261222182054.json`](../eval/scores/seeded-20261222182054.json), [`seeded-20261222194914.json`](../eval/scores/seeded-20261222194914.json) | §3.18 slop cases, detectors off (second file: 429 re-runs) |
 | [`seeded-20261223013242.json`](../eval/scores/seeded-20261223013242.json) | §3.18 UI cases ts-25..28, default options (UI detector on) |
+| [`slop-20261223024043.json`](../eval/scores/slop-20261223024043.json) | §3.18 re-measure: wiring after its fixes, UI detector at the review's severities |
+| [`aacr-20261223020102.json`](../eval/scores/aacr-20261223020102.json) | §3.18 the 4 TS/JS dev PRs with the UI detector on by default |
