@@ -3,7 +3,7 @@
 import argparse
 
 from ..model import Decompose
-from . import aacr, martian, refactor, seeded, slopharvest, swr
+from . import aacr, calibrate, martian, refactor, seeded, slopharvest, swr
 
 REVIEW_FROM = "review with the arbiter checkout at DIR (its .venv), for A/B runs"
 PR_HELP = "only PRs whose URL ends with this text (owner/repo/pull/N or repo/pull/N); repeatable"
@@ -115,6 +115,23 @@ def main(argv: list[str]) -> int:
     rf.add_argument("--repo", default="sentry", help="mine/sample: repository key")
     rf.add_argument("--n", type=int, default=30, help="mine: commits; sample: hits")
     rf.add_argument("--yes", action="store_true", help="rb-run: confirm a full multi-run")
+    c = sub.add_parser("calibrate", help="judge calibration (#38): blind labelling sheet, then TPR/TNR against it")
+    c.add_argument("action", choices=("sheet", "score"))
+    c.add_argument("--judge", dest="bench", choices=calibrate.BENCHES, help="sheet: the benchmark judge to sample")
+    c.add_argument("--n", type=int, default=60, help="sheet: pairs, half judge-positive and half judge-negative")
+    c.add_argument("--seed", type=int, default=1, help="sheet: draw and row-order seed")
+    c.add_argument("--max-judged", type=int, default=600, help="sheet: at most N judge calls while drawing")
+    c.add_argument("--sheet", metavar="CSV", help="score: a labelled eval/results/calibrate-<judge>-<stamp>.csv")
+    c.add_argument("--harness")
+    c.add_argument("--verify-model", help="sheet: the judge model")
     a = ap.parse_args(argv)
-    suites = {"seeded": seeded, "martian": martian, "swr": swr, "aacr": aacr, "refactor": refactor, "slop": slopharvest}
+    suites = {
+        "seeded": seeded,
+        "martian": martian,
+        "swr": swr,
+        "aacr": aacr,
+        "refactor": refactor,
+        "slop": slopharvest,
+        "calibrate": calibrate,
+    }
     return suites[a.suite].main(a)

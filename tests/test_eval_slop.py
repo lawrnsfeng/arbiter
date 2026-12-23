@@ -6,14 +6,15 @@ import pytest
 
 from arbiter import slop
 from arbiter.eval import slopharvest as sh
+from arbiter.eval.common import wilson
 
 
 def test_wilson_interval_matches_known_values() -> None:
-    assert sh.wilson(0, 0) is None
-    assert sh.wilson(5, 10) == (0.237, 0.763)
-    lo, hi = sh.wilson(10, 10) or (0, 0)
+    assert wilson(0, 0) is None
+    assert wilson(5, 10) == (0.237, 0.763)
+    lo, hi = wilson(10, 10) or (0, 0)
     assert hi == 1.0 and lo == 0.722
-    lo, hi = sh.wilson(0, 10) or (1, 1)
+    lo, hi = wilson(0, 10) or (1, 1)
     assert lo == 0.0 and hi == 0.278
 
 
@@ -98,7 +99,7 @@ def test_precision_skips_unjudged_and_groups_by_detector_and_rule() -> None:
         "judged": 2,
         "valid": 1,
         "precision": 0.5,
-        "ci95": sh.wilson(1, 2),
+        "ci95": wilson(1, 2),
         "matched_reference": 1,
     }
     assert p["unslop/focus-removed"]["precision"] is None and p["unslop/focus-removed"]["ci95"] is None

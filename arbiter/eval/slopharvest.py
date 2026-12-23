@@ -4,7 +4,6 @@ finding is a real problem and writes a seeded sample for human spot-checking."""
 
 import argparse
 import json
-import math
 import random
 import shutil
 import sys
@@ -17,7 +16,7 @@ from typing import Any, cast
 from .. import HOME, ArbiterExit, agents, diff, harness, slop, tools
 from ..model import DiffFile
 from . import aacr
-from .common import NON_WORD, PR_URL, RESULTS, apply_models, models, provenance, stamp, write_summary
+from .common import NON_WORD, PR_URL, RESULTS, apply_models, models, provenance, stamp, wilson, write_summary
 
 LANGS = ("Python", "TypeScript", "JavaScript")  # Python-main repos often carry a TS front-end
 DIR = RESULTS / "slop"
@@ -247,17 +246,6 @@ def harvest(a: argparse.Namespace) -> int:
 
 
 # --- label ---------------------------------------------------------------------------------------------------------
-
-
-def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
-    """Wilson score interval for k successes in n trials (95% at z=1.96); None for n=0."""
-    if n <= 0:
-        return None
-    p, z2 = k / n, z * z
-    d = 1 + z2 / n
-    c = (p + z2 / (2 * n)) / d
-    h = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / d
-    return round(max(c - h, 0.0), 3), round(min(c + h, 1.0), 3)
 
 
 def judge_prompt(f: dict[str, Any], refs: list[tuple[int, dict[str, Any]]]) -> str:
