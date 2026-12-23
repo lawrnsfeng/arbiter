@@ -16,7 +16,7 @@ cases followed: Python 18-24 and TypeScript 17-24. Each plants one deslop-please
 field-leak, shallow-module, time-in-test), or a form field and link that a refactor dropped (unslop wiring). Each
 pattern has a clean twin. These 15 are outside the splits (§3.18). Four UI cases followed the same day, TypeScript
 25-28: plan cards that are clickable divs and an outline removed from every field, each with a clean twin (buttons
-with `aria-pressed`, a `:focus-visible` ring). They have not been run yet.
+with `aria-pressed`, a `:focus-visible` ring). One review each on 2026-12-23 with default options (§3.18).
 
 - Each case directory holds a `base/` project that builds and passes its tests, a `change.patch`, and `expected.json`.
 - `arbiter eval seeded build` turns a case into a git repository under `eval/results/repos/<lang>-<case>/`.
@@ -987,8 +987,15 @@ findings do not dominate.
   whose event HEAD still binds as often as base. Those were the two largest groups of false findings above. The
   change has not been re-measured.
 - **unslop UI detector:** at 0.375 it is above arbiter's own precision. It is now **on by default** (`unslop=1`),
-  with a wide interval (24 findings, 5 PRs). Its recall on the planted UI cases (TypeScript 25-28) is not yet
-  measured.
+  with a wide interval (24 findings, 5 PRs).
+- **UI detector in the review, default options** (TypeScript 25-28, one review each):
+  - Its findings reach the report: 2/2 planted cases hit, as clickable-div at lines 14 and 15 and focus-removed at
+    line 13, all on the a11y axis. It added nothing to the clean twins. Their one finding each came from an LLM
+    finder about test strength.
+  - The first run of this check found two bugs, both now fixed. Every detector rule was put on the idiom axis, so
+    the scorer could not match an a11y reference. And `final_gate` folded the clickable-div hits into a nearby
+    agent finding about a different problem, so the hits disappeared from the report. Now a UI rule (a11y or
+    design axis) stays its own finding unless the agent finding is on the same axis.
 
 **Cost.** The harvest used no tokens and took about 15 minutes. Labelling took 141 judge calls. The seeded runs
 took 37 reviews (30 plus 7 re-runs).
@@ -1093,3 +1100,4 @@ uv run arbiter eval martian fetch && uv run arbiter eval martian run --repo sent
 | [`slop-20261222183522.json`](../eval/scores/slop-20261222183522.json) | §3.18 harvest on 48 AACR PRs with judge labels (labelled findings only) |
 | [`seeded-20261222182049.json`](../eval/scores/seeded-20261222182049.json), [`seeded-20261222194911.json`](../eval/scores/seeded-20261222194911.json) | §3.18 slop cases, detectors on (second file: 429 re-runs) |
 | [`seeded-20261222182054.json`](../eval/scores/seeded-20261222182054.json), [`seeded-20261222194914.json`](../eval/scores/seeded-20261222194914.json) | §3.18 slop cases, detectors off (second file: 429 re-runs) |
+| [`seeded-20261223013242.json`](../eval/scores/seeded-20261223013242.json) | §3.18 UI cases ts-25..28, default options (UI detector on) |
