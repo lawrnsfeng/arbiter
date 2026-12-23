@@ -84,7 +84,7 @@ OPTIONS: dict[str, Option] = {
         Option("cochange", "0", "co-change neighbour map", ON_OFF, ledger="T-04"),
         Option("sast_candidates", "0", "unreported analyzer hits become verifier candidates", ON_OFF, ledger="T-01"),
         Option("diffcov", "0", "changed lines no test runs", ON_OFF, ledger="T-72"),
-        Option("deslop", "1", "deslop-please structural findings new in this PR", ON_OFF, ledger="MA-10"),
+        Option("deslop", "0", "deslop-please structural findings new in this PR", ON_OFF, ledger="MA-10"),
         Option("unslop", "0", "unslop-anything UI detector and wiring check on changed TS/JS", ON_OFF, ledger="T-76"),
         Option("preset", "", "named preset; `none` disables presets", flag="--preset", ledger="A-29"),
         Option("cache", "~/.cache/arbiter", "tool cache; environment only", scope="install"),

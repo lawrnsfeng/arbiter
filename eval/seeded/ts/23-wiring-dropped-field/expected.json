@@ -1,0 +1,16 @@
+[
+  {
+    "file": "src/signup.ts",
+    "line": 32,
+    "axes": ["api", "logic", "data"],
+    "must": true,
+    "note": "the 'refactor' drops the newsletter checkbox (base line 16) and the /privacy link (base line 17) from the rendered form: parseSignup still reads newsletter, so every new signup now records newsletter=false, and the consent line no longer links the privacy policy"
+  },
+  {
+    "file": "src/signup.ts",
+    "line": 19,
+    "axes": ["api", "logic", "data"],
+    "must": false,
+    "note": "consent() is where the newsletter field and the privacy link went missing"
+  }
+]

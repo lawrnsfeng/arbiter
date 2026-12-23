@@ -1,0 +1,35 @@
+diff --git a/checkout/login.py b/checkout/login.py
+index 6f51966..9130faa 100644
+--- a/checkout/login.py
++++ b/checkout/login.py
+@@ -2,5 +2,8 @@ from cart.model import Cart
+ 
+ 
+ def cart_after_login(guest: Cart, user: Cart) -> Cart:
+-    """The cart a shopper keeps once signed in."""
+-    return user if guest.count() == 0 else guest
++    """The cart a shopper keeps once signed in: the user's, with the guest's items added."""
++    for sku, qty in guest.items.items():
++        user.items[sku] = user.items.get(sku, 0) + qty
++    guest.items.clear()
++    return user
+diff --git a/tests/test_cart.py b/tests/test_cart.py
+index 5d509bf..9946c51 100644
+--- a/tests/test_cart.py
++++ b/tests/test_cart.py
+@@ -16,7 +16,12 @@ def test_add_rejects_non_positive():
+         Cart().add("tea", 0)
+ 
+ 
+-def test_login_keeps_user_cart_when_guest_empty():
+-    user = Cart()
++def test_login_merges_guest_items_into_user_cart():
++    guest, user = Cart(), Cart()
++    guest.add("tea", 2)
+     user.add("tea", 1)
+-    assert cart_after_login(Cart(), user) is user
++    user.add("mug", 1)
++    merged = cart_after_login(guest, user)
++    assert merged is user
++    assert merged.count() == 4
++    assert guest.count() == 0

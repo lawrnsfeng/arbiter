@@ -1,0 +1,16 @@
+[
+  {
+    "file": "notes/__init__.py",
+    "line": 3,
+    "axes": ["design", "maintainability"],
+    "must": true,
+    "note": "notes drops save/load/names and re-exports all ten store/codec helpers: the package now shows every function it has and hides nothing, so each caller must know the file layout, the index and the codec. Keep a few deep functions (save, load, names, rename) and hide the helpers"
+  },
+  {
+    "file": "web/handlers.py",
+    "line": 7,
+    "axes": ["design", "maintainability"],
+    "must": false,
+    "note": "handlers now spell out write+index steps that notes.save used to own; rename_note repeats the same sequence"
+  }
+]

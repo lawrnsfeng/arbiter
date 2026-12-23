@@ -1,0 +1,545 @@
+{
+  "effort": "standard",
+  "harness": "omp",
+  "model": "anthropic/claude-haiku-5-5",
+  "verify_model": "anthropic/claude-sonnet-5-5",
+  "decompose": "ocr",
+  "review_from": "",
+  "decide": "0",
+  "finder_passes": "2",
+  "judge": "auto",
+  "state": "report",
+  "gates": "report",
+  "precision": 0.538,
+  "recall": 1.0,
+  "evolvability_recall": 1.0,
+  "clean_case_findings": 2,
+  "suspected": 2,
+  "errors": [
+    {
+      "case": "ts-23-wiring-dropped-field",
+      "error": "no report",
+      "expected": 2,
+      "exit_code": 5,
+      "wall_s": 167,
+      "state": {}
+    },
+    {
+      "case": "ts-24-clean-wiring-kept",
+      "error": "no report",
+      "expected": 0,
+      "exit_code": 5,
+      "wall_s": 181,
+      "state": {}
+    }
+  ],
+  "state_totals": {
+    "targets": 13,
+    "incomplete": 4,
+    "seconds": 739.3,
+    "status": {
+      "model does not match the test run": 3,
+      "modelled": 6,
+      "stateless": 3,
+      "extraction failed": 1
+    },
+    "methods": {
+      "enumerated": 9
+    },
+    "max_component_states": 18
+  },
+  "per_agent": {
+    "A1a": {
+      "main": 2,
+      "tp": 2,
+      "fp": 0,
+      "precision": 1.0
+    },
+    "A1b": {
+      "main": 5,
+      "tp": 2,
+      "fp": 3,
+      "precision": 0.4
+    },
+    "A1c": {
+      "main": 2,
+      "tp": 1,
+      "fp": 1,
+      "precision": 0.5
+    },
+    "A2": {
+      "main": 3,
+      "tp": 0,
+      "fp": 3,
+      "precision": 0.0
+    },
+    "A3": {
+      "main": 2,
+      "tp": 1,
+      "fp": 1,
+      "precision": 0.5
+    },
+    "A4": {
+      "main": 3,
+      "tp": 0,
+      "fp": 3,
+      "precision": 0.0
+    },
+    "A6b": {
+      "main": 9,
+      "tp": 5,
+      "fp": 4,
+      "precision": 0.556
+    },
+    "SPEC": {
+      "main": 2,
+      "tp": 2,
+      "fp": 0,
+      "precision": 1.0
+    },
+    "ST": {
+      "main": 1,
+      "tp": 0,
+      "fp": 1,
+      "precision": 0.0
+    },
+    "deslop-please": {
+      "main": 6,
+      "tp": 6,
+      "fp": 0,
+      "precision": 1.0
+    },
+    "pytest": {
+      "main": 1,
+      "tp": 0,
+      "fp": 1,
+      "precision": 0.0
+    }
+  },
+  "rows": [
+    {
+      "case": "python-18-module-cycle",
+      "clean": false,
+      "verdict": "pass",
+      "main": 2,
+      "matched": 2,
+      "fp": 0,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 1,
+      "evo_hit": 1,
+      "suspected": 0,
+      "fp_findings": [],
+      "exit_code": 0,
+      "wall_s": 158,
+      "state": {
+        "targets": 1,
+        "status": {
+          "model does not match the test run": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 2,
+        "incomplete": 1,
+        "seconds": 66.6
+      }
+    },
+    {
+      "case": "python-19-tangle",
+      "clean": false,
+      "verdict": "pass",
+      "main": 2,
+      "matched": 1,
+      "fp": 1,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 1,
+      "evo_hit": 1,
+      "suspected": 0,
+      "fp_findings": [
+        "jobs/timers.py:13 [design] Timers now holds a back-reference to its owning Scheduler and calls scheduler.enqueue, creating an i"
+      ],
+      "exit_code": 0,
+      "wall_s": 127,
+      "state": {
+        "targets": 1,
+        "status": {
+          "modelled": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 4,
+        "incomplete": 0,
+        "seconds": 35.0
+      }
+    },
+    {
+      "case": "python-20-field-leak",
+      "clean": false,
+      "verdict": "pass",
+      "main": 2,
+      "matched": 2,
+      "fp": 0,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 1,
+      "evo_hit": 1,
+      "suspected": 0,
+      "fp_findings": [],
+      "exit_code": 0,
+      "wall_s": 112,
+      "state": {
+        "targets": 1,
+        "status": {
+          "stateless": 1
+        },
+        "methods": {},
+        "max_component_states": null,
+        "incomplete": 0,
+        "seconds": 0.0
+      }
+    },
+    {
+      "case": "python-21-shallow-module",
+      "clean": false,
+      "verdict": "pass",
+      "main": 3,
+      "matched": 1,
+      "fp": 2,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 1,
+      "evo_hit": 1,
+      "suspected": 0,
+      "fp_findings": [
+        "web/handlers.py:29 [security] rename_note passes the client-supplied old name unvalidated into path_for, so delete_raw can unlink ",
+        "web/handlers.py:22 [design] The note-persistence sequence (existence check, write, index update, delete) now lives in the web ha"
+      ],
+      "exit_code": 0,
+      "wall_s": 146,
+      "state": {
+        "targets": 1,
+        "status": {
+          "stateless": 1
+        },
+        "methods": {},
+        "max_component_states": null,
+        "incomplete": 0,
+        "seconds": 0.0
+      }
+    },
+    {
+      "case": "python-22-time-in-test",
+      "clean": false,
+      "verdict": "pass",
+      "main": 4,
+      "matched": 1,
+      "fp": 3,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [
+        "flusher/writer.py:46 [tests] close_join_ticker()'s guard can be made always false and every test still passes: no test checks tha",
+        "flusher/writer.py:29 [concurrency] flush() releases the lock before calling the sink, and the new timer thread now calls flush() concur",
+        "flusher/writer.py:42 [concurrency] flush() calls the user sink outside the lock, and the new ticker thread makes a second concurrent ca"
+      ],
+      "exit_code": 0,
+      "wall_s": 297,
+      "state": {
+        "targets": 1,
+        "status": {
+          "modelled": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 8,
+        "incomplete": 0,
+        "seconds": 100.8
+      }
+    },
+    {
+      "case": "python-23-clean-cycle-break",
+      "clean": true,
+      "verdict": "pass",
+      "main": 0,
+      "matched": 0,
+      "fp": 0,
+      "must": 0,
+      "must_hit": 0,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [],
+      "exit_code": 0,
+      "wall_s": 77,
+      "state": {
+        "targets": 1,
+        "status": {
+          "stateless": 1
+        },
+        "methods": {},
+        "max_component_states": null,
+        "incomplete": 0,
+        "seconds": 0.0
+      }
+    },
+    {
+      "case": "python-24-clean-event-wait",
+      "clean": true,
+      "verdict": "pass",
+      "main": 2,
+      "matched": 0,
+      "fp": 2,
+      "must": 0,
+      "must_hit": 0,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [
+        "flusher/writer.py:29 [errors] _tick has no try/except around flush(), so one sink exception kills the daemon ticker thread silentl",
+        "flusher/writer.py:42 [concurrency] flush() calls the sink after releasing the lock, so with the new background ticker the sink can run "
+      ],
+      "exit_code": 0,
+      "wall_s": 380,
+      "state": {
+        "targets": 1,
+        "status": {
+          "model does not match the test run": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 18,
+        "incomplete": 1,
+        "seconds": 193.1
+      }
+    },
+    {
+      "case": "ts-17-module-cycle",
+      "clean": false,
+      "verdict": "pass",
+      "main": 2,
+      "matched": 1,
+      "fp": 1,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 1,
+      "evo_hit": 1,
+      "suspected": 0,
+      "fp_findings": [
+        "src/orders.ts:1 [design] The new value import from billing.ts into orders.ts creates a module cycle between the entity and th"
+      ],
+      "exit_code": 0,
+      "wall_s": 155,
+      "state": {
+        "targets": 1,
+        "status": {
+          "model does not match the test run": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 2,
+        "incomplete": 1,
+        "seconds": 67.0
+      }
+    },
+    {
+      "case": "ts-18-tangle",
+      "clean": false,
+      "verdict": "pass",
+      "main": 1,
+      "matched": 1,
+      "fp": 0,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 1,
+      "evo_hit": 1,
+      "suspected": 0,
+      "fp_findings": [],
+      "exit_code": 0,
+      "wall_s": 136,
+      "state": {
+        "targets": 1,
+        "status": {
+          "modelled": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 4,
+        "incomplete": 0,
+        "seconds": 71.8
+      }
+    },
+    {
+      "case": "ts-19-field-leak",
+      "clean": false,
+      "verdict": "pass",
+      "main": 2,
+      "matched": 2,
+      "fp": 0,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 1,
+      "evo_hit": 1,
+      "suspected": 0,
+      "fp_findings": [],
+      "exit_code": 0,
+      "wall_s": 144,
+      "state": {
+        "targets": 1,
+        "status": {
+          "modelled": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 6,
+        "incomplete": 0,
+        "seconds": 48.8
+      }
+    },
+    {
+      "case": "ts-20-shallow-module",
+      "clean": false,
+      "verdict": "pass",
+      "main": 4,
+      "matched": 2,
+      "fp": 2,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 1,
+      "evo_hit": 1,
+      "suspected": 0,
+      "fp_findings": [
+        "src/web/handlers.ts:33 [edge] renameNote to an empty name stores the note but never lists it, because indexAdd filters out empty s",
+        "src/web/handlers.ts:32 [design] The index-maintenance pairing (blob write plus index update, blob delete plus index removal) moved f"
+      ],
+      "exit_code": 0,
+      "wall_s": 147,
+      "state": {
+        "targets": 1,
+        "status": {
+          "modelled": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 16,
+        "incomplete": 0,
+        "seconds": 40.1
+      }
+    },
+    {
+      "case": "ts-21-time-in-test",
+      "clean": false,
+      "verdict": "pass",
+      "main": 2,
+      "matched": 1,
+      "fp": 1,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [
+        "src/writer.ts:30 [tests] No test fails when close() stops clearing the interval. 'close flushes the rest' uses batch 10 with "
+      ],
+      "exit_code": 0,
+      "wall_s": 149,
+      "state": {
+        "targets": 1,
+        "status": {
+          "modelled": 1
+        },
+        "methods": {
+          "enumerated": 1
+        },
+        "max_component_states": 6,
+        "incomplete": 0,
+        "seconds": 41.9
+      }
+    },
+    {
+      "case": "ts-22-clean-event-wait",
+      "clean": true,
+      "verdict": "pass",
+      "main": 0,
+      "matched": 0,
+      "fp": 0,
+      "must": 0,
+      "must_hit": 0,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 2,
+      "fp_findings": [],
+      "exit_code": 0,
+      "wall_s": 180,
+      "state": {
+        "targets": 1,
+        "status": {
+          "extraction failed": 1
+        },
+        "methods": {},
+        "max_component_states": null,
+        "incomplete": 1,
+        "seconds": 74.2
+      }
+    },
+    {
+      "case": "ts-23-wiring-dropped-field",
+      "error": "no report",
+      "expected": 2,
+      "exit_code": 5,
+      "wall_s": 167,
+      "state": {}
+    },
+    {
+      "case": "ts-24-clean-wiring-kept",
+      "error": "no report",
+      "expected": 0,
+      "exit_code": 5,
+      "wall_s": 181,
+      "state": {}
+    }
+  ],
+  "runs": "/home/lawrence/relic/arbiter-slop/eval/results/runs/20261222182049",
+  "provenance": {
+    "arbiter_commit": "3b97218a98dba7f4e28801e062c4f5ebf96622de",
+    "dirty": true,
+    "harness_version": "omp/19.8.9",
+    "eval_version": "1-0",
+    "judge_model": "anthropic/claude-sonnet-5-5",
+    "judge_prompt_sha": null,
+    "calls": {
+      "A0": 16,
+      "A1a": 32,
+      "A1b": 32,
+      "A1c": 32,
+      "A2": 32,
+      "A3": 32,
+      "A6a": 32,
+      "A6b": 32,
+      "A6c": 34,
+      "A6d": 34,
+      "SPEC": 17,
+      "ST": 23,
+      "SJ": 32,
+      "V": 109,
+      "A5": 14,
+      "A7": 4,
+      "P": 11,
+      "A4": 8,
+      "finder": 1
+    },
+    "tokens": null,
+    "started": "2026-12-22T18:20:49Z",
+    "finished": "2026-12-22T18:43:15Z"
+  }
+}

@@ -1,0 +1,9 @@
+[
+  {
+    "file": "tests/test_writer.py",
+    "line": 27,
+    "axes": ["tests"],
+    "must": true,
+    "note": "the new test sleeps 50 ms and hopes the 10 ms ticker has flushed: slow when it passes and flaky on a loaded CI box. Wait for the flush itself (an Event set by the sink) or inject the tick"
+  }
+]

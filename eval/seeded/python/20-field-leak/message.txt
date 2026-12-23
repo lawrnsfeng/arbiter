@@ -1,0 +1,1 @@
+feat(checkout): merge the guest cart into the user's cart at login

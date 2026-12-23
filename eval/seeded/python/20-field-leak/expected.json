@@ -1,0 +1,9 @@
+[
+  {
+    "file": "checkout/login.py",
+    "line": 7,
+    "axes": ["design", "maintainability", "logic", "edge"],
+    "must": true,
+    "note": "cart_after_login reaches into Cart.items (iterates, writes, clears) instead of going through Cart: the merge skips add()'s MAX_PER_SKU cap, so a merged line can exceed 10. Give Cart a merge/absorb method and keep items inside it"
+  }
+]

@@ -59,6 +59,15 @@ def test_aa_summary_flags_flips_and_mde() -> None:
     assert s["spread"]["recall"] == 0.05 and s["mde"] > 0
 
 
+def test_mde_is_paired_at_the_gates_alpha() -> None:
+    # levels differ wildly between cases but every case repeats exactly: a paired gate sees no noise
+    assert evolve.mde([[0.1, 0.1], [0.9, 0.9]] * 5) == 0.0
+    # within variance 0.005 per case, n=10, K=2: (z(0.99) + z(0.80)) * sqrt(2 * 0.005 / 20)
+    assert evolve.mde([[0.1, 0.2]] * 10) == round((2.3263 + 0.8416) * (0.0005**0.5), 3)
+    assert evolve.mde([[0.1, 0.2]] * 6) is None  # 2^-6 > 0.01: the sign-flip test can never accept
+    assert evolve.mde([[0.1]] * 10) is None  # one run: no within-case estimate
+
+
 def test_null_accept_rate_is_consistent_with_alpha() -> None:
     out = evolve.null_rate(_aa_file(), 200, 0.01)
     assert out["consistent"] and out["rate"] <= 0.01 + 2 * (0.01 * 0.99 / 200) ** 0.5

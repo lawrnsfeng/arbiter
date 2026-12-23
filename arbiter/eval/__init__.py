@@ -3,7 +3,7 @@
 import argparse
 
 from ..model import Decompose
-from . import aacr, martian, refactor, seeded, swr
+from . import aacr, martian, refactor, seeded, slopharvest, swr
 
 REVIEW_FROM = "review with the arbiter checkout at DIR (its .venv), for A/B runs"
 PR_HELP = "only PRs whose URL ends with this text (owner/repo/pull/N or repo/pull/N); repeatable"
@@ -27,7 +27,7 @@ def main(argv: list[str]) -> int:
     s = sub.add_parser("seeded")
     s.add_argument("action", choices=("build", "run"))
     s.add_argument("--lang", help="python,go,rust,ts")
-    s.add_argument("--case", help="substring filter on <lang>-<slug>")
+    s.add_argument("--case", help="substring filter on <lang>-<slug>; comma-separated for several")
     s.add_argument("--split", choices=("feedback",), help=SPLIT)
     s.add_argument("--effort", default="standard", choices=("quick", "standard", "deep"))
     s.add_argument("--harness")
@@ -91,6 +91,17 @@ def main(argv: list[str]) -> int:
     r.add_argument("--finder-passes", choices=("1", "2"), help=PASSES)
     r.add_argument("--judge", choices=("auto", "sonnet"), help=JUDGE)
     r.add_argument("--state", choices=STATE_MODES, help=STATE)
+    sl = sub.add_parser("slop", help="deslop/unslop findings on AACR PRs (harvest: no LLM) and judge labels")
+    sl.add_argument("action", choices=("harvest", "label"))
+    sl.add_argument("--pr", action="append", help=PR_HELP)
+    sl.add_argument("--parallel", type=int, default=3, help="PRs (harvest) or findings (label) at once")
+    sl.add_argument("--fresh", action="store_true", help="harvest: ignore the saved state and scan every PR again")
+    sl.add_argument("--results", metavar="FILE", help="label: an eval/results/slop-<stamp>.json harvest")
+    sl.add_argument("--sample", type=int, default=20, help="label: findings in the spot-check file")
+    sl.add_argument("--cap", type=int, default=10, help="label: at most N findings per PR and detector (seeded)")
+    sl.add_argument("--seed", type=int, default=20261223, help="label: spot-check sample seed")
+    sl.add_argument("--harness")
+    sl.add_argument("--verify-model", help="label: the judge model")
     rf = sub.add_parser("refactor", help="python-refactor skill: rule round trip, RefactorBench, mined commits, labels")
     rf.add_argument("action", choices=("rules", "rb-fetch", "rb-baseline", "rb-run", "mine", "sample", "labels"))
     rf.add_argument("--harness")
@@ -105,5 +116,5 @@ def main(argv: list[str]) -> int:
     rf.add_argument("--n", type=int, default=30, help="mine: commits; sample: hits")
     rf.add_argument("--yes", action="store_true", help="rb-run: confirm a full multi-run")
     a = ap.parse_args(argv)
-    suites = {"seeded": seeded, "martian": martian, "swr": swr, "aacr": aacr, "refactor": refactor}
+    suites = {"seeded": seeded, "martian": martian, "swr": swr, "aacr": aacr, "refactor": refactor, "slop": slopharvest}
     return suites[a.suite].main(a)

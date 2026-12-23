@@ -1,0 +1,1 @@
+feat(flusher): flush pending lines on a timer

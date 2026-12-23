@@ -1,0 +1,57 @@
+diff --git a/src/writer.ts b/src/writer.ts
+index 771e51f..27b2d14 100644
+--- a/src/writer.ts
++++ b/src/writer.ts
+@@ -1,12 +1,18 @@
+-/** Buffers lines and hands them to `sink` in batches of up to `batch`. */
++/** Buffers lines and hands them to `sink` in batches of up to `batch`; with `intervalMs` set, a timer also
++ * flushes whatever is pending every `intervalMs` milliseconds. */
+ export class BatchWriter {
+   private pending: string[] = [];
+   private readonly sink: (lines: string[]) => void;
+   private readonly batch: number;
++  private readonly timer: ReturnType<typeof setInterval> | undefined;
+ 
+-  constructor(sink: (lines: string[]) => void, batch = 100) {
++  constructor(sink: (lines: string[]) => void, batch = 100, intervalMs?: number) {
+     this.sink = sink;
+     this.batch = batch;
++    if (intervalMs !== undefined) {
++      this.timer = setInterval(() => this.flush(), intervalMs);
++      this.timer.unref();
++    }
+   }
+ 
+   write(line: string): void {
+@@ -21,6 +27,7 @@ export class BatchWriter {
+   }
+ 
+   close(): void {
++    clearInterval(this.timer);
+     this.flush();
+   }
+ }
+diff --git a/test/writer.test.ts b/test/writer.test.ts
+index 6f3b2dc..1eca60f 100644
+--- a/test/writer.test.ts
++++ b/test/writer.test.ts
+@@ -1,5 +1,6 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
++import { setTimeout as sleep } from "node:timers/promises";
+ 
+ import { BatchWriter } from "../src/writer.ts";
+ 
+@@ -19,3 +20,12 @@ test("close flushes the rest", () => {
+   w.close();
+   assert.deepEqual(got, [["a"]]);
+ });
++
++test("the interval flushes without close", async () => {
++  const got: string[][] = [];
++  const w = new BatchWriter((b) => got.push(b), 10, 10);
++  w.write("a");
++  await sleep(50);
++  assert.deepEqual(got, [["a"]]);
++  w.close();
++});

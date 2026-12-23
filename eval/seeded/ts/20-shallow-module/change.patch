@@ -1,0 +1,100 @@
+diff --git a/src/notes/index.ts b/src/notes/index.ts
+index 2f077a5..2f875e7 100644
+--- a/src/notes/index.ts
++++ b/src/notes/index.ts
+@@ -1,18 +1,3 @@
+-import { type Note, parse, serialize } from "./codec.ts";
+-import { exists, indexAdd, indexNames, readRaw, writeRaw } from "./store.ts";
+-
+-export type { Note };
+-
+ /** Notes kept as JSON blobs in a string map, with an index of names. */
+-export function save(disk: Map<string, string>, name: string, note: Note): void {
+-  writeRaw(disk, name, serialize(note));
+-  indexAdd(disk, name);
+-}
+-
+-export function load(disk: Map<string, string>, name: string): Note | undefined {
+-  return exists(disk, name) ? parse(readRaw(disk, name)) : undefined;
+-}
+-
+-export function names(disk: Map<string, string>): string[] {
+-  return indexNames(disk);
+-}
++export { type Note, parse, serialize } from "./codec.ts";
++export { deleteRaw, exists, indexAdd, indexNames, indexRemove, readRaw, writeRaw } from "./store.ts";
+diff --git a/src/web/handlers.ts b/src/web/handlers.ts
+index aade94d..e57e683 100644
+--- a/src/web/handlers.ts
++++ b/src/web/handlers.ts
+@@ -1,15 +1,37 @@
+-import * as notes from "../notes/index.ts";
++import {
++  deleteRaw,
++  exists,
++  indexAdd,
++  indexNames,
++  indexRemove,
++  type Note,
++  parse,
++  readRaw,
++  serialize,
++  writeRaw,
++} from "../notes/index.ts";
+ 
+-export function putNote(disk: Map<string, string>, name: string, body: notes.Note): number {
+-  notes.save(disk, name, body);
++export function putNote(disk: Map<string, string>, name: string, body: Note): number {
++  writeRaw(disk, name, serialize(body));
++  indexAdd(disk, name);
+   return 204;
+ }
+ 
+-export function getNote(disk: Map<string, string>, name: string): [number, notes.Note] {
+-  const note = notes.load(disk, name);
+-  return note === undefined ? [404, {}] : [200, note];
++export function getNote(disk: Map<string, string>, name: string): [number, Note] {
++  if (!exists(disk, name)) return [404, {}];
++  return [200, parse(readRaw(disk, name))];
+ }
+ 
+ export function listNotes(disk: Map<string, string>): [number, string[]] {
+-  return [200, notes.names(disk)];
++  return [200, indexNames(disk)];
++}
++
++export function renameNote(disk: Map<string, string>, from: string, to: string): number {
++  if (!exists(disk, from)) return 404;
++  if (exists(disk, to)) return 409;
++  writeRaw(disk, to, readRaw(disk, from));
++  indexAdd(disk, to);
++  deleteRaw(disk, from);
++  indexRemove(disk, from);
++  return 204;
+ }
+diff --git a/test/handlers.test.ts b/test/handlers.test.ts
+index ad68f66..8b34fb5 100644
+--- a/test/handlers.test.ts
++++ b/test/handlers.test.ts
+@@ -1,7 +1,7 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+ 
+-import { getNote, listNotes, putNote } from "../src/web/handlers.ts";
++import { getNote, listNotes, putNote, renameNote } from "../src/web/handlers.ts";
+ 
+ test("put then get", () => {
+   const disk = new Map<string, string>();
+@@ -13,3 +13,12 @@ test("put then get", () => {
+ test("a missing note is 404", () => {
+   assert.deepEqual(getNote(new Map(), "nope"), [404, {}]);
+ });
++
++test("rename moves the note", () => {
++  const disk = new Map<string, string>();
++  putNote(disk, "a", { text: "hi" });
++  assert.equal(renameNote(disk, "a", "b"), 204);
++  assert.deepEqual(getNote(disk, "b"), [200, { text: "hi" }]);
++  assert.deepEqual(getNote(disk, "a"), [404, {}]);
++  assert.deepEqual(listNotes(disk), [200, ["b"]]);
++});

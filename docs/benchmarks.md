@@ -11,6 +11,11 @@ The corpus has 38 small projects: 12 each in Python and TypeScript (8 with a pla
 Go and Rust (5 and 2). Cases 10-12 in Python and TypeScript test decisions and design drift
 (`10-decision-rejected-rival`, `11-design-drift`, and the clean `12-clean-decision-honoured`).
 
+Later additions: #36 added 11 cases (49 in all, the feedback split of `eval/splits.json`). On 2026-12-23, 15 slop
+cases followed: Python 18-24 and TypeScript 17-24. Each plants one deslop-please pattern (module-cycle, tangle,
+field-leak, shallow-module, time-in-test), or a form field and link that a refactor dropped (unslop wiring). Each
+pattern has a clean twin. These 15 are outside the splits (§3.18).
+
 - Each case directory holds a `base/` project that builds and passes its tests, a `change.patch`, and `expected.json`.
 - `arbiter eval seeded build` turns a case into a git repository under `eval/results/repos/<lang>-<case>/`.
   - It commits `base/` as the base, applies the patch and commits the head.
@@ -869,16 +874,22 @@ langflow's crash also counted as 0 unmatched findings.
 
 | Set | Runs | Precision per run | Recall per run | Cases whose covered count flips | Recall spread | MDE (per-case recall) |
 |---|---|---|---|---|---|---|
-| 10 PRs | K=3 | 0.216, 0.198, 0.258 | 0.157, 0.157, 0.179 | 7/10 | ±0.022 | 0.131 |
+| 10 PRs | K=3 | 0.216, 0.198, 0.258 | 0.157, 0.157, 0.179 | 7/10 | ±0.022 | 0.05 (paired; 0.131 unpaired) |
 
 - The headline recall barely moves between runs (±0.022), but 7 of 10 PRs change their covered count: per-PR results
   are noisy, the sum is stable. Precision moves more (0.20 to 0.26) because a few PRs swing the unmatched-finding
   count by up to 12.
-- MDE is 0.131 on the per-case recall scale at n=10, K=3 (`2.80·sqrt(between/n + within/(n·K))`), under #31's 0.20
-  target. The earlier 5-PR K=3 figure (0.092) came from the crashed langflow review and is withdrawn.
-- Most of that MDE is variance between PRs (0.022), not between runs (0.004), so more runs barely help: by the same
-  formula, 20 PRs give about 0.10, 40 about 0.07 and 60-100 about 0.05. The gate is paired, so the formula probably
-  overstates the noise; no candidate has reached the gate yet to measure the per-PR spread of an edit's effect.
+- MDE is 0.05 on the per-case recall scale at n=10, K=3, under #31's 0.20 target. It is the paired form the gate
+  actually tests: `(z(1−α) + z(0.80))·sqrt(2·within/(K·n))` at the gate's one-sided α = 0.01, with `within` the mean
+  per-PR variance across the A/A runs. The earlier 5-PR K=3 figure (0.092) came from the crashed langflow review and
+  is withdrawn.
+- The earlier formula, `2.80·sqrt(between/n + within/(n·K))` (two-sided 5%), gave 0.131. It charged the gate for
+  the variance between PRs (0.022), which cancels in a case-by-case comparison; only the run-to-run variance (0.004)
+  remains.
+- 0.05 is a lower bound: it assumes an edit shifts every PR alike. A real brief edit helps some PRs and hurts others,
+  and that spread adds to the noise; no candidate has reached the gate yet to measure it. Scaling with 1/sqrt(n):
+  about 0.035 at 20 PRs and 0.029 at 30. Below 7 PRs the sign-flip test cannot reach α = 0.01 and `mde()` returns
+  none.
 
 **Current vs `6676b9b`.** Exact one-sided paired sign-flip tests over the 10 per-PR differences in covered
 references (current = mean of runs 0 and 1):
@@ -903,6 +914,80 @@ references (current = mean of runs 0 and 1):
 **Cost.** 42 PR reviews (32 A/A including the two re-runs, 10 old), the 49-case seeded run and one proposer call:
 about 2 five-hour usage windows. The 2026-12-22 evening runs (seeded run, two re-runs, last 5 PRs of run 2, cycle)
 took the 7-day usage from 45% to 53%.
+
+### 3.18 Do deslop and unslop work? Planted recall and precision on real PRs (2026-12-23)
+
+**Question.** deslop (MA-10, then on by default) and unslop (T-76, off) are deterministic detectors, so run-to-run
+noise is not the issue. Each finding is labelled as true or false instead: recall on planted cases, then precision
+on real PRs.
+
+**Planted recall.** The 15 slop cases (§1.1) were reviewed twice from `feat/slop-proof`, once with
+`ARBITER_DESLOP=1 ARBITER_UNSLOP=1` and once with both off. Seven reviews first failed on a rate limit (429, after
+the 5-hour window passed 99%) and were re-run; the table merges both result files per arm.
+
+| Case | Detectors on: must hit (main, matched) | Detectors off |
+|---|---|---|
+| python-18 module-cycle | 1/1 (2, 2) | 1/1 (1, 1) |
+| python-19 tangle | 1/1 (2, 1) | 0/1 (0, 0) |
+| python-20 field-leak | 1/1 (2, 2) | 1/1 (2, 2) |
+| python-21 shallow-module | 1/1 (3, 1) | 0/1 (2, 0) |
+| python-22 time-in-test | 1/1 (4, 1) | 1/1 (2, 1) |
+| ts-17 module-cycle | 1/1 (2, 1) | 0/1 (0, 0) |
+| ts-18 tangle | 1/1 (1, 1) | 0/1 (0, 0) |
+| ts-19 field-leak | 1/1 (2, 2) | 1/1 (2, 2) |
+| ts-20 shallow-module | 1/1 (4, 2) | 0/1 (2, 0) |
+| ts-21 time-in-test | 1/1 (2, 1) | 0/1 (1, 0) |
+| ts-23 wiring dropped field | 1/1 (3, 2) | 1/1 (3, 1) |
+| **planted, total** | **11/11** | **5/11** |
+| 4 clean twins: findings | 2 (python-24, both from LLM finders) | 3 |
+
+- With the detectors on, every planted pattern is found. Without them, the finders miss tangle, shallow-module and
+  the TS cycle and timer cases. That is 6 cases won and 0 lost, a one-sided sign test of p = 1/64 ≈ 0.016.
+- No detector finding landed on a clean twin. The clean-case findings come from the LLM finders in both arms.
+- The finders catch field leaks, the Python cycle and the dropped wiring on their own.
+
+**Precision on real PRs.** `arbiter eval slop harvest` runs the detectors with no LLM. It covers the head and base
+of all 48 Python, TypeScript and JavaScript AACR positive PRs, per project root as the review does. It keeps what
+the PR adds: 398 findings in 20 PRs (deslop 37, unslop UI detector 28, unslop wiring 333; 4 PRs partial, where a
+second language had no project marker). `arbiter eval slop label` asks the Sonnet judge per finding whether it is a
+real problem the PR introduced that a senior reviewer would flag before merge, and whether it matches an AACR
+reference comment. It labels at most 10 findings per PR and detector (seeded sample), so langflow#5388's 116
+findings do not dominate.
+
+| Detector | Labelled | Valid | Precision | 95% CI (Wilson) | Macro over PRs | Matched reference |
+|---|---|---|---|---|---|---|
+| deslop | 37 | 3 | 0.081 | 0.028-0.213 | 0.071 (16 PRs) | 0 |
+| unslop wiring | 80 | 8 | 0.100 | 0.052-0.185 | 0.068 (12 PRs) | 0 |
+| unslop UI detector | 24 | 9 | 0.375 | 0.212-0.573 | 0.29 (5 PRs) | 0 |
+
+- By rule:
+  - deslop: tangle 0/12, field-leak 0/8, module-cycle 1/12, time-in-test 2/5.
+  - wiring: handler 4/54, id 1/16, testid 2/6, link 1/4.
+  - UI detector: clickable-div 6/8 and focus-removed 2/3 are the strong rules. transition-all, reduced-motion and
+    placeholder-label are 0/8 together.
+- Why deslop and wiring fail, from the judge's reasons:
+  - A cycle or tangle that existed before the PR counts as new when the PR changes its membership. deslop's key
+    lists the members, so for example a 99-member tangle in langflow became "new".
+  - Wiring reports every entry of a deleted or moved file.
+  - Wiring reports a handler the PR re-added inline under the same event.
+- The judge is from the Sonnet family and has no human calibration yet (#38). `label` wrote a 20-finding human
+  spot-check sheet, `eval/results/slop-20261222183522-spotcheck.md`. It is local and not committed (376 KB of
+  context).
+
+**Verdict.**
+- **deslop:** it works on planted patterns, but on real PRs 92% of its findings are false. That is below the
+  MA-10 rule of 0.3, so deslop is now **off by default** (`deslop=0`).
+- **unslop wiring:** at 0.10 it is far below arbiter's own precision (0.20-0.26 per run on the dev PRs, §3.17).
+  It stays off.
+- **unslop UI detector:** at 0.375 it does not lower precision, but its interval is wide (24 findings, 5 PRs). One
+  switch, `unslop`, turns on both the detector and the wiring check. So the thorough preset also brings in the
+  weak wiring findings until the two get separate switches.
+- **Fixes that could change these verdicts** (ledger `next` on MA-10 and T-76):
+  - count a cycle as new only when no base cycle shares its members;
+  - skip wiring entries of deleted or moved files, and handlers re-added under the same event.
+
+**Cost.** The harvest used no tokens and took about 15 minutes. Labelling took 141 judge calls. The seeded runs
+took 37 reviews (30 plus 7 re-runs).
 
 ## 4. Verdict-level view (r2)
 
@@ -1001,3 +1086,6 @@ uv run arbiter eval martian fetch && uv run arbiter eval martian run --repo sent
 | [`aacr-20261222043320-old6676b9b.json`](../eval/scores/aacr-20261222043320-old6676b9b.json) | §3.17 6676b9b on the 10 dev PRs |
 | [`null-20261222101848.json`](../eval/scores/null-20261222101848.json) | §3.17 evolve null control, 200 permutations |
 | [`null-20261222171836.json`](../eval/scores/null-20261222171836.json) | §3.17 null control on the K=3, 10-PR A/A file: 0/200 |
+| [`slop-20261222183522.json`](../eval/scores/slop-20261222183522.json) | §3.18 harvest on 48 AACR PRs with judge labels (labelled findings only) |
+| [`seeded-20261222182049.json`](../eval/scores/seeded-20261222182049.json), [`seeded-20261222194911.json`](../eval/scores/seeded-20261222194911.json) | §3.18 slop cases, detectors on (second file: 429 re-runs) |
+| [`seeded-20261222182054.json`](../eval/scores/seeded-20261222182054.json), [`seeded-20261222194914.json`](../eval/scores/seeded-20261222194914.json) | §3.18 slop cases, detectors off (second file: 429 re-runs) |

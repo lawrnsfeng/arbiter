@@ -52,7 +52,7 @@ def cases(lang: str | None, case: str | None, split: str | None = None) -> list[
     if lang:
         out = [p for p in out if p.parent.name in lang.split(",")]
     if case:
-        out = [p for p in out if case in case_name(p)]
+        out = [p for p in out if any(c in case_name(p) for c in case.split(","))]
     return out
 
 

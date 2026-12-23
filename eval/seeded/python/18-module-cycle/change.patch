@@ -1,0 +1,42 @@
+diff --git a/shop/orders.py b/shop/orders.py
+index 98a7508..1d10a4d 100644
+--- a/shop/orders.py
++++ b/shop/orders.py
+@@ -1,5 +1,7 @@
+ from dataclasses import dataclass, field
+ 
++from shop.gateway import Gateway
++
+ 
+ @dataclass
+ class Order:
+@@ -7,3 +9,12 @@ class Order:
+     total_cents: int
+     paid: bool = False
+     skus: list[str] = field(default_factory=list)
++
++    def pay(self, gateway: Gateway) -> None:
++        """Capture the total once; paying a paid order does nothing."""
++        from shop.billing import capture  # imported here: billing imports orders
++
++        if self.paid:
++            return
++        capture(self.id, self.total_cents, gateway)
++        self.paid = True
+diff --git a/tests/test_billing.py b/tests/test_billing.py
+index 254dddb..ff8c31a 100644
+--- a/tests/test_billing.py
++++ b/tests/test_billing.py
+@@ -27,3 +27,12 @@ def test_declined_raises():
+ 
+ def test_receipt_line():
+     assert receipt_line(Order("o-3", 400)) == "o-3: 4.00 (due)"
++
++
++def test_order_pays_once():
++    gw = FakeGateway()
++    order = Order("o-4", 400)
++    order.pay(gw)
++    order.pay(gw)
++    assert order.paid
++    assert gw.captured == [("o-4", 400)]
