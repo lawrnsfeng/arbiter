@@ -1064,6 +1064,59 @@ took 37 reviews (30 plus 7 re-runs).
 - **It failed once, on immich.** The PR deletes TypeScript files, and the detector exits 1 on a path it cannot
   read, which dropped every finding for that root. It now gets only the files HEAD still has.
 
+### 3.19 Did 2026-12-23's changes lower accuracy? 20 complex AACR PRs (2026-12-23)
+
+**Question.** #39-#47 changed the review: deslop was removed, the UI detector turned on, the wiring check got its
+own switch, and duplicate design findings now merge. Did recall or precision drop?
+
+**Setup.**
+- Arms: master `a4ab87c` against `246ec0d`, the code before these changes. Both were scored by the current judge.
+- PRs: the 20 most complex AACR PRs outside the held-out split, by changed lines.
+  - The dev split: ranks 1-10, 554-971 lines.
+  - Ranks 21-30: 213-312 lines.
+  - Ranks 11-20 are held-out and stay unscored until a candidate is confirmed.
+- Runs: new, one review per PR. Old: on dev, the mean of the three A/A runs (§3.17); on ranks 21-30, one review per
+  PR with `--review-from` a `246ec0d` checkout.
+
+| PR | Set | Refs | Covered, new | Covered, old | Unmatched, new | Unmatched, old |
+|---|---|---|---|---|---|---|
+| typescript-go#831 | dev | 15 | 1 | 1.33 | 0 | 0 |
+| typescript-go#698 | dev | 3 | 0 | 0 | 0 | 0 |
+| gofr#1617 | dev | 5 | 2 | 2.67 | 5 | 3.67 |
+| ComfyUI#8446 | dev | 18 | 5 | 5 | 9 | 9.67 |
+| gemini-cli#4828 | dev | 19 | 3 | 4 | 11 | 9.33 |
+| react#32499 | dev | 11 | 1 | 0.33 | 1 | 0 |
+| immich#17535 | dev | 20 | 2 | 1.33 | 2 | 4 |
+| ollama#9746 | dev | 15 | 5 | 2.67 | 14 | 12.67 |
+| Checkmate#2883 | dev | 25 | 5 | 4.33 | 11 | 11.67 |
+| langflow#6044 | dev | 9 | 3 | 1.33 | 22 | 24.33 |
+| gofr#1681 | 21-30 | 4 | 2 | 1 | 3 | 4 |
+| gofr#1325 | 21-30 | 2 | 1 | 1 | 3 | 3 |
+| gofr#1355 | 21-30 | 3 | 2 | 3 | 2 | 3 |
+| gemini-cli#4163 | 21-30 | 1 | 0 | 0 | 1 | 2 |
+| gemini-cli#5819 | 21-30 | 10 | 1 | 3 | 4 | 7 |
+| immich#14777 | 21-30 | 7 | 1 | 1 | 1 | 0 |
+| immich#18043 | 21-30 | 6 | 0 | 0 | 3 | 1 |
+| immich#17879 | 21-30 | 7 | 1 | 1 | 6 | 5 |
+| Checkmate#1897 | 21-30 | 7 | 2 | 1 | 5 | 8 |
+| union#3414 | 21-30 | 13 | 2 | 0 | 8 | 9 |
+| **total** | | 200 | **39** | **34.0** | **111** | **117.3** |
+
+**Result.**
+- **Recall:** 39 against 34.0 covered references out of 200 (0.195 against 0.170).
+  - Per-case recall changed by +0.013 on average: 8 PRs up, 5 down, 7 tied.
+  - An exact one-sided sign-flip test gives p = 0.67 for "new is worse", so there is no evidence of a drop.
+  - The one-sided 95% lower bound on the change is -0.038, inside the paired MDE (§3.17).
+- **Precision:** new 0.25 on dev and 0.234 on ranks 21-30. Old: the A/A runs gave 0.198-0.258 on dev, and the
+  single run gave 0.208 on ranks 21-30. Unmatched findings fell from 117.3 to 111.
+- **Largest single drop:** gemini-cli#5819, 3 to 1 covered. One review per arm cannot separate that from run noise
+  (§3.17: 7 of 10 PRs change their covered count between identical runs).
+- **Verdict:** accuracy did not drop. If anything, recall and precision are slightly up.
+
+**Cost.** 30 reviews (20 new, 10 old), run in parallel with the evolve cycle's gate. The 7-day usage went from 88%
+to 99%. The cycle was paused (SIGSTOP) so this check could finish. It resumes with `arbiter evolve cycle --resume
+c20261223045558` after the weekly reset.
+
 ## 4. Verdict-level view (r2)
 
 - Of the 15 functional bug cases, 10 ended with a BLOCK verdict.
@@ -1167,3 +1220,5 @@ uv run arbiter eval martian fetch && uv run arbiter eval martian run --repo sent
 | [`seeded-20261223013242.json`](../eval/scores/seeded-20261223013242.json) | §3.18 UI cases ts-25..28, default options (UI detector on) |
 | [`slop-20261223024043.json`](../eval/scores/slop-20261223024043.json) | §3.18 re-measure: wiring after its fixes, UI detector at the review's severities |
 | [`aacr-20261223020102.json`](../eval/scores/aacr-20261223020102.json) | §3.18 the 4 TS/JS dev PRs with the UI detector on by default |
+| [`aacr-20261223092951.json`](../eval/scores/aacr-20261223092951.json), [`aacr-20261223093011.json`](../eval/scores/aacr-20261223093011.json) | §3.19 master `a4ab87c` on dev and on ranks 21-30 |
+| [`aacr-20261223093032.json`](../eval/scores/aacr-20261223093032.json) | §3.19 `246ec0d` on ranks 21-30 |

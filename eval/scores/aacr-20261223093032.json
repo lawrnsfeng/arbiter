@@ -1,0 +1,693 @@
+{
+  "benchmark": "AACR-Bench",
+  "effort": "standard",
+  "prs": 10,
+  "ok": 10,
+  "precision": 0.208,
+  "recall": 0.183,
+  "f1": 0.195,
+  "f2": 0.188,
+  "recall_by_category": {
+    "Code Defect": 0.205,
+    "Maintainability and Readability": 0.0,
+    "Performance": 0.286
+  },
+  "maintainability_recall": 0.0,
+  "functional_recall": 0.216,
+  "evolvability_findings": 21,
+  "per_agent": {
+    "A1a": {
+      "main": 9,
+      "tp": 6,
+      "fp": 3,
+      "precision": 0.667
+    },
+    "A1b": {
+      "main": 3,
+      "tp": 2,
+      "fp": 1,
+      "precision": 0.667
+    },
+    "A1c": {
+      "main": 8,
+      "tp": 2,
+      "fp": 6,
+      "precision": 0.25
+    },
+    "A2": {
+      "main": 8,
+      "tp": 2,
+      "fp": 6,
+      "precision": 0.25
+    },
+    "A3": {
+      "main": 4,
+      "tp": 1,
+      "fp": 3,
+      "precision": 0.25
+    },
+    "A4": {
+      "main": 2,
+      "tp": 1,
+      "fp": 1,
+      "precision": 0.5
+    },
+    "A5": {
+      "main": 3,
+      "tp": 1,
+      "fp": 2,
+      "precision": 0.333
+    },
+    "A5b": {
+      "main": 3,
+      "tp": 0,
+      "fp": 3,
+      "precision": 0.0
+    },
+    "A6a": {
+      "main": 2,
+      "tp": 0,
+      "fp": 2,
+      "precision": 0.0
+    },
+    "A6b": {
+      "main": 4,
+      "tp": 0,
+      "fp": 4,
+      "precision": 0.0
+    },
+    "A6c": {
+      "main": 13,
+      "tp": 1,
+      "fp": 12,
+      "precision": 0.077
+    },
+    "A6d": {
+      "main": 5,
+      "tp": 0,
+      "fp": 5,
+      "precision": 0.0
+    },
+    "A8": {
+      "main": 2,
+      "tp": 1,
+      "fp": 1,
+      "precision": 0.5
+    },
+    "SPEC": {
+      "main": 9,
+      "tp": 5,
+      "fp": 4,
+      "precision": 0.556
+    },
+    "ST": {
+      "main": 1,
+      "tp": 0,
+      "fp": 1,
+      "precision": 0.0
+    }
+  },
+  "harness": "omp",
+  "model": "anthropic/claude-haiku-5-5",
+  "verify_model": "anthropic/claude-sonnet-5-5",
+  "decompose": "ocr",
+  "review_from": "/home/lawrence/relic/arbiter-old",
+  "decide": "0",
+  "finder_passes": "2",
+  "judge": "auto",
+  "state": "report",
+  "gates": "report",
+  "judge_clef": {
+    "model": "clef",
+    "min_confidence": 0.8,
+    "quota": 40,
+    "last_errors": []
+  },
+  "source": {
+    "repo": "alibaba/aacr-bench",
+    "sha": "07ba1b35102110404f6a931bf05dea33e6d89389",
+    "license": "Apache-2.0",
+    "snapshots": {
+      "repo": "Alibaba-Aone/aacr-bench-repos",
+      "revision": "6f0a49005a246a3df5369731c7445968052801e2"
+    },
+    "fetched": "2026-11-25T03:26:50Z"
+  },
+  "rows": [
+    {
+      "url": "https://github.com/gofr-dev/gofr/pull/1681",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 293,
+      "findings": 5,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 4,
+      "covered": 1,
+      "by_category": {
+        "Code Defect": [
+          1,
+          4
+        ]
+      },
+      "evolvability_findings": 0,
+      "per_agent": {
+        "A1a": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A1c": {
+          "main": 3,
+          "tp": 1,
+          "fp": 2,
+          "precision": 0.333
+        },
+        "A2": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A5": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "SPEC": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/gofr-dev/gofr/pull/1325",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 332,
+      "findings": 4,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 2,
+      "covered": 1,
+      "by_category": {
+        "Code Defect": [
+          1,
+          2
+        ]
+      },
+      "evolvability_findings": 0,
+      "per_agent": {
+        "A1a": {
+          "main": 2,
+          "tp": 1,
+          "fp": 1,
+          "precision": 0.5
+        },
+        "A1c": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A5": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "SPEC": {
+          "main": 3,
+          "tp": 1,
+          "fp": 2,
+          "precision": 0.333
+        }
+      }
+    },
+    {
+      "url": "https://github.com/gofr-dev/gofr/pull/1355",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 243,
+      "findings": 6,
+      "matched_new": 3,
+      "unjudged": 0,
+      "refs": 3,
+      "covered": 3,
+      "by_category": {
+        "Code Defect": [
+          3,
+          3
+        ]
+      },
+      "evolvability_findings": 0,
+      "per_agent": {
+        "A1a": {
+          "main": 2,
+          "tp": 2,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A1b": {
+          "main": 2,
+          "tp": 2,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A1c": {
+          "main": 2,
+          "tp": 1,
+          "fp": 1,
+          "precision": 0.5
+        },
+        "A2": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A3": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "SPEC": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/google-gemini/gemini-cli/pull/4163",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 304,
+      "findings": 2,
+      "matched_new": 0,
+      "unjudged": 0,
+      "refs": 1,
+      "covered": 0,
+      "by_category": {
+        "Performance": [
+          0,
+          1
+        ]
+      },
+      "evolvability_findings": 1,
+      "per_agent": {
+        "A1c": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6c": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/google-gemini/gemini-cli/pull/5819",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 532,
+      "findings": 10,
+      "matched_new": 3,
+      "unjudged": 0,
+      "refs": 10,
+      "covered": 3,
+      "by_category": {
+        "Code Defect": [
+          1,
+          5
+        ],
+        "Performance": [
+          2,
+          3
+        ],
+        "Maintainability and Readability": [
+          0,
+          2
+        ]
+      },
+      "evolvability_findings": 7,
+      "per_agent": {
+        "A1a": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A2": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A4": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A5": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A6b": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "A6c": {
+          "main": 5,
+          "tp": 1,
+          "fp": 4,
+          "precision": 0.2
+        },
+        "A8": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/immich-app/immich/pull/14777",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 2052,
+      "findings": 1,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 7,
+      "covered": 1,
+      "by_category": {
+        "Code Defect": [
+          1,
+          4
+        ],
+        "Maintainability and Readability": [
+          0,
+          3
+        ]
+      },
+      "evolvability_findings": 0,
+      "per_agent": {
+        "A1a": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "SPEC": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/immich-app/immich/pull/18043",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 353,
+      "findings": 1,
+      "matched_new": 0,
+      "unjudged": 0,
+      "refs": 6,
+      "covered": 0,
+      "by_category": {
+        "Code Defect": [
+          0,
+          4
+        ],
+        "Performance": [
+          0,
+          1
+        ],
+        "Maintainability and Readability": [
+          0,
+          1
+        ]
+      },
+      "evolvability_findings": 1,
+      "per_agent": {
+        "A6d": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/immich-app/immich/pull/17879",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 308,
+      "findings": 6,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 7,
+      "covered": 1,
+      "by_category": {
+        "Code Defect": [
+          1,
+          4
+        ],
+        "Performance": [
+          0,
+          2
+        ],
+        "Maintainability and Readability": [
+          0,
+          1
+        ]
+      },
+      "evolvability_findings": 3,
+      "per_agent": {
+        "A1c": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A2": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A3": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A4": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6a": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "A6b": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6d": {
+          "main": 3,
+          "tp": 0,
+          "fp": 3,
+          "precision": 0.0
+        },
+        "SPEC": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "ST": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/bluewave-labs/Checkmate/pull/1897",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 154,
+      "findings": 9,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 7,
+      "covered": 1,
+      "by_category": {
+        "Code Defect": [
+          1,
+          7
+        ]
+      },
+      "evolvability_findings": 1,
+      "per_agent": {
+        "A1a": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A2": {
+          "main": 3,
+          "tp": 0,
+          "fp": 3,
+          "precision": 0.0
+        },
+        "A3": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "A5b": {
+          "main": 3,
+          "tp": 0,
+          "fp": 3,
+          "precision": 0.0
+        },
+        "A6d": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A8": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "SPEC": {
+          "main": 2,
+          "tp": 1,
+          "fp": 1,
+          "precision": 0.5
+        }
+      }
+    },
+    {
+      "url": "https://github.com/unionlabs/union/pull/3414",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 1772,
+      "findings": 9,
+      "matched_new": 0,
+      "unjudged": 0,
+      "refs": 13,
+      "covered": 0,
+      "by_category": {
+        "Code Defect": [
+          0,
+          11
+        ],
+        "Maintainability and Readability": [
+          0,
+          2
+        ]
+      },
+      "evolvability_findings": 8,
+      "per_agent": {
+        "A1a": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A1b": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A2": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6b": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6c": {
+          "main": 7,
+          "tp": 0,
+          "fp": 7,
+          "precision": 0.0
+        }
+      }
+    }
+  ],
+  "provenance": {
+    "arbiter_commit": "246ec0d7dfaf0c5345d31c83736f2260ce977dbf",
+    "dirty": true,
+    "harness_version": "omp/19.8.9",
+    "eval_version": "1-0",
+    "judge_model": "anthropic/claude-sonnet-5-5",
+    "judge_prompt_sha": "d629292de81e56a37d6d92d7245f0bbb3304dca01819260e906c989f7b6582ed",
+    "calls": {
+      "A0": 10,
+      "A1a": 53,
+      "A1b": 51,
+      "A2": 51,
+      "A3": 50,
+      "A1c": 41,
+      "A6a": 40,
+      "A6b": 42,
+      "A6c": 40,
+      "A6d": 41,
+      "A5": 21,
+      "SPEC": 10,
+      "V": 280,
+      "P": 20,
+      "A7": 14,
+      "A8": 10,
+      "ST": 36,
+      "SJ": 41,
+      "A4": 26,
+      "A5b": 2,
+      "finder": 1,
+      "judge": 40
+    },
+    "tokens": null,
+    "started": "2026-12-23T09:30:26Z",
+    "finished": "2026-12-23T11:17:39Z"
+  }
+}

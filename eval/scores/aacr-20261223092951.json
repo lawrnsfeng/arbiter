@@ -1,0 +1,840 @@
+{
+  "benchmark": "AACR-Bench",
+  "effort": "standard",
+  "prs": 10,
+  "ok": 10,
+  "precision": 0.25,
+  "recall": 0.193,
+  "f1": 0.218,
+  "f2": 0.202,
+  "recall_by_category": {
+    "Code Defect": 0.214,
+    "Maintainability and Readability": 0.154,
+    "Performance": 0.091
+  },
+  "maintainability_recall": 0.154,
+  "functional_recall": 0.202,
+  "evolvability_findings": 28,
+  "per_agent": {
+    "A1a": {
+      "main": 21,
+      "tp": 13,
+      "fp": 8,
+      "precision": 0.619
+    },
+    "A1b": {
+      "main": 9,
+      "tp": 5,
+      "fp": 4,
+      "precision": 0.556
+    },
+    "A1c": {
+      "main": 14,
+      "tp": 1,
+      "fp": 13,
+      "precision": 0.071
+    },
+    "A2": {
+      "main": 19,
+      "tp": 9,
+      "fp": 10,
+      "precision": 0.474
+    },
+    "A3": {
+      "main": 10,
+      "tp": 0,
+      "fp": 10,
+      "precision": 0.0
+    },
+    "A4": {
+      "main": 2,
+      "tp": 2,
+      "fp": 0,
+      "precision": 1.0
+    },
+    "A5": {
+      "main": 5,
+      "tp": 1,
+      "fp": 4,
+      "precision": 0.2
+    },
+    "A6a": {
+      "main": 5,
+      "tp": 2,
+      "fp": 3,
+      "precision": 0.4
+    },
+    "A6b": {
+      "main": 9,
+      "tp": 4,
+      "fp": 5,
+      "precision": 0.444
+    },
+    "A6c": {
+      "main": 9,
+      "tp": 0,
+      "fp": 9,
+      "precision": 0.0
+    },
+    "A6d": {
+      "main": 10,
+      "tp": 3,
+      "fp": 7,
+      "precision": 0.3
+    },
+    "A7": {
+      "main": 2,
+      "tp": 0,
+      "fp": 2,
+      "precision": 0.0
+    },
+    "A9": {
+      "main": 2,
+      "tp": 0,
+      "fp": 2,
+      "precision": 0.0
+    },
+    "SPEC": {
+      "main": 11,
+      "tp": 6,
+      "fp": 5,
+      "precision": 0.545
+    },
+    "eslint": {
+      "main": 1,
+      "tp": 0,
+      "fp": 1,
+      "precision": 0.0
+    },
+    "mypy": {
+      "main": 2,
+      "tp": 0,
+      "fp": 2,
+      "precision": 0.0
+    },
+    "pytest": {
+      "main": 6,
+      "tp": 1,
+      "fp": 5,
+      "precision": 0.167
+    },
+    "tsc": {
+      "main": 1,
+      "tp": 0,
+      "fp": 1,
+      "precision": 0.0
+    }
+  },
+  "harness": "omp",
+  "model": "anthropic/claude-haiku-5-5",
+  "verify_model": "anthropic/claude-sonnet-5-5",
+  "decompose": "ocr",
+  "review_from": "",
+  "decide": "0",
+  "finder_passes": "2",
+  "judge": "auto",
+  "state": "report",
+  "gates": "report",
+  "judge_clef": {
+    "model": "clef",
+    "min_confidence": 0.8,
+    "quota": 78,
+    "last_errors": []
+  },
+  "source": {
+    "repo": "alibaba/aacr-bench",
+    "sha": "07ba1b35102110404f6a931bf05dea33e6d89389",
+    "license": "Apache-2.0",
+    "snapshots": {
+      "repo": "Alibaba-Aone/aacr-bench-repos",
+      "revision": "6f0a49005a246a3df5369731c7445968052801e2"
+    },
+    "fetched": "2026-11-25T03:26:50Z"
+  },
+  "rows": [
+    {
+      "url": "https://github.com/microsoft/typescript-go/pull/831",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 315,
+      "findings": 1,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 15,
+      "covered": 1,
+      "by_category": {
+        "Code Defect": [
+          1,
+          11
+        ],
+        "Maintainability and Readability": [
+          0,
+          4
+        ]
+      },
+      "evolvability_findings": 0,
+      "per_agent": {
+        "A1b": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/microsoft/typescript-go/pull/698",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 383,
+      "findings": 0,
+      "matched_new": 0,
+      "unjudged": 0,
+      "refs": 3,
+      "covered": 0,
+      "by_category": {
+        "Code Defect": [
+          0,
+          3
+        ]
+      },
+      "evolvability_findings": 0,
+      "per_agent": {}
+    },
+    {
+      "url": "https://github.com/gofr-dev/gofr/pull/1617",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 669,
+      "findings": 6,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 5,
+      "covered": 2,
+      "by_category": {
+        "Code Defect": [
+          2,
+          4
+        ],
+        "Maintainability and Readability": [
+          0,
+          1
+        ]
+      },
+      "evolvability_findings": 2,
+      "per_agent": {
+        "A1a": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A1c": {
+          "main": 3,
+          "tp": 0,
+          "fp": 3,
+          "precision": 0.0
+        },
+        "A2": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A4": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A6a": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "A6c": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "SPEC": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/comfyanonymous/ComfyUI/pull/8446",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 3111,
+      "findings": 14,
+      "matched_new": 5,
+      "unjudged": 0,
+      "refs": 18,
+      "covered": 5,
+      "by_category": {
+        "Code Defect": [
+          5,
+          13
+        ],
+        "Performance": [
+          0,
+          1
+        ],
+        "Maintainability and Readability": [
+          0,
+          4
+        ]
+      },
+      "evolvability_findings": 5,
+      "per_agent": {
+        "A1a": {
+          "main": 4,
+          "tp": 4,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A1b": {
+          "main": 3,
+          "tp": 2,
+          "fp": 1,
+          "precision": 0.667
+        },
+        "A2": {
+          "main": 3,
+          "tp": 2,
+          "fp": 1,
+          "precision": 0.667
+        },
+        "A3": {
+          "main": 3,
+          "tp": 0,
+          "fp": 3,
+          "precision": 0.0
+        },
+        "A5": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A6a": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6b": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "A6c": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6d": {
+          "main": 4,
+          "tp": 0,
+          "fp": 4,
+          "precision": 0.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/google-gemini/gemini-cli/pull/4828",
+      "status": "ok",
+      "verdict": "block",
+      "wall_s": 1045,
+      "findings": 14,
+      "matched_new": 3,
+      "unjudged": 0,
+      "refs": 19,
+      "covered": 3,
+      "by_category": {
+        "Code Defect": [
+          2,
+          13
+        ],
+        "Performance": [
+          0,
+          2
+        ],
+        "Maintainability and Readability": [
+          1,
+          4
+        ]
+      },
+      "evolvability_findings": 3,
+      "per_agent": {
+        "A1a": {
+          "main": 2,
+          "tp": 2,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A1c": {
+          "main": 4,
+          "tp": 1,
+          "fp": 3,
+          "precision": 0.25
+        },
+        "A2": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "A3": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "A6b": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A6c": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "SPEC": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "tsc": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/facebook/react/pull/32499",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 253,
+      "findings": 2,
+      "matched_new": 1,
+      "unjudged": 0,
+      "refs": 11,
+      "covered": 1,
+      "by_category": {
+        "Code Defect": [
+          0,
+          7
+        ],
+        "Maintainability and Readability": [
+          1,
+          4
+        ]
+      },
+      "evolvability_findings": 1,
+      "per_agent": {
+        "A6a": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A6b": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "SPEC": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/immich-app/immich/pull/17535",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 1909,
+      "findings": 4,
+      "matched_new": 2,
+      "unjudged": 0,
+      "refs": 20,
+      "covered": 2,
+      "by_category": {
+        "Code Defect": [
+          0,
+          11
+        ],
+        "Performance": [
+          1,
+          3
+        ],
+        "Maintainability and Readability": [
+          1,
+          6
+        ]
+      },
+      "evolvability_findings": 2,
+      "per_agent": {
+        "A1a": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A2": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6b": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A6d": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "SPEC": {
+          "main": 2,
+          "tp": 1,
+          "fp": 1,
+          "precision": 0.5
+        }
+      }
+    },
+    {
+      "url": "https://github.com/ollama/ollama/pull/9746",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 990,
+      "findings": 18,
+      "matched_new": 4,
+      "unjudged": 0,
+      "refs": 15,
+      "covered": 5,
+      "by_category": {
+        "Code Defect": [
+          5,
+          13
+        ],
+        "Performance": [
+          0,
+          2
+        ]
+      },
+      "evolvability_findings": 4,
+      "per_agent": {
+        "A1a": {
+          "main": 3,
+          "tp": 2,
+          "fp": 1,
+          "precision": 0.667
+        },
+        "A1b": {
+          "main": 2,
+          "tp": 1,
+          "fp": 1,
+          "precision": 0.5
+        },
+        "A1c": {
+          "main": 4,
+          "tp": 0,
+          "fp": 4,
+          "precision": 0.0
+        },
+        "A2": {
+          "main": 5,
+          "tp": 2,
+          "fp": 3,
+          "precision": 0.4
+        },
+        "A3": {
+          "main": 5,
+          "tp": 0,
+          "fp": 5,
+          "precision": 0.0
+        },
+        "A4": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A5": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6b": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6c": {
+          "main": 3,
+          "tp": 0,
+          "fp": 3,
+          "precision": 0.0
+        },
+        "A7": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "SPEC": {
+          "main": 2,
+          "tp": 1,
+          "fp": 1,
+          "precision": 0.5
+        }
+      }
+    },
+    {
+      "url": "https://github.com/bluewave-labs/Checkmate/pull/2883",
+      "status": "ok",
+      "verdict": "pass",
+      "wall_s": 808,
+      "findings": 16,
+      "matched_new": 5,
+      "unjudged": 0,
+      "refs": 25,
+      "covered": 5,
+      "by_category": {
+        "Performance": [
+          0,
+          3
+        ],
+        "Code Defect": [
+          4,
+          19
+        ],
+        "Maintainability and Readability": [
+          1,
+          3
+        ]
+      },
+      "evolvability_findings": 6,
+      "per_agent": {
+        "A1a": {
+          "main": 3,
+          "tp": 2,
+          "fp": 1,
+          "precision": 0.667
+        },
+        "A1b": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A1c": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A2": {
+          "main": 6,
+          "tp": 4,
+          "fp": 2,
+          "precision": 0.667
+        },
+        "A5": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6a": {
+          "main": 1,
+          "tp": 1,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "A6c": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6d": {
+          "main": 3,
+          "tp": 1,
+          "fp": 2,
+          "precision": 0.333
+        },
+        "A9": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "SPEC": {
+          "main": 2,
+          "tp": 2,
+          "fp": 0,
+          "precision": 1.0
+        },
+        "eslint": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        }
+      }
+    },
+    {
+      "url": "https://github.com/langflow-ai/langflow/pull/6044",
+      "status": "ok",
+      "verdict": "block",
+      "wall_s": 1713,
+      "findings": 25,
+      "matched_new": 3,
+      "unjudged": 0,
+      "refs": 9,
+      "covered": 3,
+      "by_category": {
+        "Code Defect": [
+          3,
+          9
+        ]
+      },
+      "evolvability_findings": 5,
+      "per_agent": {
+        "A1a": {
+          "main": 7,
+          "tp": 1,
+          "fp": 6,
+          "precision": 0.143
+        },
+        "A1b": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "A1c": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "A2": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A5": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "A6b": {
+          "main": 3,
+          "tp": 1,
+          "fp": 2,
+          "precision": 0.333
+        },
+        "A6c": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "A6d": {
+          "main": 2,
+          "tp": 1,
+          "fp": 1,
+          "precision": 0.5
+        },
+        "A7": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "SPEC": {
+          "main": 1,
+          "tp": 0,
+          "fp": 1,
+          "precision": 0.0
+        },
+        "mypy": {
+          "main": 2,
+          "tp": 0,
+          "fp": 2,
+          "precision": 0.0
+        },
+        "pytest": {
+          "main": 6,
+          "tp": 1,
+          "fp": 5,
+          "precision": 0.167
+        }
+      }
+    }
+  ],
+  "provenance": {
+    "arbiter_commit": "a4ab87c91181e9aaa4088e6ac34bbd2f225a3eb4",
+    "dirty": true,
+    "harness_version": "omp/19.8.9",
+    "eval_version": "1-0",
+    "judge_model": "anthropic/claude-sonnet-5-5",
+    "judge_prompt_sha": "d629292de81e56a37d6d92d7245f0bbb3304dca01819260e906c989f7b6582ed",
+    "calls": {
+      "A0": 10,
+      "A1a": 107,
+      "A1c": 90,
+      "A2": 105,
+      "A1b": 103,
+      "A3": 103,
+      "A6a": 85,
+      "A6b": 89,
+      "A6c": 85,
+      "A6d": 84,
+      "A5": 50,
+      "SPEC": 12,
+      "V": 451,
+      "P": 78,
+      "A7": 35,
+      "A4": 20,
+      "ST": 99,
+      "SJ": 101,
+      "A9": 2,
+      "A5b": 1,
+      "finder": 1,
+      "judge": 78
+    },
+    "tokens": null,
+    "started": "2026-12-23T09:29:46Z",
+    "finished": "2026-12-23T12:39:04Z"
+  }
+}
