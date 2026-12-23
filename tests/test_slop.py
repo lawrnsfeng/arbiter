@@ -6,7 +6,8 @@ from typing import Any
 import pytest
 
 from arbiter import slop, tools, upstream
-from arbiter.model import DiffFile, Hunk, Lang, ToolKind, ToolSpec
+from arbiter.model import Axis, DiffFile, Hunk, Lang, ToolKind, ToolSpec
+from arbiter.pipeline import absorbs
 
 
 def _diag(lint: str, key: str, file: str, line: int, notes: list[str] | None = None) -> dict[str, Any]:
@@ -68,10 +69,24 @@ def test_unslop_detector_keeps_critical_and_noticeable_findings_only() -> None:
     findings = [
         {"rule": "oops-error", "severity": "noticeable", "file": "src/a.tsx", "line": 5, "message": "m.", "fix": "f."},
         {"rule": "tiny", "severity": "minor", "file": "src/a.tsx", "line": 6, "message": "m.", "fix": "f."},
+        {"rule": "clickable-div", "family": "accessibility", "severity": "critical", "file": "src/b.tsx", "line": 2}
+        | {"message": "m.", "fix": "f."},
     ]
     got = tools.diagnostics(spec, json.dumps({"findings": findings}), "", "/wt")
-    assert got == [{"path": "web/src/a.tsx", "line": 5, "msg": "m. Fix: f.", "rule": "oops-error"}]
+    assert got == [
+        {"path": "web/src/a.tsx", "line": 5, "msg": "m. Fix: f.", "rule": "oops-error", "axis": Axis.DESIGN},
+        {"path": "web/src/b.tsx", "line": 2, "msg": "m. Fix: f.", "rule": "clickable-div", "axis": Axis.A11Y},
+    ]
     assert tools.diagnostics(spec, "not json", "", "/wt") == []
+
+
+def test_an_agent_finding_absorbs_a_generic_lint_hit_but_not_an_a11y_rule_on_another_axis() -> None:
+    agent: Any = {"file": "src/signup.ts", "line": 15, "axis": Axis.LOGIC}
+    assert absorbs(agent, {"file": "src/signup.ts", "line": 14, "axis": Axis.IDIOM})  # ruff-style lint
+    assert absorbs(agent, {"file": "src/signup.ts", "line": 15, "axis": Axis.TESTS})  # untested branch at the bug
+    assert not absorbs(agent, {"file": "src/signup.ts", "line": 14, "axis": Axis.A11Y})  # clickable-div
+    assert absorbs({**agent, "axis": Axis.A11Y}, {"file": "src/signup.ts", "line": 14, "axis": Axis.A11Y})
+    assert not absorbs(agent, {"file": "src/signup.ts", "line": 19, "axis": Axis.IDIOM})  # beyond NEAR
 
 
 def test_upstream_drift_names_pins_behind_the_latest_release() -> None:

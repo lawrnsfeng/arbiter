@@ -12,10 +12,10 @@ import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, Literal, TypedDict, Unpack
+from typing import Any, Literal, NotRequired, TypedDict, Unpack
 
 from . import HOME, ArbiterExit, options
-from .model import Lang, ToolKind, ToolSpec
+from .model import Axis, Lang, ToolKind, ToolSpec
 from .units import project_root
 
 CACHE = Path(options.value("cache"))
@@ -111,6 +111,7 @@ class Diagnostic(TypedDict):
     line: int
     msg: str
     rule: str | None
+    axis: NotRequired[Axis]  # the tool knows what the rule is about (unslop's family); generic lints leave it out
 
 
 @dataclass(frozen=True, slots=True)
@@ -647,6 +648,11 @@ def diagnostics(spec: ToolSpec, stdout: str, stderr: str, wt: str) -> list[Diagn
     def diag(path: str, line: int, msg: str, rule: str | None) -> Diagnostic:
         return Diagnostic(path=_repo_path(path, wt, root), line=line, msg=msg.strip()[:300], rule=rule)
 
+    def ui(f: dict[str, Any]) -> Diagnostic:
+        d = diag(f["file"], f["line"], f"{f['message']} Fix: {f['fix']}", f["rule"])
+        d["axis"] = Axis.A11Y if f.get("family") == "accessibility" else Axis.DESIGN
+        return d
+
     if spec.get("parse") == "eslint":
         try:
             return [
@@ -659,7 +665,7 @@ def diagnostics(spec: ToolSpec, stdout: str, stderr: str, wt: str) -> list[Diagn
     if spec.get("parse") == "unslop":
         try:
             return [
-                diag(f["file"], f["line"], f"{f['message']} Fix: {f['fix']}", f["rule"])
+                ui(f)
                 for f in json.loads(stdout or "{}").get("findings", [])
                 if f.get("severity") in ("critical", "noticeable")
             ]
