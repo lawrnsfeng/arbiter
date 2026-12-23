@@ -392,3 +392,25 @@ def test_guard_keeps_a_path_with_spaces_whole(tmp_path: Path) -> None:
     # split on whitespace, both halves look like allowlisted briefs; the real path is not one
     _commit(tmp_path, "skills/python-review/references/a.md skills/python-review/references/b.md")
     assert evolve.guard("master", tmp_path) == 1
+
+
+def test_stop_rule_lets_a_cycle_run_again_only_on_new_briefs_or_new_feedback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "c20261222153001").mkdir()
+    (tmp_path / "c20261222153001" / "state.json").write_text(
+        json.dumps({"cycle": "c20261222153001", "head": "abc", "candidates": []})
+    )
+    monkeypatch.setattr(evolve, "EVOLVE_DIR", tmp_path)
+    briefs = {"changed": ""}
+    monkeypatch.setattr(evolve, "_run", lambda cmd: briefs["changed"])
+    for stamp, runs in ((None, False), ("20261222145324", False), ("20261223040000", True)):
+        monkeypatch.setattr(evolve, "_feedback_run", lambda s=stamp: (s, {}) if s else None)
+        if runs:
+            evolve._stop_rules()
+        else:
+            with pytest.raises(ArbiterExit, match="accepted nothing"):
+                evolve._stop_rules()
+    monkeypatch.setattr(evolve, "_feedback_run", lambda: None)
+    briefs["changed"] = "deadbeef\n"
+    evolve._stop_rules()  # a brief changed since the last cycle

@@ -14,9 +14,13 @@ Go and Rust (5 and 2). Cases 10-12 in Python and TypeScript test decisions and d
 Later additions: #36 added 11 cases (49 in all, the feedback split of `eval/splits.json`). On 2026-12-23, 15 slop
 cases followed: Python 18-24 and TypeScript 17-24. Each plants one deslop-please pattern (module-cycle, tangle,
 field-leak, shallow-module, time-in-test), or a form field and link that a refactor dropped (unslop wiring). Each
-pattern has a clean twin. These 15 are outside the splits (§3.18). Four UI cases followed the same day, TypeScript
-25-28: plan cards that are clickable divs and an outline removed from every field, each with a clean twin (buttons
-with `aria-pressed`, a `:focus-visible` ring). One review each on 2026-12-23 with default options (§3.18).
+pattern has a clean twin (§3.18). Four UI cases followed the same day, TypeScript 25-28: plan cards that are
+clickable divs and an outline removed from every field, each with a clean twin (buttons with `aria-pressed`, a
+`:focus-visible` ring). One review each on 2026-12-23 with default options (§3.18).
+
+Split version 2-0 (2026-12-23) added these 19 cases to the feedback split, which now has 68 cases. The first evolve
+cycle on the 49 cases proposed no edit, and their recall had reached 0.905. The 19 cases hold the misses that deslop
+used to catch, now that it is out of the review. Dev and held-out are unchanged.
 
 - Each case directory holds a `base/` project that builds and passes its tests, a `change.patch`, and `expected.json`.
 - `arbiter eval seeded build` turns a case into a git repository under `eval/results/repos/<lang>-<case>/`.

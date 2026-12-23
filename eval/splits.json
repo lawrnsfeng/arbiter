@@ -1,5 +1,5 @@
 {
-  "version": "1-0",
+  "version": "2-0",
   "dev": {
     "aacr": [
       "https://github.com/comfyanonymous/ComfyUI/pull/8446",
@@ -55,6 +55,13 @@
       "python/15-clean-openapi-expand",
       "python/16-weakened-assert",
       "python/17-clean-assert-refactor",
+      "python/18-module-cycle",
+      "python/19-tangle",
+      "python/20-field-leak",
+      "python/21-shallow-module",
+      "python/22-time-in-test",
+      "python/23-clean-cycle-break",
+      "python/24-clean-event-wait",
       "rust/01-parse-unwrap",
       "rust/02-sum-truncation",
       "rust/03-mutex-across-await",
@@ -78,7 +85,19 @@
       "ts/13-golden-reapproved",
       "ts/14-clean-golden-contract",
       "ts/15-weakened-assert",
-      "ts/16-clean-assert-refactor"
+      "ts/16-clean-assert-refactor",
+      "ts/17-module-cycle",
+      "ts/18-tangle",
+      "ts/19-field-leak",
+      "ts/20-shallow-module",
+      "ts/21-time-in-test",
+      "ts/22-clean-event-wait",
+      "ts/23-wiring-dropped-field",
+      "ts/24-clean-wiring-kept",
+      "ts/25-clickable-div",
+      "ts/26-clean-plan-buttons",
+      "ts/27-focus-removed",
+      "ts/28-clean-focus-visible"
     ]
   }
 }
