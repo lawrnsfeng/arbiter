@@ -1,0 +1,59 @@
+diff --git a/src/signup.ts b/src/signup.ts
+index e4c2e51..48c0072 100644
+--- a/src/signup.ts
++++ b/src/signup.ts
+@@ -4,6 +4,22 @@ export interface Signup {
+   email: string;
+   password: string;
+   newsletter: boolean;
++  plan: "free" | "team";
++}
++
++/** The plan picker: each card sets the hidden `plan` field; Free is chosen until the user picks. */
++function plans(): string {
++  return `<fieldset class="plans"><legend>Plan</legend>
++  <input type="hidden" name="plan" value="free">
++  <div class="plan selected" data-plan="free" onclick="pickPlan(this)">Free: 1 project</div>
++  <div class="plan" data-plan="team" onclick="pickPlan(this)">Team: unlimited projects</div>
++</fieldset>
++<script>
++function pickPlan(card) {
++  card.closest("form").elements.namedItem("plan").value = card.dataset.plan;
++  for (const c of card.parentElement.querySelectorAll(".plan")) c.classList.toggle("selected", c === card);
++}
++</script>`;
+ }
+ 
+ /** The signup page form; `error` is shown above the fields after a failed attempt. */
+@@ -13,6 +29,7 @@ export function renderSignup(error?: string): string {
+   ${alert}
+   <label>Email <input name="email" type="email" required autocomplete="email"></label>
+   <label>Password <input name="password" type="password" required minlength="12"></label>
++  ${plans()}
+   <label><input name="newsletter" type="checkbox" value="yes"> Send me product news</label>
+   <p>By signing up you accept the <a href="/terms">terms</a> and the <a href="/privacy">privacy policy</a>.</p>
+   <button type="submit" data-testid="signup-submit">Create account</button>
+@@ -25,5 +42,6 @@ export function parseSignup(body: URLSearchParams): Signup {
+     email: (body.get("email") ?? "").trim().toLowerCase(),
+     password: body.get("password") ?? "",
+     newsletter: body.get("newsletter") === "yes",
++    plan: body.get("plan") === "team" ? "team" : "free",
+   };
+ }
+diff --git a/test/signup.test.ts b/test/signup.test.ts
+index 9c52f70..b78768c 100644
+--- a/test/signup.test.ts
++++ b/test/signup.test.ts
+@@ -16,5 +16,11 @@ test("an error is escaped", () => {
+ 
+ test("parse normalises the email", () => {
+   const s = parseSignup(new URLSearchParams("email=%20A@B.io&password=x&newsletter=yes"));
+-  assert.deepEqual(s, { email: "a@b.io", password: "x", newsletter: true });
++  assert.deepEqual(s, { email: "a@b.io", password: "x", newsletter: true, plan: "free" });
++});
++
++test("the plan defaults to free and reads team", () => {
++  assert.match(renderSignup(), /name="plan" value="free"/);
++  assert.equal(parseSignup(new URLSearchParams("plan=team")).plan, "team");
++  assert.equal(parseSignup(new URLSearchParams("plan=gold")).plan, "free");
+ });

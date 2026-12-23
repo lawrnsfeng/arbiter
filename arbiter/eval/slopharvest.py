@@ -1,6 +1,6 @@
-"""What deslop (ledger MA-10) and unslop (ledger T-76) would report on real PRs: `harvest` runs the pinned tools on
-the base and head of each AACR-Bench Python/TypeScript/JavaScript PR, with no LLM; `label` asks the judge whether each
-finding is a real problem and writes a seeded sample for human spot-checking."""
+"""What unslop (ledger T-76) would report on real PRs: `harvest` runs the pinned tools on the base and head of each
+AACR-Bench TypeScript/JavaScript PR, with no LLM; `label` asks the judge whether each finding is a real problem and
+writes a seeded sample for human spot-checking."""
 
 import argparse
 import json
@@ -14,13 +14,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, cast
 
-from .. import HOME, ArbiterExit, agents, diff, harness, slop, tools, units
+from .. import HOME, ArbiterExit, agents, diff, harness, slop, tools
 from ..model import DiffFile
 from . import aacr
 from .common import NON_WORD, PR_URL, RESULTS, apply_models, models, provenance, stamp, write_summary
 
-LANGS = ("Python", "TypeScript", "JavaScript")
-DESLOP_EXT = {"python": (".py",), "typescript": slop.TS_EXT}
+LANGS = ("TypeScript", "JavaScript")
 DIR = RESULTS / "slop"
 STATE = DIR / "harvest-state.json"
 WT = DIR / "wt"
@@ -76,45 +75,10 @@ def new_detector(
     return [f for f in head if (f["file"], f["rule"], f["message"]) not in seen]
 
 
-def deslop_roots(changed: set[str], tree: set[str]) -> list[tuple[str, str]]:
-    """(deslop lang, project root) of each changed file, rooted at its nearest marker like the review's tools."""
-    return sorted(
-        {
-            (lang, units.project_root(p, tree, (tools.MARKER[lg],)))
-            for lg, lang in slop.DESLOP_LANG.items()
-            for p in changed
-            if p.endswith(DESLOP_EXT[lang])
-        }
-    )
-
-
-def _deslop(
-    wb: Path, wh: Path, lang: str, root: str, *, changed: set[str], ran: dict[str, Any]
-) -> tuple[list[dict[str, Any]], list[str]]:
-    head, base = slop._deslop(wh / root, lang), slop._deslop(wb / root, lang)
-    if isinstance(head, str) or isinstance(base, str):
-        return [], [f"{x} (root {root or '.'})" for x in (head, base) if isinstance(x, str)]
-    ran[f"deslop-{lang}:{root or '.'}"] = {"head": len(head), "base": len(base)}
-    return [
-        {
-            "detector": "deslop",
-            "rule": d["lint"],
-            "file": path,
-            "line": line,
-            "message": d["message"],
-            "key": d["key"],
-            "notes": d.get("notes", []),
-            "lang": lang,
-        }
-        for d, path, line in slop.new_findings(head, base, changed, root)
-    ], []
-
-
 def _wiring(
     wb: Path, wh: Path, ui: list[DiffFile], files: list[DiffFile], *, store: Path, ran: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    base_files = sorted({b for f in ui if (wb / (b := f["old_path"] or f["path"])).is_file()})
-    head_files = sorted({f["path"] for f in ui if (wh / f["path"]).is_file()})
+    base_files, head_files = slop.wiring_files([(f["old_path"] or f["path"], f["path"]) for f in ui], wb, wh)
     if not base_files:
         return [], []
     missing, why, _ = slop.wiring_check(tools.BIN / "unslop-wiring", store, (wb, base_files), (wh, head_files))
@@ -122,8 +86,9 @@ def _wiring(
         return [], [f"unslop wiring: {why}"]
     ran["unslop-wiring"] = {"base_files": len(base_files), "head_files": len(head_files), "missing": len(missing)}
     out = []
+    texts = slop.read_all(wb, base_files), slop.read_all(wh, head_files)
     for m in missing:
-        if m["kind"] == "file" or (at := slop.wiring_anchor(files, m["was"][0], "")) is None:
+        if m["kind"] == "file" or slop.rebound(m, *texts) or (at := slop.wiring_anchor(files, m["was"][0], "")) is None:
             continue
         out.append(
             {
@@ -172,14 +137,9 @@ def _context(repo: Path, base: str, head: str, *, wh: Path, f: dict[str, Any], o
 
 def _scan(repo: Path, base: str, head: str, *, wb: Path, wh: Path, store: Path) -> dict[str, Any]:
     files = _changes(repo, base, head)
-    changed = {f["path"] for f in files}
-    tree = set(diff.git(repo, "ls-tree", "-r", "--name-only", head).splitlines())
     found: list[dict[str, Any]] = []
     notes: list[str] = []
     ran: dict[str, Any] = {}  # per detector that ran: its diagnostics on head and base, before keying
-    for lang, root in deslop_roots(changed, tree):
-        got, why = _deslop(wb, wh, lang, root, changed=changed, ran=ran)
-        found, notes = found + got, notes + why
     if ui := [f for f in files if f["path"].endswith(slop.TS_EXT) and not tools.TS_TEST_FILE.search(f["path"])]:
         for got, why in (_wiring(wb, wh, ui, files, store=store, ran=ran), _detector(wb, wh, ui, ran)):
             found, notes = found + got, notes + why
@@ -191,7 +151,7 @@ def _scan(repo: Path, base: str, head: str, *, wb: Path, wh: Path, store: Path) 
 
 
 def harvest_pr(item: dict[str, Any]) -> dict[str, Any]:
-    """One PR: base and head worktrees (removed again, also after a killed run), the three detectors, a row."""
+    """One PR: base and head worktrees (removed again, also after a killed run), the two unslop detectors, a row."""
     url, t0 = item["githubPrUrl"], time.monotonic()
     key, lock = _key(url), _repo_lock(url)
     paths = (WT / f"{key}-base", WT / f"{key}-head", WT / f"{key}-wiring.json")
@@ -261,7 +221,7 @@ def _items(prs: list[str] | None) -> list[dict[str, Any]]:
 
 def harvest(a: argparse.Namespace) -> int:
     items = _items(a.pr)
-    versions = tools.prefetch(lambda m: print(m, file=sys.stderr), only=frozenset({"deslop-please", "unslop-anything"}))
+    versions = tools.prefetch(lambda m: print(m, file=sys.stderr), only=frozenset({"unslop-anything"}))
     state = _load_state(a.fresh)
     save = threading.Lock()
     with ThreadPoolExecutor(max_workers=max(a.parallel, 1)) as ex:
@@ -275,8 +235,7 @@ def harvest(a: argparse.Namespace) -> int:
     summary = {
         "benchmark": "slop harvest (AACR-Bench positive samples)",
         "source": json.loads((aacr.DATA / "SOURCE.json").read_text()),
-        "tools": {k: v for k, v in versions.items() if k in ("deslop-please", "unslop-anything")},
-        "deslop_ignore": slop.DESLOP_IGNORE,
+        "tools": {k: v for k, v in versions.items() if k == "unslop-anything"},
         "totals": totals(rows),
         "rows": rows,
     }

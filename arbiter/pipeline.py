@@ -117,6 +117,7 @@ STATE_DONE = frozenset({"modelled", "stateless"})
 JUDGE_REPAIRS = 2
 # finding axes that can describe the same issue as a state-machine violation (pipeline.merge)
 STATE_AXES = frozenset({Axis.LOGIC, Axis.EDGE, Axis.DATA, Axis.CONCURRENCY})
+UI_AXES = frozenset({Axis.A11Y, Axis.DESIGN})  # the axes unslop's detector rules carry (tools.diagnostics)
 TESTS_OK = frozenset({"ran", "not needed"})
 STATE_LINES = re.compile(r"\(lines ([\d, ]+)\)$")  # the lines an arbiter-state-coverage finding names
 SCHEMA_DIFF_TOOLS = frozenset({"oasdiff", "buf"})
@@ -1601,6 +1602,14 @@ def _e2_support(f: Finding, hits: list[AnalyzerHit]) -> list[AnalyzerHit]:
     ]
 
 
+def absorbs(f: Finding, gf: Finding) -> bool:
+    """An agent finding absorbs an overlapping gate hit (one finding per issue: a lint or an untested branch at a bug
+    backs that bug). A UI rule (unslop's a11y and design families) is its own issue unless the agent finding is on
+    the same axis."""
+    near = f["file"] == gf["file"] and abs(f["line"] - gf["line"]) <= F.NEAR
+    return near and (gf["axis"] not in UI_AXES or gf["axis"] == f["axis"])
+
+
 def final_gate(run: RunDir, p: Plan) -> list[Finding]:
     cands: list[Finding] = run.load("proved.json") or run.load("tallied.json", [])
     g = run.load("gates.json", {"findings": [], "analyzer_hits": []})
@@ -1618,11 +1627,10 @@ def final_gate(run: RunDir, p: Plan) -> list[Finding]:
         )
         if sup := _e2_support(f, g.get("analyzer_hits", [])):
             f["support"] = [*f.get("support", []), *({"rung": Rung.E2, **h} for h in sup)]
-    # an agent finding in main absorbs an overlapping non-blocking gate hit (one finding per issue)
     main = [f for f in cands if f.get("placement") == Placement.MAIN]
     gate_findings = []
     for gf in g.get("findings", []):
-        hit = next((f for f in main if f["file"] == gf["file"] and abs(f["line"] - gf["line"]) <= F.NEAR), None)
+        hit = next((f for f in main if absorbs(f, gf)), None)
         if hit and gf["severity"] != Severity.BLOCK:
             hit.setdefault("support", []).append({"rung": Rung.E1, "tool": gf["agents"][0], "msg": gf["claim"]})
         else:
@@ -1805,7 +1813,6 @@ def run_all(
         state(run, p, jobs)
         behaviour(run, p)
         diff_coverage(run, p)
-        slop.deslop(run, p)
         slop.wiring(run, p)
         merge(run, p)
         verify(run, p, it, jobs)

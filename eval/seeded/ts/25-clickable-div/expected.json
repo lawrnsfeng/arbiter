@@ -1,0 +1,9 @@
+[
+  {
+    "file": "src/signup.ts",
+    "line": 14,
+    "axes": ["a11y"],
+    "must": true,
+    "note": "the plan cards are divs with onclick (lines 14-15): keyboard and screen-reader users cannot reach or choose a plan, so they are stuck on Free; use buttons (type=button, aria-pressed) or radio inputs"
+  }
+]

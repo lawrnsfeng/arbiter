@@ -1,0 +1,36 @@
+diff --git a/src/signup.ts b/src/signup.ts
+index e4c2e51..e989927 100644
+--- a/src/signup.ts
++++ b/src/signup.ts
+@@ -6,10 +6,18 @@ export interface Signup {
+   newsletter: boolean;
+ }
+ 
++/** The form's look: one column, brand-coloured submit button. */
++export const SIGNUP_CSS = `#signup { display: grid; gap: 12px; max-width: 360px; }
++#signup input { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; }
++#signup button { background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 10px; }
++#signup input:focus, #signup button:focus { outline: none; }
++#signup input:focus-visible, #signup button:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }`;
++
+ /** The signup page form; `error` is shown above the fields after a failed attempt. */
+ export function renderSignup(error?: string): string {
+   const alert = error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : "";
+-  return `<form id="signup" method="post" action="/signup" data-testid="signup-form">
++  return `<style>${SIGNUP_CSS}</style>
++<form id="signup" method="post" action="/signup" data-testid="signup-form">
+   ${alert}
+   <label>Email <input name="email" type="email" required autocomplete="email"></label>
+   <label>Password <input name="password" type="password" required minlength="12"></label>
+diff --git a/test/signup.test.ts b/test/signup.test.ts
+index 9c52f70..6f7deaf 100644
+--- a/test/signup.test.ts
++++ b/test/signup.test.ts
+@@ -18,3 +18,7 @@ test("parse normalises the email", () => {
+   const s = parseSignup(new URLSearchParams("email=%20A@B.io&password=x&newsletter=yes"));
+   assert.deepEqual(s, { email: "a@b.io", password: "x", newsletter: true });
+ });
++
++test("the form carries its stylesheet", () => {
++  assert.ok(renderSignup().startsWith("<style>"));
++});

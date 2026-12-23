@@ -93,7 +93,7 @@ def test_reply_key_ignores_brief_text_but_not_inputs(tmp_path: Path) -> None:
 
 def record(fixture: str, harness_name: str, case: str = "python/01-pagination-off-by-one") -> dict[str, Any]:
     """Re-record a fixture after a prompt-input or pipeline change (`replay.md` §3), under the test's environment:
-    `ARBITER_PRESET=none ARBITER_DESLOP=0 uv run python tests/test_replay.py <fixture> <omp|claude|fake>`."""
+    `ARBITER_PRESET=none ARBITER_UNSLOP=0 uv run python tests/test_replay.py <fixture> <omp|claude|fake>`."""
     out = FIXTURES / fixture
     for f in out.glob("*.json"):
         f.unlink()

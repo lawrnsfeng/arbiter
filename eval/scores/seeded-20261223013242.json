@@ -1,0 +1,193 @@
+{
+  "effort": "standard",
+  "harness": "omp",
+  "model": "anthropic/claude-haiku-5-5",
+  "verify_model": "anthropic/claude-sonnet-5-5",
+  "decompose": "ocr",
+  "review_from": "",
+  "decide": "0",
+  "finder_passes": "2",
+  "judge": "auto",
+  "state": "report",
+  "gates": "report",
+  "precision": 0.5,
+  "recall": 1.0,
+  "evolvability_recall": null,
+  "clean_case_findings": 2,
+  "suspected": 0,
+  "errors": [],
+  "state_totals": {
+    "targets": 4,
+    "incomplete": 0,
+    "seconds": 50.3,
+    "status": {
+      "stateless": 4
+    },
+    "methods": {},
+    "max_component_states": null
+  },
+  "per_agent": {
+    "A1c": {
+      "main": 2,
+      "tp": 0,
+      "fp": 2,
+      "precision": 0.0
+    },
+    "A6b": {
+      "main": 1,
+      "tp": 0,
+      "fp": 1,
+      "precision": 0.0
+    },
+    "unslop-anything": {
+      "main": 3,
+      "tp": 3,
+      "fp": 0,
+      "precision": 1.0
+    }
+  },
+  "rows": [
+    {
+      "case": "ts-25-clickable-div",
+      "clean": false,
+      "verdict": "pass",
+      "main": 3,
+      "matched": 2,
+      "fp": 1,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [
+        "src/signup.ts:14 [design] The plan picker re-creates form-control selection in client-side JavaScript embedded in a server tem"
+      ],
+      "exit_code": 0,
+      "wall_s": 56,
+      "state": {
+        "targets": 1,
+        "status": {
+          "stateless": 1
+        },
+        "methods": {},
+        "max_component_states": null,
+        "incomplete": 0,
+        "seconds": 11.4
+      }
+    },
+    {
+      "case": "ts-26-clean-plan-buttons",
+      "clean": true,
+      "verdict": "pass",
+      "main": 1,
+      "matched": 0,
+      "fp": 1,
+      "must": 0,
+      "must_hit": 0,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [
+        "src/signup.ts:14 [tests] The new test checks only the hidden plan input's value, so the Free card's initial aria-pressed=\"tru"
+      ],
+      "exit_code": 0,
+      "wall_s": 81,
+      "state": {
+        "targets": 1,
+        "status": {
+          "stateless": 1
+        },
+        "methods": {},
+        "max_component_states": null,
+        "incomplete": 0,
+        "seconds": 14.0
+      }
+    },
+    {
+      "case": "ts-27-focus-removed",
+      "clean": false,
+      "verdict": "pass",
+      "main": 1,
+      "matched": 1,
+      "fp": 0,
+      "must": 1,
+      "must_hit": 1,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [],
+      "exit_code": 0,
+      "wall_s": 47,
+      "state": {
+        "targets": 1,
+        "status": {
+          "stateless": 1
+        },
+        "methods": {},
+        "max_component_states": null,
+        "incomplete": 0,
+        "seconds": 13.2
+      }
+    },
+    {
+      "case": "ts-28-clean-focus-visible",
+      "clean": true,
+      "verdict": "pass",
+      "main": 1,
+      "matched": 0,
+      "fp": 1,
+      "must": 0,
+      "must_hit": 0,
+      "evo_must": 0,
+      "evo_hit": 0,
+      "suspected": 0,
+      "fp_findings": [
+        "test/signup.test.ts:23 [tests] The new stylesheet test only checks that the output starts with <style>, so it passes for any CSS, i"
+      ],
+      "exit_code": 0,
+      "wall_s": 89,
+      "state": {
+        "targets": 1,
+        "status": {
+          "stateless": 1
+        },
+        "methods": {},
+        "max_component_states": null,
+        "incomplete": 0,
+        "seconds": 11.7
+      }
+    }
+  ],
+  "runs": "/home/lawrence/relic/arbiter-slop/eval/results/runs/20261223013242",
+  "provenance": {
+    "arbiter_commit": "4aa9851c9dee86f1b954e649d3c24fd6d4d03f4a",
+    "dirty": true,
+    "harness_version": "omp/19.8.9",
+    "eval_version": "1-0",
+    "judge_model": "anthropic/claude-sonnet-5-5",
+    "judge_prompt_sha": null,
+    "calls": {
+      "A0": 4,
+      "A1c": 8,
+      "A1a": 8,
+      "A1b": 8,
+      "A2": 8,
+      "A3": 8,
+      "A6a": 8,
+      "A6b": 8,
+      "A6c": 8,
+      "A6d": 8,
+      "A7": 4,
+      "SPEC": 4,
+      "ST": 4,
+      "SJ": 8,
+      "V": 10,
+      "P": 2,
+      "A5": 4,
+      "finder": 1
+    },
+    "tokens": null,
+    "started": "2026-12-23T01:32:42Z",
+    "finished": "2026-12-23T01:35:39Z"
+  }
+}

@@ -6,7 +6,8 @@ from typing import Any
 import pytest
 
 from arbiter import slop, tools, upstream
-from arbiter.model import DiffFile, Hunk, Lang, ToolKind, ToolSpec
+from arbiter.model import Axis, DiffFile, Hunk, Lang, ToolKind, ToolSpec
+from arbiter.pipeline import absorbs
 
 
 def _diag(lint: str, key: str, file: str, line: int, notes: list[str] | None = None) -> dict[str, Any]:
@@ -24,6 +25,25 @@ def test_deslop_new_findings_anchor_through_a_note_or_drop() -> None:
     via_note = _diag("field-leak", "k1", "q.py", 3, ["members: q", "pkg/u.py:9:1: `x`"])
     elsewhere = _diag("module-cycle", "k2", "a.py", 1, ["b.py:2:1: `b` uses `a`"])
     assert slop.new_findings([via_note, elsewhere], [], {"pkg/u.py"}, "") == [(via_note, "pkg/u.py", 9)]
+
+
+def test_wiring_skips_files_the_pr_deletes_but_follows_renames(tmp_path: Path) -> None:
+    base, head = tmp_path / "base", tmp_path / "head"
+    for d, names in ((base, ("a.tsx", "gone.tsx", "old.tsx")), (head, ("a.tsx", "new.tsx", "added.tsx"))):
+        d.mkdir()
+        for n in names:
+            (d / n).write_text("x")
+    pairs = [("a.tsx", "a.tsx"), ("gone.tsx", "gone.tsx"), ("old.tsx", "new.tsx"), ("added.tsx", "added.tsx")]
+    assert slop.wiring_files(pairs, base, head) == (["a.tsx", "old.tsx"], ["a.tsx", "added.tsx", "new.tsx"])
+
+
+def test_wiring_rebound_handler_is_kept_only_when_the_event_is_still_bound_as_often() -> None:
+    base = "<a onDoubleClick={handleDoubleClickFn}/> <b onClick={x}/> <c onClick={y}/>"
+    inline = "<a onDoubleClick={() => setEditing(true)}/> <b onClick={x}/> <c onClick={y}/>"
+    dropped = "<a onDoubleClick={() => setEditing(true)}/> <b onClick={x}/>"
+    assert slop.rebound({"kind": "handler", "value": "onDoubleClick handleDoubleClickFn"}, base, inline)
+    assert not slop.rebound({"kind": "handler", "value": "onClick y"}, base, dropped)
+    assert not slop.rebound({"kind": "link", "value": "onClick y"}, base, inline)  # only handlers rebind
 
 
 def test_unslop_wiring_anchor_maps_a_base_line_to_its_hunk_on_head() -> None:
@@ -49,10 +69,24 @@ def test_unslop_detector_keeps_critical_and_noticeable_findings_only() -> None:
     findings = [
         {"rule": "oops-error", "severity": "noticeable", "file": "src/a.tsx", "line": 5, "message": "m.", "fix": "f."},
         {"rule": "tiny", "severity": "minor", "file": "src/a.tsx", "line": 6, "message": "m.", "fix": "f."},
+        {"rule": "clickable-div", "family": "accessibility", "severity": "critical", "file": "src/b.tsx", "line": 2}
+        | {"message": "m.", "fix": "f."},
     ]
     got = tools.diagnostics(spec, json.dumps({"findings": findings}), "", "/wt")
-    assert got == [{"path": "web/src/a.tsx", "line": 5, "msg": "m. Fix: f.", "rule": "oops-error"}]
+    assert got == [
+        {"path": "web/src/a.tsx", "line": 5, "msg": "m. Fix: f.", "rule": "oops-error", "axis": Axis.DESIGN},
+        {"path": "web/src/b.tsx", "line": 2, "msg": "m. Fix: f.", "rule": "clickable-div", "axis": Axis.A11Y},
+    ]
     assert tools.diagnostics(spec, "not json", "", "/wt") == []
+
+
+def test_an_agent_finding_absorbs_a_generic_lint_hit_but_not_an_a11y_rule_on_another_axis() -> None:
+    agent: Any = {"file": "src/signup.ts", "line": 15, "axis": Axis.LOGIC}
+    assert absorbs(agent, {"file": "src/signup.ts", "line": 14, "axis": Axis.IDIOM})  # ruff-style lint
+    assert absorbs(agent, {"file": "src/signup.ts", "line": 15, "axis": Axis.TESTS})  # untested branch at the bug
+    assert not absorbs(agent, {"file": "src/signup.ts", "line": 14, "axis": Axis.A11Y})  # clickable-div
+    assert absorbs({**agent, "axis": Axis.A11Y}, {"file": "src/signup.ts", "line": 14, "axis": Axis.A11Y})
+    assert not absorbs(agent, {"file": "src/signup.ts", "line": 19, "axis": Axis.IDIOM})  # beyond NEAR
 
 
 def test_upstream_drift_names_pins_behind_the_latest_release() -> None:

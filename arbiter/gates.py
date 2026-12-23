@@ -490,7 +490,7 @@ def gates(run: RunDir, p: Plan) -> Gates:
                 path=dg["path"],
                 line=dg["line"],
                 claim=f"{name}: {msg}",
-                axis=Axis.LOGIC if is_err else Axis.IDIOM,
+                axis=dg.get("axis") or (Axis.LOGIC if is_err else Axis.IDIOM),
                 sev=sev,
                 rung=Rung.E1,
                 rule=dg["rule"] or name,
