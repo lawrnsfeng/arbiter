@@ -338,14 +338,21 @@ def feedback(summary: dict[str, Any], members: list[str]) -> dict[str, Any]:
     return {"cases": out}
 
 
-def _feedback(a: argparse.Namespace) -> dict[str, Any]:
-    """Feedback from the newest seeded run covering the feedback split; else one run of it (not a benchmark)."""
-    members = splits.members("feedback", "seeded")
-    names = {seeded.case_name(seeded.CORPUS / m) for m in members}
+def _feedback_run() -> tuple[str, dict[str, Any]] | None:
+    """The newest seeded run covering the feedback split whose run directory still exists: (stamp, summary)."""
+    names = {seeded.case_name(seeded.CORPUS / m) for m in splits.members("feedback", "seeded")}
     for f in sorted(common.RESULTS.glob("seeded-*.json"), reverse=True):
         s = json.loads(f.read_text())
         if names <= {r["case"] for r in s.get("rows", [])} and Path(s.get("runs", "")).exists():
-            return feedback(s, members)
+            return f.stem.removeprefix("seeded-"), s
+    return None
+
+
+def _feedback(a: argparse.Namespace) -> dict[str, Any]:
+    """Feedback from the newest seeded run covering the feedback split; else one run of it (not a benchmark)."""
+    members = splits.members("feedback", "seeded")
+    if run := _feedback_run():
+        return feedback(run[1], members)
     cs = [seeded.CORPUS / m for m in members]
     seeded.build(cs)
     return feedback(seeded.run(cs, argparse.Namespace(**vars(a), parallel=2)), members)
@@ -462,7 +469,10 @@ def _stop_rules() -> None:
         return
     last = prev[-1]
     accepted = any(c.get("gate", {}).get("accepted") for c in last.get("candidates", []))
-    if not accepted and not _run(["git", "log", "--format=%H", f"{last['head']}..HEAD", "--", *ALLOWLIST]).strip():
+    briefs_changed = _run(["git", "log", "--format=%H", f"{last['head']}..HEAD", "--", *ALLOWLIST]).strip()
+    # a feedback run made after the last cycle began reflects code that cycle never saw
+    new_feedback = (run := _feedback_run()) is not None and run[0] > last["cycle"].removeprefix("c")
+    if not accepted and not briefs_changed and not new_feedback:
         raise ArbiterExit(2, "arbiter: previous cycle accepted nothing; change briefs or wait for new feedback")
     if len(prev) >= MAX_ON_ONE_BRIEF:
         sets = [{c["brief"] for c in s.get("candidates", []) if c.get("brief")} for s in prev[-MAX_ON_ONE_BRIEF:]]
