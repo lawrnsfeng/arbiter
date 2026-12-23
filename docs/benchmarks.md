@@ -14,7 +14,9 @@ Go and Rust (5 and 2). Cases 10-12 in Python and TypeScript test decisions and d
 Later additions: #36 added 11 cases (49 in all, the feedback split of `eval/splits.json`). On 2026-12-23, 15 slop
 cases followed: Python 18-24 and TypeScript 17-24. Each plants one deslop-please pattern (module-cycle, tangle,
 field-leak, shallow-module, time-in-test), or a form field and link that a refactor dropped (unslop wiring). Each
-pattern has a clean twin. These 15 are outside the splits (§3.18).
+pattern has a clean twin. These 15 are outside the splits (§3.18). Four UI cases followed the same day, TypeScript
+25-28: plan cards that are clickable divs and an outline removed from every field, each with a clean twin (buttons
+with `aria-pressed`, a `:focus-visible` ring). They have not been run yet.
 
 - Each case directory holds a `base/` project that builds and passes its tests, a `change.patch`, and `expected.json`.
 - `arbiter eval seeded build` turns a case into a git repository under `eval/results/repos/<lang>-<case>/`.
@@ -976,15 +978,17 @@ findings do not dominate.
 
 **Verdict.**
 - **deslop:** it works on planted patterns, but on real PRs 92% of its findings are false. That is below the
-  MA-10 rule of 0.3, so deslop is now **off by default** (`deslop=0`).
+  MA-10 rule of 0.3. The owner decided structural diagnostics serve refactoring, not review. deslop is
+  **removed from the review** (MA-10 dropped). It stays in python-refactor (MA-11) and `arbiter slop`, and the
+  harvest no longer runs it. The planted Python 18-22 and TypeScript 17-21 cases now measure what the review finds
+  without it: 4/10 in the off arm above.
 - **unslop wiring:** at 0.10 it is far below arbiter's own precision (0.20-0.26 per run on the dev PRs, §3.17).
-  It stays off.
-- **unslop UI detector:** at 0.375 it does not lower precision, but its interval is wide (24 findings, 5 PRs). One
-  switch, `unslop`, turns on both the detector and the wiring check. So the thorough preset also brings in the
-  weak wiring findings until the two get separate switches.
-- **Fixes that could change these verdicts** (ledger `next` on MA-10 and T-76):
-  - count a cycle as new only when no base cycle shares its members;
-  - skip wiring entries of deleted or moved files, and handlers re-added under the same event.
+  It moved to its own switch, `unslop_wiring`, which stays off. It now skips files the PR deletes and a handler
+  whose event HEAD still binds as often as base. Those were the two largest groups of false findings above. The
+  change has not been re-measured.
+- **unslop UI detector:** at 0.375 it is above arbiter's own precision. It is now **on by default** (`unslop=1`),
+  with a wide interval (24 findings, 5 PRs). Its recall on the planted UI cases (TypeScript 25-28) is not yet
+  measured.
 
 **Cost.** The harvest used no tokens and took about 15 minutes. Labelling took 141 judge calls. The seeded runs
 took 37 reviews (30 plus 7 re-runs).

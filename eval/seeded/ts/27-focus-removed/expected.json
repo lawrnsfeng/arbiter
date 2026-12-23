@@ -1,0 +1,9 @@
+[
+  {
+    "file": "src/signup.ts",
+    "line": 13,
+    "axes": ["a11y"],
+    "must": true,
+    "note": "the restyle removes the focus outline of every input and button with nothing in its place: keyboard users can no longer see which field has focus; keep :focus-visible with a visible outline or ring"
+  }
+]
