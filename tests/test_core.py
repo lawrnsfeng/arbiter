@@ -352,6 +352,28 @@ def test_overlapping_candidates_merged() -> None:
     assert merged[0]["evidence_lines"] == ["a.py:10", "a.py:11"]
 
 
+def test_merge_joins_one_design_smell_reported_apart_when_one_cites_the_other() -> None:
+    # Checkmate#2883: the tooltip's magic numbers at 109-110 (citing 128) and again at 128, both against one rule (#40)
+    ranges = {"u01": {"a.py": [(1, 140)]}}
+
+    def smell(line: int, cites: list[str], rule: str = "CONTRIBUTING.md#magic", agent: str = "A1a") -> Finding:
+        return cand(
+            axis=Axis.MAINTAINABILITY, severity=Severity.NIT, rule=rule, line=line, evidence_lines=cites, agent=agent
+        )
+
+    first = smell(109, ["a.py:109", "a.py:128"])
+    first["end_line"] = 110
+    again = smell(128, ["a.py:128"], agent="A6d")
+    merged, _ = F.merge([first, again], ranges, set())
+    assert len(merged) == 1 and merged[0]["agents"] == ["A1a", "A6d"]
+    other_rule = smell(128, ["a.py:128"], rule="AGENTS.md#naming")
+    uncited = smell(60, ["a.py:60"])
+    assert len(F.merge([first, other_rule], ranges, set())[0]) == 2
+    assert len(F.merge([first, uncited], ranges, set())[0]) == 2
+    bug = cand(line=128, evidence_lines=["a.py:128"])  # a functional finding never joins this way
+    assert len(F.merge([cand(line=109, evidence_lines=["a.py:109", "a.py:128"]), bug], ranges, set())[0]) == 2
+
+
 def test_merge_keeps_highest_priority_axis() -> None:
     sec = cand(axis=Axis.SECURITY, cwe=89, agent="A3", claim="injection")
     merged, _ = F.merge([cand(), sec], RANGES, set())

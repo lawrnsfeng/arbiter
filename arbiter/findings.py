@@ -289,12 +289,17 @@ def in_hunks(c: Finding, ranges: Ranges) -> bool:
 
 
 def _overlaps(a: Finding, b: Finding) -> bool:
-    return (
-        a["file"] == b["file"]
-        and a["group"] == b["group"]
-        and b["line"] <= a["end_line"] + NEAR
-        and a["line"] - NEAR <= b["end_line"]
-    )
+    if a["file"] != b["file"] or a["group"] != b["group"]:
+        return False
+    if b["line"] <= a["end_line"] + NEAR and a["line"] - NEAR <= b["end_line"]:
+        return True
+    # one design smell reported twice, apart: same rule, and one finding cites the other's lines as its evidence (#40)
+    return a["group"] == Group.EVOLVABILITY and a.get("rule") == b.get("rule") and (_cites(a, b) or _cites(b, a))
+
+
+def _cites(a: Finding, b: Finding) -> bool:
+    lines = {f"{b['file']}:{n}" for n in range(b["line"], b["end_line"] + 1)}
+    return not lines.isdisjoint(a["evidence_lines"])
 
 
 def _cited_symbol(f: Finding, symbols: Sequence[Symbol]) -> tuple[str, str] | None:
