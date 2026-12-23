@@ -106,6 +106,9 @@ PROM_TESTS = re.compile(r"^rule_files:", re.MULTILINE)
 type Reader = Callable[[str], str | None]
 
 
+UI_SEVERITIES = frozenset({"critical", "noticeable"})  # unslop's minor rules (motion, copy) stay out of the review
+
+
 class Diagnostic(TypedDict):
     path: str
     line: int
@@ -302,7 +305,8 @@ def _typescript(p: Project) -> list[ToolSpec]:
             cmd = [pm, "test"]
         out.append(_spec(f"{pm} test", ToolKind.TEST, cmd))
     out.append(_semgrep(Lang.TYPESCRIPT, p.changed))
-    if options.value("unslop") == "1" and (ui := [f for f in p.changed if not TS_TEST_FILE.search(f)]):
+    # a file the PR deletes is not on HEAD; naming it makes the detector exit 1 and report nothing for the root
+    if options.value("unslop") == "1" and (ui := [f for f in p.changed if p.has(f) and not TS_TEST_FILE.search(f)]):
         # T-76: the UI detector; it skips files it cannot read (plain .ts modules)
         out.append(
             _spec(
@@ -664,11 +668,7 @@ def diagnostics(spec: ToolSpec, stdout: str, stderr: str, wt: str) -> list[Diagn
             return []
     if spec.get("parse") == "unslop":
         try:
-            return [
-                ui(f)
-                for f in json.loads(stdout or "{}").get("findings", [])
-                if f.get("severity") in ("critical", "noticeable")
-            ]
+            return [ui(f) for f in json.loads(stdout or "{}").get("findings", []) if f.get("severity") in UI_SEVERITIES]
         except (json.JSONDecodeError, TypeError, KeyError, AttributeError):
             return []
     out = []

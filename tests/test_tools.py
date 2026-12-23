@@ -27,6 +27,14 @@ def test_detect_promtool_on_rules_yaml() -> None:
     assert tools.detect(set(files), files.get, {"other": ["ops/compose.yml"]}, []) == []
 
 
+def test_unslop_detector_names_only_files_head_still_has(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ARBITER_UNSLOP", "1")
+    tree = {"web/package.json", "web/src/a.tsx", "web/src/a.test.tsx"}
+    changed = {"typescript": ["web/src/a.tsx", "web/src/gone.tsx", "web/src/a.test.tsx"]}
+    specs = [s for s in tools.detect(tree, lambda p: "{}", changed, []) if s["name"] == "unslop-anything"]
+    assert [s["cmd"] for s in specs] == [["unslop-anything", "--json", "src/a.tsx"]]
+
+
 def test_detect_schema_diffs_compare_against_the_base_worktree() -> None:
     tree = {"api/openapi.yaml", "proto/buf.yaml", "proto/v1/user.proto", "top.proto"}
     changed = {"other": ["api/openapi.yaml", "proto/v1/user.proto", "top.proto"]}

@@ -1,6 +1,6 @@
 """What unslop (ledger T-76) would report on real PRs: `harvest` runs the pinned tools on the base and head of each
-AACR-Bench TypeScript/JavaScript PR, with no LLM; `label` asks the judge whether each finding is a real problem and
-writes a seeded sample for human spot-checking."""
+AACR-Bench Python/TypeScript/JavaScript PR (their TS/JS files), with no LLM; `label` asks the judge whether each
+finding is a real problem and writes a seeded sample for human spot-checking."""
 
 import argparse
 import json
@@ -19,7 +19,7 @@ from ..model import DiffFile
 from . import aacr
 from .common import NON_WORD, PR_URL, RESULTS, apply_models, models, provenance, stamp, write_summary
 
-LANGS = ("TypeScript", "JavaScript")
+LANGS = ("Python", "TypeScript", "JavaScript")  # Python-main repos often carry a TS front-end
 DIR = RESULTS / "slop"
 STATE = DIR / "harvest-state.json"
 WT = DIR / "wt"
@@ -118,6 +118,7 @@ def _detector(wb: Path, wh: Path, ui: list[DiffFile], ran: dict[str, Any]) -> tu
     return [
         {"detector": "unslop", "file": f["file"], **{k: f.get(k) for k in keys}}
         for f in new_detector(head, base, dict(old))
+        if f.get("severity") in tools.UI_SEVERITIES  # what the review reports
     ], []
 
 
@@ -383,12 +384,15 @@ def label(a: argparse.Namespace) -> int:
         for f in r["findings"]:
             if not f["sampled"]:
                 f.pop("label", None)  # left by an earlier run with a larger cap
-    jobs = [(r["url"], f) for r in data["rows"] for f in r["findings"] if f["sampled"]]
+    sampled = [(r["url"], f) for r in data["rows"] for f in r["findings"] if f["sampled"]]
+    # a judged label is kept: a rerun (or labels carried over from an earlier harvest) judges only the rest
+    jobs = [(u, f) for u, f in sampled if (f.get("label") or {}).get("valid") is None]
+    print(f"judging {len(jobs)} of {len(sampled)} sampled findings", flush=True)
     with ThreadPoolExecutor(max_workers=max(a.parallel, 1)) as ex:
         for (_, f), lab in zip(jobs, ex.map(lambda j: label_one(j[1], refs(*j)), jobs), strict=True):
             f["label"] = lab
     data["label_provenance"] = provenance("slop") | models(settings) | {"cap": a.cap, "seed": a.seed}
-    data["precision"] = {"pooled": precision([f for _, f in jobs]), "macro": macro(data["rows"])}
+    data["precision"] = {"pooled": precision([f for _, f in sampled]), "macro": macro(data["rows"])}
     path.write_text(json.dumps(data, indent=2))
     print("| Group | Sampled | Judged | Valid | Precision | 95% CI | Matched ref |\n|---|---|---|---|---|---|---|")
     for g, s in data["precision"]["pooled"].items():
