@@ -136,6 +136,18 @@ def test_proposer_input_never_holds_heldout_dev_gold_or_scorer(tmp_path: Path) -
     assert {c["case"] for c in fb["cases"]} == {f"case-{n}" for n in range(1, len(members) + 1)}
     bug_cases = sum(bool(json.loads((seeded.CORPUS / m / "expected.json").read_text())) for m in members)
     assert sum(f["outcome"] == "matched" for c in fb["cases"] for f in c["findings"]) == bug_cases
+    # the fake run catches only each case's first key item: the rest are a recall gap, named by axis and nothing else
+    gaps = 0
+    for c, m in zip(fb["cases"], sorted(members), strict=True):
+        expected = json.loads((seeded.CORPUS / m / "expected.json").read_text())
+        first: dict[str, Any] = expected[0] if expected else {"file": "x.py", "line": 1, "axes": ["logic"]}
+        caught = set(
+            seeded._matches({"file": first["file"], "line": first["line"], "axis": first["axes"][0]}, expected)
+        )
+        want = sorted({a for i, e in enumerate(expected) if e.get("must") and i not in caught for a in e["axes"]})
+        assert c["missed_axes"] == want and set(c) == {"case", "missed_must", "missed_axes", "findings"}
+        gaps += bool(want)
+    assert gaps >= 5
 
 
 def _unique_line(text: str) -> str:

@@ -309,7 +309,8 @@ def null(a: argparse.Namespace) -> int:
 
 def feedback(summary: dict[str, Any], members: list[str]) -> dict[str, Any]:
     """The proposer's only view of results: per finding its agents, axis, severity, claim and matched/unmatched;
-    per case only the count of missed must-items. Case ids become case-1..N; expected text never leaves here."""
+    per case the count of missed must-items and their axes (a recall gap the proposer can aim at without seeing the
+    bug). Case ids become case-1..N; expected text, files and lines never leave here."""
     rows = {r["case"]: r for r in summary["rows"]}
     out = []
     for n, m in enumerate(sorted(members), 1):
@@ -322,18 +323,26 @@ def feedback(summary: dict[str, Any], members: list[str]) -> dict[str, Any]:
             if rep.exists()
             else []
         )
+        hits = [seeded._matches(f, expected) for f in main]
         findings = [
             {
                 "agents": f.get("agents", []),
                 "axis": f["axis"],
                 "severity": f["severity"],
                 "claim": f["claim"][:CLAIM_CHARS],
-                "outcome": "matched" if seeded._matches(f, expected) else "unmatched",
+                "outcome": "matched" if h else "unmatched",
             }
-            for f in main
+            for f, h in zip(main, hits, strict=True)
         ]
+        found = {i for h in hits for i in h}
+        missed = [e for i, e in enumerate(expected) if e.get("must") and i not in found]
         out.append(
-            {"case": f"case-{n}", "missed_must": row.get("must", 0) - row.get("must_hit", 0), "findings": findings}
+            {
+                "case": f"case-{n}",
+                "missed_must": row.get("must", 0) - row.get("must_hit", 0),
+                "missed_axes": sorted({a for e in missed for a in e["axes"]}),
+                "findings": findings,
+            }
         )
     return {"cases": out}
 
@@ -377,6 +386,8 @@ name them, and anonymised feedback: each reviewed case's findings (agents, axis,
 unmatched against the bug key) and how many key bugs it missed.
 
 Rules:
+- A case's missed_axes are the axes of key bugs no finding caught: a recall gap. Aim edits at gaps several cases
+  share.
 - Propose at most {k} edits. Each edits one brief from the list: op "replace" (find -> text), "add" (text inserted
   after find, or appended when find is empty) or "delete" (find removed). find must occur exactly once.
 - "No change" is a valid answer: {{"candidates": []}}.
