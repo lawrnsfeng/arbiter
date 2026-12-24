@@ -33,8 +33,9 @@ the remaining questions: then take the recommendation and list it under Assumpti
 
 ## Veto deck
 Put the DECIDED items to the owner after the round's questions:
-- **Under omp:** one `ask` form holding only a `<booldeck yes="Keep" no="Overturn">` with one card per V item. The card
-  text is the question and the option decided.
+- **Under omp:** one `ask` form with a single checkbox group, "Overturn any of these?", one unchecked checkbox per V
+  item (label: the question and the option decided). Unchecked means kept. Never a `<booldeck>`: its card UI lags
+  badly over a remote session (owner, 2026-12-22).
 - **Under Claude Code:** AskUserQuestion with multiSelect, "Overturn any of these?", 3 items per question, repeated
   until every item is shown.
 - **Overturned:** the item becomes a question in the next round.
