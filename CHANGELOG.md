@@ -27,6 +27,14 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
   T0; a worked example in `skills/ci-eval/examples/tiny-llm-app/` (ledger E-27, #33).
   **Approach:** five projects read at pinned commits (Inspect Evals, goose, OpenHands, Aider, promptfoo-action);
   none gates PRs on an eval score, so the gate's blocking mode is guidance-backed and off by default.
+- `arbiter evolve mine`: recurring shell failures of coding agents, mined from a project's omp session
+  transcripts. Failed bash calls are clustered by class, program and error line behind a recurrence gate; the
+  finder model reads redacted examples, one capped decide call picks each cluster's fix type, and recipe cards
+  are checked by running them through a read-only allowlist. Writes `findings.json` and `report.md` under
+  `~/.cache/arbiter/evolve/mine/`; `--compare` shows rates per 1k calls against an earlier run, `--publish`
+  opens deduplicated GitHub issues.
+  **Approach:** 91,119 bash calls from 75 days of remedy sessions; the top clusters (missing `jq` behind `rtk`,
+  read-only guard and env deny-rule false blocks, retired gh Projects queries) matched a manual mining pass.
 - `arbiter evolve aa|cycle|null|guard|status` (#31, ledger E-25, E-30): a self-improvement loop for agent briefs
   that proposes one-brief edits from anonymised seeded feedback, screens and gates them on the 10 most complex
   AACR PRs with an exact paired sign-flip test, confirms once on a held-out set, and opens one PR per accepted
