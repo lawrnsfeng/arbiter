@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Badwolf"
+  note: "Steve Losh's vim scheme: warm gravel browns, taffy red, orange, lime, tardis blue"
+  mode: dark
+colors:
+  canvas-dark: "#1c1b1a"
+  surface-dark: "#242321"
+  raised-dark: "#35322d"
+  ink-strong-dark: "#ffffff"
+  ink-dark: "#f8f6f2"
+  ink-muted-dark: "#998f84"
+  hairline-dark: "#45413b"
+  accent-dark: "#0a9dff"
+  done-dark: "#aeee00"
+  partial-dark: "#ffa724"
+  blocked-dark: "#ff2c4b"
+  check-dark: "#ff9eb8"
+  optional-dark: "#8cffba"
+  none-dark: "#857f78"
+  running-dark: "#fade3e"
+  series-1-dark: "#0a9dff"
+  series-2-dark: "#ffa724"
+  code-keyword-dark: "#ff2c4b"
+  code-function-dark: "#ffa724"
+  code-string-dark: "#f4cf86"
+  code-number-dark: "#c7915b"
+  code-comment-dark: "#857f78"
+  added-dark: "#aeee00"
+  modified-dark: "#ffa724"
+  removed-dark: "#ff2c4b"
+---

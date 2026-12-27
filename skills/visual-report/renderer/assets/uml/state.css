@@ -1,0 +1,16 @@
+/* @states: UML 2.5.1 state machine notation. Shapes reuse .box (raised fill, firm stroke); composites sit one step
+   back so nested states read as raised above them. */
+.vr-uml-states .st-comp, .vr-uml-states .st-cplate { fill: color-mix(in srgb, var(--c-raised) 50%, var(--c-canvas)); }
+.vr-uml-states .st-choice, .vr-uml-states .st-history, .vr-uml-states .st-point { fill: var(--c-raised); }
+.vr-uml-states .st-final { fill: var(--c-canvas); stroke: var(--c-ink-strong); }
+.vr-uml-states .st-x, .vr-uml-states .st-px { fill: none; stroke: var(--c-ink-strong); stroke-width: calc(var(--d-stroke) * 1.4); stroke-linecap: round; }
+.vr-uml-states .st-px { stroke-width: var(--d-stroke); }
+.vr-uml-states .st-bar { fill: var(--c-ink-strong); }
+.vr-uml-states .st-sep { fill: none; stroke: color-mix(in srgb, var(--c-ink-muted) 65%, var(--c-canvas)); stroke-width: var(--d-stroke); stroke-dasharray: 7 5; }
+.vr-uml-states .st-rname { font-style: italic; }
+.vr-uml-states .st-icon rect, .vr-uml-states .st-icon path { fill: none; stroke: var(--c-ink-muted); stroke-width: 1.2; }
+.vr-uml-states .st-frame { fill: none; }
+.vr-uml-states .u-elabel, .vr-uml-states .st-composite { transition: opacity .15s; }
+.vr-uml-states.sel-on .u-elabel:not(.in):not(.out), .vr-uml-states.sel-on .u-anchor, .vr-uml-states.sel-on .st-note { opacity: .2; }
+.vr-uml-states .n.sel .u-dot, .vr-uml-states .n.hl .u-dot, .vr-uml-states .n.sel .st-bar, .vr-uml-states .n.hl .st-bar { fill: var(--c-accent); }
+.vr-uml-states .n.sel .st-x, .vr-uml-states .n.hl .st-x { stroke: var(--c-accent); }

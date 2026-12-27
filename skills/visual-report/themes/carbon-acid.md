@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Carbon & acid"
+  note: "pure black, lime signal, highest contrast"
+  mode: dark
+colors:
+  canvas-dark: "#080808"
+  surface-dark: "#0f0f0f"
+  raised-dark: "#161616"
+  ink-strong-dark: "#fafafa"
+  ink-dark: "#d9d9d9"
+  ink-muted-dark: "#8c8c8c"
+  hairline-dark: "#262626"
+  accent-dark: "#c6f432"
+  done-dark: "#c6f432"
+  partial-dark: "#ffb020"
+  blocked-dark: "#ff4545"
+  check-dark: "#ff7ab8"
+  optional-dark: "#4cc9f0"
+  none-dark: "#8c8c8c"
+  running-dark: "#8fb3ff"
+  series-1-dark: "#c6f432"
+  series-2-dark: "#ffb020"
+  code-keyword-dark: "#c6f432"
+  code-function-dark: "#8fb3ff"
+  code-string-dark: "#e5e5e5"
+  code-number-dark: "#ffb020"
+  code-comment-dark: "#7a7a7a"
+  added-dark: "#c6f432"
+  modified-dark: "#ffb020"
+  removed-dark: "#ff4545"
+---

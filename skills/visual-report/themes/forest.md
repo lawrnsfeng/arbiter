@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Forest & emerald"
+  note: "green-black, emerald accent, quiet"
+  mode: dark
+colors:
+  canvas-dark: "#0b110e"
+  surface-dark: "#111915"
+  raised-dark: "#17221c"
+  ink-strong-dark: "#ffffff"
+  ink-dark: "#cfdcd3"
+  ink-muted-dark: "#84998b"
+  hairline-dark: "#243329"
+  accent-dark: "#34d399"
+  done-dark: "#34d399"
+  partial-dark: "#facc15"
+  blocked-dark: "#f87171"
+  check-dark: "#f472b6"
+  optional-dark: "#38bdf8"
+  none-dark: "#6f8577"
+  running-dark: "#93c5fd"
+  series-1-dark: "#34d399"
+  series-2-dark: "#facc15"
+  code-keyword-dark: "#6ee7b7"
+  code-function-dark: "#93c5fd"
+  code-string-dark: "#bef264"
+  code-number-dark: "#fde68a"
+  code-comment-dark: "#6f8577"
+  added-dark: "#34d399"
+  modified-dark: "#facc15"
+  removed-dark: "#f87171"
+---

@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Paper & vermilion"
+  note: "warm paper, ink, vermilion accent (proposal D), light-first"
+  mode: light
+colors:
+  canvas: "#f6f1e7"
+  surface: "#efe8da"
+  raised: "#e6dccb"
+  ink-strong: "#14110f"
+  ink: "#1c1917"
+  ink-muted: "#5f574f"
+  hairline: "#d8cdb9"
+  accent: "#c2410c"
+  done: "#15803d"
+  partial: "#d97706"
+  blocked: "#b91c1c"
+  check: "#be185d"
+  optional: "#0e7490"
+  none: "#78716c"
+  running: "#1d4ed8"
+  added: "#15803d"
+  modified: "#c2410c"
+  removed: "#b91c1c"
+  series-1: "#c2410c"
+  series-2: "#1d4ed8"
+  code-keyword: "#b91c1c"
+  code-function: "#1d4ed8"
+  code-string: "#15803d"
+  code-number: "#9a3412"
+  code-comment: "#78716c"
+---

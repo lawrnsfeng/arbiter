@@ -1,5 +1,6 @@
 // The one source of truth for the draft language: parser, validator, `vr spec` and
 // references/draft-language.md all read this table.
+import { UML_DIRECTIVES } from './uml/plugins.mjs';
 
 export const KINDS = ['implementation', 'pr', 'research', 'explainer', 'status', 'plan'];
 export const STATUS = ['done', 'partial', 'blocked', 'incomplete', 'running'];
@@ -18,6 +19,14 @@ export const LOG_LEVEL = ['info', 'done', 'warn', 'fail'];
 export const BADGES = { good: '✔', caution: '▲', bad: '✖', run: '◐', wait: '○' };
 // {phase:3/7 build}: a phase indicator in a table cell, at most this many phases
 export const PHASE_MAX = 12;
+// {spark:3,5,4,8}: a word-sized trend line in a table cell or a @stats trend cell; 2 to this many points
+export const SPARK_MAX = 30;
+// a @stats change cell names its baseline: "+6 vs main"
+export const BASELINE = /\bvs\.?\s+\S/;
+// ==fact==: a marker-pen highlight on the one fact a panel turns on
+export const HIGHLIGHT = /(?<![=\\])==(?=\S)([^=\n]+?)(?<=\S)==(?!=)/g;
+// a chart's numbers come from somewhere: measured, estimated, illustrative or a @source
+const ORIGIN = { required: true, pattern: /^(measured|estimated|illustrative|source:[a-z][a-z0-9-]*)$/, hint: 'measured, estimated, illustrative or source:<id>' };
 export const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' };
 // Q4, V2, E3: the item ids of @questions and @examples; @needs rows that start with one must link to it
 export const ITEM = /^([QVE]\d+)\b/;
@@ -63,10 +72,16 @@ export const DIRECTIVES = [
   },
   {
     name: 'stats',
-    describe: 'Headline numbers as tiles: up to `stats` (a status page: `status-stats`).',
+    describe:
+      'Headline numbers as tiles: up to `stats` (a status page: `status-stats`). change is the difference from a named baseline (`+6 vs main`): an arrow shows its direction only, so good or bad comes from state, never from the arrow. trend is 2 to 30 comma-separated numbers drawn as a sparkline under the value. In an implementation or status report, a tile with no note, state or change warns: a number needs context.',
     args: {},
-    rows: [{ shape: 'stat', cells: [{ name: 'label' }, { name: 'value' }, { name: 'note', optional: true }, { name: 'state', optional: true, values: STATUS }] }],
-    example: '@stats\n| Tests | 212 passed | 0 failed | done |\n| Files changed | 14 |',
+    rows: [
+      {
+        shape: 'stat',
+        cells: [{ name: 'label' }, { name: 'value' }, { name: 'note', optional: true }, { name: 'state', optional: true, values: STATUS }, { name: 'change', optional: true }, { name: 'trend', optional: true }],
+      },
+    ],
+    example: '@stats\n| Tests | 212 passed | 0 failed | done | +6 vs main | 190,198,204,206,212 |\n| Files changed | 14 | from git |',
   },
   {
     name: 'facts',
@@ -248,22 +263,6 @@ export const DIRECTIVES = [
     example: '@about diagram=flow\n| api | note | Validates the cart, then reserves stock. |\n| api | ask | Why not reserve stock in the browser? | Stock must be checked in one transaction. |\n| db | open | Should old orders move to cold storage? |',
   },
   {
-    name: 'sequence',
-    describe:
-      'A sequence diagram in UML 2.5.1 notation. Rows are actors, phases, messages and fragment rows, top to bottom. style: call (default; solid line, filled head: the sender waits), async (solid line, open head: no wait), return (dashed line, open head: the reply). Activation bars come from the messages, no syntax: a call starts a bar on the receiver, the return from the receiver to the caller ends it, and a call made while the receiver is already active (a self-call too) nests one step right. A call with no return ends when the caller sends again or the diagram ends, at the last message the receiver sent or received meanwhile, else at the next message after the call; a self-call with no return is a short bar on its own row. async starts no bar. Fragments: `| alt | guard |` … `| else | guard? |` … `| end |` (alternatives), `| opt | guard |` … `| end |` (optional), `| loop | guard |` … `| end |` (repeated); the guard is the condition, shown as [guard] and required on alt, opt and loop; else without a guard reads [else]. Every operand holds a message; fragments nest up to `seq-fragment-depth`; a phase may not sit inside a fragment. On the page a reader selects an actor to see its messages and bars, or a message to see its ends, kind and the fragments around it.',
-    args: { id: { required: true, ...ID }, title: { required: true } },
-    rows: [
-      { shape: 'actor', match: 'first cell starts with "actor "', cells: [{ name: 'actor <id>' }, { name: 'label' }] },
-      { shape: 'phase', match: 'first cell is "phase"', cells: [{ name: 'phase' }, { name: 'label' }] },
-      { shape: 'message', match: 'first cell contains " > "', cells: [{ name: 'a > b' }, { name: 'label' }, { name: 'style', optional: true, values: ['call', 'return', 'async'] }] },
-      { shape: 'fragment', match: 'first cell is "alt", "opt" or "loop"', cells: [{ name: 'operator', values: ['alt', 'opt', 'loop'] }, { name: 'guard', optional: true }] },
-      { shape: 'else', match: 'first cell is "else" (inside an alt)', cells: [{ name: 'else', values: ['else'] }, { name: 'guard', optional: true }] },
-      { shape: 'end', match: 'first cell is "end"', cells: [{ name: 'end', values: ['end'] }] },
-    ],
-    example:
-      '@sequence id=login title="Sign in"\n| actor u | Browser |\n| actor api | API |\n| actor db | Database |\n| u > api | POST /login |\n| api > db | find user |\n| db > api | user row | return |\n| alt | password matches |\n| api > u | session cookie | return |\n| else | wrong password |\n| api > u | 401 | return |\n| end |',
-  },
-  {
     name: 'bars',
     describe: 'Horizontal bars, one or two series. origin= says where the numbers came from.',
     args: {
@@ -271,12 +270,25 @@ export const DIRECTIVES = [
       title: { required: true },
       unit: {},
       series: { hint: 'comma list, at most 2 names' },
-      origin: { required: true, pattern: /^(measured|estimated|illustrative|source:[a-z][a-z0-9-]*)$/, hint: 'measured, estimated, illustrative or source:<id>' },
+      origin: ORIGIN,
     },
-    rows: [{ shape: 'bar', cells: [{ name: 'label' }, { name: 'value', number: true }, { name: 'value2', optional: true, number: true }] }],
-    example: '@bars id=wall title="Review wall time" unit=s series="Before,After" origin=measured\n| PR 831 | 412 | 337 |\n| PR 698 | 302 | 416 |',
+    rows: [{ shape: 'bar', cells: [{ name: 'label' }, { name: 'value', number: true }, { name: 'value2', optional: true, number: true }, { name: 'note', optional: true }] }],
+    example: '@bars id=wall title="Review wall time" unit=s series="Before,After" origin=measured\n| PR 831 | 412 | 337 |\n| PR 698 | 302 | 416 | regressed after #812 |',
+  },
+  {
+    name: 'line',
+    describe:
+      'A time series: one line per series (at most 2; the second is dashed) over points in row order, on one y-axis from zero. x is the point\'s label (a time or a version), written as it should read. A note marks its point with a number and is listed under the chart; at most 2 notes, like emphasis. The text version gives first, min, max and last per series. origin= says where the numbers came from.',
+    args: { id: { required: true, ...ID }, title: { required: true }, unit: {}, series: { hint: 'comma list, at most 2 names' }, origin: ORIGIN },
+    rows: [{ shape: 'point', cells: [{ name: 'x' }, { name: 'value', number: true }, { name: 'value2', optional: true, number: true }, { name: 'note', optional: true }] }],
+    example: '@line id=mem title="Memory over the run" unit=GB series="Used,Committed" origin=measured\n| 09:00 | 12.1 | 18 |\n| 09:20 | 14.0 | 22 | review arm B starts |\n| 09:40 | 13.2 | 22 |',
   },
 ];
+
+// UML diagram plugins (src/uml/plugins.mjs) register their own directives
+DIRECTIVES.push(...UML_DIRECTIVES);
+/** Every directive that draws a diagram: one per panel, a target for @steps, enough for an explainer. */
+export const DIAGRAMS = new Set(['graph', ...UML_DIRECTIVES.map((d) => d.name)]);
 
 export const BY_NAME = Object.fromEntries(DIRECTIVES.map((d) => [d.name, d]));
 
@@ -298,7 +310,7 @@ export const KIND_RULES = {
     recommended: [['@options', (d) => d.uses.options]],
   },
   explainer: {
-    required: [['a @graph or @sequence', (d) => d.uses.graph || d.uses.sequence]],
+    required: [['a diagram (@graph, @sequence or a UML directive)', (d) => [...DIAGRAMS].some((n) => d.uses[n])]],
     recommended: [['@steps with diagram=', (d) => d.directives.some((x) => x.name === 'steps' && x.args.diagram)]],
   },
   status: {
@@ -316,13 +328,13 @@ export const needsOrder = (kind) => (kind === 'plan' ? { fix: 0, decide: 1, chec
 
 const cellSig = (c) => (c.optional ? `${c.name}?` : c.values ? c.values.join('\\|') : c.name);
 
-function argSig(d) {
+export function argSig(d) {
   return Object.entries(d.args)
     .map(([k, a]) => `\`${k}\`${a.required ? '' : '?'}${a.values ? ` (${a.values.join('\\|')})` : ''}`)
     .join(', ') || '—';
 }
 
-function rowSig(d) {
+export function rowSig(d) {
   if (!d.rows) return 'none';
   return d.rows.map((r) => `${d.rows.length > 1 ? `${r.shape}: ` : ''}\`| ${r.cells.map(cellSig).join(' | ')}${r.rest ? ` | ${r.rest}` : ''} |\``).join('<br>');
 }
@@ -344,6 +356,9 @@ export function spec() {
     '- Cite with `[text](source:id)` or `[](source:id)`. Links other than `http(s):`, `#anchor`, `source:` and relative `.html` paths (no `..`) render as plain text.',
     `- In table cells (Markdown tables and \`@compare\`), \`{kind:text}\` renders as a chip with a glyph and the text; kinds: ${Object.entries(BADGES).map(([k, g]) => `\`${k}\` ${g}`).join(', ')}. Chip text is plain (no Markdown inside), a short adjective. Use them only on the cells that decide, or for a per-row state.`,
     `- In table cells, \`{phase:n/N name}\` renders a phase indicator: "n of N: name" in counted phases (N at most ${PHASE_MAX}), never a percent.`,
+    `- In table cells, \`{spark:3,5,4,8}\` renders a word-sized trend line of 2 to ${SPARK_MAX} numbers, last point dotted, no axes. Write the number it explains in the same cell: a sparkline shows a pattern, never a value to read.`,
+    '- In prose and cells, `==fact==` is a marker-pen highlight. Mark the one fact a panel turns on; a second highlight in a panel warns.',
+    '- A table with more than `table-rows` rows gets sortable headers in the page (click to sort, again to reverse, a third time for the draft\'s order). The GitHub twin keeps the draft\'s order.',
     '- Ids are lowercase letters, digits and `-`, and share one namespace (panels, diagrams, steps, sources, and the lowercased ids of @questions and @examples items).',
     '- `@json` may be followed directly by a fenced ```json block, which is its content.',
     '',

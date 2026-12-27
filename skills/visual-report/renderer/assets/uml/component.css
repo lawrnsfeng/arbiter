@@ -1,0 +1,14 @@
+/* @components and @deployment shapes (src/uml/structure-paint.mjs); @deployment's 3-D faces are in deployment.css. */
+.vr-uml .us-dash { stroke-dasharray: 6 4; }
+.vr-uml .us-icon { fill: var(--c-raised); stroke: var(--c-ink-muted); stroke-width: 1.2; stroke-linejoin: round; }
+.vr-uml .us-icon-fold { fill: none; stroke: var(--c-ink-muted); stroke-width: 1.2; stroke-linejoin: round; }
+.vr-uml .us-port { fill: var(--c-raised); stroke: var(--c-ink-strong); }
+.vr-uml .us-ball { fill: var(--c-raised); stroke: var(--c-ink-strong); stroke-width: var(--d-stroke); }
+.vr-uml .us-socket { fill: none; stroke: var(--c-ink-strong); stroke-width: var(--d-stroke); stroke-linecap: round; }
+.vr-uml .us-collaboration > .box, .vr-uml .us-use > .box { fill: color-mix(in srgb, var(--c-raised) 55%, var(--c-canvas)); }
+.vr-uml .us-part > .box, .vr-uml .us-ref > .box, .vr-uml .us-role > .box { fill: color-mix(in srgb, var(--c-ink-muted) 7%, var(--c-raised)); }
+.vr-uml .us-ref > .box { fill: none; }
+.vr-uml.sel-on .us-plabel { opacity: .3; }
+/* a box that holds others (white-box view, node) recedes a step so what it holds stands out */
+.vr-uml .us-wb > .box { fill: color-mix(in srgb, var(--c-raised) 45%, var(--c-canvas)); }
+.vr-uml .us-hplate { fill: color-mix(in srgb, var(--c-raised) 45%, var(--c-canvas)); }

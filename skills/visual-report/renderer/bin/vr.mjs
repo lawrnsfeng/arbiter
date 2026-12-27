@@ -6,17 +6,17 @@ import { basename, join, resolve } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parse } from '../src/parse.mjs';
-import { validate, format } from '../src/validate.mjs';
 import { loadDesign, DEFAULT_DESIGN } from '../src/tokens.mjs';
-import { renderPage, prepareDiagrams } from '../src/page.mjs';
-import { renderTwin, START, END } from '../src/twin.mjs';
-import { spec, KINDS } from '../src/registry.mjs';
+import { START, END } from '../src/twin.mjs';
+import { KINDS } from '../src/registry.mjs';
+import { render as renderDraft, check, format, spec, umlManifest } from '../src/index.mjs';
+import { umlFiles } from '../src/uml/manifest.mjs';
 
 const USAGE = `usage:
-  vr render <draft.vr.md> [--repo-root DIR] [--out-dir DIR] [--design PATH] [--copy-to DIR [--keep-days N]]
-  vr check <draft.vr.md> [--repo-root DIR] [--design PATH]
+  vr render <draft.vr.md> [--repo-root DIR] [--out-dir DIR] [--design PATH] [--theme ID] [--copy-to DIR [--keep-days N]]
+  vr check <draft.vr.md> [--repo-root DIR] [--design PATH] [--theme ID]
   vr spec
+  vr uml [directive] [--write]
   vr pr-attach <pr-number> --md <file> [--repo OWNER/NAME] [--dry-run]`;
 
 class Usage extends Error {}
@@ -24,21 +24,19 @@ const die = (msg) => {
   throw new Usage(msg);
 };
 
+/** Read the draft and check the CLI's paths; the rendering itself is the library's (src/index.mjs). */
 function load(file, opts) {
   if (!file) die('missing draft path');
   if (!existsSync(file)) die(`no such file: ${file}`);
   let design;
   try {
-    design = loadDesign(opts.design ? resolve(opts.design) : DEFAULT_DESIGN);
+    design = loadDesign(opts.design ? resolve(opts.design) : DEFAULT_DESIGN, { theme: opts.theme });
   } catch (e) {
     die(e.message);
   }
   const repoRoot = opts['repo-root'] ? resolve(opts['repo-root']) : undefined;
   if (repoRoot && !existsSync(repoRoot)) die(`no such directory: ${repoRoot}`);
-  const text = readFileSync(file, 'utf8');
-  const { doc, diagnostics } = parse(text, file);
-  const all = [...diagnostics, ...validate(doc, design, { file, repoRoot })].sort((a, b) => a.line - b.line);
-  return { doc, design, all, errors: all.filter((d) => d.severity === 'error') };
+  return { text: readFileSync(file, 'utf8'), lib: { file, design, repoRoot } };
 }
 
 const slugOf = (file) => basename(file).replace(/\.vr\.md$|\.md$/, '');
@@ -51,10 +49,11 @@ function atomicWrite(path, data) {
 }
 
 async function render(file, opts) {
-  const { doc, design, all, errors } = load(file, opts);
-  for (const d of all) console.error(format(d));
-  if (errors.length) {
-    console.error(`vr: ${errors.length} error${errors.length > 1 ? 's' : ''}; nothing written`);
+  const { text, lib } = load(file, opts);
+  const r = await renderDraft(text, lib);
+  for (const d of r.diagnostics) console.error(format(d));
+  if (r.errors) {
+    console.error(`vr: ${r.errors.length} error${r.errors.length > 1 ? 's' : ''}; nothing written`);
     return 1;
   }
   const copyTo = opts['copy-to'] && resolve(opts['copy-to']);
@@ -66,11 +65,9 @@ async function render(file, opts) {
   const slug = slugOf(file);
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   const base = process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share');
-  const outDir = resolve(opts['out-dir'] || join(base, 'visual-report', `${doc.meta.args.kind}-${slug}-${stamp}`));
+  const outDir = resolve(opts['out-dir'] || join(base, 'visual-report', `${r.kind}-${slug}-${stamp}`));
   mkdirSync(outDir, { recursive: true });
-  const html = await renderPage(doc, design);
-  for (const d of doc.layoutDiagnostics) console.error(format(d));
-  const md = renderTwin(doc, { design });
+  const { html, markdown: md } = r;
   const htmlPath = join(outDir, `${slug}.html`);
   const mdPath = join(outDir, `${slug}.md`);
   atomicWrite(htmlPath, html);
@@ -80,7 +77,7 @@ async function render(file, opts) {
   console.log(htmlPath);
   console.log(mdPath);
   if (copyTo) {
-    const kindDir = join(copyTo, doc.meta.args.kind);
+    const kindDir = join(copyTo, r.kind);
     mkdirSync(kindDir, { recursive: true });
     const target = join(kindDir, `${slug}.html`);
     atomicWrite(target, html);
@@ -105,13 +102,8 @@ function prune(root, days) {
 }
 
 async function checkCmd(file, opts) {
-  const { doc, design, all, errors } = load(file, opts);
-  // layout warnings need a valid draft; with errors, the draft is not laid out
-  if (!errors.length) {
-    await prepareDiagrams(doc, design);
-    all.push(...doc.layoutDiagnostics);
-    all.sort((a, b) => a.line - b.line);
-  }
+  const { text, lib } = load(file, opts);
+  const { diagnostics: all, errors } = await check(text, lib);
   for (const d of all) console.error(format(d));
   console.error(errors.length ? `vr: ${errors.length} error${errors.length > 1 ? 's' : ''}` : 'vr: ok');
   return errors.length ? 1 : 0;
@@ -175,11 +167,13 @@ async function main(argv) {
       'repo-root': { type: 'string' },
       'out-dir': { type: 'string' },
       design: { type: 'string' },
+      theme: { type: 'string' },
       'copy-to': { type: 'string' },
       'keep-days': { type: 'string' },
       md: { type: 'string' },
       repo: { type: 'string' },
       'dry-run': { type: 'boolean' },
+      write: { type: 'boolean' },
     },
   });
   switch (cmd) {
@@ -189,6 +183,17 @@ async function main(argv) {
       return checkCmd(positionals[0], opts);
     case 'spec':
       process.stdout.write(spec());
+      return 0;
+    case 'uml':
+      if (opts.write) {
+        // the committed copies agents read: references/uml.md and references/uml/<directive>.md
+        const refs = fileURLToPath(new URL('../../references/', import.meta.url));
+        mkdirSync(join(refs, 'uml'), { recursive: true });
+        for (const [name, text] of Object.entries(umlFiles())) atomicWrite(join(refs, name), text);
+        console.log(`wrote ${Object.keys(umlFiles()).length} files under ${refs}`);
+        return 0;
+      }
+      process.stdout.write(umlManifest(positionals[0]));
       return 0;
     case 'pr-attach':
       return prAttach(positionals[0], opts);

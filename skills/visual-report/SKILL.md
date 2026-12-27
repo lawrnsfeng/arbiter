@@ -1,6 +1,6 @@
 ---
 name: visual-report
-description: "Turn agent work into a readable visual report: implementation report, PR/MR recap, research report, documentation/explainer page, status page, or plan report. Writes a Markdown draft in a small directive language and renders one offline HTML file (own SVG diagrams, light/dark) plus a GitHub-markdown twin, after a validate gate that checks budgets, references and git evidence. Use when asked for a report, recap, write-up, explainer page, visual summary or PR description."
+description: "Turn agent work into a readable visual report: implementation report, PR/MR recap, research report, documentation/explainer page, status page, or plan report. Writes a Markdown draft in a small directive language and renders one offline HTML file (own SVG diagrams, light/dark) plus a GitHub-markdown twin, after a validate gate that checks budgets, references and git evidence. Draws genuine UML 2.5.1 diagrams from text (class, object, package, component, composite structure, deployment, use case, activity, state machine, sequence, communication, interaction overview, timing). Use when asked for a report, recap, write-up, explainer page, visual summary or PR description, and when asked to explain how something works, its structure, flow, states or deployment, or to draw a diagram or UML."
 ---
 
 # visual-report
@@ -57,8 +57,27 @@ the draft has errors.
 8. **Reply** with the conclusion in 1–3 lines, then the Windows path (when copied) and the WSL path of the HTML. Never
    paste the draft or list the gates you ran.
 
+## Explaining with UML
+
+When the user asks how something works (its structure, a flow, its states, where it runs, who uses it), answer with
+an `explainer` whose diagrams are UML 2.5.1:
+
+1. Read `SKILL/references/uml.md`: its table maps the user's question to the diagram that answers it, and lists every
+   UML directive's syntax. Then read that directive's page, `SKILL/references/uml/<directive>.md`: the notation it
+   covers and complete verified examples. Start from the closest example.
+2. Read the real code, issue or docs before drawing. Every element in the diagram must exist in what you read.
+3. One diagram per panel, the panel titled as the question it answers; prose around it says what to notice.
+4. `vr check`, fix each diagnostic, `vr render`. Reply as in step 8.
+
+The manifest is generated from the renderer (`node SKILL/renderer/bin/vr.mjs uml --write`), so it always matches
+what renders. From code, import `render(text, opts)` from `SKILL/renderer/src/index.mjs`: draft text in, HTML and
+Markdown out, no files written.
+
 ## Tuning the look
 
 Every colour, font, spacing, diagram geometry value and budget is in `SKILL/DESIGN.md` (front matter). Pass
-`--design <file>` to try a variant. Page CSS is in `renderer/assets/page.css` and `renderer/assets/diagram.css`. Node
-shapes are in `renderer/src/paint-graph.mjs` (`shape()`).
+`--design <file>` to try a variant, or `--theme <id>` for another colour scheme from `SKILL/themes/` (badwolf, paper,
+tokyo, …). Fonts are `typography.heading`, `body` and `mono`, any id from `renderer/src/fonts.mjs`. Page CSS is in
+`renderer/assets/page.css` and `renderer/assets/diagram.css`. Node shapes are in `renderer/src/paint-graph.mjs`
+(`shape()`). To see every component, scheme and font, run `npm run design --prefix SKILL/renderer`: it builds the design
+system page into `/tmp/vr-design-system/` and rebuilds it on every change.

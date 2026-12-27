@@ -1,0 +1,17 @@
+/* @classes: class and object diagrams. The header band lifts names above the members; members recede. */
+.vr-uml-classes .c-head { fill: color-mix(in srgb, var(--c-ink-muted) 10%, var(--c-raised)); stroke: none; }
+.vr-uml-classes .c-obj { fill: var(--c-raised); }
+.vr-uml-classes .c-it { font-style: italic; }
+.vr-uml-classes .c-tpl { fill: var(--c-raised); stroke: var(--c-ink-muted); stroke-width: 1; stroke-dasharray: 4 3; }
+.vr-uml-classes .c-ball, .vr-uml-classes .c-socket { fill: var(--c-raised); stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
+.vr-uml-classes .c-socket { fill: none; }
+.vr-uml-classes .c-read { fill: var(--c-ink-muted); }
+.vr-uml-classes .c-cross { fill: none; stroke: var(--c-ink-muted); stroke-width: 1.4; stroke-linecap: round; }
+.vr-uml-classes .c-constraint { fill: none; stroke: var(--c-ink-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.vr-uml-classes .c-qual { fill: var(--c-raised); }
+.vr-uml-classes .c-nary { fill: var(--c-raised); }
+.vr-uml-classes .c-bar { stroke-width: var(--d-stroke); }
+.vr-uml-classes .n.sel .c-ball { stroke: var(--c-accent); stroke-width: 3; }
+/* edge labels keep their measuring faces (diagram.css sets every .elabel text in mono) */
+.vr-uml-classes .elabel .u-body { font-family: var(--t-body); font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink); }
+.vr-uml-classes .elabel .u-mono { font-size: calc(var(--d-font-size) - 1.5px); }

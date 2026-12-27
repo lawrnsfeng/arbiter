@@ -1,46 +1,67 @@
 ---
 # visual-report house design. The renderer reads this front matter; change a value, re-render, done.
 # Subset of YAML: 2-space nested maps, one scalar per line, "quoted" or bare values, # comment lines.
+theme:
+  # scheme: a colour scheme from themes/<id>.md layered over the colours below (vr render --theme <id> overrides it;
+  # none keeps these colours). mode: the palette a reader gets before touching the toggle: dark, light or auto (system)
+  scheme: carbon-acid
+  mode: dark
 colors:
-  # light theme; a key ending in -dark is the dark-theme value of the key without it
+  # light theme; a key ending in -dark is the dark-theme value of the key without it (schemes set the -dark keys)
   canvas: "#ffffff"
-  canvas-dark: "#0f1115"
-  surface: "#f6f7f9"
-  surface-dark: "#171a21"
-  ink: "#1b1b1f"
-  ink-dark: "#e8eaee"
-  ink-muted: "#555b66"
-  ink-muted-dark: "#a3a9b5"
-  hairline: "#d6d9e0"
-  hairline-dark: "#2c313b"
-  accent: "#0072b2"
-  accent-dark: "#56b4e9"
-  # status (Okabe-Ito); always paired with a glyph and a word
-  done: "#0072b2"
-  partial: "#e69f00"
-  blocked: "#d55e00"
-  check: "#cc79a7"
-  optional: "#56b4e9"
-  none: "#8a8f99"
-  running: "#009e73"
+  canvas-dark: "#0a0a0b"
+  surface: "#f5f5f4"
+  surface-dark: "#121214"
+  raised: "#ebebe9"
+  raised-dark: "#1a1a1d"
+  ink-strong: "#09090b"
+  ink-strong-dark: "#fafafa"
+  ink: "#1f1f23"
+  ink-dark: "#d9d9de"
+  ink-muted: "#57575e"
+  ink-muted-dark: "#8f8f99"
+  hairline: "#dcdcdf"
+  hairline-dark: "#27272b"
+  accent: "#0a64d8"
+  accent-dark: "#3b8cff"
+  # status: solid fills with an -on text colour computed for contrast; always paired with a glyph and a word
+  done: "#15a34a"
+  partial: "#f59e0b"
+  blocked: "#dc2626"
+  check: "#db2777"
+  optional: "#0891b2"
+  none: "#71717a"
+  running: "#7c3aed"
   # change marks in diagrams and the change map
-  added: "#009e73"
-  modified: "#e69f00"
-  removed: "#d55e00"
+  added: "#15a34a"
+  modified: "#d97706"
+  removed: "#dc2626"
   # chart series
-  series-1: "#0072b2"
-  series-2: "#e69f00"
+  series-1: "#0a64d8"
+  series-2: "#f59e0b"
+  # code: syntax colours
+  code-keyword: "#cf222e"
+  code-function: "#8250df"
+  code-string: "#0a3069"
+  code-number: "#0550ae"
+  code-comment: "#6e7781"
 typography:
-  sans: '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Arial, sans-serif'
-  mono: '"Cascadia Mono", Consolas, ui-monospace, Menlo, "DejaVu Sans Mono", monospace'
-  body-size: 16px
-  body-line: 1.55
-  h1-size: 28px
-  h2-size: 21px
-  h3-size: 17px
-  small-size: 13.5px
-  mono-size: 14px
-  stat-size: 28px
+  # fonts by id (renderer/src/fonts.mjs: every @fontsource font it lists, or system); each is embedded in the page
+  heading: instrument-serif
+  body: newsreader
+  mono: geist-mono
+  body-size: 17px
+  body-line: 1.6
+  h1-size: 52px
+  h2-size: 32px
+  h3-size: 19px
+  small-size: 14.5px
+  mono-size: 13.5px
+  stat-size: 40px
+  eyebrow-size: 11.5px
+  # weight ceiling: nothing on the page is heavier than weight-heading; serif headings stay at their one weight (400)
+  weight-heading: 600
+  weight-label: 600
 spacing:
   xs: 4px
   sm: 8px
@@ -56,14 +77,14 @@ diagram:
   engine: elk
   # direction: right or down; a diagram's direction= is a preference: it loses when over 1000px wide and the other direction fits (vr check warns)
   direction: right
-  font-size: 13
+  font-size: 14
   node-padding: 12
   node-min-width: 96
-  node-max-width: 200
+  node-max-width: 220
   layer-gap: 64
   node-gap: 28
   edge-radius: 6
-  stroke: 1.25
+  stroke: 1.5
   group-padding: 16
   # aspect-max: a layout longer than this ratio on either axis loses to one inside it with as few crossings
   aspect-max: 2.5
@@ -108,7 +129,7 @@ budgets:
 
 ## Overview
 
-A report is read once, fast, by someone deciding what to do next. The page is a single reading column. The answer comes first, and anything the reader must act on sits right under it. Everything else is a panel the reader can skip or open. The look is quiet: system fonts, hairlines, flat surfaces. Colour is reserved for status and change. Every value above is a starting point for the owner to tune. Only the front matter, `renderer/assets/page.css` and the shape table in `renderer/src/paint-graph.mjs` carry the look.
+A report is read once, fast, by someone deciding what to do next. The page is a single reading column. The answer comes first, and anything the reader must act on sits right under it. Everything else is a panel the reader can skip or open. The default look is dark and high-contrast: a display serif for titles, a reading serif for prose, mono for the technical layer, solid vivid chips. Colour is reserved for status, change and the one accent. Every value above is a starting point for the owner to tune. Only the front matter, `renderer/assets/page.css` and the shape table in `renderer/src/paint-graph.mjs` carry the look.
 
 ## Colors
 
@@ -116,15 +137,21 @@ A report is read once, fast, by someone deciding what to do next. The page is a 
 - `ink`: body text. `ink-muted`: secondary text, captions, unchanged diagram elements once a change mark exists.
 - `hairline`: every border and rule. Nothing else draws a line.
 - `accent`: links, focus ring, emphasised diagram edges.
-- Status colours `done`, `partial`, `blocked`, `check`, `optional`, `none` and `running` come from the Okabe-Ito palette, which stays readable for colour-blind readers. Colour is never the only signal: every status also carries a glyph and a word.
+- `ink-strong`: titles, stat numerals, node names and table numbers, one step brighter than `ink`. `raised`: table header rows and diagram boxes, one step above `surface`.
+- Status colours `done`, `partial`, `blocked`, `check`, `optional`, `none` and `running` are solid chip fills. Each fill gets an `-on` text colour (near-black or white, whichever reads better), computed by the renderer, so every chip reads at 4.5:1 or more in every scheme (test). `none` (not started) is an outline, never a fill. Colour is never the only signal: every status also carries a glyph and a word.
 - Text in a status or change colour uses its `-ink` twin (the colour mixed halfway to `ink`, in `page.css` and `diagram.css`), which reads at 4.5:1 or more in both themes [RQ-11]. The bright colours stay on fills, edges and tints. A test fails when a `color` or `--tone` takes a raw status colour.
 - `added`, `modified`, `removed`: change marks. Once any diagram element carries a change, colour in that diagram means change and nothing else.
 - `series-1`, `series-2`: bar chart series.
-- Dark theme: every key with a `-dark` twin swaps in when the reader's system is dark or the toggle says so. Status colours keep one value in both themes.
+- Schemes: `themes/<id>.md` holds a scheme's colours (usually the `-dark` keys) and its `mode`. `theme.scheme` picks the default; `vr render --theme <id>` picks one per report; `none` keeps the colours above. `theme.mode` says which palette a reader sees before touching the toggle: `dark`, `light` or `auto` (the system's).
+- `code-*`: syntax colours for code blocks.
 
 ## Typography
 
-System fonts only, because the HTML is opened offline and must not fetch anything. `sans` is for prose, `mono` for paths, numbers in stat tiles, code and churn counts. `stat-size` sets stat tile numerals. Headings use weight, not size jumps, past `h3-size`.
+Three roles, each a font id from the catalogue in `renderer/src/fonts.mjs` (SIL OFL fonts from @fontsource, or `system`). The page embeds the picked fonts as Latin woff2 `data:` URLs, so it stays offline, and diagrams measure their labels with the same files, so a label never outgrows its box. `heading` sets the page and panel titles; `body` the prose, node names and chips; `mono` paths, numbers in stat tiles and tables, code, eyebrows, kind tags and edge labels. `stat-size` sets stat tile numerals, `eyebrow-size` the mono caps labels.
+
+- Hierarchy is a steep size scale across three faces: titles at `h1-size`/`h2-size` in the heading face at its one weight, sub-heads and strong text at `weight-heading`, eyebrows small in mono caps. Nothing is heavier than `weight-heading`.
+- Eyebrows (the "Needs you" heading, the contents heading, figure captions, the kind of a needs row, a component's kind tag) are mono, uppercase and muted: the technical layer, set apart from the prose.
+- `==fact==` puts a marker stroke under one fact per panel: the one the panel turns on.
 
 ## Layout
 
@@ -134,7 +161,10 @@ System fonts only, because the HTML is opened offline and must not fetch anythin
 
 ## Elevation
 
-Flat. Depth comes from `surface` tint and `hairline` borders. No shadows, no gradients.
+Flat. Depth comes from `surface` tint and `hairline` borders. No shadows, no gradients (the marker stroke under `==fact==` is a hard-edged band, not a fade).
+
+- Panels are split by a dotted rule. Every other panel sits on a `surface` band with `radius.lg` corners, so a long page has a rhythm the eye can count; code, JSON and table heads inside a band switch to `canvas` so they still stand off it.
+- Selection is a 2px `accent` underline, never a fill: the step that lights its node, the linked question or example card, the linked source.
 
 ## Shapes
 
@@ -152,10 +182,16 @@ The first paragraph, set larger. At most 3 sentences. Then at most 4 reasons as 
 The single list of things the reader must do: fixes first, then checks (with checkboxes), then decisions; a plan puts its decisions before its checks. Every item carries one number from a single sequence, so "answer 3" is never ambiguous. Each instruction is at most `needs-words` words (`plan-decide-words` for a `decide` row in a plan), and its why is one sentence of at most `why-words`. A checkbox sits in a label that gives it a 24×24px hit area [RQ-14]. An item that starts with a question or example id (`Q4.`, `E3.`) links to that item on the page. When nothing is needed, a one-line "Nothing needs you." replaces it. At most `pre-needs-words` words of prose come before it, so a phone's first screen reaches it [RQ-8].
 
 ### Status chip
-Glyph + word on a tinted left edge: `✔ done`, `▲ partial`, `✖ blocked`, `– incomplete`, `◐ running`. Trace states: `✔ met`, `▲ at risk`, `✖ not met`, `○ check`, `– not measured`.
+A small neutral pill (`surface` fill, `hairline` edge, ink word) with the glyph in the status tone: `✔ done`, `▲ partial`, `✖ blocked`, `– incomplete`, `◐ running`. Trace states: `✔ met`, `▲ at risk`, `✖ not met`, `○ check`, `– not measured`.
 
 ### Stat tiles
-At most `stats` tiles. Mono numerals, a label under, an optional note and status edge.
+At most `stats` tiles. Mono numerals, then an optional sparkline (the `trend` cell), a label, an optional change against a named baseline (`↑ +6 vs main`), a note and a state chip. The change arrow shows direction only, in ink: up is good for tests and bad for memory, so good or bad comes from the state chip. A change cell without `vs …` is an error. In an implementation or status report, a tile with none of note, state or change warns.
+
+### Sparkline
+A 64×16 trend line with no axes and the last point dotted in `accent`, from `{spark:3,5,4,8}` in a table cell or the `trend` cell of a stat tile; 2 to 30 points. It shows a pattern, never a value to read, so the number it explains sits beside it (a cell with a sparkline and no number warns). Its label carries first, min, max and last for screen readers; the twin writes them as text.
+
+### Sortable tables
+A table with more than `table-rows` rows gets a button in each header: ascending, descending, then the draft's order. Sorting runs over the visible rows and the "N more rows" fold together, and the first table keeps its row count. Without JS the headers stay plain; the twin keeps the draft's order.
 
 ### Facts list
 Label/value pairs in two columns; stacks on a phone.
@@ -223,7 +259,10 @@ age ("· 3 h ago"), which turns `blocked-ink` once the data is an hour old. The 
 on colour.
 
 ### Bars
-Horizontal bars with the value in mono at the bar's end, at most 2 series. The caption states where the numbers came from.
+Horizontal bars with the value in mono at the bar's end, at most 2 series. The caption states where the numbers came from. A `note` cell prints beside its row's last bar as text (never a tooltip) and sets the row label in `weight-label`; at most 2 notes per chart.
+
+### Line chart
+A time series on one y-axis that includes zero: a hairline grid with mono ticks, at most 6 x labels (first and last always), points evenly spaced in row order. Series 1 is solid, series 2 dashed, so series never rest on colour; each series ends in a dot. A `note` cell draws a numbered `accent` marker over its point and is listed under the chart; at most 2 notes. The text version gives first, min, max and last per series; the twin adds the readings in a fold.
 
 ### Code excerpt and diff
 Line-numbered, pinned to a commit, at most `code-lines` lines, one marked line. At 600px and below, every code block wraps instead of scrolling, with narrow tabs so indentation still reads.
@@ -241,8 +280,8 @@ an "older" list, raw readings). A table inside any fold shows every row, since t
 - Groups are tinted `surface` boxes with a small muted label. A group that is alone on its stretch of the main axis widens to a full band.
 - Change marks: `added`, `modified`, `removed` boxes are tinted, tagged in words and numbered in row order; the numbers match the change list in the component panel. The legend counts each mark. Nodes more than one link from a change fade.
 - Selection: click a box, or Tab to it and press Enter. Its outgoing links turn solid and heavy, its incoming links dashed and heavy, its neighbours stay and the rest dims, so direction never rests on colour. Esc clears. The URL gets `#<graph>-<node>`, and opening that link selects the node again.
-- Sequence diagrams follow UML 2.5.1. Messages: call solid with a filled head, async solid with an open head, return dashed with an open head. Activation bars (10px, execution specifications) come from the messages: a call starts one on the receiver, the return to the caller ends it, and a call into an already active lifeline, a self-call too, nests 5px right. A call with no return ends when the caller sends again or the diagram ends, at the last message the receiver sent or received meanwhile, else at the next message after the call; a self-call with no return is a short bar on its own row. Async starts no bar. Messages start and end at the bar edge. Fragment bodies may not run, so bars follow them: each `alt` operand starts from the bars open when the `alt` began, and after an `opt` or `loop` those bars are open again; a call left unanswered inside an operand ends at its last touch, else at the separator or bottom edge.
-- Combined fragments `alt`, `opt`, `loop` are frames around the lifelines their messages touch, with the operator in a top-left pentagon and the guard as `[guard]` under it; `alt` operands are split by dashed lines, each with its own guard. A guard is required on all three (the reader needs the condition; write `[each candidate]` or `[until done]` for a loop); `else` without one reads `[else]`; a guard over `label-chars` warns, and each sits on a canvas plate so lifelines and bars never show through it. Every operand holds a message, nesting stops at `seq-fragment-depth`, and a phase never sits inside a fragment (its band spans the whole diagram). Fragment operand rows count toward `seq-messages`. Frames take no clicks; selecting a message inside one names the fragments in the status line, and selecting an actor highlights its bars. The text version indents fragment bodies (`loop [each candidate]:` … `end loop`).
+- UML: thirteen diagram directives (`@sequence`, `@classes`, `@packages`, `@states`, `@activity`, `@overview`, `@components`, `@deployment`, `@usecases`, `@communication`, `@timing`), one plugin each in `renderer/src/uml/`, drawn in UML 2.5.1 notation. Names are set in the body face at 600 (abstract names italic), members and guards at 400, types, multiplicities, keywords and frame tabs in mono. Shapes take `raised` fills and a `--d-stroke` edge, arrowheads follow UML 2.5.1 Annex B, labels sit on canvas plates beside lines, and frames (`sd`, `alt`, `ref`, packages, partitions) never cut through a lifeline or a label. Every element measures its text with the embedded fonts, so text stays inside its box.
+- The conformance bar is `renderer/uml-corpus/<directive>/`: cases modelled on each chapter of Fowler's *UML Distilled*, and a `FEATURES.md` per directive listing every UML 2.5.1 notation element as covered (with its case) or out of scope (with the reason). A test renders every case and fails on text outside its box, any overlap, off-canvas content, or a width over 1000px; the design system page shows every case.
 - Every diagram has a title, a text version in a fold, and stays inside the budgets.
 
 ## Do's and Don'ts
@@ -251,7 +290,7 @@ an "older" list, raw readings). A table inside any fold shows every row, since t
 - Do pair every status colour with a glyph and a word.
 - Do state where every number came from.
 - Do lead each heading, needs-you row and stage name with its subject, and keep promotional words out (`vr check` warns).
-- Don't add shadows, gradients or web fonts.
+- Don't add shadows or gradients. Don't load a font from a URL: only the embedded catalogue.
 - Don't let a diagram cross its edges when reordering rows can avoid it.
 - Don't write verdict words in a PR recap; the reviewer owns the verdict.
 

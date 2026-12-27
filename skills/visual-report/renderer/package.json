@@ -11,10 +11,29 @@
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
-    "gallery": "node gallery.mjs"
+    "gallery": "node gallery.mjs",
+    "design": "node design-system.mjs --watch"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible-next": "6.0.0",
+    "@fontsource/dm-sans": "6.0.0",
+    "@fontsource/figtree": "6.0.0",
+    "@fontsource/geist-mono": "6.0.0",
+    "@fontsource/geist-sans": "6.0.0",
+    "@fontsource/ibm-plex-mono": "6.0.0",
+    "@fontsource/ibm-plex-sans": "6.0.0",
+    "@fontsource/instrument-sans": "6.0.0",
+    "@fontsource/instrument-serif": "6.0.0",
+    "@fontsource/inter": "6.0.0",
+    "@fontsource/jetbrains-mono": "6.0.0",
+    "@fontsource/newsreader": "6.0.0",
+    "@fontsource/onest": "6.0.0",
+    "@fontsource/schibsted-grotesk": "6.0.0",
+    "@fontsource/source-sans-3": "6.0.0",
+    "@fontsource/source-serif-4": "6.0.0",
+    "@fontsource/space-grotesk": "6.0.0",
     "elkjs": "0.12.2",
+    "fontkit": "3.1.1",
     "marked": "18.4.1"
   }
 }

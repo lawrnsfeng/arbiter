@@ -1,0 +1,21 @@
+/* Activity diagrams (@activity) and the activity-style flow of @overview: UML 2.5.1 ch. 15-16 shapes. */
+.vr-uml .a-solid { fill: var(--c-ink-strong); stroke: none; }
+.vr-uml .box.a-solid { fill: var(--c-ink-strong); stroke: var(--c-ink-strong); }
+.vr-uml .a-ring { fill: var(--c-canvas); stroke: var(--c-ink-strong); stroke-width: var(--d-stroke); }
+.vr-uml .a-x { fill: none; stroke: var(--c-ink-strong); stroke-width: var(--d-stroke); }
+.vr-uml .box.a-bar { fill: var(--c-ink-strong); stroke: var(--c-ink-strong); stroke-width: 1; }
+.vr-uml .box.a-diamond { fill: var(--c-raised); }
+.vr-uml .box.a-hourglass { fill: var(--c-raised); stroke-linejoin: round; }
+.vr-uml .box.a-object { fill: color-mix(in srgb, var(--c-raised) 70%, var(--c-canvas)); }
+.vr-uml .a-rake { fill: none; stroke: var(--c-ink-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.vr-uml .a-pin { fill: var(--c-raised); stroke: color-mix(in srgb, var(--c-ink-muted) 80%, var(--c-canvas)); stroke-width: var(--d-stroke); }
+.vr-uml .a-pin-cells { fill: none; stroke: color-mix(in srgb, var(--c-ink-muted) 80%, var(--c-canvas)); stroke-width: 1; }
+.vr-uml .a-region { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); stroke-dasharray: 7 5; }
+.vr-uml .a-region.a-expansion { stroke-dasharray: 3 4; }
+.vr-uml .a-activity { fill: none; stroke: color-mix(in srgb, var(--c-ink-muted) 80%, var(--c-canvas)); stroke-width: var(--d-stroke); }
+.vr-uml .a-lane { fill: none; stroke: color-mix(in srgb, var(--c-ink-muted) 55%, var(--c-canvas)); stroke-width: 1; }
+.vr-uml .a-lane.a-lane-alt { fill: color-mix(in srgb, var(--c-ink) 3.5%, transparent); }
+.vr-uml .a-lane-head { fill: var(--c-raised); stroke: color-mix(in srgb, var(--c-ink-muted) 55%, var(--c-canvas)); stroke-width: 1; }
+.vr-uml .a-band-rule { fill: none; stroke: color-mix(in srgb, var(--c-ink-muted) 55%, var(--c-canvas)); stroke-width: 1; stroke-dasharray: 2 3; }
+.vr-uml .box.a-frame { fill: var(--c-raised); }
+.vr-uml .a-bolt { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); stroke-linejoin: round; }

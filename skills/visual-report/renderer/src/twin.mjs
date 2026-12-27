@@ -1,9 +1,11 @@
 // GitHub-markdown twin of the report: text only (no images), between stable markers for PR bodies.
+import { UML } from './uml/plugins.mjs';
 import { STATUS, TRACE, STAGE, CHANGE, EXAMPLE, GAUGE, LOG, groupQuestions, groupGauges, gaugeState, gaugeText } from './components.mjs';
-import { needsOrder, BADGES, UNVERIFIED } from './registry.mjs';
+import { needsOrder, BADGES, HIGHLIGHT, UNVERIFIED } from './registry.mjs';
+import { sparkValues, sparkText, lineSummary } from './paint-charts.mjs';
+import { sparkOk } from './md.mjs';
 import { citer, slug } from './page.mjs';
 import { twin as graphTwin } from './paint-graph.mjs';
-import { sequenceTwin } from './paint-sequence.mjs';
 import { esc } from './escape.mjs';
 
 export const START = '<!-- visual-report:start -->';
@@ -23,7 +25,9 @@ export function renderTwin(doc, ctx = {}) {
     String(s ?? '')
       .replace(/\[([^\]]*)\]\(source:([^)\s]*)\)/g, (_, t, id) => `${t ? `${t} ` : ''}[${cite(id)}]`)
       .replace(BADGE, (_, k, t) => `${BADGES[k]} ${t.trim()}`)
-      .replace(/(?<!\\)\{phase:(\d+)\/(\d+)(?:\s+([^}]*))?\}/g, (_, n, total, name) => `phase ${n} of ${total}${name ? `: ${name.trim()}` : ''}`);
+      .replace(/(?<!\\)\{phase:(\d+)\/(\d+)(?:\s+([^}]*))?\}/g, (_, n, total, name) => `phase ${n} of ${total}${name ? `: ${name.trim()}` : ''}`)
+      .replace(/(?<!\\)\{spark:([^}]*)\}/g, (m, list) => (sparkOk(list) ? sparkText(sparkValues(list)) : m))
+      .replace(HIGHLIGHT, '**$1**');
   const kind = doc.meta.args.kind;
   const status = doc.directives.find((d) => d.name === 'status');
   const cap = design?.budgets['changes-rows'] ?? 15;
@@ -34,9 +38,12 @@ export function renderTwin(doc, ctx = {}) {
     if (b.type === 'prose') return b.tokens.map((t) => txt(t.raw).trim()).join('\n\n');
     if (b.type === 'fold') return fold(txt(b.title), blocks(b.blocks));
     const r = b.rows.map((x) => x.cells);
+    if (UML[b.name]) return fold(`Diagram: ${esc(b.args.title)}`, UML[b.name].twin(b.uml).map((l) => `- ${esc(l)}`).join('\n'));
     switch (b.name) {
       case 'stats':
-        return r.map(([l, v, n, s]) => `- **${txt(v)}** ${txt(l)}${n ? ` (${txt(n)})` : ''}${s ? ` ${STATUS[s][0]} ${STATUS[s][1]}` : ''}`).join('\n');
+        return r
+          .map(([l, v, n, s, c, tr]) => `- **${txt(v)}** ${txt(l)}${c ? `, ${txt(c)}` : ''}${n ? ` (${txt(n)})` : ''}${s ? ` ${STATUS[s][0]} ${STATUS[s][1]}` : ''}${tr ? `, ${sparkText(sparkValues(tr))}` : ''}`)
+          .join('\n');
       case 'facts':
         return tbl(['', ''], r.map(([l, v]) => [txt(l), txt(v)]));
       case 'callout':
@@ -101,8 +108,6 @@ export function renderTwin(doc, ctx = {}) {
         return b.evidence ? `\`${b.evidence.path}\` base → head\n\n\`\`\`diff\n${b.evidence.hunks.map((h) => `@@ line ${h.newStart} @@\n${h.lines.map((l) => `${l.t}${l.text}`).join('\n')}`).join('\n')}\n\`\`\`` : '';
       case 'graph':
         return fold(`Diagram: ${esc(b.args.title)}`, graphTwin(b.graph).map((l) => `- ${esc(l)}`).join('\n'));
-      case 'sequence':
-        return fold(`Diagram: ${esc(b.args.title)}`, sequenceTwin(b.sequence).map((l) => `- ${esc(l)}`).join('\n'));
       case 'about': {
         const g = doc.directives.find((x) => x.graph && x.args.id === b.args.diagram)?.graph;
         const name = (id) => g?.nodes.find((n) => n.id === id)?.label ?? id;
@@ -110,11 +115,16 @@ export function renderTwin(doc, ctx = {}) {
         const list = [...new Set(r.map((c) => c[0]))].map((id) => [`- **${esc(name(id))}**`, ...r.filter((c) => c[0] === id).map(line)].join('\n'));
         return fold(`Components: ${esc(g?.title ?? b.args.diagram)}`, list.join('\n'));
       }
-      case 'bars': {
+      case 'bars':
+      case 'line': {
         const series = (b.args.series || '').split(',').map((s) => s.trim()).filter(Boolean);
-        const head = ['', ...(series.length ? series.map(esc) : ['Value'])];
+        const n = Math.max(1, series.length);
+        const notes = r.some((c) => c[3]);
+        const head = ['', ...(series.length ? series.map(esc) : ['Value']), ...(notes ? ['Note'] : [])];
         const origin = b.args.origin.startsWith('source:') ? `source [${cite(b.args.origin.slice(7))}]` : b.args.origin;
-        return `**${esc(b.args.title)}**${b.args.unit ? ` (${esc(b.args.unit)})` : ''}\n\n${tbl(head, r.map((c) => c.filter((x) => x !== '').map(esc)))}\n\nOrigin: ${origin}`;
+        const rows = r.map((c) => [c[0], ...c.slice(1, 1 + n), ...(notes ? [c[3] ?? ''] : [])].map((x) => esc(x ?? '')));
+        const summary = b.name === 'line' ? `\n\n${lineSummary(r.map((c) => ({ x: c[0], values: [c[1], c[2]].filter((x) => x !== undefined && x !== '').map(Number) })), series, b.args.unit).map((l) => `- ${esc(l)}`).join('\n')}` : '';
+        return `**${esc(b.args.title)}**${b.args.unit ? ` (${esc(b.args.unit)})` : ''}${summary}\n\n${b.name === 'line' ? fold('Readings', tbl(head, rows)) : tbl(head, rows)}\n\nOrigin: ${origin}`;
       }
       default:
         return '';

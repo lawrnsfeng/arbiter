@@ -1,0 +1,7 @@
+/* @packages: tab folders. A package with contents is a quiet field under its elements; a name-only package is a box. */
+.vr-uml-packages .p-full { fill: color-mix(in srgb, var(--c-ink-muted) 5%, var(--c-canvas)); }
+.vr-uml-packages .p-tab { fill: color-mix(in srgb, var(--c-ink-muted) 10%, var(--c-raised)); }
+.vr-uml-packages .c-head { fill: color-mix(in srgb, var(--c-ink-muted) 10%, var(--c-raised)); stroke: none; }
+/* edge labels keep their measuring faces (diagram.css sets every .elabel text in mono) */
+.vr-uml-packages .elabel .u-body { font-family: var(--t-body); font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink); }
+.vr-uml-packages .elabel .u-mono { font-size: calc(var(--d-font-size) - 1.5px); }

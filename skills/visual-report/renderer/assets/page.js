@@ -72,7 +72,8 @@
 
   // graph selection: a node shows its links (outgoing solid, incoming dashed), its panel entry and a status line
   const figs = [];
-  for (const fig of document.querySelectorAll('figure.fig-graph')) {
+  // @graph and every UML diagram but sequence (its own handler below) share the node selection
+  for (const fig of [...document.querySelectorAll('figure.diagram')].filter((f) => f.matches('.fig-graph') || (f.querySelector('svg.vr-uml') && !f.matches('.fig-sequence')))) {
     const svgs = [...fig.querySelectorAll('svg.vr-graph')];
     if (!svgs.length) continue;
     const gid = fig.id.slice(4);
@@ -82,7 +83,11 @@
     const links = svgs.flatMap((s) => [...s.querySelectorAll('[data-from]')]);
     // the copies hold the same edges; describe from one so no name is listed twice
     const edges = [...svgs[0].querySelectorAll('.edge[data-from]')];
-    const name = (id) => fig.querySelector(`.comp[data-node="${CSS.escape(id)}"] h3`)?.lastChild?.textContent ?? id;
+    // a @graph names a node from its component panel; a UML diagram from the element's drawn name
+    const name = (id) =>
+      fig.querySelector(`.comp[data-node="${CSS.escape(id)}"] h3`)?.lastChild?.textContent ??
+      svgs[0].querySelector(`[data-node="${CSS.escape(id)}"] :is(.u-name, .u-italic)`)?.textContent ??
+      id;
     let current = null;
     const describe = (id) => {
       const out = edges.filter((l) => l.dataset.from === id).map((l) => name(l.dataset.to));
@@ -181,15 +186,16 @@
 
   // sequence selection: an actor shows the messages it sends and receives (its activation bars sit inside it);
   // a message shows its two ends, its kind and the fragments around it
-  const KIND = { call: 'call, the sender waits for the reply', async: 'async, the sender does not wait', return: 'reply' };
+  const KIND = { call: 'call, the sender waits for the reply', async: 'async, the sender does not wait', return: 'reply', create: 'create, the target starts here', delete: 'delete, the target ends here' };
+  const END = { '*': 'a found or lost end', '[': 'the left frame edge', ']': 'the right frame edge' };
   for (const fig of document.querySelectorAll('figure.fig-sequence')) {
-    const svg = fig.querySelector('svg.vr-seq');
+    const svg = fig.querySelector('svg.vr-uml-sequence');
     if (!svg) continue;
     const status = fig.querySelector('.insp-status');
     const hint = status ? status.textContent : '';
     const actors = [...svg.querySelectorAll('g.actor')];
     const msgs = [...svg.querySelectorAll('g.m')];
-    const name = (id) => svg.querySelector(`g.actor[data-node="${CSS.escape(id)}"] > text`)?.textContent ?? id;
+    const name = (id) => svg.querySelector(`g.actor[data-node="${CSS.escape(id)}"] > text`)?.textContent ?? END[id] ?? id;
     const label = (m) => m.querySelector('.mlabel')?.textContent ?? '';
     const list = (ms) => ms.map((m) => `${m.dataset.n}. ${label(m)}`).join(', ');
     let current = null;
@@ -305,6 +311,41 @@
     mark();
     window.addEventListener('resize', mark);
     document.addEventListener('toggle', mark, true);
+  }
+
+  // long tables sort by a header: ascending, descending, then the draft's order again. Rows past table-rows sit in
+  // the "N more rows" table under it; sorting runs over both, and the first table keeps as many rows as it had.
+  for (const box of document.querySelectorAll('.tablebox[data-sort]')) {
+    const more = box.nextElementSibling?.matches('details.more') ? box.nextElementSibling.querySelector('tbody') : null;
+    const bodies = [box.querySelector('tbody'), more].filter(Boolean);
+    const keep = bodies[0].rows.length;
+    const rows = bodies.flatMap((b) => [...b.rows]);
+    rows.forEach((r, i) => (r.dataset.i = i));
+    const ths = [...box.querySelectorAll('thead th')];
+    const key = (r, c) => r.cells[c]?.textContent.trim() ?? '';
+    const num = (s) => (/^[-−+]?\d/.test(s) ? parseFloat(s.replace('−', '-').replace(/,/g, '')) : NaN);
+    ths.forEach((th, c) => {
+      if (!th.textContent.trim()) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sort';
+      btn.append(...th.childNodes);
+      th.append(btn);
+      btn.addEventListener('click', () => {
+        const next = { none: 'ascending', ascending: 'descending', descending: 'none' }[th.getAttribute('aria-sort') || 'none'];
+        for (const t of ths) t.removeAttribute('aria-sort');
+        if (next !== 'none') th.setAttribute('aria-sort', next);
+        const dir = next === 'descending' ? -1 : 1;
+        const sorted = [...rows].sort((a, b) => {
+          if (next === 'none') return a.dataset.i - b.dataset.i;
+          const [x, y] = [key(a, c), key(b, c)];
+          const [nx, ny] = [num(x), num(y)];
+          return dir * (Number.isNaN(nx) || Number.isNaN(ny) ? x.localeCompare(y, undefined, { numeric: true }) : nx - ny);
+        });
+        bodies[0].append(...sorted.slice(0, keep));
+        if (more) more.append(...sorted.slice(keep));
+      });
+    });
   }
 
   for (const b of document.querySelectorAll('[data-copy]')) {

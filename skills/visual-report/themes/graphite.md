@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Graphite & electric blue"
+  note: "neutral black, one cold accent (proposal A)"
+  mode: dark
+colors:
+  canvas-dark: "#0a0a0b"
+  surface-dark: "#111113"
+  raised-dark: "#18181b"
+  ink-strong-dark: "#fafafa"
+  ink-dark: "#d4d4d8"
+  ink-muted-dark: "#8b8b94"
+  hairline-dark: "#27272a"
+  accent-dark: "#3b82f6"
+  done-dark: "#22c55e"
+  partial-dark: "#f59e0b"
+  blocked-dark: "#ef4444"
+  check-dark: "#ec4899"
+  optional-dark: "#06b6d4"
+  none-dark: "#71717a"
+  running-dark: "#a78bfa"
+  series-1-dark: "#3b82f6"
+  series-2-dark: "#f59e0b"
+  code-keyword-dark: "#c084fc"
+  code-function-dark: "#60a5fa"
+  code-string-dark: "#4ade80"
+  code-number-dark: "#fbbf24"
+  code-comment-dark: "#71717a"
+  added-dark: "#22c55e"
+  modified-dark: "#f59e0b"
+  removed-dark: "#ef4444"
+---

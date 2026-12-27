@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Ink & vermilion"
+  note: "warm black, paper-white text, hot orange"
+  mode: dark
+colors:
+  canvas-dark: "#0f0d0b"
+  surface-dark: "#171411"
+  raised-dark: "#1f1b17"
+  ink-strong-dark: "#fffaf2"
+  ink-dark: "#ddd3c4"
+  ink-muted-dark: "#9a8f82"
+  hairline-dark: "#2e2822"
+  accent-dark: "#ff6a3d"
+  done-dark: "#4ade80"
+  partial-dark: "#fbbf24"
+  blocked-dark: "#ff4d4d"
+  check-dark: "#f472b6"
+  optional-dark: "#38bdf8"
+  none-dark: "#8a8076"
+  running-dark: "#c4a7ff"
+  series-1-dark: "#ff6a3d"
+  series-2-dark: "#fbbf24"
+  code-keyword-dark: "#ff9e7a"
+  code-function-dark: "#ffd08a"
+  code-string-dark: "#9be37a"
+  code-number-dark: "#f9c74f"
+  code-comment-dark: "#8a8076"
+  added-dark: "#4ade80"
+  modified-dark: "#fbbf24"
+  removed-dark: "#ff4d4d"
+---
