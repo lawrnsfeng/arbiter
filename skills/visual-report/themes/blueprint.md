@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Blueprint"
+  note: "navy, IBM Carbon colours (proposal B)"
+  mode: dark
+colors:
+  canvas-dark: "#0b1420"
+  surface-dark: "#0f1b2b"
+  raised-dark: "#132238"
+  ink-strong-dark: "#f2f4f8"
+  ink-dark: "#d0dbe9"
+  ink-muted-dark: "#8da2bf"
+  hairline-dark: "#2a4365"
+  accent-dark: "#4589ff"
+  done-dark: "#42be65"
+  partial-dark: "#f1c21b"
+  blocked-dark: "#fa4d56"
+  check-dark: "#ff7eb6"
+  optional-dark: "#33b1ff"
+  none-dark: "#8d8d8d"
+  running-dark: "#a56eff"
+  series-1-dark: "#4589ff"
+  series-2-dark: "#f1c21b"
+  code-keyword-dark: "#ff7eb6"
+  code-function-dark: "#78a9ff"
+  code-string-dark: "#42be65"
+  code-number-dark: "#f1c21b"
+  code-comment-dark: "#8da2bf"
+  added-dark: "#42be65"
+  modified-dark: "#f1c21b"
+  removed-dark: "#fa4d56"
+---

@@ -1,0 +1,20 @@
+/* UML core look, shared by every UML plugin. Text classes match the measuring roles in src/uml/common.mjs. */
+.vr-uml text { fill: var(--c-ink); }
+.vr-uml .u-name { font-family: var(--t-body); font-size: var(--d-font-size); font-weight: 600; fill: var(--c-ink-strong); }
+.vr-uml .u-italic { font-family: var(--t-body); font-size: var(--d-font-size); font-weight: 600; font-style: italic; fill: var(--c-ink-strong); }
+.vr-uml .u-body { font-family: var(--t-body); font-size: calc(var(--d-font-size) - 1px); }
+.vr-uml .u-mono { font-family: var(--t-mono); font-size: calc(var(--d-font-size) - 1.5px); fill: var(--c-ink-muted); }
+.vr-uml .u-tag { font-family: var(--t-mono); font-size: calc(var(--d-font-size) - 3px); font-weight: 600; letter-spacing: .1em; fill: var(--c-ink-muted); }
+.vr-uml .u-ul { text-decoration: underline; }
+.vr-uml .box { fill: var(--c-raised); stroke: color-mix(in srgb, var(--c-ink-muted) 65%, var(--c-canvas)); stroke-width: var(--d-stroke); }
+.vr-uml .u-rule { fill: none; stroke: color-mix(in srgb, var(--c-ink-muted) 65%, var(--c-canvas)); stroke-width: 1; }
+.vr-uml .edge { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
+.vr-uml .edge.dashed { stroke-dasharray: 6 4; }
+.vr-uml .edge.em { stroke: var(--c-accent); stroke-width: calc(var(--d-stroke) * 1.6); }
+.vr-uml .u-plate { fill: var(--c-canvas); }
+.vr-uml .u-note { fill: color-mix(in srgb, var(--c-partial) 9%, var(--c-raised)); stroke: color-mix(in srgb, var(--c-partial) 55%, var(--c-canvas)); stroke-width: 1; }
+.vr-uml .u-note-fold { fill: none; stroke: color-mix(in srgb, var(--c-partial) 55%, var(--c-canvas)); stroke-width: 1; }
+.vr-uml .u-anchor { fill: none; stroke: color-mix(in srgb, var(--c-partial) 55%, var(--c-canvas)); stroke-width: 1; stroke-dasharray: 3 3; }
+.vr-uml .u-frame { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
+.vr-uml .u-tab { fill: var(--c-raised); stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
+.vr-uml .u-dot { fill: var(--c-ink-strong); }

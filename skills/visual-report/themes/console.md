@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Console"
+  note: "terminal dark, neon cyan and lime (proposal C)"
+  mode: dark
+colors:
+  canvas-dark: "#0d1117"
+  surface-dark: "#10151d"
+  raised-dark: "#161b22"
+  ink-strong-dark: "#f0f6fc"
+  ink-dark: "#e6edf3"
+  ink-muted-dark: "#7d8590"
+  hairline-dark: "#30363d"
+  accent-dark: "#22d3ee"
+  done-dark: "#a3e635"
+  partial-dark: "#fbbf24"
+  blocked-dark: "#fb7185"
+  check-dark: "#f472b6"
+  optional-dark: "#38bdf8"
+  none-dark: "#6e7681"
+  running-dark: "#c084fc"
+  series-1-dark: "#22d3ee"
+  series-2-dark: "#fbbf24"
+  code-keyword-dark: "#ff7b72"
+  code-function-dark: "#d2a8ff"
+  code-string-dark: "#a5d6ff"
+  code-number-dark: "#79c0ff"
+  code-comment-dark: "#8b949e"
+  added-dark: "#a3e635"
+  modified-dark: "#fbbf24"
+  removed-dark: "#fb7185"
+---

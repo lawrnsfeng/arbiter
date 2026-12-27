@@ -1,6 +1,7 @@
 // One HTML render function per directive. Classes only; page.css owns the look.
+import { UML } from './uml/plugins.mjs';
 import { esc } from './escape.mjs';
-import { paintChurn } from './paint-charts.mjs';
+import { paintChurn, paintSpark, sparkValues } from './paint-charts.mjs';
 import { changed } from './paint-graph.mjs';
 import { nodeTag } from './layout-elk.mjs';
 import { needsOrder } from './registry.mjs';
@@ -83,10 +84,28 @@ const json = (d) =>
 const image = (d, R) =>
   d.evidence ? `<figure class="image"><img src="${d.evidence.src}" alt="${esc(d.args.alt)}" loading="lazy">${d.args.caption ? `<figcaption>${R.md.inline(d.args.caption)}</figcaption>` : ''}</figure>` : '';
 
+/** ↑ / ↓ / → from the sign of a change cell's leading number; none when it has no number. Direction only, never good or bad. */
+export const changeArrow = (c) => {
+  const m = /^\s*([+−-])?\s*(\d+(?:[.,]\d+)?)/.exec(c);
+  if (!m) return '';
+  return Number(m[2].replace(',', '.')) === 0 ? '→' : m[1] === '+' ? '↑' : m[1] ? '↓' : '';
+};
+
 const stats = (d, R) =>
   `<div class="stats">${d.rows
     .map((r) => r.cells)
-    .map(([label, value, note, state]) => `<div class="stat${state ? ` stat-${state}` : ''}"><div class="v">${R.md.inline(value)}</div><div class="l">${R.md.inline(label)}</div>${note ? `<div class="n">${R.md.inline(note)}</div>` : ''}${state ? statusChip(state) : ''}</div>`)
+    .map(([label, value, note, state, change, trend]) => {
+      const arrow = change ? changeArrow(change) : '';
+      return [
+        `<div class="stat${state ? ` stat-${state}` : ''}"><div class="v">${R.md.inline(value)}</div>`,
+        trend ? paintSpark(sparkValues(trend)) : '',
+        `<div class="l">${R.md.inline(label)}</div>`,
+        change ? `<div class="d">${arrow ? `<span class="arrow" aria-hidden="true">${arrow}</span> ` : ''}${R.md.inline(change)}</div>` : '',
+        note ? `<div class="n">${R.md.inline(note)}</div>` : '',
+        state ? statusChip(state) : '',
+        '</div>',
+      ].join('');
+    })
     .join('')}</div>`;
 
 const facts = (d, R) => `<dl class="facts">${d.rows.map((r) => `<div><dt>${R.md.inline(r.cells[0])}</dt><dd>${R.md.inline(r.cells[1])}</dd></div>`).join('')}</dl>`;
@@ -132,9 +151,9 @@ function changes(d, R) {
 
 function table(head, rows, R, cls) {
   const cap = R.design.budgets['table-rows'];
-  const t = (rs) => tableBox(`<table class="${cls}"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rs.join('')}</tbody></table>`);
+  const t = (rs, sort) => tableBox(`<table class="${cls}"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rs.join('')}</tbody></table>`, sort);
   if (rows.length <= cap) return t(rows);
-  return `${t(rows.slice(0, cap))}<details class="more"><summary>${rows.length - cap} more rows</summary>${t(rows.slice(cap))}</details>`;
+  return `${t(rows.slice(0, cap), true)}<details class="more"><summary>${rows.length - cap} more rows</summary>${t(rows.slice(cap))}</details>`;
 }
 
 const trace = (d, R) =>
@@ -307,19 +326,20 @@ export function figure(d, R) {
   const id = d.args.id;
   const title = d.args.title || id;
   let caption = '';
-  if (d.name === 'bars') {
+  if (d.name === 'bars' || d.name === 'line') {
     const o = d.args.origin;
-    caption = `<p class="origin">Origin: ${o.startsWith('source:') ? `source <a class="cite" href="#src-${esc(o.slice(7))}">[${R.ctx.cite(o.slice(7))}]</a>` : esc(o)}</p>`;
+    const notes = d.name === 'line' ? d.rows.map((r) => r.cells).filter((c) => c[3]) : [];
+    caption = `${notes.length ? `<ol class="chart-notes">${notes.map((c) => `<li><b>${esc(c[0])}</b> ${esc(c[3])}</li>`).join('')}</ol>` : ''}<p class="origin">Origin: ${o.startsWith('source:') ? `source <a class="cite" href="#src-${esc(o.slice(7))}">[${R.ctx.cite(o.slice(7))}]</a>` : esc(o)}</p>`;
   }
   const scroll = `<div class="scroll" tabindex="0" role="region" aria-label="${esc(title)}">${d.svg}</div>`;
   // beside the graph only when both fit the 1100px column; a wider graph keeps the full width and the panel goes under it
   const wide = Number(/width="(\d+)"/.exec(d.svg)?.[1] ?? 0) > PANEL_BESIDE_MAX;
   const body = d.graph
     ? `<div class="fig-body${wide ? ' stacked' : ''}">${scroll}${inspector(d, R)}</div>`
-    : d.sequence
-      ? `${scroll}<p class="insp-status js-only" aria-live="polite">Select an actor to see its messages, or a message to see who sends it and what kind it is.</p>`
+    : d.uml
+      ? `${scroll}<p class="insp-status js-only" aria-live="polite">${esc(UML[d.name].hint ?? 'Select an element to see what it links to.')}</p>`
       : scroll;
   return `<figure class="diagram fig-${d.name}" id="fig-${esc(id)}"><figcaption>${esc(title)}</figcaption>${body}${caption}<details class="twin"><summary>Text version</summary><ul>${d.twinLines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details></figure>`;
 }
 
-export const RENDER = { needs, stats, facts, callout, steps, changes, trace, compare, claims, options, questions, examples, json, image, code, diff, stages, gauges, log, graph: figure, sequence: figure, bars: figure, source: () => '', meta: () => '', status: () => '', about: () => '' };
+export const RENDER = { ...Object.fromEntries(Object.keys(UML).map((n) => [n, figure])), needs, stats, facts, callout, steps, changes, trace, compare, claims, options, questions, examples, json, image, code, diff, stages, gauges, log, graph: figure, bars: figure, line: figure, source: () => '', meta: () => '', status: () => '', about: () => '' };

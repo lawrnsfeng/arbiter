@@ -1,0 +1,8 @@
+/* @usecases: subject boxes, stick-figure actors, use case ellipses. Colours are DESIGN.md tokens. */
+.vr-uml-usecases .u-subject { fill: color-mix(in srgb, var(--c-raised) 35%, var(--c-canvas)); stroke: color-mix(in srgb, var(--c-ink-muted) 80%, var(--c-canvas)); stroke-width: var(--d-stroke); }
+.vr-uml-usecases .u-stick circle { fill: var(--c-raised); stroke: var(--c-ink-strong); stroke-width: var(--d-stroke); }
+.vr-uml-usecases .u-stick path { fill: none; stroke: var(--c-ink-strong); stroke-width: var(--d-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.vr-uml-usecases .u-hit { fill: transparent; stroke: none; }
+.vr-uml-usecases .u-uc-icon { fill: none; stroke: var(--c-ink-muted); stroke-width: 1.2; }
+.vr-uml-usecases .n.sel .u-stick path, .vr-uml-usecases .n.sel .u-stick circle, .vr-uml-usecases .n:focus-visible .u-stick path { stroke: var(--c-accent); }
+.vr-uml-usecases .n.sel .u-subject { stroke: var(--c-accent); }

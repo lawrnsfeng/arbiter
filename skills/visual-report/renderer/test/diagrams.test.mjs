@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { loadDesign } from '../src/tokens.mjs';
 import { layoutGraph } from '../src/layout-elk.mjs';
 import { paintGraph } from '../src/paint-graph.mjs';
-import { paintSequence } from '../src/paint-sequence.mjs';
+import { UML } from '../src/uml/plugins.mjs';
 import { PHONE_WIDTH } from '../src/measure.mjs';
 import { MINIMAL } from './helpers.mjs';
 
@@ -59,14 +59,16 @@ test('a graph that fits the phone column paints once, with no variant or scroll 
   assert.doesNotMatch(all[0].cls, /vr-wide|vr-narrow|vr-x/);
 });
 
-test('a sequence wider than the phone column is marked to scroll; a narrow one is not', () => {
+test('a sequence wider than the phone column is marked to scroll; a narrow one is not', async () => {
   const seq = (n) => ({
     id: 'q',
-    actors: Array.from({ length: n }, (_, i) => ({ id: `a${i}`, label: `Actor ${i}` })),
-    items: [{ type: 'msg', from: 'a0', to: `a${n - 1}`, label: 'call' }],
+    title: 'Q',
+    lifelines: Array.from({ length: n }, (_, i) => ({ id: `a${i}`, label: `Actor ${i}`, kind: 'object' })),
+    items: [{ type: 'msg', from: 'a0', to: `a${n - 1}`, label: 'call', style: 'call' }],
   });
-  assert.match(svgs(paintSequence(seq(4), design))[0].cls, /\bvr-x\b/);
-  assert.doesNotMatch(svgs(paintSequence(seq(2), design))[0].cls, /\bvr-x\b/);
+  const paint = async (n) => (await UML.sequence.render(seq(n), design)).svg;
+  assert.match(svgs(await paint(4))[0].cls, /\bvr-x\b/);
+  assert.doesNotMatch(svgs(await paint(2))[0].cls, /\bvr-x\b/);
 });
 
 // WCAG 2 contrast of the change-mark text tokens the diagram stylesheet ships, in both themes
@@ -97,7 +99,7 @@ test('change-mark labels and badge numbers read at 4.5:1 or more on canvas and o
       }
     }
   }
-  assert.match(css, /\.vr-graph \.ch-modified \.ktag \{ fill: var\(--c-modified-ink\); \}/);
+  assert.match(css, /\.vr-graph:not\(\.vr-uml\) \.ch-modified \.ktag \{ fill: var\(--c-modified-ink\); \}/);
   assert.match(css, /\.badge-t \{ fill: var\(--c-canvas\);/);
 });
 

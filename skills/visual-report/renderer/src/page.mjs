@@ -3,16 +3,20 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { esc, safeUrl } from './escape.mjs';
 import { cssVars } from './tokens.mjs';
+import { fontFaces } from './fonts.mjs';
 import { makeMd } from './md.mjs';
 import { RENDER, figure, steps as renderSteps, statusChip, STATUS, TRACE, CHANGE } from './components.mjs';
 import { layoutGraph } from './layout-elk.mjs';
 import { paintGraph, twin } from './paint-graph.mjs';
-import { paintSequence, sequenceTwin } from './paint-sequence.mjs';
-import { paintBars } from './paint-charts.mjs';
+import { paintBars, paintLine, lineSummary } from './paint-charts.mjs';
 import { UNVERIFIED } from './registry.mjs';
+import { UML } from './uml/plugins.mjs';
+import { readdirSync } from 'node:fs';
 
 const asset = (name) => readFileSync(new URL(`../assets/${name}`, import.meta.url), 'utf8');
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('base64');
+// every UML stylesheet, common first
+const UML_CSS = readdirSync(new URL('../assets/uml/', import.meta.url)).filter((f) => f.endsWith('.css')).sort((a, b) => (a === 'common.css' ? -1 : b === 'common.css' ? 1 : a.localeCompare(b))).map((f) => asset(`uml/${f}`)).join('\n');
 // a diagram wider than this reads too small beside its steps, so the steps go below it
 const TOUR_MAX = 640;
 export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'panel';
@@ -44,14 +48,20 @@ export async function prepareDiagrams(doc, design) {
       for (const w of layout.warnings) doc.layoutDiagnostics.push({ file: doc.file, line: d.line, severity: 'warning', component: '@graph', ...w });
       d.svg = paintGraph(layout, d.graph, design);
       d.twinLines = twin(d.graph);
-    } else if (d.sequence) {
-      d.svg = paintSequence(d.sequence, design);
-      d.twinLines = sequenceTwin(d.sequence);
-    } else if (d.name === 'bars') {
+    } else if (d.uml) {
+      d.svg = (await UML[d.name].render(d.uml, design)).svg;
+      d.twinLines = UML[d.name].twin(d.uml);
+    } else if (d.name === 'bars' || d.name === 'line') {
       const series = (d.args.series || '').split(',').map((s) => s.trim()).filter(Boolean);
-      const rows = d.rows.map((r) => ({ label: r.cells[0], values: r.cells.slice(1).filter((c) => c !== '').map(Number) }));
-      d.svg = paintBars({ id: d.args.id, title: d.args.title, rows, series, unit: d.args.unit, origin: d.args.origin }, design);
-      d.twinLines = rows.map((r) => `${r.label}: ${r.values.map((v, i) => `${series[i] ? `${series[i]} ` : ''}${v}${d.args.unit ? ` ${d.args.unit}` : ''}`).join(', ')}`);
+      const rows = d.rows.map(({ cells: [label, v1, v2, note] }) => ({ label, x: label, values: [v1, v2].filter((c) => c !== undefined && c !== '').map(Number), note }));
+      const spec = { id: d.args.id, title: d.args.title, rows, series, unit: d.args.unit, origin: d.args.origin };
+      if (d.name === 'bars') {
+        d.svg = paintBars(spec, design);
+        d.twinLines = rows.map((r) => `${r.label}: ${r.values.map((v, i) => `${series[i] ? `${series[i]} ` : ''}${v}${d.args.unit ? ` ${d.args.unit}` : ''}`).join(', ')}${r.note ? ` (${r.note})` : ''}`);
+      } else {
+        d.svg = paintLine(spec, design);
+        d.twinLines = [...lineSummary(rows, series, d.args.unit), ...rows.filter((r) => r.note).map((r, k) => `Note ${k + 1} at ${r.x}: ${r.note}`)];
+      }
       d.twinLines.push(`Origin: ${d.args.origin}`);
     }
   }
@@ -59,7 +69,7 @@ export async function prepareDiagrams(doc, design) {
 
 function blocks(list, R) {
   const out = [];
-  const diagrams = new Set(list.filter((b) => b.type === 'directive' && (b.graph || b.sequence)).map((b) => b.args.id));
+  const diagrams = new Set(list.filter((b) => b.type === 'directive' && (b.graph || b.uml)).map((b) => b.args.id));
   const paired = new Map(list.filter((b) => b.name === 'steps' && diagrams.has(b.args.diagram)).map((b) => [b.args.diagram, b]));
   for (const b of list) {
     if (b.type === 'prose') {
@@ -71,7 +81,7 @@ function blocks(list, R) {
       continue;
     }
     if (b.name === 'steps' && paired.get(b.args.diagram) === b) continue;
-    if ((b.graph || b.sequence) && paired.has(b.args.id)) {
+    if ((b.graph || b.uml) && paired.has(b.args.id)) {
       const wide = Number(/width="(\d+)"/.exec(b.svg)?.[1] ?? 0) > TOUR_MAX;
       out.push(`<div class="tour${wide ? ' stacked' : ''}"><div class="tour-fig">${figure(b, R)}</div><div class="tour-steps">${renderSteps(paired.get(b.args.id), R)}</div></div>`);
       continue;
@@ -94,7 +104,7 @@ export async function renderPage(doc, design, ctx = {}) {
   const meta = doc.meta.args;
   const kind = meta.kind;
   // a diagram renders as #fig-<id> and a source as #src-<id>; a @needs link names the bare id
-  const prefixed = new Map(doc.directives.filter((d) => d.args.id && ['graph', 'sequence', 'bars', 'source'].includes(d.name)).map((d) => [d.args.id, `${d.name === 'source' ? 'src' : 'fig'}-${d.args.id}`]));
+  const prefixed = new Map(doc.directives.filter((d) => d.args.id && ['graph', 'bars', 'line', 'source', ...Object.keys(UML)].includes(d.name)).map((d) => [d.args.id, `${d.name === 'source' ? 'src' : 'fig'}-${d.args.id}`]));
   const R = { md: makeMd({ cite }, design), design, ctx: { cite, anchor: (id) => prefixed.get(id) ?? id }, kind };
   const status = doc.directives.find((d) => d.name === 'status');
   const g = doc.git;
@@ -128,11 +138,13 @@ export async function renderPage(doc, design, ctx = {}) {
     panels.length >= 4 ? `<nav class="toc" aria-label="Contents"><h2>Contents</h2><ol>${panels.map((p) => `<li><a href="#${esc(p.id)}">${R.md.inline(p.title)}</a></li>`).join('')}</ol></nav>` : '';
   const head = blocks(headBlocks, R);
   const body = panels
-    .map((p) => {
+    .map((p, i) => {
       const inner = blocks(p.blocks, R);
+      // every other panel sits on a surface band, for rhythm down a long page
+      const cls = `panel${i % 2 ? ' alt' : ''}`;
       return p.fold
-        ? `<details class="panel" id="${esc(p.id)}"><summary><h2>${R.md.inline(p.title)}</h2></summary><div class="pbody">${inner}</div></details>`
-        : `<section class="panel" id="${esc(p.id)}" aria-labelledby="${esc(p.id)}-h"><h2 id="${esc(p.id)}-h">${R.md.inline(p.title)}</h2><div class="pbody">${inner}</div></section>`;
+        ? `<details class="${cls}" id="${esc(p.id)}"><summary><h2>${R.md.inline(p.title)}</h2></summary><div class="pbody">${inner}</div></details>`
+        : `<section class="${cls}" id="${esc(p.id)}" aria-labelledby="${esc(p.id)}-h"><h2 id="${esc(p.id)}-h">${R.md.inline(p.title)}</h2><div class="pbody">${inner}</div></section>`;
     })
     .join('\n');
 
@@ -153,9 +165,9 @@ export async function renderPage(doc, design, ctx = {}) {
         .join('')}</ol></section>`
     : '';
 
-  const css = `${cssVars(design)}\n${asset('page.css')}\n${asset('diagram.css')}`;
+  const css = `${fontFaces(design)}\n${cssVars(design)}\n${asset('page.css')}\n${asset('diagram.css')}\n${UML_CSS}`;
   const js = asset('page.js');
-  const csp = `default-src 'none'; style-src 'sha256-${sha(css)}'; script-src 'sha256-${sha(js)}'; img-src data:; base-uri 'none'; form-action 'none'`;
+  const csp = `default-src 'none'; style-src 'sha256-${sha(css)}'; script-src 'sha256-${sha(js)}'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'`;
   const title = doc.title.text.replace(/[`*_]/g, '');
   return `<!doctype html>
 <html lang="en" data-kind="${esc(kind)}">

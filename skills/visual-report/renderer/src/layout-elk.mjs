@@ -2,6 +2,7 @@
 // { width, height, nodes:{id:{x,y,w,h,lines}}, groups:{id:{x,y,w,h}}, edges:{id:{points:[[x,y]...], label}} }
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { textWidth, wrap, PHONE_WIDTH } from './measure.mjs';
+import { useFonts } from './fonts.mjs';
 
 const elk = new ELK();
 export const GROUP_TOP = 36;
@@ -15,12 +16,18 @@ const CHANGE_WORD = { added: '+ ADDED', modified: '~ CHANGED', removed: '− REM
 const NO_KIND_TAG = new Set(['decision', 'state']);
 /** The small caps line above a node's name: change word, then kind (decision and state shapes have no room for the kind). */
 export const nodeTag = (n) => [CHANGE_WORD[n.change], n.kind && !NO_KIND_TAG.has(n.kind) ? n.kind.toUpperCase() : ''].filter(Boolean).join(' · ');
-export const tagWidth = (tag, fs) => textWidth(tag, fs) + tag.length * fs * 0.06; // letter-spacing .06em
-const MONO_EM = 0.6;
+// the faces the painter uses (diagram.css): name in the body font at 600, tag in mono 600 spaced .1em, path and edge
+// labels in mono 400; measuring the same faces keeps every label inside its box
+export const LABEL = { weight: 600 };
+const TAG = { mono: true, weight: 600 };
+const MONO = { mono: true };
+export const tagWidth = (tag, fs) => textWidth(tag, fs, TAG) + tag.length * fs * 0.1;
 /** Keep the end of a path (the file name) and cut its start to fit maxPx in mono. */
 function fitTail(s, maxPx, fs) {
-  const n = Math.floor(maxPx / (fs * MONO_EM));
-  return s.length <= n ? s : `…${s.slice(s.length - n + 1)}`;
+  if (textWidth(s, fs, MONO) <= maxPx) return s;
+  let t = s;
+  while (t.length > 1 && textWidth(`…${t}`, fs, MONO) > maxPx) t = t.slice(1);
+  return `…${t}`;
 }
 
 /** Node box size from its tag, wrapped label and mono sublabel; shared by every engine adapter. */
@@ -32,10 +39,10 @@ export function sizeNodes(g, design) {
   for (const n of g.nodes) {
     const extraX = n.kind === 'actor' || n.kind === 'test' ? 18 : n.kind === 'queue' ? 26 : 0;
     const maxText = d['node-max-width'] - 2 * pad - extraX;
-    const lines = wrap(n.label ?? n.id, maxText, fs, 2);
+    const lines = wrap(n.label ?? n.id, maxText, fs, 2, LABEL);
     const tag = nodeTag(n);
     const sub = n.sub ? fitTail(n.sub, maxText, fs - 2) : '';
-    const textW = Math.max(...lines.map((l) => textWidth(l, fs)), tag ? tagWidth(tag, fs - 3) : 0, sub.length * (fs - 2) * MONO_EM);
+    const textW = Math.max(...lines.map((l) => textWidth(l, fs, LABEL)), tag ? tagWidth(tag, fs - 3) : 0, sub ? textWidth(sub, fs - 2, MONO) : 0);
     let w = Math.min(d['node-max-width'], Math.max(d['node-min-width'], textW + 2 * pad + extraX));
     let h = lines.length * fs * LINE + 2 * pad + (tag ? (fs - 3) * 1.5 : 0) + (sub ? (fs - 2) * 1.5 : 0);
     if (n.kind === 'store') h += 10;
@@ -52,7 +59,7 @@ export function sizeNodes(g, design) {
 
 export function labelSize(text, design) {
   const fs = design.diagram['font-size'] - 1;
-  return { w: Math.ceil(textWidth(text, fs) + 12), h: Math.ceil(fs * LINE + 6) };
+  return { w: Math.ceil(textWidth(text, fs, MONO) + 12), h: Math.ceil(fs * LINE + 6) };
 }
 
 export const MAX_WIDTH = 1000;
@@ -79,6 +86,7 @@ const less = (a, b) => {
  * `warnings` holds [{message, fix}] for a lost direction= and for a result still over MAX_WIDTH.
  */
 export async function layoutGraph(g, design) {
+  useFonts(design);
   const pref = g.direction || design.diagram.direction;
   const other = pref === 'down' ? 'right' : 'down';
   const maxAspect = design.diagram['aspect-max'];

@@ -71,7 +71,7 @@ function toDiamond(p, b) {
   else p[1] = cy + Math.sign(p[1] - cy) * (b.h / 2) * Math.max(0, 1 - Math.abs(p[0] - cx) / (b.w / 2));
 }
 
-function shape(n, b, rad) {
+function shape(n, b, rad, clipId) {
   const { x, y, w, h } = b;
   const rect = (cls = 'box', rx = rad) => `<rect class="${cls}" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="${rx}"/>`;
   switch (n.kind) {
@@ -95,7 +95,8 @@ function shape(n, b, rad) {
     case 'state':
       return rect('box', r1(h / 2));
     case 'requirement':
-      return `${rect()}<rect class="bar" x="${r1(x)}" y="${r1(y)}" width="4" height="${r1(h)}"/>`;
+      // the accent rail is clipped to the box outline, so it follows the rounded corners
+      return `<clipPath id="${esc(clipId)}"><rect x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="${rad}"/></clipPath>${rect()}<rect class="bar" x="${r1(x)}" y="${r1(y)}" width="5" height="${r1(h)}" clip-path="url(#${esc(clipId)})"/>`;
     case 'test':
       return `${rect()}<text class="glyph" x="${r1(x + 9)}" y="${r1(y + h / 2 + 4)}">✔</text>`;
     default:
@@ -197,7 +198,7 @@ function paintOne(layout, g, design, suffix, variant) {
       const by = b.y + 2;
       badge = `<circle class="badge" cx="${r1(bx)}" cy="${r1(by)}" r="8"/><text class="badge-t" x="${r1(bx)}" y="${r1(by + 4)}" text-anchor="middle">${number.get(n.id)}</text>`;
     }
-    parts.push(`<g id="${esc(nid)}${suffix}-${esc(n.id)}" data-node="${esc(n.id)}" class="${cls}">${shape(n, b, rad)}${nodeText(n, b, fs)}${badge}</g>`);
+    parts.push(`<g id="${esc(nid)}${suffix}-${esc(n.id)}" data-node="${esc(n.id)}" class="${cls}">${shape(n, b, rad, `${gid}-clip-${n.id}`)}${nodeText(n, b, fs)}${badge}</g>`);
   }
   parts.push(...labels); // after nodes, so a label overlapping a node shows instead of hiding
   if (changing) {

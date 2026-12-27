@@ -15,7 +15,7 @@ Cart totals round each line before summing, so the cart and the invoice agree to
 | decide | Keep the 1-cent tolerance? | Finance asked for exact match | #trace |
 
 @stats
-| Tests | 212 passed | 0 failed | done |
+| Tests | 212 passed | 0 failed | done | +6 vs main | 190,198,204,206,212 |
 | Files changed | 5 | from git |
 | Lines | +15 −4 | from git |
 
@@ -27,7 +27,7 @@ Cart totals round each line before summing, so the cart and the invoice agree to
 | src/old.js | Removed; no callers left. |
 | src/helpers.js | Renamed from `src/util.js`. |
 
-The rounding change sits in three lines:
+The rounding change sits in ==three lines of `src/cart.js`==:
 
 @diff path=src/cart.js lines=4:8
 

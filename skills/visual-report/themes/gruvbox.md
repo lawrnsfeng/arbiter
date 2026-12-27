@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Gruvbox warm"
+  note: "retro brown-dark, yellow and aqua"
+  mode: dark
+colors:
+  canvas-dark: "#1b1a18"
+  surface-dark: "#23211e"
+  raised-dark: "#2b2925"
+  ink-strong-dark: "#fbf1c7"
+  ink-dark: "#ebdbb2"
+  ink-muted-dark: "#a89984"
+  hairline-dark: "#3c3836"
+  accent-dark: "#fabd2f"
+  done-dark: "#b8bb26"
+  partial-dark: "#fe8019"
+  blocked-dark: "#fb4934"
+  check-dark: "#d3869b"
+  optional-dark: "#8ec07c"
+  none-dark: "#928374"
+  running-dark: "#83a598"
+  series-1-dark: "#fabd2f"
+  series-2-dark: "#8ec07c"
+  code-keyword-dark: "#fb4934"
+  code-function-dark: "#fabd2f"
+  code-string-dark: "#b8bb26"
+  code-number-dark: "#d3869b"
+  code-comment-dark: "#928374"
+  added-dark: "#b8bb26"
+  modified-dark: "#fe8019"
+  removed-dark: "#fb4934"
+---

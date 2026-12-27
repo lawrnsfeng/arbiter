@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Midnight teal"
+  note: "blue-green dark, mint accent, calm"
+  mode: dark
+colors:
+  canvas-dark: "#0a1215"
+  surface-dark: "#0f191d"
+  raised-dark: "#152227"
+  ink-strong-dark: "#ffffff"
+  ink-dark: "#c7dcdc"
+  ink-muted-dark: "#7f9a9c"
+  hairline-dark: "#22343a"
+  accent-dark: "#2dd4bf"
+  done-dark: "#4ade80"
+  partial-dark: "#fbbf24"
+  blocked-dark: "#fb7185"
+  check-dark: "#f472b6"
+  optional-dark: "#38bdf8"
+  none-dark: "#6b8587"
+  running-dark: "#a5b4fc"
+  series-1-dark: "#2dd4bf"
+  series-2-dark: "#fbbf24"
+  code-keyword-dark: "#67e8f9"
+  code-function-dark: "#5eead4"
+  code-string-dark: "#86efac"
+  code-number-dark: "#fcd34d"
+  code-comment-dark: "#6b8587"
+  added-dark: "#4ade80"
+  modified-dark: "#fbbf24"
+  removed-dark: "#fb7185"
+---

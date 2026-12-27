@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { check, design, MINIMAL } from './helpers.mjs';
 import { renderPage } from '../src/page.mjs';
 import { renderTwin } from '../src/twin.mjs';
+import { loadDesign, themes, contrast, onColor, FILLS } from '../src/tokens.mjs';
 
 const lineOf = (text, needle) => text.split('\n').findIndex((l) => l.includes(needle)) + 1;
 const rows = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('\n');
@@ -158,8 +159,19 @@ test('tokens contrast: status -ink chips read at 4.5:1 on canvas and their tint;
   }
   assert.match(css, /\.gbar \.val \{ fill: var\(--c-ink\); \}/);
   for (let i = 1; i <= 5; i++) assert.match(css, new RegExp(`\\.seg-${i} \\{ fill: var\\(--c-\\w+-ink\\);`));
-  assert.match(css, /\.st-done \{ --tone: var\(--c-done-ink\); \}/);
-  assert.match(css, /\.b-good \{ --tone: var\(--c-done-ink\); \}/);
+  assert.match(css, /\.st-done \{ --fill: var\(--c-done\); --on: var\(--c-done-on\); \}/);
+  assert.match(css, /\.b-good \{ --fill: var\(--c-done\); --on: var\(--c-done-on\); \}/);
+});
+
+test('every solid fill in every shipped scheme carries text at 4.5:1 or more, light and dark', () => {
+  for (const id of themes()) {
+    const C = loadDesign(undefined, { theme: id }).colors;
+    for (const dark of [false, true])
+      for (const k of FILLS) {
+        const fill = C[dark && C[`${k}-dark`] ? `${k}-dark` : k];
+        assert.ok(contrast(fill, onColor(fill)) >= 4.5, `${id} ${k} ${dark ? 'dark' : 'light'} ${fill}: ${contrast(fill, onColor(fill)).toFixed(2)}:1`);
+      }
+  }
 });
 
 test('status-coloured text takes an -ink token: no color, --tone or diagram glyph fill uses a raw status or mark colour', () => {
@@ -170,5 +182,5 @@ test('status-coloured text takes an -ink token: no color, --tone or diagram glyp
   }
   const page = readFileSync(new URL('../assets/page.css', import.meta.url), 'utf8');
   assert.match(page, /\.need-fix \.kind \{ color: var\(--c-blocked-ink\); \}/);
-  assert.match(readFileSync(new URL('../assets/diagram.css', import.meta.url), 'utf8'), /\.vr-graph \.glyph \{ fill: var\(--c-done-ink\);/);
+  assert.match(readFileSync(new URL('../assets/diagram.css', import.meta.url), 'utf8'), /\.vr-graph:not\(\.vr-uml\) \.glyph \{ fill: var\(--c-done-ink\);/);
 });

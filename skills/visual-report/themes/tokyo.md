@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Tokyo night"
+  note: "deep indigo, vivid blue and magenta"
+  mode: dark
+colors:
+  canvas-dark: "#13141f"
+  surface-dark: "#1a1b2a"
+  raised-dark: "#222436"
+  ink-strong-dark: "#ffffff"
+  ink-dark: "#c0caf5"
+  ink-muted-dark: "#8088b4"
+  hairline-dark: "#2f3350"
+  accent-dark: "#7aa2f7"
+  done-dark: "#9ece6a"
+  partial-dark: "#e0af68"
+  blocked-dark: "#f7768e"
+  check-dark: "#ff007c"
+  optional-dark: "#7dcfff"
+  none-dark: "#737aa2"
+  running-dark: "#bb9af7"
+  series-1-dark: "#7aa2f7"
+  series-2-dark: "#e0af68"
+  code-keyword-dark: "#bb9af7"
+  code-function-dark: "#7aa2f7"
+  code-string-dark: "#9ece6a"
+  code-number-dark: "#ff9e64"
+  code-comment-dark: "#737aa2"
+  added-dark: "#9ece6a"
+  modified-dark: "#e0af68"
+  removed-dark: "#f7768e"
+---

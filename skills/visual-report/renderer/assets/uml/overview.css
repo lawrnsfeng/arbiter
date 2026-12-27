@@ -1,0 +1,6 @@
+/* Interaction overview diagrams (@overview): inline sd frames hold a compact sequence diagram. */
+.vr-uml .box.o-sd { fill: var(--c-raised); }
+.vr-uml .o-head { fill: color-mix(in srgb, var(--c-raised) 60%, var(--c-canvas)); stroke: color-mix(in srgb, var(--c-ink-muted) 65%, var(--c-canvas)); stroke-width: 1; }
+.vr-uml .o-lifeline { fill: none; stroke: color-mix(in srgb, var(--c-ink-muted) 70%, var(--c-canvas)); stroke-width: 1; stroke-dasharray: 4 4; }
+.vr-uml .o-msg { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
+.vr-uml .o-msg.dashed { stroke-dasharray: 6 4; }

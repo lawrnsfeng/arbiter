@@ -24,8 +24,10 @@ Edge crossings are the layout property that hurts diagram reading most [](source
 | Licence | EPL-2.0 | MIT | Apache-2.0 (wasm) |
 | Unpacked size | 8.2 MB | 1.4 MB | 2.2 MB |
 
+ELK is the largest package, but ==it had the fewest crossings on every fixture==; it runs only at render time.
+
 @bars id=size title="Unpacked npm size" unit=MB origin=measured
-| elkjs | 8.2 |
+| elkjs | 8.2 | | render time only |
 | dagre | 1.4 |
 | wasm-graphviz | 2.2 |
 

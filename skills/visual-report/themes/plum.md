@@ -1,0 +1,32 @@
+---
+theme:
+  name: "Aubergine & gold"
+  note: "purple-black, gold accent, rich"
+  mode: dark
+colors:
+  canvas-dark: "#120e17"
+  surface-dark: "#19131f"
+  raised-dark: "#211a29"
+  ink-strong-dark: "#ffffff"
+  ink-dark: "#ddd2e8"
+  ink-muted-dark: "#9a8aa8"
+  hairline-dark: "#33293d"
+  accent-dark: "#f5c04a"
+  done-dark: "#4ade80"
+  partial-dark: "#f5c04a"
+  blocked-dark: "#ff5c7a"
+  check-dark: "#e879f9"
+  optional-dark: "#38bdf8"
+  none-dark: "#8a7a98"
+  running-dark: "#c084fc"
+  series-1-dark: "#f5c04a"
+  series-2-dark: "#e879f9"
+  code-keyword-dark: "#e879f9"
+  code-function-dark: "#f5c04a"
+  code-string-dark: "#a3e635"
+  code-number-dark: "#fda4af"
+  code-comment-dark: "#8a7a98"
+  added-dark: "#4ade80"
+  modified-dark: "#f5c04a"
+  removed-dark: "#ff5c7a"
+---

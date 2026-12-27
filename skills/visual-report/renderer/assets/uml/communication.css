@@ -1,0 +1,9 @@
+/* @communication: links between lifelines, message arrows beside them. Colours are DESIGN.md tokens. */
+.vr-uml-communication .u-link { stroke: color-mix(in srgb, var(--c-ink-muted) 75%, var(--c-canvas)); }
+.vr-uml-communication .u-msg { fill: none; stroke: var(--c-ink-strong); stroke-width: var(--d-stroke); }
+.vr-uml-communication .u-msgtext { fill: var(--c-ink); }
+.vr-uml-communication .u-stick circle { fill: var(--c-raised); stroke: var(--c-ink-strong); stroke-width: var(--d-stroke); }
+.vr-uml-communication .u-stick path { fill: none; stroke: var(--c-ink-strong); stroke-width: var(--d-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.vr-uml-communication .u-hit { fill: transparent; stroke: none; }
+.vr-uml-communication .n.sel .u-stick path, .vr-uml-communication .n.sel .u-stick circle { stroke: var(--c-accent); }
+.vr-uml-communication .u-msg.out, .vr-uml-communication .u-msg.in { stroke: var(--c-accent); }

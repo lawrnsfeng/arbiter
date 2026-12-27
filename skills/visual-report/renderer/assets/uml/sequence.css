@@ -1,0 +1,41 @@
+/* @sequence (UML 2.5.1 ch. 17). Every colour is a DESIGN.md token. */
+.vr-uml-sequence .sq-life { fill: none; stroke: color-mix(in srgb, var(--c-ink-muted) 75%, var(--c-canvas)); stroke-width: 1.2; stroke-dasharray: 6 5; }
+/* execution specifications: raised fill, firm edge, so a bar reads at a glance */
+.vr-uml-sequence .sq-act { fill: var(--c-raised); stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
+.vr-uml-sequence .sq-fig { fill: none; stroke: var(--c-ink-strong); stroke-width: var(--d-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.vr-uml-sequence .sq-fig circle { fill: var(--c-raised); }
+.vr-uml-sequence .sq-x { fill: none; stroke: var(--c-ink-strong); stroke-width: 2.2; stroke-linecap: round; }
+.vr-uml-sequence .sq-msg { fill: none; stroke: var(--c-ink); stroke-width: var(--d-stroke); }
+.vr-uml-sequence .sq-msg.sq-dashed { stroke-dasharray: 6 4; }
+.vr-uml-sequence .sq-msg.sq-reply { stroke: var(--c-ink-muted); }
+.vr-uml-sequence .sq-dot { fill: var(--c-ink-strong); }
+.vr-uml-sequence .m .u-plate { fill: var(--c-canvas); }
+.vr-uml-sequence .m .hit { fill: none; stroke: transparent; stroke-width: 24; pointer-events: stroke; }
+.vr-uml-sequence .sq-time { fill: var(--c-ink-muted); }
+/* frames take no clicks, so messages inside stay selectable */
+.vr-uml-sequence .sq-frag, .vr-uml-sequence .sq-ref, .vr-uml-sequence .sq-note, .vr-uml-sequence .sq-state, .vr-uml-sequence .sq-phase, .vr-uml-sequence .sq-dur, .vr-uml-sequence .sq-order { pointer-events: none; }
+.vr-uml-sequence .sq-sd { stroke: color-mix(in srgb, var(--c-ink-muted) 70%, var(--c-canvas)); }
+.vr-uml-sequence .sq-sep { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); stroke-dasharray: 6 4; }
+.vr-uml-sequence .sq-guard { fill: var(--c-ink); }
+.vr-uml-sequence .sq-ref-box { fill: var(--c-surface); }
+.vr-uml-sequence .sq-state rect { fill: var(--c-raised); stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
+.vr-uml-sequence .sq-state.braced rect { fill: var(--c-canvas); stroke: none; }
+.vr-uml-sequence .sq-phase rect { fill: var(--c-surface); }
+.vr-uml-sequence .sq-phase text { fill: var(--c-ink-muted); }
+.vr-uml-sequence .sq-dim, .vr-uml-sequence .sq-tick { fill: none; stroke: var(--c-ink-muted); stroke-width: 1; }
+.vr-uml-sequence .sq-lead { fill: none; stroke: var(--c-ink-muted); stroke-width: 1; stroke-dasharray: 1 3; opacity: .7; }
+.vr-uml-sequence .sq-ord { fill: none; stroke: var(--c-ink-muted); stroke-width: 1.2; stroke-dasharray: 2 3; }
+/* selection (page.js): a lifeline shows its messages, a message its ends; the rest dims */
+.js .vr-uml-sequence .actor, .js .vr-uml-sequence .m { cursor: pointer; outline: none; }
+.vr-uml-sequence .m { transition: opacity .15s; }
+.vr-uml-sequence .actor:focus-visible .box, .vr-uml-sequence .actor.sel .box { stroke: var(--c-accent); stroke-width: 3; }
+.vr-uml-sequence .actor:focus-visible .sq-fig, .vr-uml-sequence .actor.sel .sq-fig, .vr-uml-sequence .actor.hl .sq-fig { stroke: var(--c-accent); }
+.vr-uml-sequence .actor.sel .sq-act { stroke: var(--c-accent); }
+.vr-uml-sequence .m:focus-visible .sq-msg { stroke: var(--c-accent); stroke-width: calc(var(--d-stroke) * 2); }
+.vr-uml-sequence.sel-on .m:not(.on) { opacity: .2; }
+.vr-uml-sequence .m.on .sq-msg { stroke: var(--c-ink-strong); stroke-width: calc(var(--d-stroke) * 2); }
+.vr-uml-sequence .m.on.sel .sq-msg { stroke: var(--c-accent); }
+.vr-uml-sequence .m.on .mlabel { fill: var(--c-ink-strong); font-weight: 600; }
+/* messages are .edge paths for the shared line checks; the @graph dimming rule must not dim them, the .m group does */
+.vr-graph.vr-uml-sequence.sel-on .m .edge.sq-msg { opacity: 1; }
+/* alternate panels sit on surface: plates match it, so a label never shows a dark box around it */

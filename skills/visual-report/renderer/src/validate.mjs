@@ -2,8 +2,10 @@
 import { readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { resolve, sep, isAbsolute, extname } from 'node:path';
 import { Lexer } from 'marked';
-import { BY_NAME, KIND_RULES, ID, ITEM, IMAGE_TYPES, PHASE_MAX, UNVERIFIED } from './registry.mjs';
+import { BY_NAME, KIND_RULES, ID, ITEM, IMAGE_TYPES, PHASE_MAX, SPARK_MAX, BASELINE, HIGHLIGHT, UNVERIFIED, DIAGRAMS } from './registry.mjs';
+import { UML } from './uml/plugins.mjs';
 import { slug } from './page.mjs';
+import { sparkOk } from './md.mjs';
 import { flat } from './parse.mjs';
 import * as G from './git.mjs';
 
@@ -29,12 +31,14 @@ const ANCHOR = /^#([a-z][a-z0-9-]*)$/;
 // diagram rows are plain text (escaped when painted), not Markdown
 // arguments rendered as Markdown; every other argument is plain text and escaped where it is printed
 const MARKDOWN_ARGS = { status: ['label', 'next'], options: ['noreply'], image: ['caption'] };
-const PLAIN = new Set(['graph', 'sequence', 'bars']);
+const PLAIN = new Set([...DIAGRAMS, 'bars', 'line']);
 const CITE = /\]\(source:([^)\s]*)\)/g;
 const PHASE = /(?<!\\)\{phase:([^}]*)\}/g;
+const SPARK = /(?<!\\)\{spark:([^}]*)\}/g;
+const SPARK_FIX = `write 2 to ${SPARK_MAX} comma-separated numbers, oldest first: {spark:3,5,4,8}`;
 
 const words = (s) => s.split(/\s+/).filter(Boolean).length;
-const plain = (s) => String(s).replace(/`[^`]*`/g, 'code').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_~]/g, '');
+const plain = (s) => String(s).replace(/`[^`]*`/g, 'code').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_~]|==/g, '');
 export const sentences = (s) => plain(s).replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z0-9"'(\[])/).filter(Boolean);
 
 /** Walk marked tokens depth-first. */
@@ -116,7 +120,7 @@ export function validate(doc, design, ctx = {}) {
   for (const p of doc.panels) holds.set(p.id || slug(p.title), held(p.blocks));
   for (const f of doc.folds) if (f.id) holds.set(f.id, held(f.blocks));
   const sources = new Map(doc.directives.filter((d) => d.name === 'source' && d.args.id).map((d) => [d.args.id, d]));
-  const diagrams = new Map(doc.directives.filter((d) => (d.name === 'graph' || d.name === 'sequence') && d.args.id).map((d) => [d.args.id, d]));
+  const diagrams = new Map(doc.directives.filter((d) => DIAGRAMS.has(d.name) && d.args.id).map((d) => [d.args.id, d]));
   const citeCheck = (text, line, component) => {
     for (const m of String(text).matchAll(CITE)) if (!sources.has(m[1])) err(line, component, `unknown source "${m[1]}"`, `add "@source id=${m[1] || '<id>'} title=…" or fix the id`);
   };
@@ -124,6 +128,13 @@ export function validate(doc, design, ctx = {}) {
     for (const m of String(text).matchAll(PHASE)) {
       const p = /^(\d+)\/(\d+)(?:\s+\S.*)?$/.exec(m[1].trim());
       if (!p || +p[1] < 1 || +p[1] > +p[2] || +p[2] > PHASE_MAX) err(line, component, `phase "${m[0]}" is not n/N with 1 ≤ n ≤ N ≤ ${PHASE_MAX}`, 'write {phase:3/7 build}: the current phase number, the count, the current name');
+    }
+  };
+  // a sparkline shows a pattern, never a value to read: the number it explains sits in the same cell
+  const sparkCheck = (text, line, component) => {
+    for (const m of String(text).matchAll(SPARK)) {
+      if (!sparkOk(m[1])) err(line, component, `sparkline "${m[0]}" is not 2 to ${SPARK_MAX} numbers`, SPARK_FIX);
+      else if (!/\d/.test(String(text).replace(SPARK, ''))) warn(line, component, 'a sparkline with no number beside it', 'write the value it explains in the same cell, e.g. "12 {spark:3,5,4,12}"');
     }
   };
 
@@ -179,7 +190,10 @@ export function validate(doc, design, ctx = {}) {
       for (const c of r.cells) {
         if (markdown && hasHtml(c)) err(r.line, comp, 'raw HTML is not allowed', 'write Markdown; use `code` for literal tags');
         citeCheck(c, r.line, comp);
-        if (d.name === 'compare') phaseCheck(c, r.line, comp);
+        if (d.name === 'compare') {
+          phaseCheck(c, r.line, comp);
+          sparkCheck(c, r.line, comp);
+        }
       }
     }
   }
@@ -210,55 +224,18 @@ export function validate(doc, design, ctx = {}) {
       else if (g.nodes.length > B['soft-nodes'] || g.edges.length > B['soft-edges'])
         warn(d.line, comp, `${g.nodes.length} nodes / ${g.edges.length} edges is over the soft budget (${B['soft-nodes']} / ${B['soft-edges']})`, 'consider splitting the diagram');
     }
-    if (d.sequence) {
-      const s = d.sequence;
-      const actors = new Set(s.actors.map((a) => a.id));
-      const msgs = s.items.filter((x) => x.type === 'msg');
-      for (const m of msgs) {
-        for (const end of [m.from, m.to]) if (!actors.has(end)) err(m.line, comp, `message refers to unknown actor "${end}"`, `add "| actor ${end} | Label |" or fix the id`);
-        if (m.label.length > B['label-chars']) warn(m.line, comp, `message over ${B['label-chars']} characters`, 'shorten the message');
-      }
-      // fragments: alt/opt/loop … else … end, each operand holding a message, nested at most seq-fragment-depth deep
-      const open = [];
-      for (const it of s.items) {
-        if (it.type === 'frag') {
-          if ((it.guard || '').length > B['label-chars']) warn(it.line, comp, `guard over ${B['label-chars']} characters`, 'shorten the condition');
-          if (!it.guard) err(it.line, comp, `${it.op} has no guard`, `write its condition: | ${it.op} | ${it.op === 'loop' ? 'each candidate' : 'token is valid'} |`);
-          if (open.length >= B['seq-fragment-depth'])
-            err(it.line, comp, `${it.op} nests ${open.length + 1} fragments deep (budget ${B['seq-fragment-depth']})`, 'move the inner fragment into its own sequence, or describe it in the message label');
-          open.push({ it, operands: [{ it, msgs: 0 }] });
-        } else if (it.type === 'else') {
-          if ((it.guard || '').length > B['label-chars']) warn(it.line, comp, `guard over ${B['label-chars']} characters`, 'shorten the condition');
-          if (open.at(-1)?.it.op === 'alt') open.at(-1).operands.push({ it, msgs: 0 });
-          else err(it.line, comp, `else outside an alt${open.length ? ` (inside ${open.at(-1).it.op})` : ''}`, 'start the alternatives with | alt | guard | above it, or remove the else row');
-        } else if (it.type === 'end') {
-          const f = open.pop();
-          if (!f) err(it.line, comp, 'end closes no fragment', 'remove it, or open one above with | alt | guard |, | opt | guard | or | loop | guard |');
-          else for (const o of f.operands) if (!o.msgs) err(o.it.line, comp, `${o.it.type === 'else' ? 'else' : f.it.op} operand holds no message`, 'add a message row under it, or remove the operand');
-        } else if (it.type === 'phase') {
-          if (open.length) err(it.line, comp, `phase inside ${open.at(-1).it.op}`, 'put the phase row before the fragment opens or after its | end |');
-        } else for (const f of open) f.operands.at(-1).msgs++;
-      }
-      for (const f of open) err(f.it.line, comp, `${f.it.op} is never closed`, 'add | end | after its last message');
-      // a fragment row takes about a message row of height, so operand rows count toward the message budget
-      const rowCount = msgs.length + s.items.filter((x) => x.type === 'frag' || x.type === 'else').length;
-      const what = rowCount > msgs.length ? `${rowCount} messages and fragment rows` : `${msgs.length} messages`;
-      if (s.actors.length > 2 * B['seq-actors'] || rowCount > 2 * B['seq-messages'])
-        err(d.line, comp, `${s.actors.length} actors / ${what} is over twice the budget (${B['seq-actors']} / ${B['seq-messages']})`, 'split the sequence into phases');
-      else if (s.actors.length > B['seq-actors'] || rowCount > B['seq-messages'])
-        warn(d.line, comp, `${s.actors.length} actors / ${what} is over the budget (${B['seq-actors']} / ${B['seq-messages']})`, 'consider splitting the sequence');
-    }
+    if (d.uml) for (const x of UML[d.name].check(d.uml, { design })) (x.severity === 'warning' ? warn : err)(x.line ?? d.line, comp, x.message, x.fix);
     if (d.name === 'steps' && d.args.diagram) {
       const target = diagrams.get(d.args.diagram);
-      if (!target) err(d.line, comp, `diagram "${d.args.diagram}" does not exist`, 'point diagram= at a @graph or @sequence id');
+      if (!target) err(d.line, comp, `diagram "${d.args.diagram}" does not exist`, 'point diagram= at a diagram id');
       else {
-        const known = new Set(target.graph ? target.graph.nodes.map((n) => n.id) : target.sequence.actors.map((a) => a.id));
+        const known = new Set(target.graph ? target.graph.nodes.map((n) => n.id) : UML[target.name].ids(target.uml));
         for (const r of d.rows) if (r.cells[2] && !known.has(r.cells[2])) err(r.line, comp, `step refers to unknown node "${r.cells[2]}" in ${d.args.diagram}`, 'use a node id from that diagram');
       }
     } else if (d.name === 'steps') for (const r of d.rows) if (r.cells[2]) err(r.line, comp, 'a step names a node but @steps has no diagram=', 'add diagram=<id> or drop the node cell');
     if (d.name === 'about' && d.args.diagram) {
       const target = diagrams.get(d.args.diagram);
-      if (!target?.graph) err(d.line, comp, target ? `diagram "${d.args.diagram}" is a @sequence` : `diagram "${d.args.diagram}" does not exist`, 'point diagram= at a @graph id');
+      if (!target?.graph) err(d.line, comp, target ? `diagram "${d.args.diagram}" is a @${target.name}` : `diagram "${d.args.diagram}" does not exist`, 'point diagram= at a @graph id');
       else {
         const known = new Set(target.graph.nodes.map((n) => n.id));
         for (const r of d.rows) if (r.cells[0] && !known.has(r.cells[0])) err(r.line, comp, `unknown node "${r.cells[0]}" in ${d.args.diagram}`, 'use a node id from that diagram');
@@ -282,12 +259,24 @@ export function validate(doc, design, ctx = {}) {
         const ids = (r.cells[1] || '').split(',').map((s) => s.trim()).filter((id) => sources.get(id)?.args.checked === UNVERIFIED);
         if (ids.length) err(r.line, comp, `a primary claim rests on the unverified source${ids.length > 1 ? 's' : ''} ${ids.join(', ')}`, 'open the source and record what you checked, or lower the claim to secondary or inference');
       }
-    if (d.name === 'bars') {
+    if (d.name === 'bars' || d.name === 'line') {
       if (d.args.origin?.startsWith('source:') && !sources.has(d.args.origin.slice(7))) err(d.line, comp, `unknown source "${d.args.origin.slice(7)}"`, 'add the @source or use measured/estimated/illustrative');
       const series = (d.args.series || '').split(',').filter(Boolean);
       if (series.length > 2) err(d.line, comp, 'more than 2 series', 'keep at most 2 series');
       if (d.rows.some((r) => r.cells[2]) && series.length < 2) err(d.line, comp, 'rows have a second value but series= names fewer than 2 series', 'add series="Before,After"');
+      // notes are emphasis: past two, none stands out
+      const notes = d.rows.filter((r) => r.cells[3]);
+      if (notes.length > 2) warn(notes[2].line, comp, `${notes.length} notes; at most 2`, 'keep the notes on the points the text talks about');
+      if (d.name === 'line' && d.rows.length < 2) err(d.line, comp, 'a line needs at least 2 points', 'add a row per reading, or use @stats for one number');
     }
+    if (d.name === 'stats')
+      for (const r of d.rows) {
+        const [, , note, state, change, trend] = r.cells;
+        if (change && !BASELINE.test(change)) err(r.line, comp, `change "${change}" names no baseline`, 'say what it is measured against: "+6 vs main", "−2 vs yesterday"');
+        if (trend && !sparkOk(trend)) err(r.line, comp, `trend "${trend}" is not 2 to ${SPARK_MAX} numbers`, SPARK_FIX.replace(/\{spark:(.*)\}/, '$1'));
+        if (['implementation', 'status'].includes(kind) && !note && !state && !change) warn(r.line, comp, `tile "${r.cells[0]}" has no note, state or change`, 'give the number its context: a note, a state, or a change against a baseline');
+      }
+    if (d.name === 'status' && !d.args.label) warn(d.line, comp, 'no label=', 'add label="…": the state word alone does not say why');
     if (d.name === 'needs')
       for (const r of d.rows) {
         const max = kind === 'plan' && r.cells[0] === 'decide' ? B['plan-decide-words'] : B['needs-words'];
@@ -369,10 +358,22 @@ export function validate(doc, design, ctx = {}) {
         if (t.rows.length > B['table-rows'] && !b.folded) warn(t.line, 'table', `${t.rows.length} rows; rows past ${B['table-rows']} fold under "N more"`, 'put the rows that matter first, or move the table into a fold');
         // header on t.line, the delimiter row under it, then one line per row
         for (const c of t.header) phaseCheck(c.text, t.line, 'table');
-        t.rows.forEach((r, j) => r.forEach((c) => phaseCheck(c.text, t.line + 2 + j, 'table')));
+        t.rows.forEach((r, j) =>
+          r.forEach((c) => {
+            phaseCheck(c.text, t.line + 2 + j, 'table');
+            sparkCheck(c.text, t.line + 2 + j, 'table');
+          }),
+        );
       }
       if (t.type === 'paragraph') for (const s of sentences(t.text)) if (words(s) > B['sentence-words']) warn(t.line, 'prose', `sentence of ${words(s)} words (limit ${B['sentence-words']})`, 'split it in two');
     }
+  }
+  // a highlight marks the one fact a panel turns on; two compete
+  for (const p of doc.panels) {
+    const marks = flat(p.blocks)
+      .filter((b) => b.type === 'prose')
+      .flatMap((b) => b.tokens.filter((t) => t.type !== 'code').flatMap((t) => [...t.raw.matchAll(HIGHLIGHT)].map(() => t.line)));
+    if (marks.length > 1) warn(marks[1], 'prose', `${marks.length} highlights in the panel "${p.title}"`, 'keep ==…== on the one fact the panel turns on');
   }
   if (doc.conclusion) {
     const ss = sentences(doc.conclusion.text);
@@ -436,7 +437,7 @@ export function validate(doc, design, ctx = {}) {
   if (kind === 'status')
     for (const d of doc.directives.filter((b) => b.name === 'stages' && b.folded)) for (const r of d.rows) if (['blocked', 'incomplete'].includes(r.cells[1])) err(r.line, '@stages', `${r.cells[1]} stage "${r.cells[0]}" hidden in a folded panel`, 'move @stages to an open panel; a failed stage must be seen');
   if (kind === 'explainer')
-    for (const p of doc.panels) for (const d of flat(p.blocks).filter((b) => b.name === 'graph' || b.name === 'sequence').slice(1)) err(d.line, `@${d.name}`, `a second diagram in the panel "${p.title}"`, 'give each diagram its own question panel');
+    for (const p of doc.panels) for (const d of flat(p.blocks).filter((b) => DIAGRAMS.has(b.name)).slice(1)) err(d.line, `@${d.name}`, `a second diagram in the panel "${p.title}"`, 'give each diagram its own question panel');
 
   gitChecks(doc, design, ctx, err, sources);
   fileChecks(doc, design, ctx, err);

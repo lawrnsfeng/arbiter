@@ -1,0 +1,5 @@
+/* @deployment: the depth faces of 3-D nodes (src/uml/structure-paint.mjs). The front face is the shared .box. */
+.vr-uml .us-top { fill: color-mix(in srgb, var(--c-ink-muted) 14%, var(--c-raised)); stroke: color-mix(in srgb, var(--c-ink-muted) 65%, var(--c-canvas)); stroke-width: var(--d-stroke); stroke-linejoin: round; }
+.vr-uml .us-side { fill: color-mix(in srgb, var(--c-canvas) 35%, var(--c-raised)); stroke: color-mix(in srgb, var(--c-ink-muted) 65%, var(--c-canvas)); stroke-width: var(--d-stroke); stroke-linejoin: round; }
+.vr-uml .us-env:not(.us-wb) > .box { fill: color-mix(in srgb, var(--c-ink-muted) 6%, var(--c-raised)); }
+.vr-uml .n.sel > .us-top, .vr-uml .n.sel > .us-side { stroke: var(--c-accent); }

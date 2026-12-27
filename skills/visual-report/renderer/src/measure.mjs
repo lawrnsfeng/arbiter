@@ -1,31 +1,18 @@
-// Text width estimate for layout: no DOM, no font files. Widths in em per character class.
+// Text width for layout, from the design's own font files (fonts.mjs); no DOM.
+import { measure } from './fonts.mjs';
+
 /** Room a diagram gets in the 390px phone column (page, scroll box padding and border taken off). */
 export const PHONE_WIDTH = 356;
 
-const NARROW = new Set("ilj.,:;'|!".split(''));
-const WIDE = new Set('mwMW@'.split(''));
-
-function charEm(ch) {
-  if (NARROW.has(ch)) return 0.3;
-  if (WIDE.has(ch)) return 0.85;
-  const cp = ch.codePointAt(0);
-  if ((cp >= 0x2e80 && cp <= 0x9fff) || (cp >= 0xac00 && cp <= 0xd7af) || (cp >= 0xff00 && cp <= 0xffef)) return 1;
-  if (/[A-Z0-9]/.test(ch)) return 0.62;
-  return 0.55;
-}
-
-export function textWidth(str, fontSize) {
-  let em = 0;
-  for (const ch of String(str)) em += charEm(ch);
-  return em * fontSize;
-}
+/** Width in px; opts { mono, weight } pick the face the painter sets this text in. */
+export const textWidth = (str, fontSize, opts) => measure(str, fontSize, opts);
 
 /** Greedy word wrap into at most maxLines lines; the last line is ellipsised when text remains. */
-export function wrap(str, maxPx, fontSize, maxLines = 2) {
+export function wrap(str, maxPx, fontSize, maxLines = 2, opts) {
   const words = String(str).split(/\s+/).filter(Boolean);
   const lines = [];
   let cur = '';
-  const fit = (s) => textWidth(s, fontSize) <= maxPx;
+  const fit = (s) => textWidth(s, fontSize, opts) <= maxPx;
   const clip = (s) => {
     let t = s;
     while (t && !fit(`${t}…`)) t = t.slice(0, -1);

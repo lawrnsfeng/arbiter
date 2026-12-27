@@ -2,48 +2,49 @@
 /* change-mark text: the mark colour pulled halfway to the ink reads at >= 5.5:1 on canvas and on tinted boxes in both
    themes; the bright mark colours stay on fills and borders only */
 :root { --c-added-ink: color-mix(in srgb, var(--c-added) 50%, var(--c-ink)); --c-modified-ink: color-mix(in srgb, var(--c-modified) 50%, var(--c-ink)); --c-removed-ink: color-mix(in srgb, var(--c-removed) 50%, var(--c-ink)); }
-svg text { font-family: var(--t-sans); fill: var(--c-ink); }
-.vr-graph .box { fill: var(--c-canvas); stroke: var(--c-ink); stroke-width: var(--d-stroke); }
-.vr-graph .box.dashed { stroke-dasharray: 5 3; }
-.vr-graph .rule, .vr-graph .glyph-line { fill: none; stroke: var(--c-ink); stroke-width: 1; }
-.vr-graph .bar { fill: var(--c-accent); }
-.vr-graph .glyph { fill: var(--c-done-ink); font-size: calc(var(--d-font-size) - 1px); }
-.vr-graph .label { font-size: var(--d-font-size); }
-.vr-graph .strike { text-decoration: line-through; }
-.vr-graph .grp-box { fill: var(--c-surface); stroke: var(--c-hairline); }
-.vr-graph .grp-label { font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); letter-spacing: .02em; }
-.vr-graph .edge { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
-.vr-graph .edge.dashed { stroke-dasharray: 5 3; }
-.vr-graph .edge.em { stroke: var(--c-accent); stroke-width: calc(var(--d-stroke) * 2); }
+svg text { font-family: var(--t-body); fill: var(--c-ink); }
+/* boxes sit one step above the canvas with a firm edge; names in the body face at 600, technical text in mono */
+.vr-graph:not(.vr-uml) .box { fill: var(--c-raised); stroke: color-mix(in srgb, var(--c-ink-muted) 60%, var(--c-canvas)); stroke-width: var(--d-stroke); }
+.vr-graph:not(.vr-uml) .box.dashed { stroke-dasharray: 5 3; }
+.vr-graph:not(.vr-uml) .rule, .vr-graph:not(.vr-uml) .glyph-line { fill: none; stroke: var(--c-ink); stroke-width: 1; }
+.vr-graph:not(.vr-uml) .bar { fill: var(--c-accent); }
+.vr-graph:not(.vr-uml) .glyph { fill: var(--c-done-ink); font-size: calc(var(--d-font-size) - 1px); }
+.vr-graph:not(.vr-uml) .label { font-size: var(--d-font-size); font-weight: 600; fill: var(--c-ink-strong); }
+.vr-graph:not(.vr-uml) .strike { text-decoration: line-through; }
+.vr-graph:not(.vr-uml) .grp-box { fill: var(--c-surface); stroke: var(--c-hairline); }
+.vr-graph:not(.vr-uml) .grp-label { font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); letter-spacing: .02em; }
+.vr-graph:not(.vr-uml) .edge { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
+.vr-graph:not(.vr-uml) .edge.dashed { stroke-dasharray: 5 3; }
+.vr-graph:not(.vr-uml) .edge.em { stroke: var(--c-accent); stroke-width: calc(var(--d-stroke) * 2); }
 .arrow { fill: var(--c-ink-muted); }
 .arrow.em { fill: var(--c-accent); }
 .arrow-open { fill: none; stroke: var(--c-ink-muted); stroke-width: 1.4; }
-.vr-graph .elabel rect { fill: var(--c-surface); stroke: none; }
-.vr-graph .elabel text { font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); }
-.vr-graph .ktag { font-size: calc(var(--d-font-size) - 3px); font-weight: 600; letter-spacing: .06em; fill: var(--c-ink-muted); }
-.vr-graph .sub { font-family: var(--t-mono); font-size: calc(var(--d-font-size) - 2px); fill: var(--c-ink-muted); }
-.vr-graph .emph .box { stroke-width: calc(var(--d-stroke) * 2); }
-.vr-graph .emph .label { font-weight: 650; }
+.vr-graph:not(.vr-uml) .elabel rect { fill: var(--c-canvas); stroke: none; }
+.vr-graph:not(.vr-uml) .elabel text { font-family: var(--t-mono); font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); }
+.vr-graph:not(.vr-uml) .ktag { font-family: var(--t-mono); font-size: calc(var(--d-font-size) - 3px); font-weight: 600; letter-spacing: .1em; fill: var(--c-ink-muted); }
+.vr-graph:not(.vr-uml) .sub { font-family: var(--t-mono); font-size: calc(var(--d-font-size) - 2px); fill: var(--c-ink-muted); }
+.vr-graph:not(.vr-uml) .emph .box { stroke-width: calc(var(--d-stroke) * 2); }
+.vr-graph:not(.vr-uml) .emph .box { stroke: var(--c-accent); }
 /* change marks: once any element changes, colour means change */
-.vr-graph .faded .box, .vr-graph .faded .rule { stroke: var(--c-hairline); }
-.vr-graph .faded .label { fill: var(--c-ink-muted); }
-.vr-graph .faded { opacity: .55; }
-.vr-graph .edge.faded { stroke: var(--c-hairline); }
-.vr-graph .ch-added .box { stroke: var(--c-added); stroke-width: 2; fill: color-mix(in srgb, var(--c-added) 10%, var(--c-canvas)); }
-.vr-graph .ch-modified .box { stroke: var(--c-modified); stroke-width: 2; fill: color-mix(in srgb, var(--c-modified) 10%, var(--c-canvas)); }
-.vr-graph .ch-removed .box { stroke: var(--c-removed); stroke-width: 2; stroke-dasharray: 2 3; }
-.vr-graph .ch-removed .box { opacity: .55; }
-.vr-graph .ch-removed .label { fill: var(--c-ink-muted); }
-.vr-graph .ch-added .ktag { fill: var(--c-added-ink); } .vr-graph .ch-modified .ktag { fill: var(--c-modified-ink); } .vr-graph .ch-removed .ktag { fill: var(--c-removed-ink); }
+.vr-graph:not(.vr-uml) .faded .box, .vr-graph:not(.vr-uml) .faded .rule { stroke: var(--c-hairline); }
+.vr-graph:not(.vr-uml) .faded .label { fill: var(--c-ink-muted); }
+.vr-graph:not(.vr-uml) .faded { opacity: .55; }
+.vr-graph:not(.vr-uml) .edge.faded { stroke: var(--c-hairline); }
+.vr-graph:not(.vr-uml) .ch-added .box { stroke: var(--c-added); stroke-width: 2; fill: color-mix(in srgb, var(--c-added) 10%, var(--c-canvas)); }
+.vr-graph:not(.vr-uml) .ch-modified .box { stroke: var(--c-modified); stroke-width: 2; fill: color-mix(in srgb, var(--c-modified) 10%, var(--c-canvas)); }
+.vr-graph:not(.vr-uml) .ch-removed .box { stroke: var(--c-removed); stroke-width: 2; stroke-dasharray: 2 3; }
+.vr-graph:not(.vr-uml) .ch-removed .box { opacity: .55; }
+.vr-graph:not(.vr-uml) .ch-removed .label { fill: var(--c-ink-muted); }
+.vr-graph:not(.vr-uml) .ch-added .ktag { fill: var(--c-added-ink); } .vr-graph:not(.vr-uml) .ch-modified .ktag { fill: var(--c-modified-ink); } .vr-graph:not(.vr-uml) .ch-removed .ktag { fill: var(--c-removed-ink); }
 .ch-added .badge { fill: var(--c-added-ink); }
 .ch-modified .badge { fill: var(--c-modified-ink); }
 .ch-removed .badge { fill: var(--c-removed-ink); }
 .badge-t { fill: var(--c-canvas); font-size: calc(var(--d-font-size) - 1px); font-weight: 700; }
 .legend-t { font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); }
 /* step hover: highlight one node, dim the rest */
-.vr-graph .n, .vr-seq .actor { transition: opacity .15s; }
-.vr-graph.hl-on .n:not(.hl), .vr-seq.hl-on .actor:not(.hl) { opacity: .3; }
-.vr-graph .hl .box, .vr-seq .hl rect { stroke: var(--c-accent); stroke-width: 3; }
+.vr-graph .n { transition: opacity .15s; }
+.vr-graph.hl-on .n:not(.hl) { opacity: .3; }
+.vr-graph .hl .box { stroke: var(--c-accent); stroke-width: 3; }
 /* selection: the selected node and its neighbours stay; outgoing links solid and heavy, incoming dashed and heavy */
 .vr-graph .n { cursor: pointer; outline: none; }
 .vr-graph .n:focus-visible .box { stroke: var(--c-accent); stroke-width: 3; }
@@ -54,39 +55,24 @@ svg text { font-family: var(--t-sans); fill: var(--c-ink); }
 .vr-graph .edge.out, .vr-graph .edge.in { stroke: var(--c-ink); stroke-width: calc(var(--d-stroke) * 2); }
 .vr-graph .edge.in { stroke-dasharray: 6 3; }
 .vr-graph .elabel.in text, .vr-graph .elabel.out text { fill: var(--c-ink); }
-/* sequence */
-.vr-seq .actor rect { fill: var(--c-canvas); stroke: var(--c-ink); stroke-width: var(--d-stroke); }
-.vr-seq .actor text { font-size: var(--d-font-size); font-weight: 600; }
-.vr-seq .lifeline { stroke: var(--c-hairline); stroke-dasharray: 4 4; }
-.vr-seq .msg { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
-.vr-seq .msg.dashed { stroke-dasharray: 5 3; }
-.vr-seq .mlabel { font-size: calc(var(--d-font-size) - 1px); }
-.vr-seq .m .hit { fill: none; stroke: transparent; stroke-width: 24; pointer-events: stroke; }
-.js .vr-seq .actor, .js .vr-seq .m { cursor: pointer; outline: none; }
-.vr-seq .m { transition: opacity .15s; }
-.vr-seq .actor:focus-visible rect, .vr-seq .actor.sel rect { stroke: var(--c-accent); stroke-width: 3; }
-.vr-seq .m:focus-visible .msg { stroke: var(--c-accent); stroke-width: calc(var(--d-stroke) * 2); }
-.vr-seq.sel-on .actor:not(.sel):not(.nb), .vr-seq.sel-on .m:not(.on) { opacity: .2; }
-.vr-seq .m.on .msg { stroke: var(--c-ink); stroke-width: calc(var(--d-stroke) * 2); }
-.vr-seq .m.on.sel .msg { stroke: var(--c-accent); }
-.vr-seq .m.on .mlabel { fill: var(--c-ink); font-weight: 600; }
-.vr-seq .phase rect { fill: var(--c-surface); }
-.vr-seq .phase text { font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); font-weight: 600; }
-/* combined fragments: frames and labels never take a click, so messages inside stay selectable */
-.vr-seq .frag, .vr-seq .frag-label { pointer-events: none; }
-.vr-seq .frag rect, .vr-seq .frag .sep { fill: none; stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
-.vr-seq .frag .sep { stroke-dasharray: 5 3; }
-.vr-seq .frag-label .op { fill: var(--c-surface); stroke: var(--c-ink-muted); stroke-width: var(--d-stroke); }
-.vr-seq .frag-label text { font-size: calc(var(--d-font-size) - 1px); }
-.vr-seq .frag-label .opname { font-weight: 600; }
-/* a canvas plate keeps a guard readable where a lifeline or activation bar crosses it */
-.vr-seq .frag-label .guard-bg { fill: var(--c-canvas); }
-.vr-seq .frag-label .guard { fill: var(--c-ink-muted); }
 /* charts */
 .vr-bars .s1 { fill: var(--c-series-1); }
 .vr-bars .s2 { fill: var(--c-series-2); }
 .vr-bars .blabel { font-size: var(--d-font-size); }
 .vr-bars .bval { font-family: var(--t-mono); font-size: calc(var(--d-font-size) - 1px); fill: var(--c-ink-muted); }
+.vr-bars .blabel.noted { font-weight: var(--t-weight-label); }
+.vr-bars .bnote { font-family: var(--t-body); fill: var(--c-ink); }
+/* line chart: one axis, hairline grid, series 2 dashed so series never rest on colour */
+.vr-line .grid { stroke: var(--c-hairline); stroke-width: 1; }
+.vr-line .grid.zero { stroke: var(--c-ink-muted); }
+.vr-line .tick { font-family: var(--t-mono); font-size: calc(var(--d-font-size) - 2px); fill: var(--c-ink-muted); }
+.vr-line .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.vr-line .ln.s1 { stroke: var(--c-series-1); }
+.vr-line .ln.s2 { stroke: var(--c-series-2); stroke-dasharray: 6 4; }
+.vr-line .pt.s1 { fill: var(--c-series-1); } .vr-line .pt.s2 { fill: var(--c-series-2); }
+.vr-line .lnote line { stroke: var(--c-accent); stroke-width: 1; }
+.vr-line .lnote circle { fill: var(--c-canvas); stroke: var(--c-accent); stroke-width: 1.25; }
+.vr-line .lnote text { font-size: calc(var(--d-font-size) - 2px); font-weight: 600; fill: var(--c-ink); }
 .churn-bg { fill: var(--c-surface); stroke: var(--c-hairline); stroke-width: .5; }
 .churn-add { fill: var(--c-added); }
 .churn-del { fill: var(--c-removed); }

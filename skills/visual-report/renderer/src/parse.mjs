@@ -1,6 +1,10 @@
 // Draft (*.vr.md) → document model. Every block keeps its 1-based source line for diagnostics.
-import { Lexer } from 'marked';
+import { UML } from './uml/plugins.mjs';
+import { Marked } from 'marked';
+import { MARK } from './md.mjs';
 import { BY_NAME } from './registry.mjs';
+
+const prose = new Marked({ gfm: true }).use({ extensions: [MARK] });
 
 const DIRECTIVE = /^@([a-z][a-z0-9-]*)(?:\s+(.*))?$/;
 const HEADING = /^(#{1,2})\s+(.*?)\s*(?:\{#([^}\s]*)((?:\s+[a-z]+)*)\})?\s*$/;
@@ -48,7 +52,7 @@ export function parseArgs(text) {
 
 /** Line of each top-level token, from the running count of newlines in `raw`. */
 function lexWithLines(text, firstLine) {
-  const tokens = new Lexer({ gfm: true }).lex(text);
+  const tokens = prose.lexer(text);
   let line = firstLine;
   for (const t of tokens) {
     const lead = t.raw.length - t.raw.replace(/^\n+/, '').length;
@@ -65,27 +69,21 @@ function graphRow(cells) {
   return 'node';
 }
 
-function sequenceRow(cells) {
-  const c0 = cells[0] ?? '';
-  if (/^actor\s+/.test(c0)) return 'actor';
-  if (c0 === 'phase') return 'phase';
-  if (['alt', 'loop', 'opt'].includes(c0)) return 'fragment';
-  if (c0 === 'else' || c0 === 'end') return c0;
-  if (c0.includes(' > ')) return 'message';
-  return null;
-}
-
 const aboutRow = (cells) => (['note', 'ask', 'open'].includes(cells[1]) ? cells[1] : null);
 const questionRow = (cells) => (cells[0] === 'option' ? 'option' : /^[QV]\d+$/.test(cells[0] ?? '') ? 'question' : null);
 const gaugeRow = (cells) => (cells[0] === 'segment' ? 'segment' : 'gauge');
-const ROW_SHAPE = { graph: graphRow, sequence: sequenceRow, about: aboutRow, questions: questionRow, gauges: gaugeRow };
+const ROW_SHAPE = { graph: graphRow, about: aboutRow, questions: questionRow, gauges: gaugeRow, ...Object.fromEntries(Object.values(UML).map((p) => [p.directive.name, p.rowShape])) };
 
 /** A panel's blocks with the blocks of its folds in place. */
 export const flat = (blocks) => blocks.flatMap((b) => (b.type === 'fold' ? flat(b.blocks) : [b]));
 
-/** Build the graph / sequence IR from rows (shape errors are reported by the validator). */
+/** Build the graph / UML IR from rows (shape errors are reported by the validator). */
 function buildDiagram(b) {
   const v = (x) => (x === undefined || x === '' ? undefined : x);
+  if (UML[b.name]) {
+    b.uml = UML[b.name].build(b.rows, b.args);
+    return;
+  }
   if (b.name === 'graph') {
     const g = { id: b.args.id, title: b.args.title, direction: b.args.direction, nodes: [], edges: [], groups: [] };
     for (const r of b.rows) {
@@ -97,22 +95,6 @@ function buildDiagram(b) {
       } else g.nodes.push({ id: c[0], label: v(c[1]) ?? c[0], kind: v(c[2]), group: v(c[3]), change: v(c[4]), source: v(c[5]), emph: !!v(c[6]), line: r.line });
     }
     b.graph = g;
-  } else if (b.name === 'sequence') {
-    const s = { id: b.args.id, title: b.args.title, actors: [], items: [] };
-    for (const r of b.rows) {
-      const c = r.cells;
-      if (r.shape === 'actor') s.actors.push({ id: c[0].replace(/^actor\s+/, '').trim(), label: c[1], line: r.line });
-      else if (r.shape === 'phase') s.items.push({ type: 'phase', label: c[1], line: r.line });
-      // a guard written with its brackets keeps one pair
-      else if (r.shape === 'fragment') s.items.push({ type: 'frag', op: c[0], guard: v(c[1]?.replace(/^\[(.*)\]$/, '$1').trim()), line: r.line });
-      else if (r.shape === 'else') s.items.push({ type: 'else', guard: v(c[1]?.replace(/^\[(.*)\]$/, '$1').trim()), line: r.line });
-      else if (r.shape === 'end') s.items.push({ type: 'end', line: r.line });
-      else if (r.shape === 'message') {
-        const [from, to] = c[0].split(' > ').map((x) => x.trim());
-        s.items.push({ type: 'msg', from, to, label: c[1] ?? '', style: v(c[2]) ?? 'call', line: r.line });
-      }
-    }
-    b.sequence = s;
   }
 }
 
