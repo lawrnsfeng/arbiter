@@ -373,6 +373,11 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Fixed
 
+- `arbiter evolve tick`: the `mine-locate` call that finds a brief finding's spawner is capped at
+  `ARBITER_MINE_FIX_MAX_USD` and reserved against `--max-usd` with the fix and review pair, before it is made; a
+  brief finding with no agent definition located files `issue: no target located` instead of a PR that edits only
+  the spawner. **Approach:** the review of the night decisions V14-V17 found the locate call outside the budget the
+  plan defines as the sum of per-call caps, and a spawner-only PR contradicting example E8.
 - Wrong verdicts found by the 2026-12-12 research program (ledger A-18, T-65..T-69). A build, type or test gate whose
   tool never started is `no result`, not `ran`, a failed HEAD dependency fetch makes the sandbox unavailable, and such
   gates withhold a pass (`--gates enforce|report`, `ARBITER_GATES`). E5 and E6 proofs need the checker's own report or

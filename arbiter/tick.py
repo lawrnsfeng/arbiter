@@ -5,7 +5,7 @@ sibling clusters that share a target merged. Per finding: locate its target file
 tools-less `mine-fix` call for edits, apply and guard them in a fresh worktree off origin/master, ask one tools-less
 `mine-review` (before the check, which runs the model-written change), run the root's check, then commit the edited
 paths signed, push and open a PR in that root's GitHub origin; any failure on the way files a `mine:<fingerprint>`
-issue in the project instead. Every fix and review call is reserved against --max-usd before the fix call is made.
+issue in the project instead. Every locate, fix and review call is reserved against --max-usd before it is made.
 State per fingerprint goes to tick.json, so a rerun resumes."""
 
 import argparse
@@ -35,7 +35,7 @@ check = "make check"            # optional scoped check, run in the worktree
 worktrees = "~/wt"              # optional; default ~/.cache/arbiter/evolve/tick/<repo>/<fingerprint>"""
 DEFAULT_PREFIX = "fix(agents):"
 REPO_FIX = ("policy", "visibility", "brief")  # fixed in repo files by a PR; environment and recipe stay issues
-LOCATE_ROLE = "mine-locate"  # not a verify role: the finder model, no tools (it picks from a file list)
+LOCATE_ROLE = harness.MINE_LOCATE  # not a verify role: the finder model, no tools (it picks from a file list)
 LOCATE_FILES = 2000  # paths listed per root
 FINAL = ("pr_open", "issue", "refused")  # a rerun keeps these; capped, stopped and located are redone
 CHECK_LINES = 60
@@ -496,21 +496,23 @@ class Tick:
         c = group[0]
         kind = c["decision"]["fix_type"]
         targets, why = self.locate(group)
-        if not targets and kind != "brief":
+        if not targets:  # a brief fix never edits the spawner alone (V14)
             self.issue(group, "issue", "no target located", [why])
             return
-        if self.reserved + self.pair > self.max_c:
-            self.set(group, "capped", f"the fix and review pair would pass {usd(self.max_c)}")
+        find_spawner = kind == "brief" and not hint(c["decision"].get("target"), self.roots)
+        locate = self.pair // 2 if find_spawner else 0  # the locate call has the fix call's cap
+        if self.reserved + locate + self.pair > self.max_c:
+            calls = "locate, fix and review calls" if find_spawner else "fix and review pair"
+            self.set(group, "capped", f"the {calls} would pass {usd(self.max_c)}")
             return
         note = ""
-        if kind == "brief" and not hint(c["decision"].get("target"), self.roots):
+        if find_spawner:
+            self.reserved += locate
+            self.save()
             if (s := spawner(c, self.roots)) is not None:
                 targets = sorted({*targets, s})
             else:
                 note = "spawner not located"
-        if not targets:
-            self.issue(group, "issue", "no target located", [why])
-            return
         self.fix(group, targets, note)
 
     def fix(self, group: list[dict[str, Any]], targets: list[Path], note: str) -> None:
