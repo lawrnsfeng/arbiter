@@ -201,7 +201,9 @@ def _one(run: RunDir, cfg: Serve, spec: Path, ui: list[DiffFile], g: dict[str, A
             PreExisting(name=f"bombadil {rel} {prop}", cmd=again["cmd"], exit_code=2, base_exit_code=2)
         )
         return row | {"result": "pre-existing"}
-    if not _ran(base):  # no base verdict: the violation may predate the change, so it cannot block
+    # no base verdict while base has the spec: the violation may predate the change, so it cannot block; a spec
+    # new in this change means base has no UI to violate it, so HEAD's replay alone stands
+    if not _ran(base) and (run / "wt-base" / rel).exists():
         _error(run, rel, base, "base replay")
         f = _finding(len(g["findings"]) + 1, again, prop, rel, ui, replayed=True)
         f["severity"], f["status"], f["placement"] = Severity.SHOULD_FIX, Status.SUSPECTED, Placement.SUSPECTED

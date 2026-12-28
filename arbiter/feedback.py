@@ -106,7 +106,7 @@ def record(run_dir: Path, ids: list[str], verdict: str, reason: str) -> list[Rec
 def load(key: str) -> list[Record]:
     """Effective records: the last verdict per (run, id)."""
     try:
-        with path(key).open() as fh:
+        with path(key).open(errors="replace") as fh:  # a write torn inside a UTF-8 sequence spoils one line only
             fcntl.flock(fh, fcntl.LOCK_SH)
             lines = fh.read().split("\n")  # not splitlines(): a claim may hold U+2028 or \x1c, which it splits on
     except FileNotFoundError:  # no verdict recorded for this repo yet

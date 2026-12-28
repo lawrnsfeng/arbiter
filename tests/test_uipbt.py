@@ -223,7 +223,12 @@ def test_run_without_a_verdict_is_a_coverage_note_not_a_finding(
     assert n.startswith("uipbt e2e/bombadil/tally.spec.ts: ") and note in n
 
 
-def test_base_replay_without_a_verdict_never_blocks(run: RunDir, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_base_replay_without_a_verdict_never_blocks_when_base_has_the_spec(
+    run: RunDir, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = run / "wt-base" / "e2e/bombadil/tally.spec.ts"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("")
     base = _rec(3, stderr="arbiter: the app never answered at http://127.0.0.1:8931/\n")
     _runner(monkeypatch, _rec(2, CRASH), _rec(2, CRASH), base)
     uipbt.run(run, _plan(_file("public/main.js")))
@@ -233,6 +238,16 @@ def test_base_replay_without_a_verdict_never_blocks(run: RunDir, monkeypatch: py
     cov = run.load("coverage.json")
     assert cov["uipbt"][0]["result"] == "base-error"
     assert "bombadil base replay exit 3" in cov["notes"][0]
+
+
+def test_a_spec_new_in_the_change_blocks_on_the_head_replay_alone(run: RunDir, monkeypatch: pytest.MonkeyPatch) -> None:
+    base = _rec(3, stderr="arbiter: the app never answered at http://127.0.0.1:8931/\n")
+    _runner(monkeypatch, _rec(2, CRASH), _rec(2, CRASH), base)
+    uipbt.run(run, _plan(_file("public/main.js")))
+    [f] = run.load("gates.json")["findings"]
+    assert f["severity"] == Severity.BLOCK and f["placement"] == Placement.MAIN
+    assert "after" not in f["proof"] or f["proof"]["after"] is None
+    assert run.load("coverage.json")["uipbt"][0]["result"] == "confirmed"
 
 
 def test_clean_run_adds_nothing(run: RunDir, monkeypatch: pytest.MonkeyPatch) -> None:

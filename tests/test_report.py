@@ -124,6 +124,52 @@ def test_dismissed_repeat_is_suppressed_listed_and_never_blocks(tmp_path: Path, 
     assert "f001" not in {f["id"] for f in out["findings"]}
 
 
+def _dismissal(tmp_path: Path, monkeypatch: MonkeyPatch, row: object) -> Path:
+    from arbiter import feedback
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    store = feedback.path(feedback.repo_key(repo))
+    store.parent.mkdir(parents=True)
+    store.write_text(json.dumps(row) + "\n")
+    return repo
+
+
+def test_gate_stage_rerun_keeps_suppressions(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    from arbiter import cli, pipeline
+
+    claim = "the retry loop never stops when the server keeps failing"
+    repo = _dismissal(tmp_path, monkeypatch, {
+        "v": 1, "at": "2026-12-01T00:00:00+00:00", "repo": "repo", "run": "r1", "commit": "c", "base": "b",
+        "id": "f009", "verdict": "dismissed", "reason": "bounded upstream", "agent": "A2", "agents": ["A2"],
+        "axis": "logic", "axes": ["logic"], "severity": "should-fix", "file": "a.py", "line": 3, "end_line": 3,
+        "claim": claim, "fix": "", "rule": "", "tool": False, "code": "",
+    })  # fmt: skip
+    run = tmp_path / "run"
+    run.mkdir()
+    plan = {"repo": str(repo), "base": "a" * 40, "head": "b" * 40, "effort": "standard", "files": []}
+    (run / "plan.json").write_text(json.dumps(plan))
+    f = _f("f001", "should-fix", "main", claim=claim + " again")
+    monkeypatch.setattr(pipeline, "final_gate", lambda *_: [f])
+    assert cli.main(["gate", str(run)]) == 0
+    assert cli.main(["report", str(run)]) == 0
+    assert "## Suppressed by your past dismissals (1)" in (run / "report.md").read_text()
+
+
+def test_unreadable_store_is_a_coverage_note_and_suppresses_nothing(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    from arbiter import pipeline
+    from arbiter.rundir import RunDir
+
+    repo = _dismissal(tmp_path, monkeypatch, {"verdict": "dismissed"})  # hand-edited: no run, id or file
+    run = RunDir(tmp_path / "run")
+    run.path.mkdir()
+    allf = [_f("f001", "block", "main")]
+    pipeline.feedback_gate(run, cast(Plan, {"repo": str(repo)}), allf)
+    assert allf[0]["placement"] == Placement.MAIN
+    assert "error" in run.load("coverage.json")["feedback"]
+
+
 def test_rule_scan_failure_is_a_coverage_note_not_a_failed_review(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
     from arbiter import ArbiterExit, pipeline, rules
     from arbiter.rundir import RunDir
