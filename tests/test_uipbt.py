@@ -105,6 +105,7 @@ def test_option_off_runs_nothing(run: RunDir, monkeypatch: pytest.MonkeyPatch, v
             "[uipbt]",
         ),
         (lambda wt: (wt / ".arbiter.toml").write_bytes(b"[uipbt]\nserve = '\xff'\n"), ["public/main.js"], "[uipbt]"),
+        (lambda wt: (wt / ".arbiter.toml").write_text('uipbt = "make serve"\n'), ["public/main.js"], "[uipbt]"),
         (shutil.rmtree, ["public/main.js"], "no HEAD worktree"),
         (lambda wt: (tools.BIN / "chromium").unlink(), ["public/main.js"], "chromium not installed"),
         (
@@ -113,7 +114,16 @@ def test_option_off_runs_nothing(run: RunDir, monkeypatch: pytest.MonkeyPatch, v
             "sandbox unavailable",
         ),
     ],
-    ids=["no-spec", "no-ui-change", "no-origin", "undecodable-config", "no-worktree", "no-chromium", "no-sandbox"],
+    ids=[
+        "no-spec",
+        "no-ui-change",
+        "no-origin",
+        "undecodable-config",
+        "not-a-table",
+        "no-worktree",
+        "no-chromium",
+        "no-sandbox",
+    ],
 )
 def test_skips_with_a_coverage_note(
     run: RunDir, monkeypatch: pytest.MonkeyPatch, setup: Callable[[Path], object], files: list[str], why: str
@@ -211,6 +221,18 @@ def test_run_without_a_verdict_is_a_coverage_note_not_a_finding(
     assert cov["uipbt"][0]["result"] == "error"
     [n] = cov["notes"]
     assert n.startswith("uipbt e2e/bombadil/tally.spec.ts: ") and note in n
+
+
+def test_base_replay_without_a_verdict_never_blocks(run: RunDir, monkeypatch: pytest.MonkeyPatch) -> None:
+    base = _rec(3, stderr="arbiter: the app never answered at http://127.0.0.1:8931/\n")
+    _runner(monkeypatch, _rec(2, CRASH), _rec(2, CRASH), base)
+    uipbt.run(run, _plan(_file("public/main.js")))
+    [f] = run.load("gates.json")["findings"]
+    assert f["severity"] == Severity.SHOULD_FIX and f["placement"] == Placement.SUSPECTED
+    assert "base replay gave no result" in f["placement_reason"]
+    cov = run.load("coverage.json")
+    assert cov["uipbt"][0]["result"] == "base-error"
+    assert "bombadil base replay exit 3" in cov["notes"][0]
 
 
 def test_clean_run_adds_nothing(run: RunDir, monkeypatch: pytest.MonkeyPatch) -> None:

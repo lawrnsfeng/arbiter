@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import subprocess
 from collections import Counter
 from pathlib import Path
@@ -179,3 +180,18 @@ def test_review_sums_child_calls_and_tokens(monkeypatch: pytest.MonkeyPatch) -> 
     common._add_usage({"calls": {"A1a": 1}, "tokens": None})
     assert common._CHILD_CALLS == {"A1a": 3, "V": 1}
     assert common._CHILD_TOKENS == {"V": {"input": 10, "output": 1}}
+
+
+def test_apply_models_isolates_owner_state_and_refuses_a_review_from_without_venv(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for var in ("ARBITER_PRESET", "ARBITER_STATE", "ARBITER_GATES"):  # apply_models writes these: restore them
+        monkeypatch.setenv(var, "")
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "owner"))
+    monkeypatch.setenv("ARBITER_REVIEW_FROM", str(tmp_path / "arm"))
+    (tmp_path / "arm").mkdir()
+    with pytest.raises(SystemExit, match=r"no \.venv/bin/python"):
+        common.apply_models(argparse.Namespace())
+    # children read a fresh state dir, never the owner's feedback store or mined rules
+    state = Path(os.environ["XDG_STATE_HOME"])
+    assert state != tmp_path / "owner" and state.name.startswith("arbiter-eval-state-") and state.is_dir()

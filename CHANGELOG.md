@@ -22,8 +22,9 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 ### Added
 
 - `arbiter feedback accept|dismiss|list|rates` (roadmap I5): your verdicts on a run's findings, stored per repo with
-  the flagged code. A later finding that repeats a dismissal (same file, same rule or axis, a similar claim or the
-  same flagged line) moves to the report's `Suppressed by your past dismissals` section and never counts toward
+  the flagged code. A later finding that repeats a dismissal (same file, same rule or axis, a similar claim, and a
+  nearby line, or for a blocking finding the same flagged line) moves to the report's `Suppressed by your past
+  dismissals` section and never counts toward
   the verdict; a confirmed proof is never suppressed. **Approach:** the store and the match are built now so field
   data can accrue (ledger E-36); the claim-similarity threshold (0.5) is reasoned, not measured.
 - `arbiter rules mine|list|show` and the report's `Rule candidates` section (ledger T-79 P1-P3): recurring accepted

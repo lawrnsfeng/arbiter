@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import ArbiterExit, diff
-from .model import Finding, ProofResult
+from .model import Finding, ProofResult, Severity
 from .rundir import RunDir
 
 VERDICTS = ("accepted", "dismissed")
@@ -108,7 +108,7 @@ def load(key: str) -> list[Record]:
     try:
         with path(key).open() as fh:
             fcntl.flock(fh, fcntl.LOCK_SH)
-            lines = fh.read().splitlines()
+            lines = fh.read().split("\n")  # not splitlines(): a claim may hold U+2028 or \x1c, which it splits on
     except FileNotFoundError:  # no verdict recorded for this repo yet
         return []
     last: dict[tuple[str, str], Record] = {}
@@ -145,8 +145,11 @@ def _near(dismissed: list[Record], f: Finding) -> Record | None:
         have = _words(r["claim"])
         if not want | have or len(want & have) / len(want | have) < SIMILAR:
             continue
-        lines = {_norm(x) for x in r["code"].splitlines()}
-        if abs(line - r["line"]) <= LINE_SLACK or (len(quote) >= QUOTE_MIN and quote in lines):
+        same_line = len(quote) >= QUOTE_MIN and quote in {_norm(x) for x in r["code"].splitlines()}
+        # template claims ("x() dereferences y without a None check") fit a neighbouring function too: a block
+        # is suppressed only on the very line the owner dismissed
+        near = abs(line - r["line"]) <= LINE_SLACK and f.get("severity") != Severity.BLOCK
+        if same_line or near:
             return r
     return None
 

@@ -151,6 +151,11 @@ def _finding(
     return f
 
 
+def _ran(rec: ExecRecord) -> bool:
+    """A replay that reached a verdict: clean (0), another property (2) or bombadil's divergence error."""
+    return not rec["timed_out"] and (rec["exit_code"] in (0, 2) or DIVERGED in rec["stdout_tail"] + rec["stderr_tail"])
+
+
 def _error(run: RunDir, rel: str, rec: ExecRecord, what: str) -> None:
     """A coverage note for a bombadil run that ended without a verdict (server, browser, timeout)."""
     tail = (rec["stderr_tail"] or rec["stdout_tail"]).strip().splitlines()[-1:] or [""]
@@ -184,9 +189,7 @@ def _one(run: RunDir, cfg: Serve, spec: Path, ui: list[DiffFile], g: dict[str, A
     again = replay("replay")
     row |= {"property": prop, "replay_exit_code": again["exit_code"]}
     if not violated(again, prop):
-        # only a replay that ran to its end can diverge: clean (0), another property (2) or bombadil's divergence error
-        ran = again["exit_code"] in (0, 2) or DIVERGED in again["stdout_tail"] + again["stderr_tail"]
-        if again["timed_out"] or not ran:
+        if not _ran(again):  # only a replay that ran to its end can diverge
             _error(run, rel, again, "replay")
             return row | {"result": "error"}
         g["findings"].append(_finding(len(g["findings"]) + 1, head, prop, rel, ui, replayed=False))
@@ -198,6 +201,13 @@ def _one(run: RunDir, cfg: Serve, spec: Path, ui: list[DiffFile], g: dict[str, A
             PreExisting(name=f"bombadil {rel} {prop}", cmd=again["cmd"], exit_code=2, base_exit_code=2)
         )
         return row | {"result": "pre-existing"}
+    if not _ran(base):  # no base verdict: the violation may predate the change, so it cannot block
+        _error(run, rel, base, "base replay")
+        f = _finding(len(g["findings"]) + 1, again, prop, rel, ui, replayed=True)
+        f["severity"], f["status"], f["placement"] = Severity.SHOULD_FIX, Status.SUSPECTED, Placement.SUSPECTED
+        f["placement_reason"] = "UI property violation replays on HEAD; the base replay gave no result: report-only"
+        g["findings"].append(f)
+        return row | {"result": "base-error"}
     # base replays the trace cleanly: the pass-after half of E4; a base that diverges (new UI) gives no counter-evidence
     after = (
         ProofRun(exec_id=base["exec_id"], cmd=f"{base['cmd']} (on base)", exit_code=0)

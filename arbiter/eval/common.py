@@ -1,6 +1,7 @@
 """Helpers shared by every eval suite: model settings, one review run, and the scores."""
 
 import argparse
+import atexit
 import hashlib
 import inspect
 import json
@@ -115,7 +116,8 @@ def apply_models(a: argparse.Namespace) -> harness.Settings:
     processes and the judge."""
     os.environ["ARBITER_PRESET"] = "none"  # benchmark children never load the user's presets
     # nor the owner's feedback store or mined rules: a score must not depend on host state
-    os.environ["XDG_STATE_HOME"] = tempfile.mkdtemp(prefix="arbiter-eval-state-")
+    os.environ["XDG_STATE_HOME"] = state = tempfile.mkdtemp(prefix="arbiter-eval-state-")
+    atexit.register(shutil.rmtree, state, ignore_errors=True)
     for flag, var in RUN_FLAGS:
         if value := getattr(a, flag, None):
             os.environ[var] = value

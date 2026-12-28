@@ -1774,7 +1774,7 @@ def feedback_gate(run: RunDir, p: Plan, allf: list[Finding]) -> None:
     reported = [f for f in allf if f.get("placement") in report.REPORTED]
     try:
         hits = feedback.suppress(feedback.repo_key(Path(p["repo"])), reported)
-    except (OSError, KeyError, TypeError) as e:  # a hand-edited store must not cost the review its report
+    except (OSError, ValueError, KeyError, TypeError) as e:  # a hand-edited store must not cost the review its report
         run.cov(feedback={"error": str(e)})
         return
     for f, r in hits:

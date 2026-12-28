@@ -162,7 +162,8 @@ writes to a main checkout.
 `arbiter feedback accept|dismiss RUN ID... [--reason TEXT]` records your verdict on a run's findings (roadmap I5);
 a dismissal needs a reason. Rows go to `$XDG_STATE_HOME/arbiter/feedback/<owner__repo>.jsonl` with the flagged code
 cut from the reviewed commit; the last verdict per finding wins. In every later review of that repo, a finding that
-repeats a dismissal (same file, same rule or axis, a similar claim or the same flagged line) is suppressed: it moves
+repeats a dismissal (same file, same rule or axis, a similar claim, and a line within 20 of the dismissed one, or for
+a blocking finding the same flagged line) is suppressed: it moves
 to the report's `Suppressed by your past dismissals` section with the dismissal's reason and never counts toward
 the verdict; a finding with a confirmed proof is never suppressed. `arbiter feedback list|rates` shows the store and
 each agent's acted-on rate.

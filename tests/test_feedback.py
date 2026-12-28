@@ -74,6 +74,14 @@ def test_last_verdict_wins_per_run_and_id(tmp_path: Path, repo: Path) -> None:
     assert feedback.near_dismissed("acme__calc", _f("x")) is None
 
 
+def test_when_both_carry_a_rule_the_rule_decides_not_the_axis(tmp_path: Path, repo: Path) -> None:
+    run = _run(tmp_path, repo, "run1", [_f("f1", rule="B008")])
+    feedback.record(run, ["f1"], "dismissed", "intended")
+    assert feedback.near_dismissed("acme__calc", _f("n1", rule="B008")) is not None
+    assert feedback.near_dismissed("acme__calc", _f("n2", rule="E501")) is None  # same axis, other rule
+    assert feedback.near_dismissed("acme__calc", _f("n3", rule="B008", axis="style", axes=["style"])) is not None
+
+
 def test_partial_line_in_store_is_skipped(tmp_path: Path, repo: Path) -> None:
     run = _run(tmp_path, repo, "run1", [_f("f1")])
     feedback.record(run, ["f1"], "dismissed", "noise")
@@ -161,6 +169,10 @@ def test_near_duplicate_matches_shift_and_rewording_not_other_file_or_axis(tmp_p
     assert feedback.near_dismissed("acme__calc", other_bug) is None
     assert feedback.near_dismissed("acme__calc", _f("n7", line=400, end_line=400)) is None
     assert feedback.near_dismissed("acme__calc", _f("n8", line=400, quote="return None")) is None
+    # a block a few lines away is suppressed only on the dismissed line itself
+    assert feedback.near_dismissed("acme__calc", _f("n9", severity="block", line=9)) is None
+    block_same = _f("n10", severity="block", line=9, quote="return s / len(xs)")
+    assert (feedback.near_dismissed("acme__calc", block_same) or {}).get("id") == "f1"
     assert feedback.near_dismissed("acme__calc", _f("n3", file="pkg/util.py")) is None
     assert feedback.near_dismissed("acme__calc", _f("n4", axis="security", axes=["security"])) is None
     assert feedback.near_dismissed("acme__calc", _f("n5", claim="mutable default argument cache leaks")) is None

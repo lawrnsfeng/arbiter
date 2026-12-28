@@ -95,7 +95,7 @@ def test_dismissed_repeat_is_suppressed_listed_and_never_blocks(tmp_path: Path, 
         "id": "f009", "verdict": "dismissed", "reason": "retries are bounded upstream", "agent": "A2",
         "agents": ["A2"], "axis": "logic", "axes": ["logic"], "severity": "block", "file": "a.py", "line": 40,
         "end_line": 40, "claim": "the retry loop never stops when the server keeps failing", "fix": "", "rule": "",
-        "tool": False, "code": "",
+        "tool": False, "code": "    for attempt in itertools.count():",
     }  # fmt: skip
     store.write_text(json.dumps(dismissed) + "\n")
     proof: Proof = {
@@ -105,7 +105,7 @@ def test_dismissed_repeat_is_suppressed_listed_and_never_blocks(tmp_path: Path, 
     }
     repeat = "the retry loop never stops when the server keeps failing forever"
     allf = [
-        _f("f001", "block", "main", line=42, claim=repeat),
+        _f("f001", "block", "main", line=42, claim=repeat, quote="for attempt in itertools.count():"),
         _f("f002", "block", "main", line=44, claim=repeat, proof=proof),
         _f("f003", "should-fix", "main", file="b.py", claim=repeat),
     ]
