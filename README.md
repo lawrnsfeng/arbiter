@@ -314,6 +314,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-69 | Bandit B101 hits are not E2 support for agent findings | adopted |
 | T-72 | Changed executable lines no test runs | switch: kept off 2026-12-21: +1 reference, precision 0.14 per finding (§3.15, §3.16) |
 | T-77 | Research: UI property fuzzing (Bombadil): random exploration of web and terminal UIs against properties; where e2e-design and e2e-judge carry it | adopted: P1 built (e2e-design UIPBT technique, harness rule 2b, exploration run; e2e-judge stability and O2 cap); P2 built (a violation is shrunk, replayed and rewritten as a frozen-suite test, e2e-design step 11); P3 proposed; P4 proposed; P5 proposed |
+| T-78 | Research: Verification map: a per-repo feature map an agent drives to prove app behaviour; how e2e-design builds and maintains it | adopted: P1 built (e2e-design reads e2e/features/ for extra map: entry points, never expected values); P2 built (e2e-design --map and references/feature-map.md); P3 built (e2e-judge step 8b map drift, reported, not graded); P4 proposed; P5 proposed |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |

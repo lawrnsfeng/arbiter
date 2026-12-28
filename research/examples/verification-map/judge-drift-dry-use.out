@@ -1,0 +1,12 @@
+$ git diff --name-only BASE..HEAD
+app/index.html
+### Map drift
+- counter: e2e/features/counter.md unchanged; source changed: app/index.html
+- list-detail: e2e/features/list-detail.md unchanged; source changed: app/index.html
+$ git diff --name-only BASE..HEAD
+app/index.html
+e2e/features/counter.md
+e2e/features/list-detail.md
+### Map drift
+- none
+exit: 0
