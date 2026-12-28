@@ -11,7 +11,7 @@ PROJECTS_CLASSIC = (
     "GraphQL: Projects (classic) is being deprecated in favor of the new Projects experience. "
     "(repository.issue.projectCards)"
 )
-NOT_FOUND = "error: command not found: devrem-rules"
+NOT_FOUND = "error: command not found: rules-tool"
 SLACKISH = "xox" + "b-" + "1234567890-abcdefghij"  # built, so no scanner flags a token in this file
 _SEQ = [0]
 
@@ -52,9 +52,9 @@ def _since(days: int = 30) -> datetime:
     return datetime.now(UTC) - timedelta(days=days)
 
 
-def _devrem_fixture(d: Path) -> None:
+def _missing_tool_fixture(d: Path) -> None:
     for s in ("s1", "s2", "s3"):
-        _session(d, s, [("devrem-rules --repo x", 127, NOT_FOUND), ("~/bin/devrem-rules --repo x", 0, "rules")])
+        _session(d, s, [("rules-tool --repo x", 127, NOT_FOUND), ("~/bin/rules-tool --repo x", 0, "rules")])
 
 
 def test_load_calls_reads_main_and_subagents(tmp_path: Path) -> None:
@@ -73,14 +73,14 @@ def test_cluster_gate_and_fix_chain(tmp_path: Path) -> None:
     assert (c["class"], len(c["sessions"]), c["signature"]) == ("other", 3, "gh issue")
 
     d = tmp_path / "chain"
-    _devrem_fixture(d)
+    _missing_tool_fixture(d)
     _session(d, "one", [("weird-tool", 1, "error: weird failure only here")] * 3)
     for s in ("r1", "r2", "r3"):
         _session(d, s, [("make test", 1, "test result: FAILED. 3 passed; 1 failed")])
         _session(d, s, [("grep -n nomatch f.txt", 1, "\n[exit code 1]")])
     [c] = mine.cluster(mine.load_calls(d, _since()), min_sessions=3, min_calls=3)
     assert (c["class"], len(c["sessions"])) == ("not-found", 3)
-    assert any("devrem-rules --repo x" in f for f in c["fixes"])
+    assert any("rules-tool --repo x" in f for f in c["fixes"])
 
 
 def test_failure_class_order() -> None:
@@ -139,8 +139,8 @@ def test_verify_runs_in_project(tmp_path: Path) -> None:
 
 def test_run_end_to_end_fake_harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sessions = tmp_path / "sessions"
-    _devrem_fixture(sessions)
-    fp = mine._fingerprint("not-found", "devrem-rules", mine.error_key(NOT_FOUND))
+    _missing_tool_fixture(sessions)
+    fp = mine._fingerprint("not-found", "rules-tool", mine.error_key(NOT_FOUND))
     fake = tmp_path / "fake"
     fake.mkdir()
     (fake / "mine-read.json").write_text(json.dumps({"goal": "g", "error": "e", "working_command": "git --version"}))
@@ -249,3 +249,25 @@ def test_publish_dedupes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, open_i
     if creates:
         assert made[0][made[0].index("--title") + 1] == "mine: install jq"
         assert SLACKISH not in published[0]
+
+
+class TestWhenTheOldFindingsLackAgentTypesAndBriefLines:
+    def test_prints_rates_without_raising(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        sessions = tmp_path / "sessions"
+        _missing_tool_fixture(sessions)
+        fp = mine._fingerprint("not-found", "rules-tool", mine.error_key(NOT_FOUND))
+        old_cluster = {"fingerprint": fp, "signature": "rules-tool", "error_key": "e", "rate_per_1k": 900.0}
+        old = tmp_path / "old.json"
+        old.write_text(json.dumps({"clusters": [old_cluster]}))  # written before the briefs were recorded
+        monkeypatch.setattr(mine, "OUT", tmp_path / "out")
+        monkeypatch.setattr(mine, "session_dir", lambda _p: sessions)
+        proj = _git_repo(tmp_path / "proj")
+        argv = ["mine", "--project", str(proj), "--since", "3650d", "--min-calls", "3", "--no-llm"]
+
+        assert evolve.main([*argv, "--compare", str(old)]) == 0
+
+        rate = json.loads(next((tmp_path / "out" / "proj").glob("*/findings.json")).read_text())["clusters"][0]
+        assert f"{fp} rules-tool: 900.0 -> {rate['rate_per_1k']} (-" in capsys.readouterr().out
+        assert (rate["agent_types"], rate["brief_lines"]) == ([], {})

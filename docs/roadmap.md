@@ -128,7 +128,7 @@ agent, each building on the one before:
 | I3 | **Per-role model routing and cross-model review** | Cross-model review raised high-severity recall in Greptile's data `[AI-§4 #9]`; cheap finders with a strong verifier and prover match the cost goal |
 | I4 | **Convergence controls.** Diff-only re-review of a new push, no repeated findings, and a round cap | Anthropic: one-round pass rate 65% → 78% `[AI-§4 #8]` |
 | I5 | **Feedback-learned suppression.** Store accepted and dismissed findings per repo, and suppress near-duplicates of dismissed ones | The strongest production precision gain after context `[AI-§4 #3]`; needs real traffic |
-| I6 | **Integrations.** SARIF output; a GitHub Action / CI gate using the exit-code contract; devrem `reviewer` integration; PR inline comments via `gh` | The plan deferred devrem integration |
+| I6 | **Integrations.** SARIF output; a GitHub Action / CI gate using the exit-code contract; PR inline comments via `gh` | Downstream repos build on arbiter; arbiter names none of them |
 | I7 | **Sandbox hardening.** cgroup CPU and memory limits; an egress proxy for the dependency-fetch step; run the whole agent process in a sandbox whose only network access is the model API | `[DV-§4]` rules 4 and 9 are only partly met today |
 | I8 | **Continuous evaluation.** The seeded dev set runs on every brief or core change in CI; held-out and Martian run on release; results append to `benchmarks.md` automatically | Prevents silent regressions as briefs evolve |
 

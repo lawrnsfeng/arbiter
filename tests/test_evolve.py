@@ -213,6 +213,8 @@ class _GitStub:
                 return '{"id": "E-31"}\n' if rel.endswith(".jsonl") else self.master.get(rel, (HOME / rel).read_text())
             case ["git", "commit", *_]:
                 self.committed.add(cwd)
+            case ["git", "log", "-1"]:
+                return "G\n"
             case ["git", "status", *_]:
                 return "" if cwd in self.committed else " M docs/decisions.jsonl\n"
             case ["gh", "pr", "list"]:

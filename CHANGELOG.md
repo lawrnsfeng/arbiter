@@ -33,8 +33,19 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
   are checked by running them through a read-only allowlist. Writes `findings.json` and `report.md` under
   `~/.cache/arbiter/evolve/mine/`; `--compare` shows rates per 1k calls against an earlier run, `--publish`
   opens deduplicated GitHub issues.
-  **Approach:** 91,119 bash calls from 75 days of remedy sessions; the top clusters (missing `jq` behind `rtk`,
-  read-only guard and env deny-rule false blocks, retired gh Projects queries) matched a manual mining pass.
+  **Approach:** 91,119 bash calls from 75 days of one project's sessions; the top clusters (a missing `jq` behind `rtk`,
+  false blocks by a read-only guard and a deny rule, retired gh Projects queries) matched a manual mining pass.
+- `arbiter evolve tick` (#55, ledger E-35): mines, then turns each decided policy, visibility or brief finding into
+  one reviewed, signed PR on `mine/<fingerprint>` in the GitHub `origin` of the root that holds its target; other
+  findings and every failed step file a deduplicated `mine:<fingerprint>` issue. Targets are located without
+  editing every match (decide's target, the one file emitting the blocking message, the agent definition holding
+  at least half of the failing agents' role lines); a tools-less Opus `mine-fix` call writes guarded edits, the
+  root's check and one `mine-review` call gate them. Fix and review are reserved together against `--max-usd`
+  (default 10) after the decide cap; `ARBITER_MINE_FIX_MAX_USD` caps each call. Roots and checks come from
+  `<project>/.arbiter/tick.toml` or `--root`/`--check`; `tick.json` lets a rerun resume. `mine` now records each
+  cluster's printed error line, agent types and role lines (optional fields; `--compare` reads older files).
+  **Approach:** every fix the mined findings led to so far was made by hand; the tick closes the loop with the gates
+  a human would apply (scoped check, review, signed commit) and a reservation budget, since omp reports no spend.
 - `arbiter evolve aa|cycle|null|guard|status` (#31, ledger E-25, E-30): a self-improvement loop for agent briefs
   that proposes one-brief edits from anonymised seeded feedback, screens and gates them on the 10 most complex
   AACR PRs with an exact paired sign-flip test, confirms once on a held-out set, and opens one PR per accepted

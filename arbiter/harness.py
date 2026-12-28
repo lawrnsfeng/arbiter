@@ -54,6 +54,9 @@ ROLE_DEPTH = 5
 OVERLAY = Path(__file__).with_name("omp-overlay.yml")
 DECIDE = "decide"
 DECIDE_MAX_USD_LIMIT = 5.0
+# evolve tick: the fix-writer and its reviewer; tools-less and Opus-only like decide, each call capped
+MINE_FIX, MINE_REVIEW = "mine-fix", "mine-review"
+CAPPED_ROLES = frozenset({DECIDE, MINE_FIX, MINE_REVIEW})
 
 
 class HarnessError(Exception):
@@ -205,15 +208,24 @@ def decide_model() -> str:
     return m
 
 
-def decide_max_usd() -> str:
-    raw = options.value("decide_max_usd")
+def _max_usd(key: str) -> str:
+    raw = options.value(key)
     try:
-        ok = 0 < float(raw) <= DECIDE_MAX_USD_LIMIT
+        ok = 0.01 <= float(raw) <= DECIDE_MAX_USD_LIMIT  # below a cent, a cap rounds to nothing in a budget
     except ValueError:
         ok = False
     if not ok:
-        raise ArbiterExit(2, "arbiter: ARBITER_DECIDE_MAX_USD must be a number in (0, 5]")
+        raise ArbiterExit(2, f"arbiter: {options.OPTIONS[key].env} must be a number in [0.01, 5]")
     return raw
+
+
+def decide_max_usd() -> str:
+    return _max_usd("decide_max_usd")
+
+
+def mine_fix_max_usd() -> str:
+    """The cap of each mine-fix and mine-review call."""
+    return _max_usd("mine_fix_max_usd")
 
 
 def argv(role: str, tools: Tools | str) -> list[str]:
@@ -233,13 +245,14 @@ def argv(role: str, tools: Tools | str) -> list[str]:
                 "--config",
                 str(OVERLAY),
             ]
-            if role == DECIDE:
-                cmd += ["--thinking", "medium", "--no-tools", "--max-cost", decide_max_usd()]
+            if role in CAPPED_ROLES:
+                cap = decide_max_usd() if role == DECIDE else mine_fix_max_usd()
+                cmd += ["--thinking", "medium", "--no-tools", "--max-cost", cap]
                 return [*cmd, "--model", decide_model()]
             cmd += ["--thinking", "high" if role in HIGH_THINKING else "medium" if role == REFACTOR else "low"]
             cmd += ["--tools", TOOL_NAMES["omp"][tools], "--approval-mode", "yolo"] if tools else ["--no-tools"]
         case "claude":
-            if role == DECIDE:
+            if role in CAPPED_ROLES:
                 decide_model()  # raises: no cost cap through claude -p
             # json: the reply plus its token usage (code.claude.com/docs/en/headless)
             cmd = ["claude", "-p", "--output-format", "json", "--tools", TOOL_NAMES["claude"][tools]]

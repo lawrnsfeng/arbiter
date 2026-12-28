@@ -41,6 +41,10 @@ FIX_TYPES = ("environment", "policy", "visibility", "recipe", "brief", "ignore")
 TAIL = 400
 FIX_WINDOW = 5  # a working form must follow its failure within this many calls of the same agent
 RETIRE_DAYS = 30
+ROLE_LINE_MIN = 40  # shorter role lines are boilerplate that many files hold
+CONTEXT_CHARS = 2000
+# omp system prompts mark their sections with a line like "⁂ Role"
+_SECTION = re.compile(r"^[⁂§] (\w[\w ]*)$")
 
 # failure classes in match order; real-failure is the code under work failing, not agent waste
 _CLASS_RES = (
@@ -90,7 +94,7 @@ _PREFIX = re.compile(
 )
 _CUT = re.compile(r"&&|\|\||[|;\n]")
 SUBCOMMANDS = frozenset(
-    "make cargo git gh npm npx docker go uv adb rtk devrem heavy-gate python3 node bun".split()  # noqa: SIM905
+    "make cargo git gh npm npx docker go uv adb rtk python3 node bun".split()  # noqa: SIM905
 )
 _VALUE_FLAGS = frozenset({"-C", "-c", "-R", "--repo"})
 RULE_FILES = re.compile(r"CLAUDE\.md|lessons-digest|\.claude/rules|RTK\.md")
@@ -146,6 +150,9 @@ class Call:
     exit: int
     tail: str
     chars: int = 0  # full result length, for the rule re-read cost
+    agent_type: str = ""  # session_init.agent of a subagent file
+    role: tuple[str, ...] = ()  # its Role section lines of at least ROLE_LINE_MIN characters
+    context: str = ""  # its Context section, cut to CONTEXT_CHARS
 
 
 def _now() -> datetime:
@@ -205,9 +212,37 @@ def _result_text(msg: dict[str, Any]) -> str:
     )
 
 
+def _sections(prompt: str) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    lines: list[str] = []
+    for line in prompt.splitlines():
+        if m := _SECTION.match(line.strip()):
+            lines = out.setdefault(m.group(1), [])
+        else:
+            lines.append(line)
+    return out
+
+
+def _init(path: Path) -> tuple[str, tuple[str, ...], str]:
+    """(agent type, Role lines, Context text) from a subagent file's session_init record; empty when it has none."""
+    with path.open(errors="replace") as f:
+        try:
+            rec = json.loads(f.readline())
+        except json.JSONDecodeError:
+            return "", (), ""
+    if not isinstance(rec, dict) or rec.get("type") != "session_init":
+        return "", (), ""
+    sp = rec.get("systemPrompt")
+    secs = _sections("\n".join(x for x in sp if isinstance(x, str)) if isinstance(sp, list) else str(sp or ""))
+    role = tuple(dict.fromkeys(s for ln in secs.get("Role", []) if len(s := ln.strip()) >= ROLE_LINE_MIN))
+    context = "\n".join(secs.get("Context", [])).strip()[:CONTEXT_CHARS]
+    return str(rec.get("agent") or ""), role, context
+
+
 def _calls_in(path: Path, session: str, agent: str, since: datetime) -> list[Call]:
     pending: dict[str, tuple[str, str, str]] = {}
     out: list[Call] = []
+    kind, role, context = _init(path)
     for at, msg in _messages(path):
         if msg.get("role") == "assistant":
             pending |= {cid: (cmd, at, msg.get("model", "")) for cid, cmd in _bash_calls(msg)}
@@ -217,7 +252,8 @@ def _calls_in(path: Path, session: str, agent: str, since: datetime) -> list[Cal
                 continue
             text = _result_text(msg)
             cmd, when, model = started
-            out.append(Call(session, agent, when, model, cmd, _exit_code(msg, text), text[-TAIL:], len(text)))
+            code, tail = _exit_code(msg, text), text[-TAIL:]
+            out.append(Call(session, agent, when, model, cmd, code, tail, len(text), kind, role, context))
     return out
 
 
@@ -270,11 +306,15 @@ def _norm(text: str) -> str:
     return _DIGITS.sub("N", _SHA.sub("SHA", _HOME.sub("~", text)))
 
 
+def error_line(tail: str) -> str:
+    """The failure's error line as printed; "" for a failure that printed nothing but harness markers."""
+    lines = [ln.strip() for ln in _MARKER_LINE.sub("", _ANSI.sub("", tail)).splitlines() if ln.strip()]
+    return next((ln for ln in reversed(lines) if _KEY_LINE.search(ln)), lines[-1] if lines else "")
+
+
 def error_key(tail: str) -> str:
-    """The failure's error line, normalised; "" for a failure that printed nothing but harness markers or numbers."""
-    lines = [ln.strip() for ln in _norm(_MARKER_LINE.sub("", _ANSI.sub("", tail))).splitlines() if ln.strip()]
-    hit = next((ln for ln in reversed(lines) if _KEY_LINE.search(ln)), lines[-1] if lines else "")
-    return hit[:100]
+    """The error line, normalised, so the same failure in two places keys the same."""
+    return _norm(error_line(tail))[:100]
 
 
 # --- redaction -------------------------------------------------------------------------------------------------
@@ -284,6 +324,10 @@ def redact(text: str) -> str:
     for rx in _SECRETS:
         text = rx.sub("<redacted>", text)
     return text
+
+
+def has_secret(text: str) -> bool:
+    return any(rx.search(text) for rx in _SECRETS)
 
 
 def _example(c: Call) -> dict[str, str] | None:
@@ -349,6 +393,8 @@ def _record(
     fp: str, meta: tuple[str, str, str], members: list[Call], fixes: Counter[str], total: int
 ) -> dict[str, Any]:
     cls, sig, key = meta
+    newest = max(members, key=lambda c: c.at)
+    types = sorted({c.agent_type for c in members if c.agent_type})
     return {
         "fingerprint": fp,
         "class": cls,
@@ -362,6 +408,14 @@ def _record(
         "rate_per_1k": round(len(members) * 1000 / total, 3),
         "examples": _examples(members),
         "fixes": dict(fixes.most_common()),
+        # for evolve tick's locating: the message as printed, and the failing agents' briefs
+        "error_line": redact(error_line(newest.tail)),
+        "agent_types": types,
+        "brief_lines": {
+            t: [redact(ln) for ln in dict.fromkeys(ln for c in members if c.agent_type == t for ln in c.role)]
+            for t in types
+        },
+        "context": redact(next((c.context for c in members if c.context), "")),
     }
 
 
@@ -746,7 +800,8 @@ def _days(text: str) -> timedelta:
     return timedelta(days=int(m.group(1)))
 
 
-def run(a: argparse.Namespace) -> int:
+def collect(a: argparse.Namespace) -> tuple[Path, dict[str, Any], list[dict[str, Any]]]:
+    """The mine pipeline short of publishing: the run dir (findings.json, report.md), the findings and the cards."""
     project = Path(a.project).expanduser().resolve()
     since = _now() - _days(a.since)
     if a.harness:
@@ -779,7 +834,12 @@ def run(a: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     (out / "findings.json").write_text(json.dumps(findings, indent=1))
     (out / "report.md").write_text(report(findings, cards, rejected, cmp))
+    return out, findings, cards
+
+
+def run(a: argparse.Namespace) -> int:
+    out, findings, cards = collect(a)
     if a.publish:
-        publish(project, clusters, cards)
+        publish(Path(findings["project"]), findings["clusters"], cards)
     print(out)
     return 0
