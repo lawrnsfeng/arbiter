@@ -27,9 +27,9 @@ Run them in order; each ends with its output on disk.
    proof check. Store input and the verbatim output under `research/examples/<slug>/`, with a `README.md` saying the
    command, tool version and date. Tools install into a scratch venv, `npx`, or `~/.cache/arbiter`, never into
    arbiter's dependencies. An example that cannot run is removed, not kept with invented output.
-3. **Map.** Fill the template's matrix: for each SDLC stage, what the technique does there and which arbiter or
-   devrem part would carry it (agent brief, gate, skill, planner, forge). Name existing coverage with its path; a stage
-   it does not apply to says `n/a` and why.
+3. **Map.** Fill the template's matrix: for each SDLC stage, what the technique does there and which arbiter part
+   would carry it (agent brief, gate, skill, planner). Name existing coverage with its path; a stage it does not apply
+   to says `n/a` and why.
 4. **Propose.** Draft ledger rows (`proposed`) in the research file's Proposals section, each citing source keys,
    with the evidence size stated (a measured result, an anecdote, or none). The integrator moves them into
    `docs/decisions.jsonl` and flips the booking row from `open` to `proposed`.

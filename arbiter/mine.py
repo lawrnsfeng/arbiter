@@ -90,7 +90,7 @@ _PREFIX = re.compile(
 )
 _CUT = re.compile(r"&&|\|\||[|;\n]")
 SUBCOMMANDS = frozenset(
-    "make cargo git gh npm npx docker go uv adb rtk devrem heavy-gate python3 node bun".split()  # noqa: SIM905
+    "make cargo git gh npm npx docker go uv adb rtk python3 node bun".split()  # noqa: SIM905
 )
 _VALUE_FLAGS = frozenset({"-C", "-c", "-R", "--repo"})
 RULE_FILES = re.compile(r"CLAUDE\.md|lessons-digest|\.claude/rules|RTK\.md")

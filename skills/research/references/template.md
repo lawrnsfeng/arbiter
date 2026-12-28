@@ -23,14 +23,14 @@ Mark `[INFERENCE]` where no source states it.
 Only tools relevant to arbiter's languages: Python, TypeScript, Go, Rust.
 
 ## 5. SDLC map
-| Stage | What the technique does here | Carried by (arbiter / devrem part, or proposed) | Existing coverage (path) |
+| Stage | What the technique does here | Carried by (arbiter part, or proposed) | Existing coverage (path) |
 |---|---|---|---|
-| Plan / spec | | planner, forge spec | |
+| Plan / spec | | planner spec | |
 | Design review | | EGM-style fresh review (T-49, T-50) | |
-| Implement | | rulebook, go/rust engineers | |
+| Implement | | rulebook, refactorer | |
 | Code review | | arbiter agents A1-A8, gates, state gate, verifier, proof agent | |
-| Test | | e2e-design, e2e-judge, test-engineer | |
-| Release | | A8, forge release step | |
+| Test | | e2e-design, e2e-judge | |
+| Release | | A8 | |
 | Operate | | runtime traces, metrics, alerts | |
 
 ## 6. Relation to the other booked topics
