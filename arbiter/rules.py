@@ -40,6 +40,7 @@ SHARED = 0.15
 # shortcut: a large chained group shows the model its first locations only; split groups if rules come back too wide
 PROMPT_LOCATIONS = 8
 MIN_LOCATIONS = 2  # pstack /correct: a class counts once it has happened twice
+SCAN_TIMEOUT = 600  # seconds per ast-grep scan
 PROMPT = """Accepted code-review findings in one repository flag the {language} code below. They may share one code \
 shape. Write one ast-grep rule (https://ast-grep.github.io/guide/rule-config.html) that matches that shape in the \
 locations' code and not in correct code, so a linter catches the mistake from now on.
@@ -158,15 +159,19 @@ def binary() -> str:
 
 
 def scan(rule: Path, cwd: Path, paths: list[str]) -> list[dict[str, Any]]:
-    """ast-grep hits of one rule file over `paths` (relative to cwd); a rule ast-grep cannot load raises ValueError."""
-    p = subprocess.run(
-        [binary(), "scan", "--rule", str(rule), "--json=stream", *paths],
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        errors="replace",
-        timeout=600,
-    )
+    """ast-grep hits of one rule file over `paths` (relative to cwd); a rule ast-grep cannot load, or a scan that
+    times out, raises ValueError."""
+    try:
+        p = subprocess.run(
+            [binary(), "scan", "--rule", str(rule), "--json=stream", *paths],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=SCAN_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise ValueError(f"ast-grep timed out after {SCAN_TIMEOUT}s") from e
     if p.returncode not in (0, 1):  # 1: error-severity hits found
         raise ValueError(p.stderr.strip()[-400:] or f"ast-grep exit {p.returncode}")
     return [json.loads(ln) for ln in p.stdout.splitlines() if ln.strip()]

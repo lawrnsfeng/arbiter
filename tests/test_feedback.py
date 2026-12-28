@@ -74,6 +74,62 @@ def test_last_verdict_wins_per_run_and_id(tmp_path: Path, repo: Path) -> None:
     assert feedback.near_dismissed("acme__calc", _f("x")) is None
 
 
+def test_partial_line_in_store_is_skipped(tmp_path: Path, repo: Path) -> None:
+    run = _run(tmp_path, repo, "run1", [_f("f1")])
+    feedback.record(run, ["f1"], "dismissed", "noise")
+    with feedback.path("acme__calc").open("a") as fh:
+        fh.write('{"v": 1, "at": "2026')  # a writer killed mid-append
+    assert [r["id"] for r in feedback.load("acme__calc")] == ["f1"]
+    feedback.record(run, ["f1"], "accepted", "")  # the next verdict must not fuse with the torn line
+    assert [(r["id"], r["verdict"]) for r in feedback.load("acme__calc")] == [("f1", "accepted")]
+
+
+def test_load_skips_rows_that_are_not_objects_and_missing_store_is_empty(repo: Path) -> None:
+    assert feedback.load("acme__calc") == []
+    p = feedback.path("acme__calc")
+    p.parent.mkdir(parents=True)
+    row = {"run": "r", "id": "f1", "verdict": "dismissed"}
+    p.write_text(f"null\n[1]\n\n{json.dumps(row)}\n")
+    assert feedback.load("acme__calc") == [row]
+
+
+def test_cli_accept_with_reason_then_list(tmp_path: Path, repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    run = _run(tmp_path, repo, "run1", [_f("f1"), _f("g1", source="gate", agents=["ruff"], agent="", line=2)])
+    assert cli.main(["feedback", "accept", str(run), "f1", "--reason", "fixed in #12"]) == 0
+    assert cli.main(["feedback", "dismiss", str(run), "g1", "--reason", "style"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out == [
+        f"1 accepted · {feedback.path('acme__calc')}",
+        f"1 dismissed · {feedback.path('acme__calc')}",
+    ]
+    assert feedback.load("acme__calc")[0]["reason"] == "fixed in #12"
+    assert cli.main(["feedback", "list", "--repo", str(repo)]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"run1 f1 accepted `pkg/calc.py:5` A1: {NULL} (fixed in #12)",
+        f"run1 g1 dismissed `pkg/calc.py:2` -: {NULL} (style)",
+    ]
+
+
+def test_cli_list_and_rates_on_a_repo_without_verdicts(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["feedback", "list", "--repo", str(repo)]) == 0
+    assert capsys.readouterr().out == ""
+    assert cli.main(["feedback", "rates", "--repo", str(repo)]) == 0
+    assert capsys.readouterr().out.split() == ["agent", "accepted", "dismissed", "acted_on"]
+
+
+@pytest.mark.parametrize("argv", [[], ["purge"]])
+def test_cli_missing_or_unknown_subcommand_exits_2(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as e:
+        cli.main(["feedback", *argv])
+    assert e.value.code == 2 and "usage: arbiter feedback" in capsys.readouterr().err
+
+
+def test_repo_without_origin_keys_by_name_and_root_commit(repo: Path) -> None:
+    subprocess.run(["git", "-C", str(repo), "remote", "remove", "origin"], check=True)
+    root = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout
+    assert feedback.repo_key(repo) == f"app__{root[:12]}"
+
+
 def test_unknown_id_exits_2_and_writes_nothing(tmp_path: Path, repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run = _run(tmp_path, repo, "run1", [_f("f1")])
     with pytest.raises(ArbiterExit) as e:
@@ -97,9 +153,14 @@ def test_near_duplicate_matches_shift_and_rewording_not_other_file_or_axis(tmp_p
     feedback.record(run, ["f2"], "accepted", "")
     shifted = _f("n1", line=9, end_line=9, claim="ZeroDivisionError when total() gets an empty values list: len(xs)")
     assert (feedback.near_dismissed("acme__calc", shifted) or {}).get("id") == "f1"
-    # a wholly different claim still matches on the same flagged line
-    same_line = _f("n2", line=12, claim="float result loses precision", quote="return s / len(xs)")
-    assert (feedback.near_dismissed("acme__calc", same_line) or {}).get("id") == "f1"
+    # the same distinctive flagged line anchors a reworded claim moved far down the file
+    moved = _f("n2", line=300, claim=NULL + " again", quote="return s / len(xs)")
+    assert (feedback.near_dismissed("acme__calc", moved) or {}).get("id") == "f1"
+    # a different bug on the same flagged line, or a similar claim elsewhere in the file, is another issue
+    other_bug = _f("n6", claim="float result loses precision for large integers", quote="return s / len(xs)")
+    assert feedback.near_dismissed("acme__calc", other_bug) is None
+    assert feedback.near_dismissed("acme__calc", _f("n7", line=400, end_line=400)) is None
+    assert feedback.near_dismissed("acme__calc", _f("n8", line=400, quote="return None")) is None
     assert feedback.near_dismissed("acme__calc", _f("n3", file="pkg/util.py")) is None
     assert feedback.near_dismissed("acme__calc", _f("n4", axis="security", axes=["security"])) is None
     assert feedback.near_dismissed("acme__calc", _f("n5", claim="mutable default argument cache leaks")) is None
@@ -148,8 +209,3 @@ def test_rates_count_per_agent_and_tool(tmp_path: Path, repo: Path, capsys: pyte
 def test_repo_key_from_origin(repo: Path, url: str, key: str) -> None:
     subprocess.run(["git", "-C", str(repo), "remote", "set-url", "origin", url], check=True)
     assert feedback.repo_key(repo) == key
-
-
-def test_repo_key_without_origin_is_dir_name(repo: Path) -> None:
-    subprocess.run(["git", "-C", str(repo), "remote", "remove", "origin"], check=True)
-    assert feedback.repo_key(repo) == "app"

@@ -437,12 +437,16 @@ def resolve(spec: ToolSpec) -> ToolSpec:
 
 
 def _download(url: str, sha256: str) -> bytes | str:
-    """The pinned release asset's bytes, or the error text when its digest differs."""
+    """The pinned release asset's bytes, or the error text when the body is cut short or its digest differs."""
     import hashlib
+    import http.client
     import urllib.request
 
-    with urllib.request.urlopen(url, timeout=300) as r:
-        data: bytes = r.read()
+    try:
+        with urllib.request.urlopen(url, timeout=300) as r:
+            data: bytes = r.read()
+    except http.client.HTTPException as e:  # a truncated body (IncompleteRead) is not an OSError
+        return f"download failed: {e!r}"
     if (got := hashlib.sha256(data).hexdigest()) != sha256:
         return f"sha256 {got} does not match the pinned {sha256}"
     return data

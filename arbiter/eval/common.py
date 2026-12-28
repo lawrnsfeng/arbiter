@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections import Counter
@@ -113,6 +114,8 @@ def apply_models(a: argparse.Namespace) -> harness.Settings:
     """Resolve and preflight the models once, then export them and --decompose to the child `arbiter run`
     processes and the judge."""
     os.environ["ARBITER_PRESET"] = "none"  # benchmark children never load the user's presets
+    # nor the owner's feedback store or mined rules: a score must not depend on host state
+    os.environ["XDG_STATE_HOME"] = tempfile.mkdtemp(prefix="arbiter-eval-state-")
     for flag, var in RUN_FLAGS:
         if value := getattr(a, flag, None):
             os.environ[var] = value

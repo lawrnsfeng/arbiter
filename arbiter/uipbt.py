@@ -40,6 +40,7 @@ WAIT_TRIES = 60  # half-second polls of the origin before the run gives up on th
 NO_ANSWER = 3  # exit code of the sandboxed script when the app never answered at its origin
 TOOLS = frozenset({"bombadil", "chromium"})
 VIOLATED = re.compile(r"^(\w+) was violated:", re.MULTILINE)
+DIVERGED = "reproduction and original test diverged"  # bombadil's error (exit 1) when a replay leaves the trace
 STACK = re.compile(r"\bat \(?https?://[^/\s)]+(/[^\s:)]*)?:(\d+):\d+")
 BLOCK_LINES = 15
 
@@ -53,7 +54,7 @@ def config(wt: Path) -> Serve | None:
     """`[uipbt]` serve and origin from HEAD's .arbiter.toml, or None when either is missing."""
     try:
         t = tomllib.loads((wt / options.REPO_FILE).read_text()).get("uipbt")
-    except (FileNotFoundError, tomllib.TOMLDecodeError):
+    except (FileNotFoundError, UnicodeDecodeError, tomllib.TOMLDecodeError):
         return None
     if not isinstance(t, dict):
         return None
@@ -111,7 +112,7 @@ def script(cfg: Serve, args: list[str], spec: Path) -> list[str]:
         "-c",
         f"({cfg.serve}) >/dev/null 2>&1 &\n"
         f"for _ in $(seq {WAIT_TRIES}); do\n"
-        f"  curl -s -o /dev/null {origin} && CHROME={chrome} exec {bombadil}\n"
+        f"  curl -s --max-time 2 -o /dev/null {origin} && CHROME={chrome} exec {bombadil}\n"
         "  sleep 0.5\ndone\n"
         f"echo arbiter: the app never answered at {origin} >&2; exit {NO_ANSWER}",
     ]
@@ -150,6 +151,13 @@ def _finding(
     return f
 
 
+def _error(run: RunDir, rel: str, rec: ExecRecord, what: str) -> None:
+    """A coverage note for a bombadil run that ended without a verdict (server, browser, timeout)."""
+    tail = (rec["stderr_tail"] or rec["stdout_tail"]).strip().splitlines()[-1:] or [""]
+    timed = " (timed out)" if rec["timed_out"] else ""
+    run.cov(notes=[f"uipbt {rel}: bombadil {what} exit {rec['exit_code']}{timed}: {tail[0][:200]}"])
+
+
 def _one(run: RunDir, cfg: Serve, spec: Path, ui: list[DiffFile], g: dict[str, Any]) -> dict[str, Any]:
     rel = spec.relative_to(run / "wt").as_posix()
     out = run / "proofs" / "uipbt"
@@ -170,14 +178,17 @@ def _one(run: RunDir, cfg: Serve, spec: Path, ui: list[DiffFile], g: dict[str, A
     if head["exit_code"] == 0:
         return row | {"result": "clean"}
     if not (props := violated(head)):
-        tail = (head["stderr_tail"] or head["stdout_tail"]).strip().splitlines()[-1:] or [""]
-        timed = " (timed out)" if head["timed_out"] else ""
-        run.cov(notes=[f"uipbt {rel}: bombadil exit {head['exit_code']}{timed}: {tail[0][:200]}"])
+        _error(run, rel, head, "run")
         return row | {"result": "error"}
     prop = props[0]
     again = replay("replay")
     row |= {"property": prop, "replay_exit_code": again["exit_code"]}
     if not violated(again, prop):
+        # only a replay that ran to its end can diverge: clean (0), another property (2) or bombadil's divergence error
+        ran = again["exit_code"] in (0, 2) or DIVERGED in again["stdout_tail"] + again["stderr_tail"]
+        if again["timed_out"] or not ran:
+            _error(run, rel, again, "replay")
+            return row | {"result": "error"}
         g["findings"].append(_finding(len(g["findings"]) + 1, head, prop, rel, ui, replayed=False))
         return row | {"result": "diverged"}
     base = replay("base", base=True)

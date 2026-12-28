@@ -1,4 +1,7 @@
 import hashlib
+import http.client
+import shutil
+import urllib.request
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -32,7 +35,7 @@ def _plan(*files: DiffFile) -> Plan:
     return cast(Plan, {"files": list(files)})
 
 
-def _rec(exit_code: int, stdout: str = "") -> ExecRecord:
+def _rec(exit_code: int, stdout: str = "", *, stderr: str = "", timed_out: bool = False) -> ExecRecord:
     return ExecRecord(
         exec_id=f"x{exit_code}{len(stdout)}",
         cmd="bash -c …",
@@ -41,9 +44,9 @@ def _rec(exit_code: int, stdout: str = "") -> ExecRecord:
         base=False,
         exit_code=exit_code,
         stdout_tail=stdout,
-        stderr_tail="",
+        stderr_tail=stderr,
         duration_s=1.0,
-        timed_out=False,
+        timed_out=timed_out,
     )
 
 
@@ -79,8 +82,12 @@ def _runner(monkeypatch: pytest.MonkeyPatch, head: ExecRecord, replay: ExecRecor
     return calls
 
 
-def test_option_off_runs_nothing(run: RunDir, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ARBITER_UIPBT", "0")
+@pytest.mark.parametrize("value", ["0", None], ids=["off", "unset"])
+def test_option_off_runs_nothing(run: RunDir, monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
+    if value is None:  # the default must be off
+        monkeypatch.delenv("ARBITER_UIPBT")
+    else:
+        monkeypatch.setenv("ARBITER_UIPBT", value)
     calls = _runner(monkeypatch, _rec(2, CRASH), _rec(2, CRASH), _rec(0))
     uipbt.run(run, _plan(_file("public/main.js")))
     assert calls == []
@@ -97,8 +104,16 @@ def test_option_off_runs_nothing(run: RunDir, monkeypatch: pytest.MonkeyPatch) -
             ["public/main.js"],
             "[uipbt]",
         ),
+        (lambda wt: (wt / ".arbiter.toml").write_bytes(b"[uipbt]\nserve = '\xff'\n"), ["public/main.js"], "[uipbt]"),
+        (shutil.rmtree, ["public/main.js"], "no HEAD worktree"),
+        (lambda wt: (tools.BIN / "chromium").unlink(), ["public/main.js"], "chromium not installed"),
+        (
+            lambda wt: (wt.parent / "sandbox.json").write_text('{"status": "failed", "notes": [], "fetch": []}'),
+            ["public/main.js"],
+            "sandbox unavailable",
+        ),
     ],
-    ids=["no-spec", "no-ui-change", "no-origin"],
+    ids=["no-spec", "no-ui-change", "no-origin", "undecodable-config", "no-worktree", "no-chromium", "no-sandbox"],
 )
 def test_skips_with_a_coverage_note(
     run: RunDir, monkeypatch: pytest.MonkeyPatch, setup: Callable[[Path], object], files: list[str], why: str
@@ -159,6 +174,45 @@ def test_replay_violating_another_property_is_report_only(run: RunDir, monkeypat
     assert f["placement"] == Placement.SUSPECTED
 
 
+@pytest.mark.parametrize(
+    ("head", "replay", "calls", "note"),
+    [
+        (
+            _rec(1, stderr="Error: failed to launch Chromium\n"),
+            _rec(2, CRASH),
+            ["head"],
+            "bombadil run exit 1: Error: failed to launch Chromium",
+        ),
+        (_rec(-9, "Clicking <a>\n", timed_out=True), _rec(2, CRASH), ["head"], "bombadil run exit -9 (timed out)"),
+        (
+            _rec(2, CRASH),
+            _rec(3, stderr="arbiter: the app never answered at http://127.0.0.1:8931/\n"),
+            ["head", "replay"],
+            "bombadil replay exit 3: arbiter: the app never answered",
+        ),
+        (
+            _rec(2, CRASH),
+            _rec(-9, "Clicking <a>\n", timed_out=True),
+            ["head", "replay"],
+            "bombadil replay exit -9 (timed out)",
+        ),
+    ],
+    ids=["run-crashed", "run-timed-out", "replay-no-server", "replay-timed-out"],
+)
+def test_run_without_a_verdict_is_a_coverage_note_not_a_finding(
+    run: RunDir, monkeypatch: pytest.MonkeyPatch, head: ExecRecord, replay: ExecRecord, calls: list[str], note: str
+) -> None:
+    got = _runner(monkeypatch, head, replay, _rec(0))
+    uipbt.run(run, _plan(_file("public/main.js")))
+    assert got == calls
+    g = run.load("gates.json")
+    assert g["findings"] == [] and g["preexisting"] == []
+    cov = run.load("coverage.json")
+    assert cov["uipbt"][0]["result"] == "error"
+    [n] = cov["notes"]
+    assert n.startswith("uipbt e2e/bombadil/tally.spec.ts: ") and note in n
+
+
 def test_clean_run_adds_nothing(run: RunDir, monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _runner(monkeypatch, _rec(0, "Test finished after time limit!\n"), _rec(2, CRASH), _rec(0))
     uipbt.run(run, _plan(_file("public/main.js")))
@@ -191,3 +245,64 @@ def test_install_zip_links_a_named_member_and_keeps_its_helpers_executable(
     assert (tools.BIN / "chromium").resolve() == (tools.CACHE / "chromium/chrome-linux64/chrome").resolve()
     assert (tools.CACHE / "chromium/chrome-linux64/chrome_crashpad_handler").stat().st_mode & 0o111
     assert not (tools.CACHE / "chromium/chrome-linux64/resources.pak").stat().st_mode & 0o111
+
+
+def test_install_zip_without_the_member_links_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tools, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(tools, "BIN", tmp_path / "cache" / "bin")
+    tools.BIN.mkdir(parents=True)
+    z = tmp_path / "chrome.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("chrome-linux64/chrome_crashpad_handler", "#!/bin/sh\n")
+    digest = hashlib.sha256(z.read_bytes()).hexdigest()
+    msg = tools._install_zip("chromium", z.as_uri(), digest, "chrome-linux64/chrome")
+    assert msg == "expected one */chrome-linux64/chrome in the archive, found 0"
+    assert not (tools.BIN / "chromium").exists()
+
+
+@pytest.fixture
+def bin_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(tools, "BIN", tmp_path / "bin")
+    tools.BIN.mkdir()
+    return tools.BIN
+
+
+def test_install_bin_through_install_writes_an_executable(bin_dir: Path, tmp_path: Path) -> None:
+    exe = tmp_path / "bombadil-x86_64-linux"
+    exe.write_text("#!/bin/sh\necho 0.9.0\n")
+    digest = hashlib.sha256(exe.read_bytes()).hexdigest()
+    (bin_dir / "bombadil").write_text("old")  # an earlier version is replaced
+    assert tools._install("bombadil", "bin", f"{exe.as_uri()} {digest}", {}) is None
+    assert (bin_dir / "bombadil").read_bytes() == exe.read_bytes()
+    assert (bin_dir / "bombadil").stat().st_mode & 0o777 == 0o755
+
+
+def test_install_bin_digest_mismatch_installs_nothing(bin_dir: Path, tmp_path: Path) -> None:
+    exe = tmp_path / "bombadil-x86_64-linux"
+    exe.write_text("#!/bin/sh\n")
+    msg = tools._install_bin("bombadil", exe.as_uri(), "0" * 64)
+    assert msg is not None and msg.startswith("sha256 ") and msg.endswith(f"pinned {'0' * 64}")
+    assert not (bin_dir / "bombadil").exists()
+
+
+def test_install_bin_unreachable_url_is_an_error_text(bin_dir: Path, tmp_path: Path) -> None:
+    msg = tools._install_bin("bombadil", (tmp_path / "missing").as_uri(), "0" * 64)
+    assert msg is not None and "missing" in msg
+    assert not (bin_dir / "bombadil").exists()
+
+
+def test_install_bin_truncated_body_is_an_error_text(bin_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Cut:
+        def __enter__(self) -> "Cut":
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            raise http.client.IncompleteRead(b"\x7fELF", 1000)
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: Cut())
+    msg = tools._install_bin("bombadil", "https://example.invalid/bombadil", "0" * 64)
+    assert msg is not None and msg.startswith("download failed: IncompleteRead(")
+    assert not (bin_dir / "bombadil").exists()

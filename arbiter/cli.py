@@ -324,7 +324,7 @@ def _dispatch(a: argparse.Namespace) -> int:
                 F.tally(f, votes.get(f["id"], []), p["effort"])
             run.save("tallied.json", cands)
         case "gate":
-            P.final_gate(run, p)
+            P.feedback_gate(run, p, P.final_gate(run, p))
         case "report":
             allf = run.load("final.json", [])
             v = F.verdict(allf)

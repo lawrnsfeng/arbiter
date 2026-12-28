@@ -21,6 +21,9 @@ TOOL_AGENTS = frozenset({"sast", "crosshair", "ST"})
 # rewordings of one issue keep most content words; distinct issues in one file share at most the file's identifiers,
 # which on the eval corpus stays under a third, so half the union separates them with margin
 SIMILAR = 0.5
+# a dismissed line drifts with edits above it; farther away it is another place in the file, so another issue
+LINE_SLACK = 20
+QUOTE_MIN = 12  # `return None` or `}` occurs everywhere; only a distinctive flagged line anchors a match
 WORD = re.compile(r"[a-z0-9_]{3,}")
 REMOTE = re.compile(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$")
 
@@ -32,11 +35,13 @@ def state_dir() -> Path:
 
 
 def repo_key(repo: Path) -> str:
-    """`owner__name` from origin's URL (https or ssh form), else the repo directory's name."""
+    """`owner__name` from origin's URL (https or ssh form), else the directory's name and its root commit, so two
+    unrelated checkouts named alike never share a store."""
     url = diff.git(repo, "remote", "get-url", "origin", check=False).strip()
     if m := REMOTE.search(url):
         return f"{m[1]}__{m[2]}"
-    return repo.resolve().name
+    root = diff.git(repo, "rev-list", "--max-parents=0", "HEAD", check=False).split()
+    return f"{repo.resolve().name}__{root[0][:12]}" if root else repo.resolve().name
 
 
 def path(key: str) -> Path:
@@ -86,22 +91,33 @@ def record(run_dir: Path, ids: list[str], verdict: str, reason: str) -> list[Rec
         })  # fmt: skip
     p = path(key)
     p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open("a") as out:
+    with p.open("ab+") as out:
         fcntl.flock(out, fcntl.LOCK_EX)
-        out.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+        # a writer killed mid-append leaves a line without its newline; start on a fresh line so this row stays whole
+        text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+        if out.seek(0, os.SEEK_END):
+            out.seek(-1, os.SEEK_END)
+            if out.read(1) != b"\n":
+                text = "\n" + text
+        out.write(text.encode())  # append mode: always lands at the end
     return rows
 
 
 def load(key: str) -> list[Record]:
     """Effective records: the last verdict per (run, id)."""
     try:
-        lines = path(key).read_text().splitlines()
-    except FileNotFoundError:
+        with path(key).open() as fh:
+            fcntl.flock(fh, fcntl.LOCK_SH)
+            lines = fh.read().splitlines()
+    except FileNotFoundError:  # no verdict recorded for this repo yet
         return []
     last: dict[tuple[str, str], Record] = {}
     for ln in lines:
-        if ln.strip():
+        try:
             r = json.loads(ln)
+        except json.JSONDecodeError:  # a writer killed mid-append leaves a partial line; the rows around it stand
+            continue
+        if isinstance(r, dict):
             last.pop((r["run"], r["id"]), None)  # re-insert so order follows the latest verdict
             last[r["run"], r["id"]] = r
     return list(last.values())
@@ -119,6 +135,7 @@ def _near(dismissed: list[Record], f: Finding) -> Record | None:
     want = _words(f.get("claim", ""))
     quote = _norm(f.get("quote", ""))
     axes = {f.get("axis"), *f.get("axes", [])}
+    line = int(f.get("line") or 0)
     for r in reversed(dismissed):  # newest dismissal first
         if r["file"] != f.get("file"):
             continue
@@ -126,9 +143,10 @@ def _near(dismissed: list[Record], f: Finding) -> Record | None:
         if not (r["rule"] == rule if r["rule"] and rule else axes & {r["axis"], *r["axes"]}):
             continue
         have = _words(r["claim"])
-        sim = len(want & have) / len(want | have) if want | have else 0.0
-        first = next((_norm(x) for x in r["code"].splitlines() if x.strip()), "")
-        if sim >= SIMILAR or (quote and quote == first):
+        if not want | have or len(want & have) / len(want | have) < SIMILAR:
+            continue
+        lines = {_norm(x) for x in r["code"].splitlines()}
+        if abs(line - r["line"]) <= LINE_SLACK or (len(quote) >= QUOTE_MIN and quote in lines):
             return r
     return None
 
@@ -138,8 +156,8 @@ def _dismissed(key: str) -> list[Record]:
 
 
 def near_dismissed(key: str, f: Finding) -> Record | None:
-    """The dismissed record `f` repeats: same file, same rule (when both have one) or a shared axis, and a similar
-    claim or the same flagged first line. Accepted records never match."""
+    """The dismissed record `f` repeats: same file, same rule (when both have one) or a shared axis, a similar claim,
+    and either a nearby line or the same distinctive flagged line. Accepted records never match."""
     return _near(_dismissed(key), f)
 
 

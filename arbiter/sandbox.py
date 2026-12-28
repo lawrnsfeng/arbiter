@@ -132,7 +132,7 @@ def bwrap_argv(run: Path, cwd: Path, net: bool) -> list[str]:
     CACHE.mkdir(parents=True, exist_ok=True)
     argv += ["--bind", str(CACHE), str(CACHE), "--ro-bind", str(run), str(run)]
     # the host runs these tools outside the sandbox (state checkers, analyzers): sandboxed code must not replace them
-    for tool_dir in (CACHE / "bin", CACHE / "uvtools", CACHE / "z3", CACHE / "installed", CACHE / "dl", CACHE / "elan"):
+    for tool_dir in (CACHE / d for d in ("bin", "uvtools", "z3", "installed", "dl", "elan", "chromium")):
         if tool_dir.exists():
             argv += ["--ro-bind", str(tool_dir), str(tool_dir)]
     for sub in (*WORKTREES, "proofs"):

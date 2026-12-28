@@ -25,7 +25,6 @@ from . import (
     agents,
     decisions,
     decompose,
-    diff,
     feedback,
     harness,
     maintain,
@@ -1772,9 +1771,12 @@ def decide(run: RunDir, p: Plan, it: dict[str, Any], allf: list[Finding]) -> lis
 def feedback_gate(run: RunDir, p: Plan, allf: list[Finding]) -> None:
     """I5: a reported finding that repeats one the owner dismissed in this repo is suppressed: listed with the
     dismissal, never counted toward the verdict."""
-    hits = feedback.suppress(
-        feedback.repo_key(Path(p["repo"])), [f for f in allf if f.get("placement") in report.REPORTED]
-    )
+    reported = [f for f in allf if f.get("placement") in report.REPORTED]
+    try:
+        hits = feedback.suppress(feedback.repo_key(Path(p["repo"])), reported)
+    except (OSError, KeyError, TypeError) as e:  # a hand-edited store must not cost the review its report
+        run.cov(feedback={"error": str(e)})
+        return
     for f, r in hits:
         f["placement"] = Placement.SUPPRESSED
         f["placement_reason"] = f"dismissed in {r['run']} {r['id']}: {r['reason']}"
@@ -1786,14 +1788,10 @@ def feedback_gate(run: RunDir, p: Plan, allf: list[Finding]) -> None:
 
 def rule_scan(run: RunDir, p: Plan) -> None:
     """T-79 P3: the repo's stored candidate rules, hits on changed lines only; a candidate never fails a review."""
-    changed = {
-        f["path"]: {n for a, b in diff.hunk_ranges(f["hunks"]) for n in range(a, b + 1)}
-        for f in p["files"]
-        if not f["excluded"]
-    }
+    changed = {path: {n for a, b in rs for n in range(a, b + 1)} for path, rs in pr_ranges(p).items()}
     try:
         run.save("rules.json", rules.scan_diff(Path(p["repo"]), p["base"], p["head"], changed))
-    except (ArbiterExit, ValueError) as e:
+    except (ArbiterExit, ValueError, KeyError, OSError, subprocess.SubprocessError) as e:
         run.cov(rules={"error": str(e)})
 
 
