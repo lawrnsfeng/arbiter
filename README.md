@@ -159,6 +159,23 @@ to `~/.cache/arbiter/evolve/mine/<project>/tick.json`, so a rerun redoes only ca
 findings; the report gains a `## Tick` section. It needs `--harness omp`, never merges or closes a PR, and never
 writes to a main checkout.
 
+`arbiter feedback accept|dismiss RUN ID... [--reason TEXT]` records your verdict on a run's findings (roadmap I5);
+a dismissal needs a reason. Rows go to `$XDG_STATE_HOME/arbiter/feedback/<owner__repo>.jsonl` with the flagged code
+cut from the reviewed commit; the last verdict per finding wins. In every later review of that repo, a finding that
+repeats a dismissal (same file, same rule or axis, a similar claim or the same flagged line) is suppressed: it moves
+to the report's `Suppressed by your past dismissals` section with the dismissal's reason and never counts toward
+the verdict; a finding with a confirmed proof is never suppressed. `arbiter feedback list|rates` shows the store and
+each agent's acted-on rate.
+
+`arbiter rules mine [--max 5]` turns recurring accepted findings into candidate ast-grep rules (ledger T-79). It
+counts one location once whatever agents or axes reported it, drops tool-emitted findings, groups locations with
+similar claims, and asks the finder model for a rule plus a bad and a good snippet per group. A rule is kept only if
+ast-grep (pinned, installed into `~/.cache/arbiter/bin`) shows it matching at least two accepted locations and none
+of the good snippet or the dismissed findings' code; kept rules go to `$XDG_STATE_HOME/arbiter/rules/<owner__repo>/`.
+Every review then scans the stored rules over base and head and lists, under `Rule candidates`, the matches on
+changed lines only, so a pattern the repo already holds never fails a PR for its old matches. arbiter never adds a
+rule to the reviewed repo: a human copies it. `arbiter rules list|show ID` prints them.
+
 ## Options
 
 <!-- options:begin (arbiter options render) -->
@@ -189,6 +206,7 @@ Precedence: flag > environment > --preset > repo .arbiter.toml > your default pr
 | diffcov |  | `ARBITER_DIFFCOV` | `0` | 0, 1 | T-72 | changed lines no test runs |
 | unslop |  | `ARBITER_UNSLOP` | `1` | 0, 1 | T-76 | unslop-anything UI detector on changed TS/JS |
 | unslop_wiring |  | `ARBITER_UNSLOP_WIRING` | `0` | 0, 1 | T-76 | links, fields, handlers and ids the PR drops (unslop-anything) |
+| uipbt | `--uipbt` | `ARBITER_UIPBT` | `0` | 0, 1 | T-77 | run e2e/bombadil UI specs on HEAD in the sandbox ([uipbt] serve, origin in .arbiter.toml) |
 | preset | `--preset` | `ARBITER_PRESET` | `""` |  | A-29 | named preset; `none` disables presets |
 | cache |  | `ARBITER_CACHE` | `~/.cache/arbiter` |  |  | tool cache; environment only |
 | judge | `--judge` | `ARBITER_JUDGE` | `auto` | auto, sonnet |  | eval judge |
@@ -336,8 +354,8 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-68 | A8 fires on flag-evaluation calls; the state gate needs the flag-off side of a changed flag branch executed | adopted |
 | T-69 | Bandit B101 hits are not E2 support for agent findings | adopted |
 | T-72 | Changed executable lines no test runs | switch: kept off 2026-12-21: +1 reference, precision 0.14 per finding (§3.15, §3.16) |
-| T-77 | Research: UI property fuzzing (Bombadil): random exploration of web and terminal UIs against properties; where e2e-design and e2e-judge carry it | adopted: P1 built (e2e-design UIPBT technique, harness rule 2b, exploration run; e2e-judge stability and O2 cap); P2 built (a violation is shrunk, replayed and rewritten as a frozen-suite test, e2e-design step 11); P3 proposed; P4 proposed; P5 proposed |
-| T-78 | Research: Verification map: a per-repo feature map an agent drives to prove app behaviour; how e2e-design builds and maintains it | adopted: P1 built (e2e-design reads e2e/features/ for extra map: entry points, never expected values); P2 built (e2e-design --map and references/feature-map.md); P3 built (e2e-judge step 8b map drift, reported, not graded); P4 proposed; P5 proposed |
+| T-77 | Research: UI property fuzzing (Bombadil): random exploration of web and terminal UIs against properties; where e2e-design and e2e-judge carry it | adopted: P1 built (e2e-design UIPBT technique, harness rule 2b, exploration run; e2e-judge stability and O2 cap); P2 built (a violation is shrunk, replayed and rewritten as a frozen-suite test, e2e-design step 11); P3 built as opt-in --uipbt (default 0; a violation counts only when its trace replays, then E4 against a clean base replay); trial on seeded ts-29..31, n=1 per arm: recall 1.0 both arms (agents already found all 3), verdict pass→block on 2 of 3, precision 0.5→0.444 (invariant violations have no stack frame, placed on the first changed UI line); default-on awaits owner decision on more cases (research/examples/ui-fuzzing/uipbt-eval.out); P4 deferred (owner 2026-12-28: until real use); P5 deferred (same) |
+| T-78 | Research: Verification map: a per-repo feature map an agent drives to prove app behaviour; how e2e-design builds and maintains it | adopted: P1 built (e2e-design reads e2e/features/ for extra map: entry points, never expected values); P2 built (e2e-design --map and references/feature-map.md); P3 built (e2e-judge step 8b map drift, reported, not graded); P4 rejected (owner 2026-12-28: the one A/B found the same 3 bugs with 57% more tokens with the map); P5 deferred (owner 2026-12-28: until real use) |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |

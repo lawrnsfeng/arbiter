@@ -1,0 +1,9 @@
+[
+  {
+    "file": "public/main.js",
+    "line": 23,
+    "axes": ["edge", "logic"],
+    "must": true,
+    "note": "parseInt of the typed text is NaN for an empty or non-numeric field and negative for \"-2\", so the total shows $NaN or a negative amount; clamp to a whole number >= 1 like the - button does"
+  }
+]

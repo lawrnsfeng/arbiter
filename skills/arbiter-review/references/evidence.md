@@ -80,3 +80,14 @@ Evolvability axes (`maintainability idiom design docs`) need no execution proof.
 | quick | E1, E3 |
 | standard | E1, E2, E3, E4, E5, E6, E8 |
 | deep | E1–E9 |
+
+## UI property runs (T-77, `--uipbt`)
+
+With `ARBITER_UIPBT=1`, arbiter itself (no agent) runs each `e2e/bombadil/*.spec.ts` once, at most 2 minutes, in the sandbox against the HEAD build, when the diff changes a UI file. The repo states how to serve the app in `.arbiter.toml`: `[uipbt] serve` (a shell command run from the repo root) and `origin` (its URL); without them the run is skipped with a coverage note. Bombadil 0.9.0 and Chrome for Testing are pinned in the tool cache (`arbiter tools install bombadil chromium`), so the sandbox never downloads.
+
+| Outcome | Evidence | Report |
+|---|---|---|
+| Violation, the trace replays (`--reproduce`) to the same property on HEAD, base replays it without that property | E4: fails on HEAD (the replay), passes on base | blocking `logic` finding at the stack frame's changed line, else the first changed UI line |
+| Same, and base violates the same property | pre-existing | pre-existing gate, not a finding |
+| Violation whose replay diverges or violates another property | none | suspected, never blocks |
+| Clean run, or a run that errors | none: a bounded run proves nothing | coverage note on error only |

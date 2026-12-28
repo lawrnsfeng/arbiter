@@ -1,0 +1,1 @@
+feat(tally): Escape returns to the last checkpoint

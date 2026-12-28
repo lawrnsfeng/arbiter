@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from typing import Unpack, cast
 
+from pytest import MonkeyPatch
+
 from arbiter import findings as F
 from arbiter import report
 from arbiter.agents import axis_owners
@@ -77,6 +79,64 @@ def test_report_hands_clean_code_findings_to_refactorer(tmp_path: Path) -> None:
     assert f"--scope branch --base {'c' * 12}" in md
     out = json.loads((tmp_path / "report.json").read_text())
     assert out["refactor"] == {"needed": True, "findings": ["f002"], "scope": "branch", "base": "c" * 40}
+
+
+def test_dismissed_repeat_is_suppressed_listed_and_never_blocks(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    from arbiter import feedback, pipeline
+    from arbiter.rundir import RunDir
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    store = feedback.path(feedback.repo_key(repo))
+    store.parent.mkdir(parents=True)
+    dismissed = {
+        "v": 1, "at": "2026-12-01T00:00:00+00:00", "repo": "repo", "run": "r1", "commit": "c", "base": "b",
+        "id": "f009", "verdict": "dismissed", "reason": "retries are bounded upstream", "agent": "A2",
+        "agents": ["A2"], "axis": "logic", "axes": ["logic"], "severity": "block", "file": "a.py", "line": 40,
+        "end_line": 40, "claim": "the retry loop never stops when the server keeps failing", "fix": "", "rule": "",
+        "tool": False, "code": "",
+    }  # fmt: skip
+    store.write_text(json.dumps(dismissed) + "\n")
+    proof: Proof = {
+        "rung": Rung.E4,
+        "result": ProofResult.CONFIRMED,
+        "before": {"exec_id": "x", "cmd": "t", "exit_code": 1},
+    }
+    repeat = "the retry loop never stops when the server keeps failing forever"
+    allf = [
+        _f("f001", "block", "main", line=42, claim=repeat),
+        _f("f002", "block", "main", line=44, claim=repeat, proof=proof),
+        _f("f003", "should-fix", "main", file="b.py", claim=repeat),
+    ]
+    plan = cast(Plan, {"repo": str(repo), "base": "a" * 40, "head": "b" * 40, "effort": "standard", "files": []})
+    run = RunDir(tmp_path / "run")
+    run.path.mkdir()
+    pipeline.feedback_gate(run, plan, allf)
+    assert [f["placement"] for f in allf] == [Placement.SUPPRESSED, Placement.MAIN, Placement.MAIN]
+    assert F.verdict(allf[:1] + allf[2:]) == "pass"  # the suppressed block no longer blocks
+    report.write(run.path, plan, allf, F.verdict(allf))
+    md = (run / "report.md").read_text()
+    assert "## Suppressed by your past dismissals (1)" in md
+    assert "dismissed in r1 f009: retries are bounded upstream" in md
+    out = json.loads((run / "report.json").read_text())
+    assert [f["id"] for f in out["suppressed"]] == ["f001"]
+    assert "f001" not in {f["id"] for f in out["findings"]}
+
+
+def test_rule_scan_failure_is_a_coverage_note_not_a_failed_review(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    from arbiter import ArbiterExit, pipeline, rules
+    from arbiter.rundir import RunDir
+
+    def boom(*_: object) -> None:
+        raise ArbiterExit(2, "arbiter: ast-grep missing")
+
+    monkeypatch.setattr(rules, "scan_diff", boom)
+    run = RunDir(tmp_path)
+    plan = cast(Plan, {"repo": str(tmp_path), "base": "a", "head": "b", "files": []})
+    pipeline.rule_scan(run, plan)
+    assert run.load("coverage.json")["rules"] == {"error": "arbiter: ast-grep missing"}
+    assert not (tmp_path / "rules.json").exists()
 
 
 def test_validate_candidate_drops_bad_extras() -> None:

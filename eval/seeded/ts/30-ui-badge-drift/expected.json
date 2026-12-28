@@ -1,0 +1,9 @@
+[
+  {
+    "file": "public/main.js",
+    "line": 18,
+    "axes": ["logic", "resources"],
+    "must": true,
+    "note": "renderList runs on every visit to #list and adds a new click listener to the same <ul> each time, so after one detail visit one Delete runs twice: the row goes once but `left` drops by two and the badge no longer equals the rows; bind the handler once"
+  }
+]

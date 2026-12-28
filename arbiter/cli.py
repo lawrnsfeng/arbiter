@@ -19,7 +19,10 @@ EFFORTS = [e.value for e in Effort]
 DECOMPOSE = [d.value for d in Decompose]
 STAGES = ("gates", "merge", "tally", "gate", "report")
 # subcommands with their own parser: they get every argument after the name (REMAINDER drops a leading --flag)
-PASSTHROUGH = ("eval", "ledger", "behaviours", "owner", "tools", "upstream", "options", "preset", "slop", "evolve")
+PASSTHROUGH = (
+    "eval", "ledger", "behaviours", "owner", "tools", "upstream", "options", "preset", "slop", "evolve", "feedback",
+    "rules",
+)  # fmt: skip
 EXEC_KEYS = ("exec_id", "cmd", "exit_code", "stdout_tail", "stderr_tail", "duration_s", "timed_out")
 
 
@@ -81,6 +84,12 @@ def _parser() -> argparse.ArgumentParser:
         help="one capped Opus decision call at the end of the run (ARBITER_DECIDE_MODEL, ARBITER_DECIDE_MAX_USD)",
     )
     r.add_argument(
+        "--uipbt",
+        action="store_const",
+        const="1",
+        help="run e2e/bombadil UI specs on HEAD in the sandbox; needs [uipbt] serve and origin (ARBITER_UIPBT)",
+    )
+    r.add_argument(
         "--finder-passes",
         choices=("1", "2"),
         help="per-unit finder passes merged by location (ARBITER_FINDER_PASSES, default 2)",
@@ -125,6 +134,10 @@ def _parser() -> argparse.ArgumentParser:
     bh.add_argument("rest", nargs=argparse.REMAINDER)
     ow = sub.add_parser("owner", help="owner model: seed, record, prefer, show, lean, path")
     ow.add_argument("rest", nargs=argparse.REMAINDER)
+    fb = sub.add_parser("feedback", help="accept|dismiss RUN ID...; list, rates: the owner's verdicts on findings")
+    fb.add_argument("rest", nargs=argparse.REMAINDER)
+    ru = sub.add_parser("rules", help="mine, list, show ID: candidate ast-grep rules from accepted findings")
+    ru.add_argument("rest", nargs=argparse.REMAINDER)
     tl = sub.add_parser("tools", help="install NAME...: install pinned ephemeral tools now")
     tl.add_argument("rest", nargs=argparse.REMAINDER)
     up = sub.add_parser("upstream", help="check: pinned upstream tools against their latest releases")
@@ -201,6 +214,7 @@ def _export_run_env(a: argparse.Namespace) -> None:
         ("gates", "ARBITER_GATES"),
         ("finder_passes", "ARBITER_FINDER_PASSES"),
         ("state", "ARBITER_STATE"),
+        ("uipbt", "ARBITER_UIPBT"),
     ):
         if value := getattr(a, flag):
             os.environ[env] = value
@@ -268,6 +282,14 @@ def _dispatch(a: argparse.Namespace) -> int:
             from .owner import main as owner_main
 
             return owner_main(a.rest)
+        case "feedback":
+            from .feedback import main as feedback_main
+
+            return feedback_main(a.rest)
+        case "rules":
+            from .rules import main as rules_main
+
+            return rules_main(a.rest)
         case "tools":
             from .tools import main as tools_main
 
