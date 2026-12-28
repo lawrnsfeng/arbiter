@@ -6,7 +6,8 @@ cycle   propose brief edits from anonymised feedback, pre-screen, screen and gat
 null    the gate's false-accept rate on the stored A/A runs (no model calls).
 guard   a loop branch may touch only the allowlisted briefs and the loop's own outputs.
 status  the A/A files and every cycle's candidates.
-mine    recurring shell failures of coding agents, mined from omp session transcripts."""
+mine    recurring shell failures of coding agents, mined from omp session transcripts.
+tick    mine, then turn each decided finding into a reviewed, signed fix PR (or an issue), within a cost cap."""
 
 import argparse
 import json
@@ -19,7 +20,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Generator, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from itertools import product
 from pathlib import Path, PurePosixPath
@@ -55,15 +56,26 @@ BOOTSTRAP = 10_000
 LEDGER_ROWS = 20
 CLAIM_CHARS = 300
 URL = re.compile(r"https?://\S+")
+# what git prints when it cannot sign a commit (gpg, or ssh-keygen for SSH signing)
+SIGNING_ERROR = re.compile(r"(?i)gpg failed|error: gpg|gpg: |failed to sign|signing failed|ssh-keygen|signingkey")
 
 Run = dict[str, dict[str, Any]]  # PR URL -> compact aacr row
+
+
+class CommandFailed(ArbiterExit):
+    """A failed external command, with its whole output for callers that report more than the message holds."""
+
+    def __init__(self, message: str, output: str) -> None:
+        super().__init__(2, message)
+        self.output = output
 
 
 def _run(cmd: list[str], cwd: Path = HOME) -> str:
     """Every external command (git, uv, gh) goes through here, so a test can replace it and never push."""
     p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     if p.returncode:
-        raise ArbiterExit(2, f"arbiter: {' '.join(cmd[:4])}: {(p.stderr or p.stdout).strip()[-300:]}")
+        message = f"arbiter: {' '.join(cmd[:4])}: {(p.stderr or p.stdout).strip()[-300:]}"
+        raise CommandFailed(message, f"{p.stdout}{p.stderr}")
     return p.stdout
 
 
@@ -766,11 +778,60 @@ def _changelog(text: str, line: str) -> str:
     return f"{text[:end].rstrip()}\n\n### Changed\n\n{line}\n\n{text[end:].lstrip()}"
 
 
-def _branch(state: dict[str, Any], branch: str) -> Path:
-    wt = CACHE / state["cycle"] / branch.replace("/", "-")
+def worktree(repo: Path, wt: Path, branch: str, *, fresh: bool = False) -> Path:
+    """A worktree of `repo` on a new `branch` off origin/master, kept when it exists; `fresh` rebuilds it and
+    resets the branch, so a retried run never builds on what an interrupted one left."""
+    if wt.resolve().is_relative_to(repo.resolve()):
+        raise AssertionError(f"worktree {wt} inside the checkout {repo}")
+    if fresh and wt.exists():
+        _run(["git", "worktree", "remove", "--force", str(wt)], cwd=repo)
     if not wt.exists():
-        _run(["git", "fetch", "origin", "master"])
-        _run(["git", "worktree", "add", "-b", branch, str(wt), "origin/master"])
+        _run(["git", "fetch", "origin", "master"], cwd=repo)
+        _run(["git", "worktree", "add", "-B" if fresh else "-b", branch, str(wt), "origin/master"], cwd=repo)
+    return wt
+
+
+def signed_commit(wt: Path, subject: str, paths: list[str] | None = None) -> bool:
+    """Commit every change (or only `paths`) with the user's signing key; False when there was nothing to commit.
+    A commit that git cannot sign, or that does not verify as good, raises exit 3 and leaves no unsigned commit;
+    any other commit failure (a hook rejecting the change) is re-raised as it is."""
+    if not _run(["git", "status", "--porcelain"], cwd=wt).strip():
+        return False
+    _run(["git", "add", "--", *paths] if paths else ["git", "add", "-A"], cwd=wt)
+    try:
+        _run(["git", "commit", "-S", "-q", "-m", subject], cwd=wt)
+    except ArbiterExit as e:
+        if SIGNING_ERROR.search(e.output if isinstance(e, CommandFailed) else e.message):
+            raise ArbiterExit(3, f"arbiter: signing failed in {wt}: {e.message}") from None
+        raise
+    if (got := _run(["git", "log", "-1", "--format=%G?"], cwd=wt).strip()) != "G":
+        _run(["git", "reset", "-q", "--soft", "HEAD~1"], cwd=wt)
+        raise ArbiterExit(3, f"arbiter: signing failed in {wt}: signature status {got or 'none'}, not G")
+    return True
+
+
+def push_pr(
+    wt: Path, branch: str, *, title: str, body: str, repo: str | None = None, state: str = "all", lease: bool = False
+) -> str:
+    """Push the branch and open its PR, or return the branch's PR in `state` (all: any PR ever opened for it);
+    `repo` is OWNER/NAME. `lease` replaces the remote branch (one whose PR is closed, for a branch rebuilt from
+    scratch) only if it is still where a fetch just saw it, so a push someone made since is never overwritten."""
+    on = ["-R", repo] if repo else []
+    push = ["git", "push", "-u", "origin", branch]
+    if lease:
+        with suppress(ArbiterExit):  # no such remote branch yet: the lease then requires that it still not exist
+            _run(["git", "fetch", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}"], cwd=wt)
+        push[2:2] = [f"--force-with-lease={branch}"]
+    _run(push, cwd=wt)
+    pr_list = ["gh", "pr", "list", *on, "--head", branch, "--state", state, "--json", "url"]
+    if url := _run([*pr_list, "--jq", ".[0].url // empty"], cwd=wt).strip():
+        return url
+    pr_create = ["gh", "pr", "create", *on, "--base", "master", "--head", branch, "--title", title, "--body", body]
+    return _run(pr_create, cwd=wt).strip()
+
+
+def _branch(state: dict[str, Any], branch: str) -> Path:
+    wt = worktree(HOME, CACHE / state["cycle"] / branch.replace("/", "-"), branch)
     # the cycle's evidence travels with the branch, without the text of any failed edit or the publishing
     # bookkeeping (so a resumed publish writes the same file and has nothing new to commit)
     public = json.loads(json.dumps(state))
@@ -794,15 +855,8 @@ def _ship(wt: Path, branch: str, rows: list[dict[str, str]], *, subject: str, ti
     with ledger.open("a") as f:
         f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows if r["id"] not in have)
     _run(["uv", "run", "arbiter", "ledger", "render"], cwd=wt)
-    if _run(["git", "status", "--porcelain"], cwd=wt).strip():
-        _run(["git", "add", "-A"], cwd=wt)
-        _run(["git", "commit", "-S", "-q", "-m", subject], cwd=wt)
-    _run(["git", "push", "-u", "origin", branch], cwd=wt)
-    pr_list = ["gh", "pr", "list", "--head", branch, "--state", "all", "--json", "url", "--jq", ".[0].url // empty"]
-    if url := _run(pr_list, cwd=wt).strip():
-        return url
-    pr_create = ["gh", "pr", "create", "--base", "master", "--head", branch, "--title", title, "--body", body]
-    return _run(pr_create, cwd=wt).strip()
+    signed_commit(wt, subject)
+    return push_pr(wt, branch, title=title, body=body)
 
 
 def _stamps(c: dict[str, Any], cycle: str) -> str:
@@ -932,6 +986,28 @@ def _model_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--harness", help="omp (default), claude, fake or replay")
 
 
+def _usd(text: str) -> float:
+    """A finite, positive dollar amount."""
+    try:
+        v = float(text)
+    except ValueError:
+        v = math.nan
+    if not (math.isfinite(v) and v > 0):
+        raise argparse.ArgumentTypeError(f"needs a positive dollar amount, got {text!r}")
+    return v
+
+
+def _mine_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--project", default=".", help="project whose omp sessions are mined (default: cwd)")
+    p.add_argument("--since", default="30d", help="window in days, e.g. 30d")
+    p.add_argument("--min-sessions", type=int, default=3)
+    p.add_argument("--min-calls", type=int, default=10)
+    p.add_argument("--max-clusters", type=int, default=15, help="clusters the models read and decide")
+    p.add_argument("--no-llm", action="store_true", help="mechanical mining only; every cluster undecided")
+    p.add_argument("--compare", metavar="RUN_DIR", help="rate per 1k calls against an earlier run")
+    p.add_argument("--harness", help="omp (default), claude, fake or replay")
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(
         prog="arbiter evolve", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -955,15 +1031,20 @@ def main(argv: list[str]) -> int:
     p.add_argument("--repo", type=Path, default=Path())
     sub.add_parser("status", help="A/A files and every cycle's candidates")
     p = sub.add_parser("mine", help="recurring agent shell failures from omp sessions: findings, report, recipes")
-    p.add_argument("--project", default=".", help="project whose omp sessions are mined (default: cwd)")
-    p.add_argument("--since", default="30d", help="window in days, e.g. 30d")
-    p.add_argument("--min-sessions", type=int, default=3)
-    p.add_argument("--min-calls", type=int, default=10)
-    p.add_argument("--max-clusters", type=int, default=15, help="clusters the models read and decide")
-    p.add_argument("--no-llm", action="store_true", help="mechanical mining only; every cluster undecided")
-    p.add_argument("--compare", metavar="RUN_DIR", help="rate per 1k calls against an earlier run")
+    _mine_args(p)
     p.add_argument("--publish", action="store_true", help="open one GitHub issue per decided cluster")
-    p.add_argument("--harness", help="omp (default), claude, fake or replay")
+    from .tick import CONFIG_TEMPLATE
+
+    p = sub.add_parser(
+        "tick",
+        help="mine, then one reviewed, signed fix PR (or issue) per decided finding, within --max-usd",
+        epilog=f"<project>/.arbiter/tick.toml:\n{CONFIG_TEMPLATE}",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    _mine_args(p)
+    p.add_argument("--max-usd", type=_usd, default=10.0, help="cap on the reserved cost of all capped calls")
+    p.add_argument("--root", action="append", default=[], metavar="PATH", help="a root to fix in (repeatable)")
+    p.add_argument("--check", action="append", default=[], metavar="ROOT=CMD", help="a root's check command")
     a = ap.parse_args(argv)
     match a.action:
         case "aa":
@@ -978,5 +1059,9 @@ def main(argv: list[str]) -> int:
             from .mine import run as mine_run
 
             return mine_run(a)
+        case "tick":
+            from .tick import run as tick_run
+
+            return tick_run(a)
         case _:
             return status()
