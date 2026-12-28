@@ -1,0 +1,13 @@
+--- default Chromium sandbox: bombadil browser test --headless  (bwrap, --unshare-net)
+  - "Uncaught TypeError: Cannot read properties of undefined (reading 'pop')\n    at (http://127.0.0.1:8932/:57:12)"
+  - "Uncaught TypeError: Cannot read properties of undefined (reading 'pop')\n    at (http://127.0.0.1:8932/:57:12)"
+Test finished after time limit, finding 682 violations!
+exit: 2
+--- Chromium sandbox off: bombadil browser test --headless --no-sandbox (bwrap, --unshare-net)
+  - "Uncaught TypeError: Cannot read properties of undefined (reading 'pop')\n    at (http://127.0.0.1:8932/:57:12)"
+  - "Uncaught TypeError: Cannot read properties of undefined (reading 'pop')\n    at (http://127.0.0.1:8932/:57:12)"
+  - "Uncaught TypeError: Cannot read properties of undefined (reading 'pop')\n    at (http://127.0.0.1:8932/:57:12)"
+  - "Uncaught TypeError: Cannot read properties of undefined (reading 'pop')\n    at (http://127.0.0.1:8932/:57:12)"
+Test finished after time limit, finding 267 violations!
+exit: 2
+exit: 0

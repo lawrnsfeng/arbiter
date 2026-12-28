@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fixture: counter and list</title>
+</head>
+<body>
+<!-- Research fixture for T-77. Two planted bugs (see ../README.md):
+     A: three "+" presses, then Escape, throws an uncaught TypeError.
+     B: returning to #list with the browser's Back or Forward binds the Delete handler
+        a second time, so one Delete removes one row but lowers the badge by two. -->
+<section id="counter">
+  <h1>Counter</h1>
+  <p>Count: <output id="count">0</output></p>
+  <button id="plus" type="button">+</button>
+  <button id="minus" type="button">-</button>
+  <label>Label <input id="label" type="text"></label>
+</section>
+
+<main>
+  <section id="list-view">
+    <h2>Items <span id="badge">3</span></h2>
+    <ul id="items">
+      <li data-id="1"><a href="#detail-1">Apple</a> <button class="del" type="button">Delete</button></li>
+      <li data-id="2"><a href="#detail-2">Banana</a> <button class="del" type="button">Delete</button></li>
+      <li data-id="3"><a href="#detail-3">Cherry</a> <button class="del" type="button">Delete</button></li>
+    </ul>
+  </section>
+  <section id="detail-view" hidden>
+    <h2 id="detail-title"></h2>
+    <a id="back" href="#list">Back</a>
+  </section>
+</main>
+
+<script>
+  // ---- counter ----
+  let presses = 0;
+  const count = document.getElementById("count");
+  document.getElementById("plus").addEventListener("click", () => {
+    presses += 1;
+    count.value = presses;
+  });
+  document.getElementById("minus").addEventListener("click", () => {
+    presses -= 1;
+    count.value = presses;
+  });
+  let undoStack; // Bug A: only created by a feature that never shipped
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (presses >= 3) {
+      undoStack.pop(); // TypeError: Cannot read properties of undefined
+    }
+    presses = 0;
+    count.value = presses;
+  });
+
+  // ---- list / detail ----
+  let total = 3;
+  const badge = document.getElementById("badge");
+  const items = document.getElementById("items");
+  function onDelete(e) {
+    if (!e.target.classList.contains("del")) return;
+    e.target.closest("li").remove();
+    total -= 1;
+    badge.textContent = String(total);
+  }
+  function bindList() {
+    items.addEventListener("click", onDelete.bind(null)); // Bug B: a fresh function each time, so it stacks
+  }
+  function show(hash, rebind) {
+    const detail = hash.startsWith("#detail-");
+    document.getElementById("list-view").hidden = detail;
+    document.getElementById("detail-view").hidden = !detail;
+    if (detail) {
+      const li = items.querySelector(`li[data-id="${hash.slice(8)}"]`);
+      document.getElementById("detail-title").textContent = li ? li.querySelector("a").textContent : "Gone";
+    } else if (rebind) {
+      bindList();
+    }
+  }
+  // The in-app Back link swaps the view itself; it does not rebind.
+  document.getElementById("back").addEventListener("click", (e) => {
+    e.preventDefault();
+    history.pushState(null, "", "#list");
+    show("#list", false);
+  });
+  // Browser back/forward (and typed hashes) arrive here.
+  window.addEventListener("hashchange", () => show(location.hash, location.hash === "#list" || location.hash === ""));
+  bindList();
+  show(location.hash || "#list", false);
+</script>
+</body>
+</html>

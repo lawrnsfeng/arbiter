@@ -1,0 +1,349 @@
+$ bombadil --version
+bombadil 0.9.0
+
+$ bombadil --help
+Property-based testing for web UIs
+
+Usage: bombadil <COMMAND>
+
+Commands:
+  browser   Property-based testing for web UIs
+  bidi      (EXPERIMENTAL) Property-based testing for web UIs over WebDriver BiDi
+  external  (EXPERIMENTAL) Property-based testing for apps with external drivers, such as SwiftUI, Jetpack Compose or Flutter apps
+  terminal  Property-based testing for terminal UIs
+  trace     Show the states of a binary trace file (any filename)
+  skill     Set up agents to use Bombadil, or print its agent guide
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+
+$ bombadil browser --help
+Property-based testing for web UIs
+
+Usage: bombadil browser <COMMAND>
+
+Commands:
+  test           Run a test with a browser managed by Bombadil
+  test-external  Run a test with an externally managed browser or Electron app (e.g. `chromium --remote-debugging-port=9992`)
+  fuzz           Fuzz (running many tests) with a browser managed by Bombadil (preferred over `test`)
+  shrink         (EXPERIMENTAL) Shrink a trace with a property violation into a smaller one that still violates it (best-effort)
+  inspect        Launch Bombadil Inspect to inspect a trace file
+  help           Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+
+$ bombadil browser test --help
+Run a test with a browser managed by Bombadil
+
+Usage: bombadil browser test [OPTIONS] <ORIGIN> [SPECIFICATION_FILE]
+
+Arguments:
+  <ORIGIN>              Starting URL of the test. Without `--allow-url`, exploration stays on the origin's scheme, host and port. For a `file://` origin it stays on that exact file. With one or more `--allow-url` entries, those define the exploration boundary instead (include the origin there if it should remain allowed)
+  [SPECIFICATION_FILE]  A custom specification in TypeScript or JavaScript, using the `@antithesishq/bombadil` package on NPM
+
+Options:
+      --no-screenshots
+          Don't capture a screenshot of every state, which makes the test faster. The trace then has no images to inspect
+      --width <WIDTH>
+          Browser viewport width in pixels [default: 1024]
+      --height <HEIGHT>
+          Browser viewport height in pixels [default: 768]
+      --instrument-javascript <INSTRUMENT_JAVASCRIPT>
+          What types of JavaScript to instrument for coverage tracking. Comma-separated list of: "files", "inline" [default: files,inline]
+      --header <KEY=VALUE>
+          Extra HTTP header to send with all browser requests, in KEY=VALUE format. Can be specified multiple times. The value of a header whose name looks like a credential (such as Authorization) is redacted in the printed reproduce command
+      --cookie <SET-COOKIE>
+          Cookie to set in the browser before testing. Accepts plain NAME=VALUE (scoped to the origin) or Set-Cookie syntax with attributes such as Domain, Path, Secure, and HttpOnly. Unlike `--header`, these become real browser cookies. Can be specified multiple times. Cookie values are redacted in the printed reproduce command
+      --allow-url <MATCH_PATTERN>
+          Exploration boundary as Chrome extension match patterns, e.g. `*://*.example.com/*`. Replaces the implicit origin match pattern. For the pattern syntax, see [Match patterns](https://developer.chrome.com/docs/extensions/develop/concepts/match-patterns)
+      --device-scale-factor <DEVICE_SCALE_FACTOR>
+          Scaling factor of the browser viewport, mostly useful on high-DPI monitors when in headed mode [default: 1]
+      --chrome-grant-permissions <CHROME_GRANT_PERMISSIONS>
+          Comma-separated list of Chrome permissions to grant [default: local-network-access,local-network,loopback-network]
+      --chrome-virtual-time-policy <CHROME_VIRTUAL_TIME_POLICY>
+          Optional virtual time policy for Chrome, used to speed up execution of timer-heavy applications. One of: Advance, Pause, PauseIfNetworkFetchesPending. With virtual time, screenshots often lag a step behind the state unless `--chrome-variant headless-shell` is used
+      --output-path <OUTPUT_PATH>
+          Trace FILE to write (any filename). For fuzz, a file base: run.bin writes run-0.bin, run-1.bin, etc. Defaults to a unique file/base in system temp. Parents must exist
+      --output-path-overwrite
+          Overwrite any existing trace at `--output-path`. Without this flag, Bombadil refuses to replace an existing file
+      --coverage-symbols <FILE>
+          Write the table of instrumented coverage blocks that trace `branches` ids refer to (id, script, function, line, column, original source) to this file, as JSON lines, as scripts are instrumented. The file must not exist, and its parent must. Without it no table is written
+      --exit-on-violation
+          Whether to exit the test when first failing property is found (useful in development and CI)
+      --action-templates <FILE>
+          Write the table of action templates that trace `actions_available` keys refer to (key, template as JSON) to this file, as JSON lines. A template is appended when it is first available. Without it no table is written
+      --coverage-components[=<PREFIXES>...]
+          Give each state a `coverage.<script>#<function>` hash for every function whose blocks ran in that step: coverage as named hashes of the state. PREFIXES are script ID prefixes to include, comma separated (`--coverage-components=/app.js,/assets/chunks/theme`); without them every script is included. Vendor code never is. A script ID is the path and query of the script's URL, behind its host when the script is of another origin than the one under test (`cdn.example.com/lib/`)
+      --quest-app <ORG/APP>
+          The app of the Quest service to work with: `--goal` takes its weights from it and `--quest-upload` adds runs to it. Implies `--coverage-components`
+      --quest-upload
+          Upload the recorded runs to the app when testing ends, with the tables of coverage blocks and action templates, and have Quest train on them. Quest creates the app if it does not exist. The tables go to temporary files unless their options name others. Without this, the app is only read
+      --quest-url <URL>
+          Base URL of the Quest service
+      --quest-auth-token <TOKEN>
+          Token for a Quest service behind the exe.dev proxy [env: BOMBADIL_QUEST_AUTH_TOKEN]
+      --time-limit <TIME_LIMIT>
+          Maximum time to run the test. Accepts a number with a unit suffix: s (seconds), m (minutes), h (hours), or d (days)
+      --reproduce <TRACE_FILE>
+          Reproduce a previous test run from a trace file, instead of random exploration. Mutually exclusive with `--time-limit` and `--exit-on-violation`
+      --headless
+          Whether the browser should run in a visible window or not
+      --no-sandbox
+          Disable Chromium sandboxing
+      --chrome-variant <CHROME_VARIANT>
+          Which kind of Chrome/Chromium build to run. `headless-shell` (chrome-headless-shell) controls rendering frame by frame, which is faster, and implies `--headless` [possible values: full, headless-shell]
+  -h, --help
+          Print help
+
+Examples:
+  # Test a website using the default specification
+  bombadil browser test https://example.com
+
+  # Use a custom specification and stop at the first violation
+  bombadil browser test --exit-on-violation https://example.com spec.ts
+
+  # Run headless for five minutes
+  bombadil browser test --headless --time-limit 5m https://example.com
+
+  # Grant specific Chrome permissions
+  bombadil browser test --chrome-grant-permissions geolocation,notifications https://example.com
+
+  # Speed up a timer-heavy app by automatically advancing virtual time in Chrome
+  bombadil browser test --chrome-virtual-time-policy Advance https://example.com
+
+  # Reproduce a test run (best-effort, fails on divergence)
+  bombadil browser test --reproduce my-test https://example.com
+
+$ bombadil browser fuzz --help
+Fuzz (running many tests) with a browser managed by Bombadil (preferred over `test`)
+
+Usage: bombadil browser fuzz [OPTIONS] <ORIGIN> [SPECIFICATION_FILE]
+
+Arguments:
+  <ORIGIN>              Starting URL of the test. Without `--allow-url`, exploration stays on the origin's scheme, host and port. For a `file://` origin it stays on that exact file. With one or more `--allow-url` entries, those define the exploration boundary instead (include the origin there if it should remain allowed)
+  [SPECIFICATION_FILE]  A custom specification in TypeScript or JavaScript, using the `@antithesishq/bombadil` package on NPM
+
+Options:
+      --no-screenshots
+          Don't capture a screenshot of every state, which makes the test faster. The trace then has no images to inspect
+      --width <WIDTH>
+          Browser viewport width in pixels [default: 1024]
+      --height <HEIGHT>
+          Browser viewport height in pixels [default: 768]
+      --instrument-javascript <INSTRUMENT_JAVASCRIPT>
+          What types of JavaScript to instrument for coverage tracking. Comma-separated list of: "files", "inline" [default: files,inline]
+      --header <KEY=VALUE>
+          Extra HTTP header to send with all browser requests, in KEY=VALUE format. Can be specified multiple times. The value of a header whose name looks like a credential (such as Authorization) is redacted in the printed reproduce command
+      --cookie <SET-COOKIE>
+          Cookie to set in the browser before testing. Accepts plain NAME=VALUE (scoped to the origin) or Set-Cookie syntax with attributes such as Domain, Path, Secure, and HttpOnly. Unlike `--header`, these become real browser cookies. Can be specified multiple times. Cookie values are redacted in the printed reproduce command
+      --allow-url <MATCH_PATTERN>
+          Exploration boundary as Chrome extension match patterns, e.g. `*://*.example.com/*`. Replaces the implicit origin match pattern. For the pattern syntax, see [Match patterns](https://developer.chrome.com/docs/extensions/develop/concepts/match-patterns)
+      --device-scale-factor <DEVICE_SCALE_FACTOR>
+          Scaling factor of the browser viewport, mostly useful on high-DPI monitors when in headed mode [default: 1]
+      --chrome-grant-permissions <CHROME_GRANT_PERMISSIONS>
+          Comma-separated list of Chrome permissions to grant [default: local-network-access,local-network,loopback-network]
+      --chrome-virtual-time-policy <CHROME_VIRTUAL_TIME_POLICY>
+          Optional virtual time policy for Chrome, used to speed up execution of timer-heavy applications. One of: Advance, Pause, PauseIfNetworkFetchesPending. With virtual time, screenshots often lag a step behind the state unless `--chrome-variant headless-shell` is used
+      --output-path <OUTPUT_PATH>
+          Trace FILE to write (any filename). For fuzz, a file base: run.bin writes run-0.bin, run-1.bin, etc. Defaults to a unique file/base in system temp. Parents must exist
+      --output-path-overwrite
+          Overwrite any existing trace at `--output-path`. Without this flag, Bombadil refuses to replace an existing file
+      --coverage-symbols <FILE>
+          Write the table of instrumented coverage blocks that trace `branches` ids refer to (id, script, function, line, column, original source) to this file, as JSON lines, as scripts are instrumented. The file must not exist, and its parent must. Without it no table is written
+      --exit-on-violation
+          Whether to exit the test when first failing property is found (useful in development and CI)
+      --action-templates <FILE>
+          Write the table of action templates that trace `actions_available` keys refer to (key, template as JSON) to this file, as JSON lines. A template is appended when it is first available. Without it no table is written
+      --coverage-components[=<PREFIXES>...]
+          Give each state a `coverage.<script>#<function>` hash for every function whose blocks ran in that step: coverage as named hashes of the state. PREFIXES are script ID prefixes to include, comma separated (`--coverage-components=/app.js,/assets/chunks/theme`); without them every script is included. Vendor code never is. A script ID is the path and query of the script's URL, behind its host when the script is of another origin than the one under test (`cdn.example.com/lib/`)
+      --quest-app <ORG/APP>
+          The app of the Quest service to work with: `--goal` takes its weights from it and `--quest-upload` adds runs to it. Implies `--coverage-components`
+      --quest-upload
+          Upload the recorded runs to the app when testing ends, with the tables of coverage blocks and action templates, and have Quest train on them. Quest creates the app if it does not exist. The tables go to temporary files unless their options name others. Without this, the app is only read
+      --quest-url <URL>
+          Base URL of the Quest service
+      --quest-auth-token <TOKEN>
+          Token for a Quest service behind the exe.dev proxy [env: BOMBADIL_QUEST_AUTH_TOKEN]
+      --swarm
+          Whether to apply swarm testing to actions. Otherwise all actions are enabled
+      --parallelism <PARALLELISM>
+          Number of test runs to execute in parallel [default: 1]
+      --time-limit-fuzz <TIME_LIMIT_FUZZ>
+          [default: 5m]
+      --time-limit-run <TIME_LIMIT_RUN>
+          Maximum time to run an individual linear run. Accepts a number with a unit suffix: s (seconds), m (minutes), h (hours), or d (days) [default: 30s]
+      --weights <WEIGHTS_FILE>
+          Learned action weights (JSON) to pick actions by in the states they cover. Other states use spec weights
+      --goal <GOAL>
+          Steer the runs towards a goal, by weights the Quest service learned from the runs uploaded to `--quest-app` so far. The goal is passed to Quest as written, and Quest says which goals it takes: `explore`, `frontier`, `'bug(noUncaughtExceptions)'`, `'state(cart.items > 0)'`, `'increase(score)'`
+      --headless
+          Whether the browser should run in a visible window or not
+      --no-sandbox
+          Disable Chromium sandboxing
+      --chrome-variant <CHROME_VARIANT>
+          Which kind of Chrome/Chromium build to run. `headless-shell` (chrome-headless-shell) controls rendering frame by frame, which is faster, and implies `--headless` [possible values: full, headless-shell]
+  -h, --help
+          Print help
+
+$ bombadil browser shrink --help
+(EXPERIMENTAL) Shrink a trace with a property violation into a smaller one that still violates it (best-effort)
+
+Usage: bombadil browser shrink [OPTIONS] --trace <TRACE_PATH> <ORIGIN> [SPECIFICATION_FILE]
+
+Arguments:
+  <ORIGIN>              Starting URL of the test. Without `--allow-url`, exploration stays on the origin's scheme, host and port. For a `file://` origin it stays on that exact file. With one or more `--allow-url` entries, those define the exploration boundary instead (include the origin there if it should remain allowed)
+  [SPECIFICATION_FILE]  A custom specification in TypeScript or JavaScript, using the `@antithesishq/bombadil` package on NPM
+
+Options:
+      --no-screenshots
+          Don't capture a screenshot of every state, which makes the test faster. The trace then has no images to inspect
+      --width <WIDTH>
+          Browser viewport width in pixels [default: 1024]
+      --height <HEIGHT>
+          Browser viewport height in pixels [default: 768]
+      --instrument-javascript <INSTRUMENT_JAVASCRIPT>
+          What types of JavaScript to instrument for coverage tracking. Comma-separated list of: "files", "inline" [default: files,inline]
+      --header <KEY=VALUE>
+          Extra HTTP header to send with all browser requests, in KEY=VALUE format. Can be specified multiple times. The value of a header whose name looks like a credential (such as Authorization) is redacted in the printed reproduce command
+      --cookie <SET-COOKIE>
+          Cookie to set in the browser before testing. Accepts plain NAME=VALUE (scoped to the origin) or Set-Cookie syntax with attributes such as Domain, Path, Secure, and HttpOnly. Unlike `--header`, these become real browser cookies. Can be specified multiple times. Cookie values are redacted in the printed reproduce command
+      --allow-url <MATCH_PATTERN>
+          Exploration boundary as Chrome extension match patterns, e.g. `*://*.example.com/*`. Replaces the implicit origin match pattern. For the pattern syntax, see [Match patterns](https://developer.chrome.com/docs/extensions/develop/concepts/match-patterns)
+      --device-scale-factor <DEVICE_SCALE_FACTOR>
+          Scaling factor of the browser viewport, mostly useful on high-DPI monitors when in headed mode [default: 1]
+      --chrome-grant-permissions <CHROME_GRANT_PERMISSIONS>
+          Comma-separated list of Chrome permissions to grant [default: local-network-access,local-network,loopback-network]
+      --chrome-virtual-time-policy <CHROME_VIRTUAL_TIME_POLICY>
+          Optional virtual time policy for Chrome, used to speed up execution of timer-heavy applications. One of: Advance, Pause, PauseIfNetworkFetchesPending. With virtual time, screenshots often lag a step behind the state unless `--chrome-variant headless-shell` is used
+      --trace <TRACE_PATH>
+          Trace FILE to shrink (any filename, not a directory)
+      --property <PROPERTY>
+          Name of the property to shrink for. Required if the trace has violations of more than one property
+      --output-path <OUTPUT_PATH>
+          Trace FILE to write. Defaults to a unique file in system temp. Parent directories must already exist. Must not alias the input
+      --output-path-overwrite
+          Overwrite any existing file at `--output-path`
+      --time-limit <TIME_LIMIT>
+          Maximum time to shrink for, after which the smallest trace found so far is kept. Accepts a number with a unit suffix: s (seconds), m (minutes), h (hours), or d (days)
+      --parallelism <PARALLELISM>
+          Number of test runs to execute in parallel. Only use this if runs are isolated from each other (e.g. not sharing files or a backend) [default: 1]
+      --calibration-runs <CALIBRATION_RUNS>
+          Number of times to replay the original trace to measure how reliably it reproduces the violation [default: 3]
+      --confirmation-runs-max <CONFIRMATION_RUNS_MAX>
+          Maximum number of runs used to confirm that a smaller trace reproduces reliably enough [default: 5]
+      --headless
+          Whether the browser should run in a visible window or not
+      --no-sandbox
+          Disable Chromium sandboxing
+      --chrome-variant <CHROME_VARIANT>
+          Which kind of Chrome/Chromium build to run. `headless-shell` (chrome-headless-shell) controls rendering frame by frame, which is faster, and implies `--headless` [possible values: full, headless-shell]
+  -h, --help
+          Print help
+
+Examples:
+  # Shrink the trace in `my-test`, which violates a single property
+  bombadil browser shrink --headless --trace my-test https://example.com
+
+  # Shrink for a specific property, using four parallel browsers
+  bombadil browser shrink --headless --trace my-test --property noErrors --parallelism 4 https://example.com spec.ts
+
+$ bombadil terminal --help
+Property-based testing for terminal UIs
+
+Usage: bombadil terminal <COMMAND>
+
+Commands:
+  test    Test the given program against a TypeScript specification
+  shrink  (EXPERIMENTAL) Shrink a trace with a property violation into a smaller one that still violates it (best-effort, as with reproduce)
+  fuzz    Fuzz (running many short test runs) the given program against a TypeScript specification (preferred over `test`)
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+
+$ bombadil terminal test --help
+Test the given program against a TypeScript specification
+
+Usage: bombadil terminal test [OPTIONS] [COMMAND]...
+
+Arguments:
+  [COMMAND]...
+          The command to run as the system under test. Everything after `--` is forwarded as program + arguments
+
+Options:
+      --exit-on-violation
+          Whether to exit the test when first failing property is found (useful in development and CI)
+
+      --time-limit <TIME_LIMIT>
+          Maximum time to run the test. Accepts a number with a unit suffix: s (seconds), m (minutes), h (hours), or d (days)
+
+      --output-path <OUTPUT_PATH>
+          Trace FILE to write (any filename). Defaults to a unique file in system temp. Parent directories must already exist
+
+      --output-path-overwrite
+          Overwrite any existing trace at `--output-path`. Without this flag, Bombadil refuses to replace an existing file
+
+      --reproduce <TRACE_FILE>
+          Reproduce a previous test run from a trace file, not a directory. Replays the recorded actions in order instead of generating new ones
+
+      --action-templates <FILE>
+          Write the table of action templates that trace `actions_available` keys refer to (key, template as JSON) to this file, as JSON lines. A template is appended when it is first available. Without it no table is written
+
+      --specification <SPECIFICATION_FILE>
+          Path to a TypeScript specification file (uses the `@antithesishq/bombadil/terminal` API). Unless specified, Bombadil will use the default specification for terminal UIs
+
+      --columns <COLUMNS>
+          Terminal columns at startup
+          
+          [default: 100]
+
+      --rows <ROWS>
+          Terminal rows at startup
+          
+          [default: 40]
+
+      --scrollback-lines-max <SCROLLBACK_LINES_MAX>
+          Approximate line count to keep in the scrollback buffer. Old lines are dropped in blocks, so the buffer can hold more or fewer. The state's scrollback holds at most this many.
+          
+          Every state copies the scrollback, so large values slow each step.
+          
+          [default: 100]
+
+      --quiescence-timeout-ms <QUIESCENCE_TIMEOUT_MS>
+          How long to wait (in milliseconds) for the program to stop emitting output before extracting the next state. Lower values increase throughput but risk sampling mid-render; higher values give the program more time to finish drawing
+          
+          [default: 5]
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  # Test a program using the default specification
+  bombadil terminal test my-tui --arg value
+
+  # Use a custom specification and stop after one minute
+  bombadil terminal test --specification tui.spec.ts --time-limit 1m my-tui
+
+  # Reproduce a previous test run (best-effort, fails on divergence)
+  bombadil terminal test --reproduce my-test my-tui --arg value
+
+$ bombadil trace --help
+Show the states of a binary trace file (any filename)
+
+Usage: bombadil trace [OPTIONS] <TRACE_PATH>
+
+Arguments:
+  <TRACE_PATH>  Trace FILE to read (any filename, not a directory)
+
+Options:
+      --state <INDEX|START..END>  Only show this state, or a range of states such as `40..50` (from 40 up to but not including 50), `40..` or `..50`
+      --json                      Print one JSON object per state: its index, metadata and payload size, with --screen its screen (a string, or null without one), and with --screenshots the file its screenshot is in, if it has one
+      --screen                    Show each state's screen (terminal traces)
+      --color                     Show screens with their colors and styles, as ANSI escape sequences (implies --screen)
+      --screenshots <DIRECTORY>   Write the screenshot of each state shown into this directory, as `<index>.<format>` (browser or external traces), or `<index>.bin` for a format other than png and jpeg. A file already there is left as it is if it holds the same screenshot, and refused otherwise
+      --drop-excluded             With --json, leave the snapshots the specification excludes from the state key out of each state's metadata
+  -h, --help                      Print help
+
