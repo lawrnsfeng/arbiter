@@ -56,17 +56,17 @@ happy path passes (`playwright.out`); the default spec finds the crash (Bug A) a
   Back link and never presses Escape after three increments, which is what a requirement-driven script does
   `[INFERENCE]`.
 - The default spec found Bug A (an uncaught `TypeError`) in 3 of 3 two-minute runs, first at 1.98 s, 41.3 s and
-  12.4 s (`default-*.out`, `summary.out`). It never found Bug B: no default property reads the badge. Defaults catch
+  12.4 s (`summary.out`). It never found Bug B: no default property reads the badge. Defaults catch
   crash-class bugs only `[UF-1]` `[UF-4]`.
 - Adding one property, "the badge equals the number of rows" (`spec.ts`: one `extract`, one `always`), found Bug B in
-  3 of 3 runs, first at 7.62 s, 1.30 s and 0.21 s (`custom-*.out`). In `custom-3.out` the first 8 actions contain
+  3 of 3 runs, first at 7.62 s, 1.30 s and 0.21 s (`summary.out`). In `excerpts.out` (custom-3.out) the first 8 actions contain
   the planted path: open the Apple detail, "Going back", then (after a `-`, a `+` and some typing) Delete, then
-  `badge: 1, rows: 2`; `custom-1.out` reached it by "Going back" then "Going forward". The browser `back`
+  `badge: 1, rows: 2`; `excerpts.out` (custom-1.out) reached it by "Going back" then "Going forward". The browser `back`
   and `forward` actions are default generators `[UF-1]`, so the fuzzer used the browser's history buttons, which the
   script never did.
 - The terminal driver found the planted astral-plane crash in `cli.py` in 3 of 3 runs at 1.15-1.19 s, through the
   default `exitSuccess` property and the default typing generator, whose charset includes the astral blocks
-  U+1F300-U+1F43F and U+1F600-U+1F64F `[UF-6]` (`term-*.out`; `term-1.out` typed "🌊", U+1F30A).
+  U+1F300-U+1F43F and U+1F600-U+1F64F `[UF-6]` (`summary.out`; `excerpts.out` (term-1.out) typed "🌊", U+1F30A).
 - Agent fuzzing (an agent clicking through the app with computer use) was not measured here. The interview describes
   it as the "minimalist" form and calls Bombadil "way more effective than you or even your agent ... fuzzing the app"
   because its runner clicks and types "really, really fast" `[UF-8]`. That is a practitioner claim, not a measurement.
@@ -81,8 +81,8 @@ happy path passes (`playwright.out`); the default spec finds the crash (Bug A) a
 - There is no seed flag in 0.9.0. `cli-help.out` lists none for `browser test`, `terminal test`, `fuzz` or `shrink`
   `[UF-10]`. Reproduction is by trace: `--reproduce <TRACE_FILE>` replays the recorded actions in order; it is
   "best-effort", "fails on divergence", and needs the same options as the original run `[UF-1]` `[UF-5]` `[UF-10]`.
-- Measured: a run with `--exit-on-violation` stopped after 341 actions at 7.97 s (`eov.out`). Replaying its trace hit
-  the same violation 3 of 3 times at 7.69-8.45 s (`replay-*.out`).
+- Measured: a run with `--exit-on-violation` stopped after 341 actions at 7.97 s (`summary.out`). Replaying its trace hit
+  the same violation 3 of 3 times at 7.69-8.45 s (`summary.out`).
 - Shrinking exists as an experimental command, `bombadil browser shrink` (and `terminal shrink`) `[UF-1]` `[UF-5]`.
   Measured: 341 → 5 actions in 60 runs and 94 s, "Reproduced: 2/2" (`shrink.out`). The 5 actions are exactly the planted
   Bug A path: `+` three times, click the Label field, Escape (`shrunk-trace.out`).
@@ -93,9 +93,9 @@ happy path passes (`playwright.out`); the default spec finds the crash (Bug A) a
   replay is a different artefact `[INFERENCE]`.
 - Reporting: exit 0 means completed (including the time limit), 1 another error, 2 property violations `[UF-1]`. The
   fuzzing guide says terminal `test` "exits with 1 for both violations and errors" `[UF-3]`; the 0.9.0 terminal runs
-  here exited 2 on a violation (`term-*.out`). Read the output, not only the code. Each violation prints the property,
+  here exited 2 on a violation (`summary.out`). Read the output, not only the code. Each violation prints the property,
   the formula, the extracted values and the action log; the run ends with the `inspect` and `--reproduce` commands
-  (`default-1.out`). `bombadil trace` lists states with their actions and violations; `--json` gives one object per
+  (`excerpts.out` (eov.out)). `bombadil trace` lists states with their actions and violations; `--json` gives one object per
   state `[UF-1]` `[UF-10]`.
 
 **Q3. Cost and flake sources.**
@@ -165,8 +165,8 @@ happy path passes (`playwright.out`); the default spec finds the crash (Bug A) a
 
 | id (TBD) | title | status | evidence (keys, size) | where | next |
 |---|---|---|---|---|---|
-| P1 | e2e-design technique `UIPBT`: for a browser or terminal UI, each must-not clause and each all-states invariant becomes a property in `e2e/bombadil/<slug>.spec.ts`; one exploration run before the change, three after; e2e-judge reruns it for stability and caps a property at O2 (e2e-judge's oracle grades run O0-O3; O2 is "right channel, coarse check") | proposed | `playwright.out` vs `custom-*.out`: 2 bugs the happy path misses, each found 3/3 runs within 41 s; `[UF-1]` `[UF-4]`. Size: one fixture, 9 runs | `skills/e2e-design/SKILL.md`, `references/{obligations,techniques}.md`, `skills/e2e-judge/SKILL.md` | dry use on a 3-line requirement: at least 2 `UIPBT` obligations and an `Exploration:` line |
-| P2 | A violation becomes a scripted replay test: shrink the trace, replay it, rewrite the shrunk actions as a Playwright or CLI test that fails before the fix; that test joins the frozen suite | proposed | `[UF-1]` (reproduce, shrink) `[UF-5]` (replay from the trace, never a hand-scripted spec); `shrink.out` 341 → 5 actions; `replay-*.out` 3/3; `replay-pw-buggy.out` / `replay-pw-fixed.out` fail then pass. Size: one bug | e2e-design procedure step 11 | repeat on Bug B and on the CLI crash; count shrink time |
+| P1 | e2e-design technique `UIPBT`: for a browser or terminal UI, each must-not clause and each all-states invariant becomes a property in `e2e/bombadil/<slug>.spec.ts`; one exploration run before the change, three after; e2e-judge reruns it for stability and caps a property at O2 (e2e-judge's oracle grades run O0-O3; O2 is "right channel, coarse check") | proposed | `playwright.out` vs `summary.out`: 2 bugs the happy path misses, each found 3/3 runs within 41 s; `[UF-1]` `[UF-4]`. Size: one fixture, 9 runs | `skills/e2e-design/SKILL.md`, `references/{obligations,techniques}.md`, `skills/e2e-judge/SKILL.md` | dry use on a 3-line requirement: at least 2 `UIPBT` obligations and an `Exploration:` line |
+| P2 | A violation becomes a scripted replay test: shrink the trace, replay it, rewrite the shrunk actions as a Playwright or CLI test that fails before the fix; that test joins the frozen suite | proposed | `[UF-1]` (reproduce, shrink) `[UF-5]` (replay from the trace, never a hand-scripted spec); `shrink.out` 341 → 5 actions; `summary.out` 3/3; `replay-pw-buggy.out` / `replay-pw-fixed.out` fail then pass. Size: one bug | e2e-design procedure step 11 | repeat on Bug B and on the CLI crash; count shrink time |
 | P3 | Review evidence from a sandboxed run: for a UI change with an `e2e/bombadil` spec, the proof agent runs it ≤2 min in the sandbox; a violation counts only as a replayed trace, like an E4 reproduction test (fails on HEAD, passes on a fix: `skills/arbiter-review/references/evidence.md`), never a clean run | proposed | `sandbox-probe.out`: runs with the network unshared; `[UF-3]` a clean run proves nothing. Size: one probe, no review data | `skills/arbiter-review/references/agents/P.md`, `arbiter/tools.py` prefetch of Chromium into `~/.cache/arbiter` | measure on 3 seeded UI bugs in `eval/seeded/` with and without the run |
 | P4 | Planner asks for UI invariants: a UI feature's acceptance criteria name at least one "always" invariant the UI must keep | proposed | `[UF-4]` "pin values in both directions". Size: no data, a source claim only | devrem planner, `skills/plan-intent` | owner taste; cheapest test is the next remedy UI issue |
 | P5 | Release campaign: forge's release step runs a bounded `bombadil-action` campaign against staging for repos with `e2e/bombadil/` specs | proposed | `[UF-7]` (inputs `time-limit`, `exit-on-violation`, `output-path`). Size: no data, a source claim only | forge release step, CI | needs a staging URL per repo; owner decision |

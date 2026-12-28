@@ -350,7 +350,7 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 </section>
 <section data-lesson="Lesson 2 · Writing a property">
 <h2>It finds Bug B through the browser's Back</h2>
-<figure class="codebox"><figcaption><span class="file">custom-3.out (first violation)</span><span>terminal <span class="chip bad">exit 2</span></span></figcaption><pre class="code" data-bad="10,13-14" data-exit="2" data-file="custom-3.out (first violation)" data-hl="1,3,8" data-label="terminal" data-lang="console" data-term=""><code><span class="ln hl">00:00.000 Clicking &lt;a&gt; (x: 67.6, y: 211.2, content: "Apple")</span>
+<figure class="codebox"><figcaption><span class="file">excerpts.out (custom-3.out, first violation)</span><span>terminal <span class="chip bad">exit 2</span></span></figcaption><pre class="code" data-bad="10,13-14" data-exit="2" data-file="excerpts.out (custom-3.out, first violation)" data-hl="1,3,8" data-label="terminal" data-lang="console" data-term=""><code><span class="ln hl">00:00.000 Clicking &lt;a&gt; (x: 67.6, y: 211.2, content: "Apple")</span>
 <span class="ln">00:00.036 Clicking &lt;button&gt; (x: 46.0, y: 124.4, content: "-")</span>
 <span class="ln hl">00:00.063 Going back</span>
 <span class="ln">00:00.093 Clicking &lt;button&gt; (x: 19.9, y: 124.4, content: "+")</span>
@@ -390,7 +390,7 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <div class="callout info" data-label="result">3 of 3 runs, 1.15-1.19 s. The default typing charset includes emoji above U+FFFF [UF-6].</div>
 </div>
 <div>
-<figure class="codebox"><figcaption><span class="file">term-1.out</span><span>terminal <span class="chip bad">exit 2</span></span></figcaption><pre class="code" data-bad="6,11" data-exit="2" data-file="term-1.out" data-hl="2" data-label="terminal" data-lang="console" data-term=""><code><span class="ln">00:01.027 Typing "딱"</span>
+<figure class="codebox"><figcaption><span class="file">excerpts.out (term-1.out)</span><span>terminal <span class="chip bad">exit 2</span></span></figcaption><pre class="code" data-bad="6,11" data-exit="2" data-file="excerpts.out (term-1.out)" data-hl="2" data-label="terminal" data-lang="console" data-term=""><code><span class="ln">00:01.027 Typing "딱"</span>
 <span class="ln hl">00:01.034 Typing "🌊"</span>
 <span class="ln">...</span>
 <span class="ln">00:01.146 Typing "\t"</span>
@@ -413,7 +413,7 @@ a.home:hover, a.home:focus-visible { color: var(--accent); border-color: var(--a
 <span class="ln"><span class="pr">  # </span>Reproduce a <span class="bi">test</span> run (best-effort, fails on divergence)</span>
 <span class="ln">  bombadil browser test --reproduce my-test https://example.com</span></code></pre></figure>
 <div class="stats">
-<div class="stat"><b>341</b><span>actions before the first violation (eov.out: spec.ts, --exit-on-violation)</span></div>
+<div class="stat"><b>341</b><span>actions before the first violation (summary.out, eov run: spec.ts, --exit-on-violation)</span></div>
 <div class="stat ok"><b>3 / 3</b><span>replays hit the same violation</span></div>
 <div class="stat"><b>7.69-8.45 s</b><span>replay time to the violation</span></div>
 </div>
