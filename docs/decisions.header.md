@@ -29,6 +29,7 @@ Source keys (`[DV-S4]`, `[DH-D10]`, `[AT-…]`, `[LR-…]`, `[CQ-…]`, `[LD1]`)
 | TL, ZC, PA | `research/research-{tla-plus,z3-contracts,proof-assistants}.md` |
 | UF | `research/research-ui-fuzzing.md` |
 | VM | `research/research-verification-map.md` |
+| FR | `research/research-findings-to-rules.md` |
 | AS, DS | `research/research-{assertions-invariants,deterministic-simulation}.md` |
 | OB, MT, FF, CN | `research/research-{observability-rollout-traces,metrics-slo,feature-flags,canary-releases}.md` |
 | VR | `research/research-visual-report.md` (§4 is the engine bake-off in `research/visual-report/bakeoff/`) |

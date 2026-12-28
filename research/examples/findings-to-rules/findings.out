@@ -1,0 +1,53 @@
+calcom-cal-com-pull-8087 A2 concurrency packages/app-store/vital/lib/reschedule.ts:125
+  claim: Making the forEach callback async means the surrounding try/catch can no longer catch errors from getCalendar or the CalendarService constructor, and nothing waits for these calls to finish.
+  quote: None
+  fix: Use await Promise.all(bookingRefsFiltered.map(async (bookingRef) => {...})) inside the try block.
+calcom-cal-com-pull-8087 A2 concurrency packages/app-store/wipemycalother/lib/reschedule.ts:125
+  claim: Making the forEach callback async means the surrounding try/catch can no longer catch errors from getCalendar or the CalendarService constructor, and nothing waits for these calls to finish.
+  quote: None
+  fix: Use await Promise.all(bookingRefsFiltered.map(async ...)) inside the try block.
+calcom-cal-com-pull-8087 A2 errors packages/trpc/server/routers/viewer/bookings.tsx:553
+  claim: The forEach callback is now async, so its promises are never awaited. A failure in `await getCalendar(...)` or in deleteEvent/deleteMeeting becomes an unhandled rejection, and the reschedule request still returns success without logging the failure.
+  quote: None
+  fix: Use `await Promise.all(bookingRefsFiltered.map(async ...))`, or `Promise.allSettled` with logging of rejected results.
+calcom-cal-com-pull-8087 A2 errors packages/features/bookings/lib/handleCancelBooking.ts:460
+  claim: The forEach(async) callback now awaits getCalendar. If getCalendar rejects, the rejection is unhandled, and apiDeletes is filled only after the later Promise.all over it has already run, so deletion failures are lost.
+  quote: None
+  fix: Replace forEach(async) with a for...of loop that awaits each step, as at lines 480-483.
+calcom-cal-com-pull-8087 A2 concurrency packages/app-store/vital/lib/reschedule.ts:125
+  claim: forEach(async …) starts the calendar/video deletions without waiting for them, so the surrounding try/catch cannot catch their errors (they become unhandled rejections) and Reschedule continues before the deletions finish.
+  quote: None
+  fix: await Promise.all(bookingRefsFiltered.map(async (bookingRef) => {...})) inside the try.
+calcom-cal-com-pull-8087 A2 concurrency packages/app-store/wipemycalother/lib/reschedule.ts:125
+  claim: forEach(async …) starts the calendar/video deletions without waiting for them, so the surrounding try/catch cannot catch their errors (they become unhandled rejections) and Reschedule continues before the deletions finish.
+  quote: None
+  fix: await Promise.all(bookingRefsFiltered.map(async (bookingRef) => {...})) inside the try.
+calcom-cal-com-pull-8087 A2 errors packages/trpc/server/routers/viewer/bookings.tsx:553
+  claim: The forEach callback was changed to async (to await getCalendar). Now any getCalendar or deleteEvent failure becomes an unhandled rejection that nobody awaits or logs. The calendar event deletion can also still be running after the reschedule request has finished.
+  quote: None
+  fix: Map the refs to promises and await Promise.allSettled, logging each rejected result.
+calcom-cal-com-pull-8087 A2 concurrency packages/app-store/vital/lib/reschedule.ts:125
+  claim: forEach(async ...) starts the calendar/video deletions without awaiting them, so the try/catch at 124-139 cannot catch their rejections and the email send at 143 runs before the deletions finish.
+  quote: None
+  fix: Use Promise.all(bookingRefsFiltered.map(async (bookingRef) => ...)) with await inside the try block, so errors are caught and the email waits for completion.
+calcom-cal-com-pull-8087 A2 concurrency packages/app-store/wipemycalother/lib/reschedule.ts:125
+  claim: forEach(async ...) starts the calendar/video deletions without awaiting them, so the try/catch at 124-139 cannot catch their rejections and the email send at 143 runs before the deletions finish.
+  quote: None
+  fix: Use Promise.all(bookingRefsFiltered.map(async (bookingRef) => ...)) with await inside the try block, so errors are caught and the email waits for completion.
+calcom-cal-com-pull-8087 A2 errors packages/trpc/server/routers/viewer/bookings.tsx:553
+  claim: The reschedule cleanup uses forEach with an async callback, so the calendar.deleteEvent and deleteMeeting promises are neither awaited nor caught; their failures become unhandled rejections with no log, and the handler proceeds to send emails and update the booking regardless.
+  quote: None
+  fix: Replace forEach(async ...) with a for...of loop or Promise.all(map(async ...)) and await the results, logging or rethrowing per failure as the rest of the file does.
+calcom-cal-com-pull-8087 A4 concurrency packages/features/bookings/lib/handleCancelBooking.ts:460
+  claim: The calendar-deletion loop now runs inside a `forEach(async ...)` callback, so the outer code does not await the per-credential work that pushes into `apiDeletes`, and any rejection from that work is not handled by the caller.
+  quote: None
+  fix: Replace `.forEach(async (credential) => {...})` with `for (const credential of ...) { ... await ... }` as the non-recurring branch already does at lines 477-483.
+calcom-cal-com-pull-8087 A1a concurrency packages/app-store/vital/lib/reschedule.ts:125
+  claim: forEach callback is now async, so the promises it creates are never awaited. The surrounding try/catch cannot catch their rejections, and the code after the loop does not wait for the deletions to finish.
+  quote: None
+  fix: Replace forEach with `await Promise.all(bookingRefsFiltered.map(async (ref) => {...}))` inside the try block. Use allSettled if one failure must not stop the others.
+calcom-cal-com-pull-8087 A1a concurrency packages/app-store/wipemycalother/lib/reschedule.ts:125
+  claim: forEach callback is now async, so the promises it creates are never awaited. The surrounding try/catch cannot catch their rejections, and the code after the loop does not wait for the deletions to finish.
+  quote: None
+  fix: Replace forEach with `await Promise.all(bookingRefsFiltered.map(async (ref) => {...}))` inside the try block.
+exit: 0
