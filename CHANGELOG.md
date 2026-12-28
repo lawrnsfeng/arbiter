@@ -373,6 +373,11 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Fixed
 
+- The sandbox installs a Python project's optional extras (`uv sync [--frozen] --all-extras`), falling back to the
+  default install when the extras conflict, so the reviewed repo's type checker no longer reports imports of an
+  optional dependency as missing. **Approach:** 69 of the eval corpus' tool findings were pyright
+  `reportMissingImports` on temporalio sdk-python's `opentelemetry` extra; on that PR's head, pyright reports 6 on
+  `temporalio/contrib/opentelemetry/workflow.py` after `uv sync --frozen` and 0 after `uv sync --frozen --all-extras`.
 - `arbiter evolve tick`: the `mine-locate` call that finds a brief finding's spawner is capped at
   `ARBITER_MINE_FIX_MAX_USD` and reserved against `--max-usd` with the fix and review pair, before it is made; a
   brief finding with no agent definition located files `issue: no target located` instead of a PR that edits only
