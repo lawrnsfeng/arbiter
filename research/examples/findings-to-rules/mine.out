@@ -1,0 +1,16 @@
+reports 1108 · skipped (repo null) 39 · findings 2802 · distinct 2295 · classes 519
+qualifying classes 73 · classes without an agent (tool-emitted) 32, 195 of 1325 class-locations
+tool-emitted findings by tool (claim prefix, before dedupe), top 7: pyright 207, ruff 191, mypy 25, rustfmt 19, clippy 13, staticcheck 10, tsc 7
+top classes (distinct_locations >= 3 and distinct_prs >= 2):
+repo,agent,axis,distinct_locations,distinct_prs
+sdk-python,?,logic,69,3
+langflow,A1a,logic,30,2
+cal.com,A1a,logic,25,6
+langflow,A1c,tests,23,2
+cal.com,A2,errors,19,7
+sentry,A6c,docs,17,4
+ComfyUI,A1a,logic,16,2
+sentry,A1c,tests,14,5
+cal.com,A6b,design,13,7
+sentry-greptile,A1a,logic,13,4
+exit: 0

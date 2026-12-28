@@ -1,0 +1,29 @@
+Shrinking for property `noUncaughtExceptions`: 341 actions, 341 up to its earliest violation
+Calibrating by replaying the trace 3 time(s)...
+Reproduced in 3/3 calibration run(s), retrying candidates up to 1 time(s)
+  341 actions
+  142 actions (reproduced 2/2)
+[2026-12-28T02:23:19.282Z WARN  bombadil_browser::browser] quiescence timer (action applied) failed for generation 215, sending Quiesced anyway to avoid stall: channel disconnected while waiting for response for Runtime.evaluate
+  107 actions (reproduced 2/2)
+  72 actions (reproduced 2/2)
+[2026-12-28T02:23:29.159Z WARN  bombadil_browser::browser] quiescence timer (action applied) failed for generation 73, sending Quiesced anyway to avoid stall: channel disconnected while waiting for response for Runtime.evaluate
+  36 actions (reproduced 2/2)
+  18 actions (reproduced 2/2)
+[2026-12-28T02:23:34.712Z WARN  bombadil_browser::browser] quiescence timer (action applied) failed for generation 19, sending Quiesced anyway to avoid stall: channel disconnected while waiting for response for Runtime.evaluate
+  9 actions (reproduced 2/2)
+[2026-12-28T02:23:42.801Z WARN  bombadil_browser::browser] quiescence timer (action applied) failed for generation 15, sending Quiesced anyway to avoid stall: channel disconnected while waiting for response for Runtime.evaluate
+  7 actions (reproduced 2/2)
+  5 actions (reproduced 2/2)
+
+Shrinking finished!
+
+  Property:   noUncaughtExceptions
+  Actions:    341 → 5 (341 up to earliest violation)
+  Reproduced: 2/2 (original: 3/3)
+  Runs:       60 in 94s
+
+Inspect the shrunk trace using:
+
+  bombadil browser inspect 'out/shrunk'
+
+exit: 0

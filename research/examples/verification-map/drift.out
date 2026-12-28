@@ -1,0 +1,8 @@
+$ python3 drift.py --map features --base BASE    # nothing changed yet
+none
+$ python3 drift.py --map features --base BASE    # after the app change
+counter: features/counter.md unchanged; source changed: app/index.html
+list-detail: features/list-detail.md unchanged; source changed: app/index.html
+$ python3 drift.py --map features --base BASE    # after both area files are touched
+none
+exit: 0

@@ -59,6 +59,7 @@ References:
    - Right after the copy, before any build, record the patch-id of what is judged: `git -C $OUT/wt add -A -- <suite paths> <scope files> && git -C $OUT/wt diff --cached <base> | git patch-id --stable` (the worktree's own index).
    - Record pass, fail, skip and duration per test.
    - Any test that changes outcome across runs is `GAP-FLAKY`.
+   - Run the suite's `e2e/bombadil/*.spec.ts` three times with the designer's command (e2e-design procedure step 11, Exploration), output under `$OUT/raw/bombadil/`. A violation seen in some runs only is a finding, not `GAP-FLAKY`: random exploration reaches different states each run.
    - A test that is quarantined, or skipped/`fixme` without a `blocked-on Q<n>` reason, covers nothing and counts against R9. A test skipped with a `blocked-on Q<n>` reason covers nothing but is not a defect.
    - If the suite cannot start, record the error, mark R4–R7 and R10 `not measured`, and continue statically.
    - **Frozen suite (with `--freeze`).** Diff every frozen file against its copy in the freeze (`diff -u <freeze dir>/<copy> <path>`). A frozen test whose body changed, that was skipped or deleted, or whose file is gone is `GAP-TAMPERED` and counts against R12. Added tests are judged like any other.
@@ -85,6 +86,7 @@ References:
      - O0: nothing.
      - A golden or snapshot assertion is O3 only for values traced to an approved example; otherwise it is at most O1 (`adequacy.md` §6, Snapshot-only).
      - A contract test (consumer test against a mock server or a schema) covers an obligation's `format` half only. Mapped to a `behaviour` obligation, it grades at most O1 (`obligations.md`, layer `contract`).
+     - A Bombadil property mapped to a `UIPBT` obligation grades at most O2: a bounded random run is not proof (techniques §4.5). A violation the designer converted into a replay test is graded as a normal test.
    - **Smell cap.** Conditionals, loops, swallowed exceptions, first-party mocks or fixed sleeps cap the grade at O1 (`adequacy.md` §6). Exception: in a `property` or `metamorphic` test, a loop over generated or parametrized inputs, or a stateful model's conditionals, is not a smell when every iteration reaches an unconditional assertion.
    - **Discrimination check.** For every unhappy obligation, take each other action type (`default`, `error`, `delegate`, `user-message`, `emit`). If an assertion would still pass with that action, the grade is at most O2.
    - Unhappy obligations below O3 are `GAP-ORACLE`.
@@ -136,6 +138,8 @@ References:
    - **With `--freeze`:** a new-behaviour test is fail-to-pass when its `before` is `fail-assertion` or `fail-missing` and it passed every step-2 run. Run no baseline. Tests added after the freeze have no `before` and are left out.
    - **Without, when a baseline exists:** record the reviewed commit, `REV=$(git rev-parse HEAD)`. Then `git worktree add --detach $OUT/base <base>`, `git -C $OUT/base checkout $REV -- <tracked suite files>`, and apply the step-2 suite changes (copies and deletions) there as well. Run the tests that map to obligations of new behaviour, and classify each result as in 2D. Only `fail-assertion` and `fail-missing` count as failing before the change; `fail-other` gets no credit.
    - A new-behaviour test that passed before the change is miscredited: it does not cover the new obligation.
+
+   8b. **Map drift.** When `e2e/features/README.md` exists (`../e2e-design/references/feature-map.md`), list the areas whose source-path globs match a file in `git diff --name-only <base>..HEAD` while their area file is unchanged in that diff, and the areas with a source glob that matches no file at HEAD. Report them under `### Map drift`. Drift does not change the verdict: the rubric is unchanged.
 9. **Evidence records (evidence stage).** Write `$OUT/evidence.json` per `evidence.md`, one record per obligation, while `$OUT/wt` still exists:
     - `patch`: `head`, `base`, and the patch-id step 2 recorded. `head` reads `<sha>+worktree` when step 2 copied uncommitted suite files.
     - `observed`: the values the mapped test saw, from its failure messages, logs or artifacts. When it exposes none, replay the obligation's stimulus once against the system started as in step 5 and record each channel. Write `<not exposed>` only when neither works; that channel is not asserted.
@@ -165,6 +169,8 @@ Patch: <head sha>[+worktree] · base <sha> · patch-id <id>          (evidence s
 - Q1: <text>
 ### Assertion audit
 - <file>: <weakened/deleted/skip> in <commit> | in working tree | since freeze
+### Map drift
+- <area>: <area file> unchanged; source changed: <files> | <area>: glob `<glob>` matches no file | none
 ### Freeze                                     (design stage)
 - <n> tests frozen at <base>: <a> fail by assertion as expected, <b> unchanged-behaviour tests pass; freeze: $OUT/freeze.json
 ### Evidence                                   (evidence stage; format in evidence.md)

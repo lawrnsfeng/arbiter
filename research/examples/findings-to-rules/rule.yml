@@ -1,0 +1,23 @@
+# From the qualifying class cal.com / A2 / errors (mine.out): an async callback passed to forEach. forEach drops the
+# returned promises, so rejections go unhandled and the caller continues before the work ends. findings.out: 13 deduped
+# findings, 4 locations, all in PR 8087, from agents A1a, A2 and A4 on axes errors and concurrency.
+# Hand-written from the findings' claims and fixes.
+id: no-async-foreach
+language: TypeScript
+severity: error
+message: forEach ignores the promise an async callback returns. Use `await Promise.all(xs.map(async ...))` or a for...of loop with await.
+rule:
+  any:
+    - pattern: $XS.forEach(async ($$$PARAMS) => $BODY)
+    - pattern: $XS.forEach(async $PARAM => $BODY)
+    - pattern: $XS.forEach(async function ($$$PARAMS) { $$$BODY })
+---
+id: no-async-foreach-tsx
+language: Tsx
+severity: error
+message: forEach ignores the promise an async callback returns. Use `await Promise.all(xs.map(async ...))` or a for...of loop with await.
+rule:
+  any:
+    - pattern: $XS.forEach(async ($$$PARAMS) => $BODY)
+    - pattern: $XS.forEach(async $PARAM => $BODY)
+    - pattern: $XS.forEach(async function ($$$PARAMS) { $$$BODY })

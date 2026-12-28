@@ -1,6 +1,6 @@
 ---
 name: state-check
-description: Find the implicit state machines in changed Python code, model-check every reachable state and explain the result; use for 'state machine check', 'TLA', 'which states are reachable', or to read a review's State machines section.
+description: Find the implicit state machines in changed Python or TypeScript/JavaScript code, model-check every reachable state and explain the result; use for 'state machine check', 'TLA', 'which states are reachable', or to read a review's State machines section.
 ---
 
 # state-check

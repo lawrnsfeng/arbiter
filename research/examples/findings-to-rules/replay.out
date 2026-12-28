@@ -1,0 +1,34 @@
+== ba9688a04a83: ast-grep scan --rule rule.yml --json=stream (hits: file:line)
+Error: 11 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.
+
+packages/app-store/zapier/lib/nodeScheduler.ts:63
+packages/features/bookings/lib/handleCancelBooking.ts:458
+packages/features/ee/workflows/lib/reminders/reminderScheduler.ts:106
+packages/features/ee/workflows/lib/reminders/reminderScheduler.ts:35
+packages/trpc/server/routers/viewer/workflows.tsx:629
+packages/trpc/server/routers/viewer/workflows.tsx:632
+packages/trpc/server/routers/viewer/workflows.tsx:712
+packages/trpc/server/routers/viewer/workflows.tsx:794
+packages/trpc/server/routers/viewer/workflows.tsx:826
+packages/trpc/server/routers/viewer/workflows.tsx:922
+packages/trpc/server/routers/viewer/workflows.tsx:953
+== 820d7fa87e0c: ast-grep scan --rule rule.yml --json=stream (hits: file:line)
+Error: 14 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.
+
+packages/app-store/vital/lib/reschedule.ts:125
+packages/app-store/wipemycalother/lib/reschedule.ts:125
+packages/app-store/zapier/lib/nodeScheduler.ts:63
+packages/features/bookings/lib/handleCancelBooking.ts:458
+packages/features/ee/workflows/lib/reminders/reminderScheduler.ts:106
+packages/features/ee/workflows/lib/reminders/reminderScheduler.ts:35
+packages/trpc/server/routers/viewer/bookings.tsx:553
+packages/trpc/server/routers/viewer/workflows.tsx:629
+packages/trpc/server/routers/viewer/workflows.tsx:632
+packages/trpc/server/routers/viewer/workflows.tsx:712
+packages/trpc/server/routers/viewer/workflows.tsx:794
+packages/trpc/server/routers/viewer/workflows.tsx:826
+packages/trpc/server/routers/viewer/workflows.tsx:922
+packages/trpc/server/routers/viewer/workflows.tsx:953
+exit: 0

@@ -1,0 +1,7 @@
+{
+  "name": "ui-fuzzing-example",
+  "private": true,
+  "devDependencies": {
+    "@antithesishq/bombadil": "0.9.0"
+  }
+}

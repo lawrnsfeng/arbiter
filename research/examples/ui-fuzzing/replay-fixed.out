@@ -1,0 +1,13 @@
+00:00.000 Clicking <button> (x: 19.9, y: 124.4, content: "+")
+00:00.050 Clicking <button> (x: 19.9, y: 124.4, content: "+")
+00:00.083 Clicking <button> (x: 19.9, y: 124.4, content: "+")
+00:00.100 Clicking <input> (x: 193.2, y: 124.9)
+00:00.129 Pressing Escape (code: 27)
+
+Reproduction finished!
+
+Inspect the test results using:
+
+  bombadil browser inspect 'out/replay-fixed'
+
+exit: 0

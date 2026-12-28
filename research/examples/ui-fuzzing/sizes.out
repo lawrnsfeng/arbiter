@@ -1,0 +1,16 @@
+18M	out/custom-1
+19M	out/custom-2
+19M	out/custom-3
+17M	out/default-1
+18M	out/default-2
+19M	out/default-3
+1.3M	out/eov
+1.3M	out/replay-1
+1.3M	out/replay-2
+1.3M	out/replay-3
+32K	out/replay-fixed
+28K	out/shrunk
+4.0K	out/term-1
+8.0K	out/term-2
+8.0K	out/term-3
+exit: 0

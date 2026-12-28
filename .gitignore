@@ -12,3 +12,13 @@ eval/refactor/upstream/
 skills/visual-report/renderer/node_modules/
 research/visual-report/bakeoff/node_modules/
 research/examples/property-tests/ts-order-model/node_modules/
+research/examples/ui-fuzzing/node_modules/
+research/examples/ui-fuzzing/pw/node_modules/
+research/examples/ui-fuzzing/out/
+research/examples/ui-fuzzing/pw/test-results/
+# full 2-minute run outputs; summary.out and excerpts.out are kept
+research/examples/ui-fuzzing/default-*.out
+research/examples/ui-fuzzing/custom-*.out
+research/examples/ui-fuzzing/term-*.out
+research/examples/ui-fuzzing/eov.out
+research/examples/ui-fuzzing/replay-[0-9].out

@@ -248,6 +248,16 @@ Verbatim from `research/research-e2e-design.md` §0–§7 (sources and tags ther
 - **E2E:** the model is the oracle for `property` obligations whose exact output is hard to state by hand. Every disagreement is replayed as a concrete example test before it counts.
 - **Limits:** the model can share the system's misreading of the requirement. Anchor the model on approved examples (§1.4), and never derive the model from the code under test.
 
+### 4.5 UI property exploration (Bombadil)
+- **What:** property-based testing for a browser or terminal UI. A TypeScript spec exports properties (`always`, `eventually`, `next`, `now` over values `extract`ed from each captured state) and action generators (clicks, typing, keys, back, forward, reload); Bombadil picks random actions and checks every property in every state [UF-1]. The browser defaults catch uncaught exceptions, unhandled rejections, console errors and HTTP ≥400; the terminal defaults check a zero exit and no U+FFFD on screen [UF-1] [UF-6]. Source: `research/research-ui-fuzzing.md` §3.
+- **E2E:** each `must-not` clause and each invariant that must hold in every reachable UI state becomes a `UIPBT` obligation and one exported property, named `o<n>_<short_name>`, in `e2e/bombadil/<slug>.spec.ts`. The spec re-exports the driver's defaults [UF-4]. On a two-bug fixture the scripted happy path passed both bugs; the defaults found the crash 3/3 runs and missed the count bug 3/3; one "badge equals rows" property found it 3/3 within 7.6 s, through the browser's Back button, which no script used [UF-1]. Pin values, not just "no error": a property that checks only for errors "fails only when the UI breaks visibly" [UF-4].
+- **Limits:**
+  - No seed in Bombadil 0.9.0: a run is not re-randomised identically. A recorded trace replays with `--reproduce <trace>` ("best-effort, fails on divergence"; 3/3 here), and the experimental `browser shrink` / `terminal shrink` cut a 341-action trace to the 5 actions that matter [UF-1] [UF-5] [UF-10]. Keep every violating trace.
+  - A violation counts once its shrunk trace replays; its actions are then rewritten as a scripted Playwright or CLI test that fails before the fix. Never write a Bombadil spec that scripts the failing steps [UF-5].
+  - A clean bounded run "does not prove correctness" [UF-3]: a property alone grades at most O2 in e2e-judge.
+  - Random actions submit forms and delete records: run against a disposable instance only [UF-3]. Browser `test` exits 2 on a violation, 1 on a stall or error; read the output for terminal runs too [UF-1] [UF-3].
+  - Keys: `research/research-ui-fuzzing.md` §9.
+
 ---
 
 ## 5. E2E-specific engineering concerns

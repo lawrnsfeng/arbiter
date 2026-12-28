@@ -1,7 +1,7 @@
 ---
 name: e2e-design
 description: Design and write a ground-truth e2e test suite from functional requirements (issue, spec, PRD or EARS list) and their approved examples and entry points. Decomposes requirements into EARS clauses and obligations, applies ISO 29119-4/ISTQB techniques (partitions, boundaries, decision tables, state transitions, flows, pairwise, properties), walks a 14-class unhappy-path taxonomy, and gives every test a four-part oracle (user-visible, persisted, side-effect, negative) that names the exact required action - default return, error, delegation, user message or emission to a sink. Can assign obligations to the repo's own test layers so other authors write the non-e2e tests. Before the change exists, its new tests must fail for the right reason. Outputs obligations.json, a traceability matrix and runnable tests. Use when asked to design, plan or write e2e/acceptance tests for a requirement; judge a suite with e2e-judge instead.
-argument-hint: "<requirements path | issue URL | #N> [--design-only] [--slug NAME] [--layers \"<repo layer tags>\"] [--out-dir DIR]"
+argument-hint: "<requirements path | issue URL | #N> [--design-only] [--slug NAME] [--layers \"<repo layer tags>\"] [--out-dir DIR] [--map]"
 ---
 
 # e2e-design
@@ -15,6 +15,7 @@ References, read in this order:
 - `references/techniques.md`: technique details.
 - `references/unhappy.md`: oracles, fault injection, the 14-class taxonomy.
 - `references/current-practice.md`: EARS, agent-generated suites, reliability, properties. Where it conflicts with the other files, it wins.
+- `references/feature-map.md`: the `e2e/features/` map format, read in Inputs step 3 and written by `--map`.
 
 ## Inputs
 1. Load the requirements:
@@ -30,6 +31,8 @@ References, read in this order:
    - the public surface: routes, UI pages, CLI;
    - the existing e2e harness and how the system starts;
    - the channel inventory (`obligations.md`).
+
+   If `e2e/features/README.md` exists, read the area files whose source paths match the surface. Add each "How a user reaches it" item the requirements do not already list as `EN<n>` with text prefixed `map: `. Never take expected values from the map.
 
    Do not read the implementation of the feature under test to decide expected values.
 4. If `<slug>.obligations.json` already exists in the output directory (an earlier `--design-only` run), reuse it: do not redesign; write the tests it assigns to the `e2e` layer.
@@ -47,6 +50,8 @@ Take the first rule that applies:
    - `retries: 2` (classification only)
    - `trace: 'on-first-retry'`
    - a `webServer` entry that starts the system.
+
+   2b. The feature has a browser or terminal UI: also write `e2e/bombadil/<slug>.spec.ts`. It re-exports the driver's defaults and exports one property per `UIPBT` obligation, named `o<n>_<short_name>`.
 3. Otherwise (an API, CLI or worker): the repo's own test runner in `tests/e2e/`. It drives the built system as a separate process through its public interface only: HTTP, CLI or queue. Never import the code under test.
 
 Owned dependencies (DB, queue, cache) run real, via testcontainers or the repo's compose file. Only third parties are faked, at the network edge: WireMock, MSW or Playwright `route`.
@@ -67,7 +72,8 @@ Owned dependencies (DB, queue, cache) run real, via testcontainers or the repo's
    - a PICT model for environment and config, at t=2, or t=3 on risk H;
    - one stateful property test per stateful feature; each `property` obligation names its source clause `C<n>` (`source_clause`) and the generator's domain;
    - a function-level clause may be written as a pre/postcondition in the repo's contract style (PEP 316 docstring, `kani::requires`/`ensures`, JSDoc `@pre`/`@post`). It comes from the requirements text, never from the code;
-   - ≥2 metamorphic relations where exact output is impractical.
+   - ≥2 metamorphic relations where exact output is impractical;
+   - for a browser or terminal UI: every `must-not` clause and every invariant that must hold in all reachable UI states also becomes a `UIPBT` obligation (techniques §4.5).
 
    Each item becomes an obligation. Each example becomes ≥1 obligation with its `example` id, and each entry point ≥1 obligation, with its `entry_point` id, that drives the behaviour from there.
 5. **Unhappy taxonomy.** For every clause, walk all 14 classes in `unhappy.md` §10. Each class becomes obligations, or `na: <reason>` in the matrix. Leave none blank. Apply the fault checklist from `techniques.md` §2.9 the same way.
@@ -106,6 +112,13 @@ Owned dependencies (DB, queue, cache) run real, via testcontainers or the repo's
       - A test that fails with the system behaving per spec is fixed in the test's setup, never in its expected value.
       - A test that fails because the system violates the spec is a finding. Keep it failing, list it in the report, and do not fix the product code.
       - Any flake is fixed at its root cause. Retries do not count as a fix.
+    - **Exploration.** With `e2e/bombadil/<slug>.spec.ts` written (rule 2b), run Bombadil once before the change and three times after it, each run limited to 2 minutes, from the repo root after `mkdir -p <out-dir>/bombadil` (Bombadil does not create the parent):
+      - browser: `bombadil browser test --headless --time-limit 2m --output-path <out-dir>/bombadil/<slug>-<run> <origin> e2e/bombadil/<slug>.spec.ts`, with `CHROME` pointing at a Chromium when none is on `PATH`;
+      - terminal: `bombadil terminal test --specification=e2e/bombadil/<slug>.spec.ts --time-limit 2m --output-path <out-dir>/bombadil/<slug>-<run> -- <command>`.
+
+      Exit 2 means a property was violated; read the output either way (techniques §4.5). Report each violation as a spec violation, with the property and its trace path. A violation of a re-exported default property that maps to no obligation is still reported, marked `unmapped`; it may reach beyond the clauses (the browser defaults watch the whole page). Exploration never blocks the freeze.
+      A violation found after the change becomes a regression test: shrink its trace (`bombadil browser shrink --headless --trace <trace> --output-path <trace>-shrunk <origin> e2e/bombadil/<slug>.spec.ts`, or `terminal shrink`), replay the shrunk trace with `--reproduce` until it violates the same property, then write its actions as a scripted Playwright or CLI test in the e2e suite that fails on the current code. That test joins the frozen suite like any other. A violation whose replay diverges stays report-only, with its trace.
+12. **Map** (with `--map`). Create `e2e/features/README.md` if absent (`references/feature-map.md`). Then, for every area the obligations touch, create or update its file and its `## Areas` row. "How to drive it" names the exact harness commands and locators the tests use.
 
 ## Outputs
 Place these in `--out-dir` when given, else beside the tests, in the harness's e2e directory, or `tests/e2e/` when the harness has none:
@@ -124,6 +137,8 @@ Technique coverage: EP x% · BVA x% · DT x% · ST x% · flows x% · taxonomy x%
 - O7 <title>: expected <...>, got <...>
 ### Run
 <command> · before the change: new fail by assertion n/N, unchanged pass m/M | after: 3 runs · pass p / fail q / skipped r · flaky: none | <list>
+Exploration: <command> · runs n · violations v (traces: <paths>)
+Map: created <paths> · updated <paths> | not requested
 Files: <paths>
 ```
 

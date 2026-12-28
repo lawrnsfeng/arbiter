@@ -1,0 +1,20 @@
+error[no-async-foreach]: forEach ignores the promise an async callback returns. Use `await Promise.all(xs.map(async ...))` or a for...of loop with await.
+   ┌─ bad.ts:5:9
+   │  
+ 5 │ ╭         bookingRefsFiltered.forEach(async (bookingRef) => {
+   · │
+19 │ │         });
+   │ ╰──────────^
+
+error[no-async-foreach]: forEach ignores the promise an async callback returns. Use `await Promise.all(xs.map(async ...))` or a for...of loop with await.
+   ┌─ bad.ts:23:11
+   │  
+23 │ ╭           bookingToDelete.user.credentials
+   · │
+35 │ │             });
+   │ ╰──────────────^
+
+Error: 2 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.
+
+exit: 1

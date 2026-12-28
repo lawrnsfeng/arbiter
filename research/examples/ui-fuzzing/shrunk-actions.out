@@ -1,0 +1,7 @@
+{"i":0,"action":null,"violated":[]}
+{"i":1,"action":{"Click":"+"},"violated":[]}
+{"i":2,"action":{"Click":"+"},"violated":[]}
+{"i":3,"action":{"Click":"+"},"violated":[]}
+{"i":4,"action":{"Click":"label"},"violated":[]}
+{"i":5,"action":{"PressKey":27},"violated":["noUncaughtExceptions"]}
+exit: 0
