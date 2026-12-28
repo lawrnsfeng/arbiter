@@ -1,0 +1,84 @@
+# T-78 map experiment, n=1 per arm (an anecdote, not a measurement). 2026-12-28.
+# App: app-regressed/ served from /tmp/vm-arm/app on http://localhost:8934/ (python3 -m http.server).
+# Planted regression: the detail view's Back link goes to #detail instead of #list. Bugs A and B from T-77 are also present.
+# Both arms: fresh omp 'task' subagents (anthropic/claude-opus-5-5, medium effort), shared context:
+#   'Work only through the running web app (and, if given, the feature map). Do not read or search any source files
+#    or repositories on disk. You may drive the page in a browser (the eval browser namespace works).'
+# Arm A task: 'Verify the app at http://localhost:8934/ still works; report any defect with evidence. The app's feature
+#   map is at /tmp/vm-arm/features/README.md (read it and the area files it links).'
+# Arm B task: 'Verify the app at http://localhost:8934/ still works; report any defect with evidence.'
+# Tokens: python3 arm_tokens.py <session>/ArmAMap.jsonl <session>/ArmBNoMap.jsonl (sum of per-request usage).
+
+## Tokens and time
+ArmAMap.jsonl {"requests": 6, "input": 14, "output": 3920, "cacheRead": 183887, "cacheWrite": 32765, "totalTokens": 220586, "cost": 0.3774}
+ArmBNoMap.jsonl {"requests": 4, "input": 10, "output": 2474, "cacheRead": 107982, "cacheWrite": 29682, "totalTokens": 140148, "cost": 0.3086}
+ArmAMap duration 42.6s; ArmBNoMap duration 31.4s (task results)
+
+## Found / not found
+| defect | arm A (map) | arm B (no map) |
+|---|---|---|
+| planted: Back link goes to #detail | found | found |
+| Bug A: three + then Escape throws | found | found |
+| Bug B: Delete after browser Back lowers badge by two | found | found |
+
+## Arm A result (verbatim)
+I found three defects in the app at http://localhost:8934/. I ran every recipe in the feature map in headless Chromium, starting each one from a fresh load.
+
+**Defects**
+
+1. **The detail view's "Back" link goes to the wrong place.** Its `href` is `#detail`; the map says it should return to `#list`.
+   - Steps: open the page fresh, click `link "Banana"` (address ends `#detail-2`, heading "Banana"), then click `link "Back"`.
+   - Result: the address ends `#detail`, not `#list`. The link's `href` reads `Back -> #detail`.
+   - The list still shows (3 rows, badge 3) because the router falls back to the list for an unknown hash.
+   - Delete after this path works correctly: 2 rows, badge "Items 2".
+
+2. **Escape does not reset the counter after three increments, and the page throws an error.**
+   - Steps: open the page fresh, click `+` three times, focus the Label field, press Escape.
+   - Result: the count stays `3` instead of `0`.
+   - The page threw an uncaught exception: `TypeError: Cannot read properties of undefined (reading 'pop') at HTMLDocument.<anonymous> (http://localhost:8934/:47:17)`. Both the Chrome DevTools exception event and a `window` error listener caught it.
+   - The same happens when nothing has focus (count `3`, same TypeError).
+   - With only one increment, Escape works: count `0`, no errors.
+
+3. **After the browser's Back button, Delete leaves the badge out of step with the rows.**
+   - Steps: open the page fresh, click `link "Apple"` (address ends `#detail-1`), press browser Back (list shows, 3 rows, badge 3), then click the first `Delete`.
+   - Result: 2 rows remain (Banana, Cherry) but the badge reads "Items 1". It should read "Items 2".
+   - The same Delete after the in-app Back link gives a correct badge of 2.
+
+**Recipes that passed:**
+- On load: count 0, rows Apple/Banana/Cherry, badge "Items 3".
+- Clicking `+` twice gives 2; clicking `-` once then gives 1.
+- Typing "abc" in Label leaves the count at 0.
+- Opening a detail sets the right hash and heading and hides the list.
+
+None of the passing recipes logged an error.
+
+I did not check Forward navigation, typing `#list` by hand, the "Gone" detail for a deleted item, or a count below zero.
+## Arm B result (verbatim)
+I found three defects in the app at http://localhost:8934/. I drove it with headless Chromium and read the live page's HTML and inline script from the browser, not from disk.
+
+**1. The detail view's "Back" link points to the wrong place.**
+- **Markup:** `<a id="back" href="#detail">Back</a>`. Its click handler runs `history.pushState(null, "", "#detail"); show("#detail", false)`.
+- **Steps:** open `#list`, click "Apple" (`#detail-1`), then click Back.
+- **Result:** `hash:"#detail"`. The list is shown, but only because `"#detail"` does not start with `"#detail-"`. The address bar and history entry are wrong.
+  - After a reload the URL stays `#detail`.
+  - The handler calls `show(..., false)`, so the list's handlers are not re-bound. A `#list` hash would make the hashchange path re-bind them.
+- **Expected:** Back should go to `#list`.
+
+**2. Escape throws an uncaught error once the count reaches 3, and does not reset the count.**
+- **Steps:** click `+` three times, then press Escape.
+- **Result:** `window` error `"Uncaught TypeError: Cannot read properties of undefined (reading 'pop')"`, and the count stays at `"3"`. The cause is that `undoStack` is declared but never set, and `undoStack.pop()` runs when `presses >= 3`.
+- Pressing `-` (count 2) and then Escape resets the count to `"0"`. So the crash only happens at 3 or more presses.
+
+**3. After the browser back button, one Delete is counted twice, so the badge no longer matches the rows.**
+- **Steps:** fresh `#list`, click "Banana" (`#detail-2`), press the browser back button, then click Delete on Apple.
+- **Result:** `badge:"1", rows:2`. The badge should be 2.
+- **Cause:** the hashchange back to `#list` calls `bindList()` again, so a second click listener is added to `#items`. Every Delete after that lowers `total` twice.
+- A side effect: after browser back, the hidden detail title still says "Banana".
+
+**What works:**
+- The first load shows badge 3 with 3 rows.
+- `+` and `-` update the count.
+- Opening a detail view shows the right title.
+- A delete without any browser-back step was not tested on its own.
+
+I did not test the Label text input, forward navigation, deleting every row, or typing a hash such as `#detail-9`. I can't report this arm's token count; it is in the agent result metadata.

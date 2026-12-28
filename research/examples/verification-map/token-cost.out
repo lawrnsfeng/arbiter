@@ -1,0 +1,6 @@
+Downloading tiktoken (1.1MiB)
+ Downloaded tiktoken
+Installed 7 packages in 7ms
+/tmp/vm/atlas/.cursor/skills/verify-atlas/references/features: 34 area files; README 1413 tokens; area files 156-1208 (mean 300); README + one mean area = 1713; whole map = 11623; ratio 6.8x
+features: 2 area files; README 326 tokens; area files 370-449 (mean 410); README + one mean area = 736; whole map = 1145; ratio 1.6x
+exit: 0
