@@ -216,12 +216,15 @@ NODE_LOCKS = (
 )
 
 
+ALL_EXTRAS = "--all-extras"  # type checkers resolve imports of optional extras too (opentelemetry in sdk-python)
+
+
 def _fetch_cmds(d: Path) -> list[list[str]]:
     cmds = []
     if (d / "uv.lock").exists():
-        cmds.append(["uv", "sync", "--frozen"])
+        cmds.append(["uv", "sync", "--frozen", ALL_EXTRAS])
     elif (d / "pyproject.toml").exists():
-        cmds.append(["uv", "sync"])
+        cmds.append(["uv", "sync", ALL_EXTRAS])
     if (d / "go.mod").exists():
         cmds.append(["go", "mod", "download"])
     if (d / "Cargo.toml").exists():
@@ -258,6 +261,8 @@ def prepare(
                 r = exec_(run, cmd, net=True, timeout=900, cwd=d)
                 if r["exit_code"] and not r["timed_out"]:  # registry and shared-cache hiccups are transient
                     r = exec_(run, cmd, net=True, timeout=900, cwd=d)
+                if r["exit_code"] and not r["timed_out"] and ALL_EXTRAS in cmd:  # extras declared as conflicting
+                    r = exec_(run, [c for c in cmd if c != ALL_EXTRAS], net=True, timeout=900, cwd=d)
                 st["fetch"].append(Fetch(wt=wtname, root=root, cmd=r["cmd"], exit_code=r["exit_code"]))
                 if r["exit_code"]:
                     log(

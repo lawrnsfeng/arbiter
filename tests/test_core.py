@@ -922,6 +922,44 @@ def test_sandbox_prepare_replaces_worktrees_left_by_a_killed_run(tmp_path: Path)
     assert (run / "wt-base" / "a.py").read_text() == "x = 1\n"
 
 
+@pytest.mark.parametrize(
+    ("lock", "fails", "last"),
+    [
+        (True, False, "uv sync --frozen --all-extras"),
+        (True, True, "uv sync --frozen"),
+        (False, False, "uv sync --all-extras"),
+        (False, True, "uv sync"),
+    ],
+)
+def test_sandbox_fetch_installs_all_extras_and_falls_back_when_they_conflict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lock: bool, fails: bool, last: str
+) -> None:
+    from arbiter import sandbox
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / "pyproject.toml").write_text("[project]\nname = 'x'\n")
+    if lock:
+        (repo / "uv.lock").write_text("")
+    subprocess.run([*git, "add", "."], check=True)
+    subprocess.run([*git, "commit", "-qm", "base"], check=True)
+    ran: list[str] = []
+
+    def fake_exec(run: Path, cmd: list[str], **_: object) -> ExecRecord:
+        ran.append(" ".join(cmd))
+        return _exec("x", 1 if fails and sandbox.ALL_EXTRAS in cmd else 0) | {"cmd": " ".join(cmd)}
+
+    monkeypatch.setattr(sandbox, "exec_", fake_exec)
+    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    st = sandbox.prepare(tmp_path / "run", repo, base="HEAD", head="HEAD", roots=[""], log=lambda _: None)
+    assert [f["cmd"] for f in st["fetch"]] == [last, last]  # one per worktree, head and base
+    assert all(f["exit_code"] == 0 for f in st["fetch"])
+    first = "uv sync --frozen --all-extras" if lock else "uv sync --all-extras"
+    assert ran.count(first) == (4 if fails else 2)  # a failure is retried once
+
+
 # ---------------------------------------------------------------- self-review regressions
 
 
