@@ -136,7 +136,7 @@ def _parser() -> argparse.ArgumentParser:
     sl = sub.add_parser("slop", help="[PATH...]: deslop and unslop checks on a working tree, each with a proposed fix")
     sl.add_argument("rest", nargs=argparse.REMAINDER)
     ev = sub.add_parser(
-        "evolve", add_help=False, help="aa|cycle|null|guard|status|mine: gated self-improvement of the briefs"
+        "evolve", add_help=False, help="aa|cycle|null|guard|status|mine|tick: gated self-improvement of the briefs"
     )
     ev.add_argument("rest", nargs=argparse.REMAINDER)
     return ap

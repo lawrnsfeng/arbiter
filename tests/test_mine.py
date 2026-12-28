@@ -249,3 +249,25 @@ def test_publish_dedupes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, open_i
     if creates:
         assert made[0][made[0].index("--title") + 1] == "mine: install jq"
         assert SLACKISH not in published[0]
+
+
+class TestWhenTheOldFindingsLackAgentTypesAndBriefLines:
+    def test_prints_rates_without_raising(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        sessions = tmp_path / "sessions"
+        _missing_tool_fixture(sessions)
+        fp = mine._fingerprint("not-found", "rules-tool", mine.error_key(NOT_FOUND))
+        old_cluster = {"fingerprint": fp, "signature": "rules-tool", "error_key": "e", "rate_per_1k": 900.0}
+        old = tmp_path / "old.json"
+        old.write_text(json.dumps({"clusters": [old_cluster]}))  # written before the briefs were recorded
+        monkeypatch.setattr(mine, "OUT", tmp_path / "out")
+        monkeypatch.setattr(mine, "session_dir", lambda _p: sessions)
+        proj = _git_repo(tmp_path / "proj")
+        argv = ["mine", "--project", str(proj), "--since", "3650d", "--min-calls", "3", "--no-llm"]
+
+        assert evolve.main([*argv, "--compare", str(old)]) == 0
+
+        rate = json.loads(next((tmp_path / "out" / "proj").glob("*/findings.json")).read_text())["clusters"][0]
+        assert f"{fp} rules-tool: 900.0 -> {rate['rate_per_1k']} (-" in capsys.readouterr().out
+        assert (rate["agent_types"], rate["brief_lines"]) == ([], {})

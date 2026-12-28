@@ -137,6 +137,28 @@ it, or the sandbox is unavailable, including after a failed dependency fetch on 
 `gates.json` and the report. Under `--gates enforce` (or `ARBITER_GATES`; default `enforce`) it withholds a passing
 verdict (exit 5); `report` keeps the verdict. Evals default to `report`.
 
+`arbiter evolve tick [--project PATH] [--max-usd 10] [--root PATH]... [--check ROOT=CMD]... [mine flags]` turns
+`arbiter evolve mine` findings into fixes. It mines in-process, then works through the decided findings, most calls
+first, with clusters that share a target merged. A policy, visibility or brief finding gets its target located under
+the roots (decide's target; else the file that emits the blocking message; for a brief, the agent definition that
+holds at least half of the failing agents' role lines, plus the spawner a tools-less finder call picks from the
+roots' file lists). One tools-less Opus `mine-fix` call writes the edits in a fresh worktree off `origin/master`;
+they may touch only those files (brief files only gain lines; no symlinks), and a target holding a secret-like value
+is never sent. One `mine-review` call reviews the redacted diff before the root's check runs it; the check must pass
+and change no other path. The tick then commits only the edited paths, signed, pushes `mine/<fingerprint>` and opens
+a PR in that root's GitHub `origin`. The commit's `git log --format=%G?` must print `G`, else the tick stops with
+exit 3 and leaves no unsigned commit; with SSH signing that needs `gpg.ssh.allowedSignersFile` set, or git cannot
+verify its own signature. Environment and recipe findings, and every failed step, file a `mine:<fingerprint>` issue in the
+project instead; a fingerprint with an open PR or issue is skipped. Before each fix call the tick reserves the fix
+and review caps (`ARBITER_MINE_FIX_MAX_USD` each) on top of the decide cap; a pair that would pass `--max-usd` is not
+made and the finding is `capped`; the budget rounds down to the cent and each cap up. A git or gh failure ends only
+its finding as `error`, with no issue filed, and the next tick retries it. Roots (each a git work tree), checks,
+worktree dirs and the PR title prefix come from
+`<project>/.arbiter/tick.toml` (`arbiter evolve tick --help` shows the template) or the flags. Per-finding states go
+to `~/.cache/arbiter/evolve/mine/<project>/tick.json`, so a rerun redoes only capped, stopped or interrupted
+findings; the report gains a `## Tick` section. It needs `--harness omp`, never merges or closes a PR, and never
+writes to a main checkout.
+
 ## Options
 
 <!-- options:begin (arbiter options render) -->
@@ -154,7 +176,8 @@ Precedence: flag > environment > --preset > repo .arbiter.toml > your default pr
 | blocked_models |  | `ARBITER_BLOCKED_MODELS` | `opus,fable` |  | M-04 | model-name parts refused (cost ceiling) |
 | decide | `--decide` | `ARBITER_DECIDE` | `0` | 0, 1 |  | one capped Opus decision call at the end |
 | decide_model |  | `ARBITER_DECIDE_MODEL` | `anthropic/claude-opus-5-5` |  |  | model of the decide call (Opus only) |
-| decide_max_usd |  | `ARBITER_DECIDE_MAX_USD` | `1.00` |  |  | cost cap of the decide call, (0, 5] |
+| decide_max_usd |  | `ARBITER_DECIDE_MAX_USD` | `1.00` |  |  | cost cap of the decide call, [0.01, 5] |
+| mine_fix_max_usd |  | `ARBITER_MINE_FIX_MAX_USD` | `1` |  |  | cost cap of each evolve tick fix and review call, [0.01, 5] |
 | finder_passes | `--finder-passes` | `ARBITER_FINDER_PASSES` | `2` | 1, 2 | T-03 | per-unit finder passes |
 | state | `--state` | `ARBITER_STATE` | `enforce` | enforce, report, off |  | state-machine gate |
 | gates | `--gates` | `ARBITER_GATES` | `enforce` | enforce, report | A-18 | gates with no result withhold a pass |

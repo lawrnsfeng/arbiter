@@ -58,7 +58,8 @@ Precedence: flag > environment > --preset > repo .arbiter.toml > your default pr
 | blocked_models |  | `ARBITER_BLOCKED_MODELS` | `opus,fable` |  | M-04 | model-name parts refused (cost ceiling) |
 | decide | `--decide` | `ARBITER_DECIDE` | `0` | 0, 1 |  | one capped Opus decision call at the end |
 | decide_model |  | `ARBITER_DECIDE_MODEL` | `anthropic/claude-opus-5-5` |  |  | model of the decide call (Opus only) |
-| decide_max_usd |  | `ARBITER_DECIDE_MAX_USD` | `1.00` |  |  | cost cap of the decide call, (0, 5] |
+| decide_max_usd |  | `ARBITER_DECIDE_MAX_USD` | `1.00` |  |  | cost cap of the decide call, [0.01, 5] |
+| mine_fix_max_usd |  | `ARBITER_MINE_FIX_MAX_USD` | `1` |  |  | cost cap of each evolve tick fix and review call, [0.01, 5] |
 | finder_passes | `--finder-passes` | `ARBITER_FINDER_PASSES` | `2` | 1, 2 | T-03 | per-unit finder passes |
 | state | `--state` | `ARBITER_STATE` | `enforce` | enforce, report, off |  | state-machine gate |
 | gates | `--gates` | `ARBITER_GATES` | `enforce` | enforce, report | A-18 | gates with no result withhold a pass |

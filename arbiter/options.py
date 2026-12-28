@@ -66,7 +66,8 @@ OPTIONS: dict[str, Option] = {
         Option("blocked_models", "opus,fable", "model-name parts refused (cost ceiling)", ledger="M-04"),
         Option("decide", "0", "one capped Opus decision call at the end", ON_OFF, "--decide"),
         Option("decide_model", "anthropic/claude-opus-5-5", "model of the decide call (Opus only)"),
-        Option("decide_max_usd", "1.00", "cost cap of the decide call, (0, 5]"),
+        Option("decide_max_usd", "1.00", "cost cap of the decide call, [0.01, 5]"),
+        Option("mine_fix_max_usd", "1", "cost cap of each evolve tick fix and review call, [0.01, 5]"),
         Option("finder_passes", "2", "per-unit finder passes", ("1", "2"), "--finder-passes", ledger="T-03"),
         Option("state", "enforce", "state-machine gate", ("enforce", "report", "off"), "--state"),
         Option(
