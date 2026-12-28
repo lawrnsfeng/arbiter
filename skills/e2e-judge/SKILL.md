@@ -139,7 +139,7 @@ References:
    - **Without, when a baseline exists:** record the reviewed commit, `REV=$(git rev-parse HEAD)`. Then `git worktree add --detach $OUT/base <base>`, `git -C $OUT/base checkout $REV -- <tracked suite files>`, and apply the step-2 suite changes (copies and deletions) there as well. Run the tests that map to obligations of new behaviour, and classify each result as in 2D. Only `fail-assertion` and `fail-missing` count as failing before the change; `fail-other` gets no credit.
    - A new-behaviour test that passed before the change is miscredited: it does not cover the new obligation.
 
-   8b. **Map drift.** When `e2e/features/README.md` exists (`../e2e-design/references/feature-map.md`), list the areas whose source-path globs match a file in `git diff --name-only <base>..HEAD` while their area file is unchanged in that diff. Report them under `### Map drift`. Drift does not change the verdict: the rubric is unchanged.
+   8b. **Map drift.** When `e2e/features/README.md` exists (`../e2e-design/references/feature-map.md`), list the areas whose source-path globs match a file in `git diff --name-only <base>..HEAD` while their area file is unchanged in that diff, and the areas with a source glob that matches no file at HEAD. Report them under `### Map drift`. Drift does not change the verdict: the rubric is unchanged.
 9. **Evidence records (evidence stage).** Write `$OUT/evidence.json` per `evidence.md`, one record per obligation, while `$OUT/wt` still exists:
     - `patch`: `head`, `base`, and the patch-id step 2 recorded. `head` reads `<sha>+worktree` when step 2 copied uncommitted suite files.
     - `observed`: the values the mapped test saw, from its failure messages, logs or artifacts. When it exposes none, replay the obligation's stimulus once against the system started as in step 5 and record each channel. Write `<not exposed>` only when neither works; that channel is not asserted.
@@ -170,7 +170,7 @@ Patch: <head sha>[+worktree] · base <sha> · patch-id <id>          (evidence s
 ### Assertion audit
 - <file>: <weakened/deleted/skip> in <commit> | in working tree | since freeze
 ### Map drift
-- <area>: <area file> unchanged; source changed: <files> | none
+- <area>: <area file> unchanged; source changed: <files> | <area>: glob `<glob>` matches no file | none
 ### Freeze                                     (design stage)
 - <n> tests frozen at <base>: <a> fail by assertion as expected, <b> unchanged-behaviour tests pass; freeze: $OUT/freeze.json
 ### Evidence                                   (evidence stage; format in evidence.md)
