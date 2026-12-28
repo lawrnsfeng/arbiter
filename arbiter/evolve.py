@@ -5,7 +5,8 @@ cycle   propose brief edits from anonymised feedback, pre-screen, screen and gat
         held-out, then open one PR per confirmed edit and one ledger PR for the dropped ones; nothing auto-merges.
 null    the gate's false-accept rate on the stored A/A runs (no model calls).
 guard   a loop branch may touch only the allowlisted briefs and the loop's own outputs.
-status  the A/A files and every cycle's candidates."""
+status  the A/A files and every cycle's candidates.
+mine    recurring shell failures of coding agents, mined from omp session transcripts."""
 
 import argparse
 import json
@@ -953,6 +954,16 @@ def main(argv: list[str]) -> int:
     p.add_argument("--base", required=True, help="git ref the branch is compared against (REF...HEAD)")
     p.add_argument("--repo", type=Path, default=Path())
     sub.add_parser("status", help="A/A files and every cycle's candidates")
+    p = sub.add_parser("mine", help="recurring agent shell failures from omp sessions: findings, report, recipes")
+    p.add_argument("--project", default=".", help="project whose omp sessions are mined (default: cwd)")
+    p.add_argument("--since", default="30d", help="window in days, e.g. 30d")
+    p.add_argument("--min-sessions", type=int, default=3)
+    p.add_argument("--min-calls", type=int, default=10)
+    p.add_argument("--max-clusters", type=int, default=15, help="clusters the models read and decide")
+    p.add_argument("--no-llm", action="store_true", help="mechanical mining only; every cluster undecided")
+    p.add_argument("--compare", metavar="RUN_DIR", help="rate per 1k calls against an earlier run")
+    p.add_argument("--publish", action="store_true", help="open one GitHub issue per decided cluster")
+    p.add_argument("--harness", help="omp (default), claude, fake or replay")
     a = ap.parse_args(argv)
     match a.action:
         case "aa":
@@ -963,5 +974,9 @@ def main(argv: list[str]) -> int:
             return null(a)
         case "guard":
             return guard(a.base, a.repo)
+        case "mine":
+            from .mine import run as mine_run
+
+            return mine_run(a)
         case _:
             return status()
