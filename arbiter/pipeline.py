@@ -25,15 +25,18 @@ from . import (
     agents,
     decisions,
     decompose,
+    feedback,
     harness,
     maintain,
     options,
     report,
+    rules,
     sandbox,
     slop,
     statecheck,
     tools,
     triggers,
+    uipbt,
 )
 from . import findings as F
 from . import lang as langmod
@@ -1765,6 +1768,33 @@ def decide(run: RunDir, p: Plan, it: dict[str, Any], allf: list[Finding]) -> lis
     return allf
 
 
+def feedback_gate(run: RunDir, p: Plan, allf: list[Finding]) -> None:
+    """I5: a reported finding that repeats one the owner dismissed in this repo is suppressed: listed with the
+    dismissal, never counted toward the verdict."""
+    reported = [f for f in allf if f.get("placement") in report.REPORTED]
+    try:
+        hits = feedback.suppress(feedback.repo_key(Path(p["repo"])), reported)
+    except (OSError, ValueError, KeyError, TypeError) as e:  # a hand-edited store must not cost the review its report
+        run.cov(feedback={"error": str(e)})
+        return
+    for f, r in hits:
+        f["placement"] = Placement.SUPPRESSED
+        f["placement_reason"] = f"dismissed in {r['run']} {r['id']}: {r['reason']}"
+        f["suppressed_by"] = {k: r[k] for k in ("run", "id", "reason", "at")}
+    if hits:
+        run.save("final.json", allf)
+    run.cov(feedback={"suppressed": len(hits)})
+
+
+def rule_scan(run: RunDir, p: Plan) -> None:
+    """T-79 P3: the repo's stored candidate rules, hits on changed lines only; a candidate never fails a review."""
+    changed = {path: {n for a, b in rs for n in range(a, b + 1)} for path, rs in pr_ranges(p).items()}
+    try:
+        run.save("rules.json", rules.scan_diff(Path(p["repo"]), p["base"], p["head"], changed))
+    except (ArbiterExit, ValueError, KeyError, OSError, subprocess.SubprocessError) as e:
+        run.cov(rules={"error": str(e)})
+
+
 def _withhold(run: RunDir) -> str | None:
     """A gate must not pass on silence: too many failed agent calls, an incomplete enforced state step (A-20), or a
     build/type/test gate that gave no result under enforced gates (A-18), withhold a passing verdict."""
@@ -1817,9 +1847,12 @@ def run_all(
         merge(run, p)
         verify(run, p, it, jobs)
         proofs(run, p)
+        uipbt.run(run, p)  # T-77: replayed UI property violations join gates.json before the final gate
         allf = final_gate(run, p)
         if options.value("decide") == "1":
             allf = decide(run, p, it, allf)
+        feedback_gate(run, p, allf)
+        rule_scan(run, p)
     finally:
         sandbox.clean(run.path, Path(p["repo"]))
         run.cov(

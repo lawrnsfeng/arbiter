@@ -141,6 +141,7 @@ class Placement(StrEnum):
     PRE_EXISTING = "pre-existing"
     DROPPED = "dropped"
     NIT_OVERFLOW = "nit-overflow"
+    SUPPRESSED = "suppressed"  # near-duplicate of a finding the owner dismissed (I5); listed, never counted
 
 
 class Tier(StrEnum):
@@ -376,6 +377,7 @@ Finding = TypedDict(
         "repaired": str,
         "proof_fix_diff": str,  # the proof agent's minimal fix, captured before the worktree revert
         "challenge": str,  # the decision model's doubt about a must-fix finding
+        "suppressed_by": dict[str, object],  # the dismissal (run, id, reason, at) a suppressed finding repeats
     },
     total=False,
 )

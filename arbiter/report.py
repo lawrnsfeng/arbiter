@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from . import findings as F
+from . import rules
 from .agents import axis_owners
 from .model import AXIS_PRIORITY, Axis, Effort, Finding, Group, Placement, ProofResult, Severity, Tier
 from .plan import Plan
@@ -238,6 +239,11 @@ def write(run_path: Path, p: Plan, allf: list[Finding], verdict: str) -> None:
         md += [f"- `{f['file']}:{f['line']}` {f['axis']}: {f['claim']}" for f in pre]
         md += [f"- gate: `{x['cmd']}` also fails on base" for x in pre_gates]
         md.append("")
+    if suppressed := [f for f in allf if f.get("placement") == Placement.SUPPRESSED]:
+        md += [f"## Suppressed by your past dismissals ({len(suppressed)})", ""]
+        md += [f"- `{f['file']}:{f['line']}` {f['axis']}: {f['claim']}: {f['placement_reason']}" for f in suppressed]
+        md.append("")
+    md += rules.render_md(run.load("rules.json", []))
     if state and state.get("targets"):
         md += [
             "## State machines",
@@ -284,6 +290,7 @@ def write(run_path: Path, p: Plan, allf: list[Finding], verdict: str) -> None:
             "decision": decision,
             "refactor": refactor,
             "findings": [{**f, "tier": tier(f), "sarif_level": SARIF[tier(f)]} for f in reported],
+            "suppressed": suppressed,
             "coverage": cov,
             "state": state,
         },

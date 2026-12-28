@@ -1,0 +1,63 @@
+diff --git a/public/counter.js b/public/counter.js
+index 8ce78a2..11f0891 100644
+--- a/public/counter.js
++++ b/public/counter.js
+@@ -11,6 +11,11 @@ export class Counter {
+     this.#set(this.value - 1);
+   }
+ 
++  /** Set the count directly (undo still restores the value it replaced). */
++  jump(v) {
++    this.#set(v);
++  }
++
+   undo() {
+     if (this.#history.length) this.value = this.#history.pop();
+   }
+diff --git a/public/main.js b/public/main.js
+index 211c36d..ca443a3 100644
+--- a/public/main.js
++++ b/public/main.js
+@@ -2,6 +2,8 @@ import { Counter } from "./counter.js";
+ 
+ const counter = new Counter();
+ const out = document.getElementById("count");
++// Every third + saves a checkpoint; Escape goes back to the newest one.
++const checkpoints = [];
+ 
+ function render() {
+   out.value = String(counter.value);
+@@ -9,6 +11,7 @@ function render() {
+ 
+ document.getElementById("plus").addEventListener("click", () => {
+   counter.inc();
++  if (counter.value % 3 === 0) checkpoints.push({ value: counter.value, at: Date.now() });
+   render();
+ });
+ document.getElementById("minus").addEventListener("click", () => {
+@@ -19,3 +22,8 @@ document.getElementById("undo").addEventListener("click", () => {
+   counter.undo();
+   render();
+ });
++document.addEventListener("keydown", (e) => {
++  if (e.key !== "Escape") return;
++  counter.jump(checkpoints.pop().value);
++  render();
++});
+diff --git a/test/counter.test.js b/test/counter.test.js
+index 3c2b5c3..78e09e3 100644
+--- a/test/counter.test.js
++++ b/test/counter.test.js
+@@ -17,3 +17,12 @@ test("undo on a fresh counter keeps zero", () => {
+   c.undo();
+   assert.equal(c.value, 0);
+ });
++
++test("jump sets the count and undo restores it", () => {
++  const c = new Counter();
++  c.inc();
++  c.jump(6);
++  assert.equal(c.value, 6);
++  c.undo();
++  assert.equal(c.value, 1);
++});

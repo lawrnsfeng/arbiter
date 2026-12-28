@@ -71,6 +71,7 @@ Precedence: flag > environment > --preset > repo .arbiter.toml > your default pr
 | diffcov |  | `ARBITER_DIFFCOV` | `0` | 0, 1 | T-72 | changed lines no test runs |
 | unslop |  | `ARBITER_UNSLOP` | `1` | 0, 1 | T-76 | unslop-anything UI detector on changed TS/JS |
 | unslop_wiring |  | `ARBITER_UNSLOP_WIRING` | `0` | 0, 1 | T-76 | links, fields, handlers and ids the PR drops (unslop-anything) |
+| uipbt | `--uipbt` | `ARBITER_UIPBT` | `0` | 0, 1 | T-77 | run e2e/bombadil UI specs on HEAD in the sandbox ([uipbt] serve, origin in .arbiter.toml) |
 | preset | `--preset` | `ARBITER_PRESET` | `""` |  | A-29 | named preset; `none` disables presets |
 | cache |  | `ARBITER_CACHE` | `~/.cache/arbiter` |  |  | tool cache; environment only |
 | judge | `--judge` | `ARBITER_JUDGE` | `auto` | auto, sonnet |  | eval judge |

@@ -7,5 +7,6 @@
   {"name": "buf", "repo": "bufbuild/buf", "tag": "v1.76.0", "commit": "494aebd61a97f37ecc89458445b1a659d9d23633", "licence": "Apache-2.0", "installer": "go", "used_by": "T-54"},
   {"name": "promtool", "repo": "prometheus/prometheus", "tag": "v3.17.0", "commit": "09044a3c117f4690a75518ae0ef591a9c7181939", "licence": "Apache-2.0", "installer": "go", "used_by": "T-62"},
   {"name": "crosshair", "repo": "pschanely/CrossHair", "tag": "v0.0.118", "commit": "960888f9631ae82be72790e16aad19e7509426af", "licence": "MIT", "installer": "venv", "used_by": "T-57"},
-  {"name": "elan", "repo": "leanprover/elan", "tag": "v4.5.0", "commit": "36ddaff586712bd1b667caf5ee2a55137eb5a89a", "licence": "Apache-2.0", "installer": "elan", "used_by": "T-58"}
+  {"name": "elan", "repo": "leanprover/elan", "tag": "v4.5.0", "commit": "36ddaff586712bd1b667caf5ee2a55137eb5a89a", "licence": "Apache-2.0", "installer": "elan", "used_by": "T-58"},
+  {"name": "bombadil", "repo": "antithesishq/bombadil", "tag": "v0.9.0", "commit": "9332fc4fdf07f5ad93e98d9ba52f81a9f0227b9a", "licence": "MIT", "installer": "bin", "used_by": "T-77"}
 ]

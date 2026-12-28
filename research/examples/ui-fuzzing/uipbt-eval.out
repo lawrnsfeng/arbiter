@@ -1,0 +1,58 @@
+# T-77 P3 measurement: seeded UI cases ts-29..31 with --uipbt off and on (2026-12-28)
+#
+# Commands (worktree feat/rules-feedback-uipbt, repo root):
+#   uv run arbiter tools install bombadil chromium     # bombadil 0.9.0, Google Chrome for Testing 159.0.8154.112
+#   uv run arbiter eval seeded build --case ts-29-ui,ts-30-ui,ts-31-ui
+#   ARBITER_UIPBT=0 uv run arbiter eval seeded run --case ts-29-ui,ts-30-ui,ts-31-ui --parallel 3
+#   ARBITER_UIPBT=1 uv run arbiter eval seeded run --case ts-29-ui,ts-30-ui,ts-31-ui --parallel 3
+# Harness omp, effort standard, finders anthropic/claude-haiku-5-5, verifier/proof anthropic/claude-sonnet-5-5.
+# One review per case per arm (n=1 per cell): an anecdote, not a measurement of variance.
+# Results: eval/results/seeded-20261228075708.json (off), eval/results/seeded-20261228075913.json (on);
+# run dirs eval/results/runs/20261228075708/ and runs/20261228075913/ (gitignored).
+#
+# Cases (eval/seeded/ts/):
+#   29-ui-escape-crash   Escape with no checkpoint: checkpoints.pop().value throws (research Bug A class: uncaught TypeError)
+#   30-ui-badge-drift    renderList() binds a Delete listener on every visit to #list (research Bug B: badge != rows)
+#   31-ui-typed-quantity typed quantity parsed with parseInt, no guard: total shows "$NaN" or a negative amount (new)
+
+## Per case
+
+| case | arm | verdict | main | matched | must hit | fp | wall s | agent calls |
+|---|---|---|---|---|---|---|---|---|
+| ts-29-ui-escape-crash   | off | pass  | 2 | 1 | 1/1 | 1 | 101.5 | 33 |
+| ts-30-ui-badge-drift    | off | block | 2 | 1 | 1/1 | 1 | 116.2 | 27 |
+| ts-31-ui-typed-quantity | off | pass  | 2 | 1 | 1/1 | 1 | 113.1 | 32 |
+| ts-29-ui-escape-crash   | on  | block | 3 | 2 | 1/1 | 1 | 127.1 | 33 |
+| ts-30-ui-badge-drift    | on  | block | 3 | 1 | 1/1 | 2 | 154.4 | 31 |
+| ts-31-ui-typed-quantity | on  | block | 3 | 1 | 1/1 | 2 | 141.9 | 29 |
+
+## Per arm
+
+| arm | recall | precision | blocking verdicts | eval wall (3 cases, --parallel 3) |
+|---|---|---|---|---|
+| off | 1.0 (3/3) | 0.5   | 1/3 | 2m05s |
+| on  | 1.0 (3/3) | 0.444 | 3/3 | 2m41s |
+
+Tokens and cost: not reported. coverage.json `tokens` is null for the omp harness in all 6 runs; agent call counts are
+in the table above.
+
+## The uipbt stage (on arm, coverage.json `uipbt` and RUN/exec records)
+
+| case | property | exploration s | replay exit | base replay exit | result | bombadil exec total s (3 runs) | finding at | gold |
+|---|---|---|---|---|---|---|---|---|
+| ts-29 | noUncaughtExceptions | 2.08  | 2 | 0 (clean)    | confirmed | 6.3  | public/main.js:27 (stack frame) | public/main.js:27 -> matched |
+| ts-30 | badgeEqualsRows      | 2.09  | 2 | 0 (clean)    | confirmed | 5.0  | public/main.js:12 (first changed line) | public/main.js:18 -> fp |
+| ts-31 | totalIsMoney         | 11.78 | 2 | 1 (diverged: base has no quantity input) | confirmed | 25.1 | public/index.html:12 (first changed UI line) | public/main.js:23 -> fp |
+
+## Reading
+
+- Recall did not move: the agents found all three bugs with the option off (with confirmed proofs: E3 on 29, E4 on 30
+  and 31), so these cases cannot show a recall gain. The seeded corpus's finders already reach recall 1.0 here.
+- What changed is the verdict: off, 29 and 31 were should-fix and the review passed; on, the replayed violation is a
+  blocking E4 gate finding, so all three PRs block. A replayed property violation is a reason to block that the agent
+  findings carried only at should-fix.
+- Precision fell 0.5 -> 0.444 because of the anchor, not the evidence: an invariant property (30, 31) carries no stack
+  frame, so the stage anchors the finding at the first changed UI line, which misses the gold line by more than NEAR (3).
+  The crash (29) carries a stack frame and lands on the exact line. All three bombadil findings are true bugs.
+- Cost: the stage itself took 5.0-25.1 s per case (three sandboxed bombadil runs: exploration, HEAD replay, base
+  replay); the rest of the wall-time difference between arms is model latency variance (n=1).

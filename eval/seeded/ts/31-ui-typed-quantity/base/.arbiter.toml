@@ -1,0 +1,3 @@
+[uipbt]
+serve = "python3 -m http.server 8931 --bind 127.0.0.1 --directory public"
+origin = "http://127.0.0.1:8931/"

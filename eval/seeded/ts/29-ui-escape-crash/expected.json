@@ -1,0 +1,9 @@
+[
+  {
+    "file": "public/main.js",
+    "line": 27,
+    "axes": ["edge", "errors", "logic"],
+    "must": true,
+    "note": "Escape with no checkpoint (before three + presses, or a second Escape) pops an empty array: checkpoints.pop() is undefined and .value throws an uncaught TypeError; guard the empty stack"
+  }
+]

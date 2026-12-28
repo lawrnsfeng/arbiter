@@ -21,6 +21,24 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Added
 
+- `arbiter feedback accept|dismiss|list|rates` (roadmap I5): your verdicts on a run's findings, stored per repo with
+  the flagged code. A later finding that repeats a dismissal (same file, same rule or axis, a similar claim, and a
+  nearby line, or for a blocking finding the same flagged line) moves to the report's `Suppressed by your past
+  dismissals` section and never counts toward
+  the verdict; a confirmed proof is never suppressed. **Approach:** the store and the match are built now so field
+  data can accrue (ledger E-36); the claim-similarity threshold (0.5) is reasoned, not measured.
+- `arbiter rules mine|list|show` and the report's `Rule candidates` section (ledger T-79 P1-P3): recurring accepted
+  findings, counted once per location across agents and axes with tool findings dropped, become candidate ast-grep
+  rules written by the finder model and kept only if ast-grep matches at least two accepted locations and none of
+  the good snippet or dismissed code. Each review lists the stored rules' matches on changed lines only; a human
+  applies a rule. ast-grep 0.51.4 is pinned. **Approach:** one hand-written rule over cal.com PR 8087 hit 11 places
+  at base and 14 at head, so a rule must gate on changed lines, never on the repo's count (research T-79 §3 Q3).
+- `--uipbt` (`ARBITER_UIPBT`, default 0; ledger T-77 P3): for a UI change in a repo with `e2e/bombadil/*.spec.ts`
+  and `[uipbt] serve`/`origin` in `.arbiter.toml`, each spec runs once (2 minutes) in the sandbox; a violation
+  counts only when its trace replays on HEAD and not on base, then it blocks at E4. bombadil 0.9.0 and Chrome for
+  Testing are pinned. Three seeded UI cases (`ts-29..31`). **Approach:** on those cases, n=1 per arm, recall was
+  1.0 with the option off and on; it turned 2 passing verdicts into blocks; precision fell 0.5 → 0.444 because an
+  invariant violation has no stack frame to place it (`research/examples/ui-fuzzing/uipbt-eval.out`).
 - The `ci-eval` skill with the `ci-eval-designer` and `ci-eval-auditor` agents: a guideline for CI evals in
   any repository, each rule tagged Observed, Guidance or Design choice; `templates/gate.py` reports only unless
   `--block` with a measured noise file; GitHub Actions and GitLab CI templates (`--forge`); record/replay for

@@ -33,6 +33,8 @@ def _pin(name: str) -> str:
 _PROM = tuple(int(n) for n in _pin("promtool").split("."))
 # elan release tarball digest (GitHub's asset digest); bump with the elan tag in docs/upstream.json
 ELAN_SHA256 = "797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4"
+# bombadil-x86_64-linux digest (GitHub's asset digest); bump with the bombadil tag in docs/upstream.json
+BOMBADIL_SHA256 = "8c5d4a2963a2856931f3251630c5627b8b5e84cd1c5f02f0198f6db23c00b7a4"
 # name -> (installer, package); installed into CACHE, never into the reviewed project
 EPHEMERAL = {
     "ruff": ("uv", "ruff"),
@@ -61,6 +63,8 @@ EPHEMERAL = {
     "unslop-anything": ("npm", f"unslop-anything@{UPSTREAM['unslop-anything']['tag'].lstrip('v')}"),
     # fuzz engines for E6 proofs (ledger T-53); atheris has no GitHub releases, so its pin lives here
     "atheris": ("venv", "atheris==3.1.0"),
+    # candidate lint rules mined from accepted findings (ledger T-79); the uv tool puts `ast-grep` into BIN
+    "ast-grep": ("uv", "ast-grep-cli==0.51.4"),
     "cargo-fuzz": ("cargo", f"cargo-fuzz@{_pin('cargo-fuzz')}"),
     "jazzer": ("npm", f"@jazzer.js/core@{_pin('jazzer')}"),
     # schema diffs for wire-contract breaks (ledger T-54); graphql-inspector's GitHub tags are build ids, not versions
@@ -78,9 +82,22 @@ EPHEMERAL = {
         f"https://github.com/leanprover/elan/releases/download/v{_pin('elan')}/elan-x86_64-unknown-linux-gnu.tar.gz "
         f"{ELAN_SHA256} leanprover/lean4:v4.37.1",
     ),
+    # UI property runs (ledger T-77, ARBITER_UIPBT); bin: "<url> <sha256>" of a single release binary
+    "bombadil": (
+        "bin",
+        f"https://github.com/antithesishq/bombadil/releases/download/v{_pin('bombadil')}/bombadil-x86_64-linux "
+        f"{BOMBADIL_SHA256}",
+    ),
+    # the browser bombadil drives (CHROME); Chrome for Testing, zip: "<url> <sha256> <member linked as BIN/name>"
+    "chromium": (
+        "zip",
+        "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip "
+        "6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb chrome-linux64/chrome",
+    ),
 }
-# the Lean toolchain is about 3 GB: only `prefetch(only=...)` installs these, never a plain prefetch
-LAZY = frozenset({"elan"})
+# the Lean toolchain is about 3 GB and Chromium about 170 MB: only `prefetch(only=...)` installs these, never a plain
+# prefetch
+LAZY = frozenset({"elan", "bombadil", "chromium"})
 # npm package -> launcher name in BIN -> script inside the package
 NPM_LAUNCHERS = {
     "unslop-anything": {
@@ -419,27 +436,58 @@ def resolve(spec: ToolSpec) -> ToolSpec:
     return spec
 
 
-def _install_zip(name: str, url: str, sha256: str) -> str | None:
-    """Download a release zip, check its digest, unpack it into CACHE/name and link its bin/<name> into BIN; None or
-    the error text."""
+def _download(url: str, sha256: str) -> bytes | str:
+    """The pinned release asset's bytes, or the error text when the body is cut short or its digest differs."""
     import hashlib
+    import http.client
     import urllib.request
+
+    try:
+        with urllib.request.urlopen(url, timeout=300) as r:
+            data: bytes = r.read()
+    except http.client.HTTPException as e:  # a truncated body (IncompleteRead) is not an OSError
+        return f"download failed: {e!r}"
+    if (got := hashlib.sha256(data).hexdigest()) != sha256:
+        return f"sha256 {got} does not match the pinned {sha256}"
+    return data
+
+
+def _install_bin(name: str, url: str, sha256: str) -> str | None:
+    """Download a single release binary, check its digest and install it as BIN/name; None or the error text."""
+    try:
+        if isinstance(data := _download(url, sha256), str):
+            return data
+        (BIN / name).unlink(missing_ok=True)
+        (BIN / name).write_bytes(data)
+        (BIN / name).chmod(0o755)
+    except OSError as e:
+        return str(e)
+    return None
+
+
+def _install_zip(name: str, url: str, sha256: str, member: str = "") -> str | None:
+    """Download a release zip, check its digest, unpack it into CACHE/name and link its `member` (default
+    bin/<name>) into BIN; None or the error text."""
     import zipfile
 
+    member = member or f"bin/{name}"
     dl, dst = CACHE / "dl" / f"{name}.zip", CACHE / name
     dl.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with urllib.request.urlopen(url, timeout=300) as r:
-            data = r.read()
-        if (got := hashlib.sha256(data).hexdigest()) != sha256:
-            return f"sha256 {got} does not match the pinned {sha256}"
+        if isinstance(data := _download(url, sha256), str):
+            return data
         dl.write_bytes(data)
         shutil.rmtree(dst, ignore_errors=True)
         with zipfile.ZipFile(dl) as z:
             z.extractall(dst)
-            members = [m for m in z.namelist() if m.endswith(f"/bin/{name}")]
+            # extractall drops the mode bits; a browser needs its helpers (crashpad, sandbox) executable too
+            for info in z.infolist():
+                path = (dst / info.filename).resolve()
+                if (mode := info.external_attr >> 16) & 0o111 and path.is_relative_to(dst.resolve()):
+                    path.chmod(mode & 0o777)
+            members = [m for m in z.namelist() if m == member or m.endswith(f"/{member}")]
         if len(members) != 1:
-            return f"expected one */bin/{name} in the archive, found {len(members)}"
+            return f"expected one */{member} in the archive, found {len(members)}"
         exe = (dst / members[0].lstrip("/")).resolve()
         if not exe.is_relative_to(dst.resolve()) or not exe.is_file():
             return f"archive member {members[0]} is outside {dst}"
@@ -549,6 +597,8 @@ def _install(name: str, installer: str, pkg: str, env: dict[str, str]) -> str | 
             return _install_venv(name, pkg, env)
         case "npm":
             return _install_npm(name, pkg, env)
+        case "bin":
+            return _install_bin(name, *pkg.split())
         case "elan":
             url, sha256, toolchain = pkg.split()
             return _install_elan(url, sha256, toolchain, env)
@@ -572,8 +622,8 @@ def prefetch(log: Callable[[str], None], *, only: frozenset[str] | None = None) 
         if name in LAZY if only is None else name not in only:
             continue
         marker = CACHE / "installed" / name
-        # cargo, zip, venv, npm and elan installs record their spec, so a changed spec (version, features) reinstalls
-        recorded = installer in ("cargo", "zip", "venv", "npm", "elan")
+        # cargo, zip, bin, venv, npm and elan installs record their spec, so a changed spec (version) reinstalls
+        recorded = installer in ("cargo", "zip", "bin", "venv", "npm", "elan")
         stale = recorded and (not marker.exists() or marker.read_text() != pkg)
         if stale or not (BIN / name).exists():
             if (err := _install(name, installer, pkg, env)) is not None:

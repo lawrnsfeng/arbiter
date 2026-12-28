@@ -1,0 +1,41 @@
+diff --git a/public/index.html b/public/index.html
+index f943fad..04ee17c 100644
+--- a/public/index.html
++++ b/public/index.html
+@@ -9,7 +9,7 @@
+ <p>Coffee beans, $12.50 a bag</p>
+ <p>
+   <button id="less" type="button">-</button>
+-  Bags: <output id="qty">1</output>
++  <label>Bags <input id="qty" type="text" inputmode="numeric" value="1" size="3"></label>
+   <button id="more" type="button">+</button>
+ </p>
+ <p>Total: <output id="total">$12.50</output></p>
+diff --git a/public/main.js b/public/main.js
+index 262317a..9bd26fa 100644
+--- a/public/main.js
++++ b/public/main.js
+@@ -2,11 +2,11 @@ import { lineTotal, money } from "./price.js";
+ 
+ const UNIT = 1250;
+ let qty = 1;
+-const qtyOut = document.getElementById("qty");
++const qtyIn = document.getElementById("qty");
+ const total = document.getElementById("total");
+ 
+ function render() {
+-  qtyOut.value = String(qty);
++  qtyIn.value = String(qty);
+   total.value = money(lineTotal(UNIT, qty));
+ }
+ 
+@@ -18,4 +18,9 @@ document.getElementById("more").addEventListener("click", () => {
+   qty += 1;
+   render();
+ });
++// Typing a number of bags updates the total as the user types.
++qtyIn.addEventListener("input", () => {
++  qty = parseInt(qtyIn.value, 10);
++  total.value = money(lineTotal(UNIT, qty));
++});
+ render();
