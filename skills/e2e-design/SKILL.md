@@ -95,7 +95,7 @@ Owned dependencies (DB, queue, cache) run real, via testcontainers or the repo's
    - Each test has at most one invalid or unhappy obligation.
    - Titles follow `obligations.md`. Write `<slug>.obligations.json` and `<slug>.matrix.md` (below) before any test code.
 8. **Determinism.** Every test:
-   - seeds its own data through the API or a factory, in its own tenant or a per-run database;
+   - seeds its own data through the API or a factory, in its own tenant or a per-run database; a system with no seeding interface (a static page, a fixed fixture) starts from its shipped state, and the test asserts that state before its When;
    - uses `page.clock` and a server clock for time;
    - uses role, label or test-id locators;
    - waits only with web-first `expect` or `expect.poll`, never fixed sleeps;
@@ -129,7 +129,7 @@ Place these in `--out-dir` when given, else beside the tests, in the harness's e
 Final message, in exactly this skeleton:
 ```
 ## e2e-design: <slug>
-Clauses: a (b derived) · Obligations: c (d unhappy, e must-not) · Tests: f · Blocked: g · NA: h
+Clauses: a (b derived) · Obligations: c (d unhappy, e must-not) · Tests: f · Blocked: g · NA: h obligations, k taxonomy cells
 Technique coverage: EP x% · BVA x% · DT x% · ST x% · flows x% · taxonomy x% (per matrix)
 ### Open questions
 - Q1: <text> (blocks O4, O5)
