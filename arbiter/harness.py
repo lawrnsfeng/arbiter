@@ -56,6 +56,7 @@ DECIDE = "decide"
 DECIDE_MAX_USD_LIMIT = 5.0
 # evolve tick: the fix-writer and its reviewer; tools-less and Opus-only like decide, each call capped
 MINE_FIX, MINE_REVIEW = "mine-fix", "mine-review"
+MINE_LOCATE = "mine-locate"  # the finder model, no tools, capped at the mine-fix cap
 CAPPED_ROLES = frozenset({DECIDE, MINE_FIX, MINE_REVIEW})
 
 
@@ -251,6 +252,8 @@ def argv(role: str, tools: Tools | str) -> list[str]:
                 return [*cmd, "--model", decide_model()]
             cmd += ["--thinking", "high" if role in HIGH_THINKING else "medium" if role == REFACTOR else "low"]
             cmd += ["--tools", TOOL_NAMES["omp"][tools], "--approval-mode", "yolo"] if tools else ["--no-tools"]
+            if role == MINE_LOCATE:  # evolve tick reserves this cap against --max-usd
+                cmd += ["--max-cost", mine_fix_max_usd()]
         case "claude":
             if role in CAPPED_ROLES:
                 decide_model()  # raises: no cost cap through claude -p

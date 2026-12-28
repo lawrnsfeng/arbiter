@@ -821,6 +821,25 @@ class TestGivenABriefFindingWithASpawnerToFind:
         assert tools == "" and "skills/build/SKILL.md" in prompt
         assert env.states() == {"bbbbbbbbbb": "pr_open"}
 
+    def test_reserves_the_locate_call_with_the_fix_and_review_pair(self, env: Env) -> None:
+        _brief_env(env, BRIEF_FILES, spawner="skills/build/SKILL.md")
+        env.reply("mine-fix", _adds("agents/reviewer.md", "agents/auditor.md", "skills/build/SKILL.md"))
+        assert env.tick("--root", "../briefs") == 0
+        assert env.state()["reserved_usd"] == 8.0  # decide 5 + locate 1 + fix 1 + review 1
+
+    def test_caps_before_the_locate_call_when_the_three_calls_would_pass_max_usd(self, env: Env) -> None:
+        _brief_env(env, BRIEF_FILES, spawner="skills/build/SKILL.md")
+        assert env.tick("--root", "../briefs", "--max-usd", "7.99") == 0
+        assert env.states() == {"bbbbbbbbbb": "capped: the locate, fix and review calls would pass $7.99"}
+        assert harness.CALLS["mine-locate"] == 0 and harness.CALLS["mine-fix"] == 0
+
+    def test_files_issue_and_never_asks_for_the_spawner_when_no_definition_file_matches(self, env: Env) -> None:
+        files = {"agents/reviewer.md": "\n".join(REVIEWER[:28]) + "\n", "skills/build/SKILL.md": "# build\n"}
+        _brief_env(env, files, spawner="skills/build/SKILL.md")
+        assert env.tick("--root", "../briefs") == 0
+        assert env.states() == {"bbbbbbbbbb": "issue: no target located"}
+        assert harness.CALLS["mine-locate"] == 0 and not env.gh.made("gh", "pr", "create")
+
     def test_drops_a_path_outside_the_roots(self, env: Env) -> None:
         _brief_env(env, BRIEF_FILES, spawner=None)
         outside = env.tmp / "elsewhere.md"

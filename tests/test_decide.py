@@ -137,6 +137,13 @@ def test_decide_argv_is_capped_toolless_and_advisor_off(omp: None) -> None:
     assert cmd[cmd.index("--config") + 1].endswith("omp-overlay.yml")
 
 
+def test_mine_locate_argv_is_capped_at_the_fix_cap_without_opus(omp: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ARBITER_MINE_FIX_MAX_USD", "0.75")
+    cmd = harness.argv(harness.MINE_LOCATE, Tools.NONE)
+    assert cmd[cmd.index("--max-cost") + 1] == "0.75"
+    assert "--no-tools" in cmd and not any("opus" in x for x in cmd)
+
+
 def test_finder_argv_has_overlay_and_no_opus(omp: None) -> None:
     cmd = harness.argv("finder", Tools.FINDER)
     assert "--config" in cmd
