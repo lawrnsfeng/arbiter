@@ -36,3 +36,4 @@ verbatim stdout and stderr, with the exit code appended as `exit: N`. `summary.o
 | `sizes.out` | `du -sh out/*` | trace sizes: 17-19 MB per 2-minute browser trace with screenshots, 1.3 MB for 341 actions, 4-8 KB per terminal trace |
 | `shrunk-actions.out` | `./shrunk-actions.sh` (`bombadil trace out/shrunk --json` through `jq`) | one line per state of the shrunk trace, for the deck |
 | `summary.out` | `python3 summarize.py` | time to first violation per property, action count, exit code per run |
+| `dry-use/` | the edited e2e-design skill run by a fresh subagent: `req.md --design-only --slug fixture-counter-list --out-dir /tmp/e2e-uifuzz` against this fixture (T-77 step 4a check) | 5 obligations with `"technique": "UIPBT"` and an `Exploration:` line in `final-message.md` |

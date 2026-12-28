@@ -1,0 +1,1314 @@
+{
+  "source": "research/examples/ui-fuzzing/req.md",
+  "slug": "fixture-counter-list",
+  "channels": [
+    "ui:#count",
+    "ui:#badge",
+    "ui:Items list rows",
+    "url:hash",
+    "browser-history",
+    "pageerror",
+    "console",
+    "http:requests to :8931"
+  ],
+  "examples": [],
+  "entry_points": [],
+  "clauses": [
+    {
+      "id": "C1",
+      "origin": "explicit",
+      "quote": "The counter never throws.",
+      "ears": "THE SYSTEM SHALL raise no uncaught exception while the user operates the counter"
+    },
+    {
+      "id": "C2",
+      "origin": "explicit",
+      "quote": "The badge always equals the number of list rows.",
+      "ears": "THE SYSTEM SHALL, in every reachable UI state, show in the badge a number equal to the number of list rows"
+    },
+    {
+      "id": "C3",
+      "origin": "explicit",
+      "quote": "Delete removes exactly one row.",
+      "ears": "WHEN the user activates Delete on a list row THE SYSTEM SHALL remove exactly one row from the list"
+    },
+    {
+      "id": "C4",
+      "origin": "derived",
+      "quote": "Delete removes exactly one row.",
+      "ears": "IF the user takes any action other than Delete THEN THE SYSTEM SHALL <response not stated: Q5>"
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q1",
+      "text": "Is the Label text field (inside the Counter section) part of \"the counter\" for C1, so that typing, Unicode/emoji, long strings and keys in it must never throw?",
+      "blocks": [
+        "O2",
+        "O10"
+      ],
+      "answer": null
+    },
+    {
+      "id": "Q2",
+      "text": "Does \"throws\" cover only uncaught exceptions, or also unhandled promise rejections and console.error output?",
+      "blocks": [
+        "O3"
+      ],
+      "answer": null
+    },
+    {
+      "id": "Q3",
+      "text": "Must Delete remove the row whose Delete was activated (others kept, in order), or only some one row?",
+      "blocks": [
+        "O29"
+      ],
+      "answer": null
+    },
+    {
+      "id": "Q4",
+      "text": "Is a deletion persisted across reload, or across a second tab of the same origin?",
+      "blocks": [
+        "O30",
+        "O31"
+      ],
+      "answer": null
+    },
+    {
+      "id": "Q5",
+      "text": "Complement of C3: may any action other than Delete (open a detail, Back, browser back/forward, reload, counter actions) remove or add a row?",
+      "blocks": [
+        "O28",
+        "O33"
+      ],
+      "answer": null
+    },
+    {
+      "id": "Q6",
+      "text": "What is the counter's range (min, max), and inclusive or exclusive? Needed for max / max+1 boundaries of C1.",
+      "blocks": [
+        "O7"
+      ],
+      "answer": null
+    },
+    {
+      "id": "Q7",
+      "text": "Badge text format: exactly the decimal integer (\"3\"), or may it carry words or other characters? Is the badge required to be in decimal?",
+      "blocks": [
+        "O22"
+      ],
+      "answer": null
+    },
+    {
+      "id": "Q8",
+      "text": "What must the detail view show for a row that was deleted (not-found message, redirect to list, empty title)?",
+      "blocks": [
+        "O21"
+      ],
+      "answer": null
+    },
+    {
+      "id": "Q9",
+      "text": "Does a double-click on one Delete count as one deletion or two?",
+      "blocks": [
+        "O32"
+      ],
+      "answer": null
+    },
+    {
+      "id": "Q10",
+      "text": "Does \"never throws\" (C1) extend to the list/detail code? The Bombadil spec re-exports the defaults, whose noUncaughtExceptions watches the whole page; a defaults-only violation outside the counter is reported but mapped to no obligation until answered.",
+      "blocks": [],
+      "answer": null
+    }
+  ],
+  "obligations": [
+    {
+      "id": "O1",
+      "clause": "C1",
+      "kind": "must-not",
+      "technique": "UIPBT",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": "C1",
+      "domain": "named export counterActions: click +, click −, focus a counter button and press Escape/Enter/Space/Tab/ArrowUp, reload",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "Bombadil explores with counterActions only, 2m",
+      "expect": {
+        "U": "—: no counter value is specified",
+        "P": "—",
+        "S": "—",
+        "N": "property o1_counter_never_throws: no uncaught exception in any reached state"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "open"
+    },
+    {
+      "id": "O2",
+      "clause": "C1",
+      "kind": "must-not",
+      "technique": "UIPBT",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": "C1",
+      "domain": "named export counterActions: click +, click −, focus a counter button and press Escape/Enter/Space/Tab/ArrowUp, reload; named export labelActions",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "Bombadil explores counterActions plus Label field: focus, type (ASCII, Unicode, emoji, 10k chars), Escape",
+      "expect": {
+        "U": "—",
+        "P": "—",
+        "S": "—",
+        "N": "property o2_counter_with_label_never_throws: no uncaught exception in any reached state"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "blocked-on Q1"
+    },
+    {
+      "id": "O3",
+      "clause": "C1",
+      "kind": "must-not",
+      "technique": "UIPBT",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": "C1",
+      "domain": "named export counterActions: click +, click −, focus a counter button and press Escape/Enter/Space/Tab/ArrowUp, reload",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "Bombadil explores with counterActions, 2m",
+      "expect": {
+        "U": "—",
+        "P": "—",
+        "S": "—",
+        "N": "no unhandled rejection and no console.error in any reached state"
+      },
+      "trigger_proof": "",
+      "risk": "L",
+      "status": "blocked-on Q2"
+    },
+    {
+      "id": "O4",
+      "clause": "C1",
+      "kind": "must-not",
+      "technique": "EP",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "click + once, click − once (partition: pointer activation)",
+      "expect": {
+        "U": "—: no counter value is specified",
+        "P": "—",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "open"
+    },
+    {
+      "id": "O5",
+      "clause": "C1",
+      "kind": "must-not",
+      "technique": "EP",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "focus +, press Enter and Space; focus −, press Enter and Space; with + focused press Escape (partition: keyboard activation)",
+      "expect": {
+        "U": "—",
+        "P": "—",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "open"
+    },
+    {
+      "id": "O6",
+      "clause": "C1",
+      "kind": "boundary",
+      "technique": "BVA",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "from the initial state click − twice, then + twice (below and back to the start value)",
+      "expect": {
+        "U": "—",
+        "P": "—",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "open"
+    },
+    {
+      "id": "O7",
+      "clause": "C1",
+      "kind": "boundary",
+      "technique": "BVA",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "drive the counter to max and to max+1",
+      "expect": {
+        "U": "—",
+        "P": "—",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "blocked-on Q6"
+    },
+    {
+      "id": "O8",
+      "clause": "C1",
+      "kind": "fault-checklist",
+      "technique": "EG",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": 6,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "click + 3, 10 and 50 times rapidly; after each burst press Escape, Enter, Space, Tab with + focused",
+      "expect": {
+        "U": "—",
+        "P": "—",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O9",
+      "clause": "C1",
+      "kind": "fault-checklist",
+      "technique": "EG",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "click + 3 times, reload, click + 3 times, press Escape",
+      "expect": {
+        "U": "—",
+        "P": "—",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "open"
+    },
+    {
+      "id": "O10",
+      "clause": "C1",
+      "kind": "unhappy",
+      "technique": "EG",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": 1,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "type Unicode, RTL, emoji (U+1F600) and a 10 000-char string into Label, press Escape",
+      "expect": {
+        "U": "—",
+        "P": "—",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "blocked-on Q1"
+    },
+    {
+      "id": "O11",
+      "clause": "C2",
+      "kind": "happy",
+      "technique": "EP",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "load the page",
+      "expect": {
+        "U": "the single integer in #badge == count of listitem in the Items list",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "no request other than the GET of the page; 0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O12",
+      "clause": "C2",
+      "kind": "property",
+      "technique": "UIPBT",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": "C2",
+      "domain": "defaults",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "Bombadil explores with the defaults action generators (clicks, back, forward, reload, typing), 2m",
+      "expect": {
+        "U": "in every state where the list view is shown: the single integer in #badge == count of listitem in the Items list",
+        "P": "—",
+        "S": "—",
+        "N": "property o12_badge_equals_rows never violated"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O13",
+      "clause": "C2",
+      "kind": "flow",
+      "technique": "UC",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "main flow: click Delete on one row in the first list view",
+      "expect": {
+        "U": "the single integer in #badge == count of listitem in the Items list",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "no request other than the GET of the page; 0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O14",
+      "clause": "C2",
+      "kind": "state",
+      "technique": "ST",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "open a row's detail via its link, click the in-app Back link, click Delete on one row",
+      "expect": {
+        "U": "the single integer in #badge == count of listitem in the Items list",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O15",
+      "clause": "C2",
+      "kind": "state",
+      "technique": "ST",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "1-switch: open a row's detail, browser Back (page.goBack), click Delete on one row",
+      "expect": {
+        "U": "the single integer in #badge == count of listitem in the Items list",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O16",
+      "clause": "C2",
+      "kind": "state",
+      "technique": "ST",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "1-switch: open a detail, browser Back, browser Forward, browser Back, click Delete on one row",
+      "expect": {
+        "U": "the single integer in #badge == count of listitem in the Items list",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O17",
+      "clause": "C2",
+      "kind": "state",
+      "technique": "ST",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "load /#detail-1 directly (deep link), click the in-app Back link, click Delete on one row",
+      "expect": {
+        "U": "the single integer in #badge == count of listitem in the Items list",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "open"
+    },
+    {
+      "id": "O18",
+      "clause": "C2",
+      "kind": "boundary",
+      "technique": "BVA",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "click Delete on the first row until no row is left, reading badge and row count after each",
+      "expect": {
+        "U": "list of badge integers == list of row counts after every Delete; final row count 0 and badge 0",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O19",
+      "clause": "C2",
+      "kind": "fault-checklist",
+      "technique": "EG",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "click Delete on one row, then reload",
+      "expect": {
+        "U": "the single integer in #badge == count of listitem in the Items list after the reload",
+        "P": "—: either answer to Q4 keeps the equality",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "open"
+    },
+    {
+      "id": "O20",
+      "clause": "C2",
+      "kind": "unhappy",
+      "technique": "EG",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": 5,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "note a row's detail hash, Delete that row, set location.hash to the noted hash, click the in-app Back link",
+      "expect": {
+        "U": "the single integer in #badge == count of listitem in the Items list in the list view",
+        "P": "—",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "open"
+    },
+    {
+      "id": "O21",
+      "clause": "C2",
+      "kind": "unhappy",
+      "technique": "EG",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": 5,
+      "action": "user-message",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "open the detail of a deleted row",
+      "expect": {
+        "U": "<specified not-found response, Q8>",
+        "P": "—",
+        "S": "—",
+        "N": "—"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "blocked-on Q8"
+    },
+    {
+      "id": "O22",
+      "clause": "C2",
+      "kind": "partition",
+      "technique": "EP",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "load the page; Delete one row",
+      "expect": {
+        "U": "#badge text exactly the decimal row count",
+        "P": "—",
+        "S": "—",
+        "N": "—"
+      },
+      "trigger_proof": "",
+      "risk": "L",
+      "status": "blocked-on Q7"
+    },
+    {
+      "id": "O23",
+      "clause": "C3",
+      "kind": "happy",
+      "technique": "EP",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "click Delete on one row in the first list view",
+      "expect": {
+        "U": "row count after == row count before − 1",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "no request other than the GET of the page; row count never lower than before − 1; 0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O24",
+      "clause": "C3",
+      "kind": "partition",
+      "technique": "EP",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "parametrized over row position first, middle, last: click that row's Delete",
+      "expect": {
+        "U": "row count after == before − 1 for each position",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "row count not lower than before − 1; 0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O25",
+      "clause": "C3",
+      "kind": "boundary",
+      "technique": "BVA",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "3-value at the lower edge: Delete at 2 rows (→1) and at 1 row (→0); 0 rows: na (no Delete control exists to activate)",
+      "expect": {
+        "U": "row counts [2→1, 1→0]: each step decreases by exactly 1",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O26",
+      "clause": "C3",
+      "kind": "partition",
+      "technique": "EP",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "Tab to a row's Delete button, press Enter (keyboard activation)",
+      "expect": {
+        "U": "row count after == before − 1",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "open"
+    },
+    {
+      "id": "O27",
+      "clause": "C3",
+      "kind": "state",
+      "technique": "ST",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "1-switch: open a row's detail, browser Back, click Delete on one row",
+      "expect": {
+        "U": "row count after == before − 1",
+        "P": "—: requirements specify no persistence (Q4)",
+        "S": "—",
+        "N": "0 pageerror events on the page for the whole test"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "open"
+    },
+    {
+      "id": "O28",
+      "clause": "C3",
+      "kind": "property",
+      "technique": "UIPBT",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": "C3",
+      "domain": "defaults",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "Bombadil explores with defaults; property: whenever the row count changes between consecutive states it drops by exactly 1",
+      "expect": {
+        "U": "—",
+        "P": "—",
+        "S": "—",
+        "N": "property o28_delete_removes_one_row never violated"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "blocked-on Q5"
+    },
+    {
+      "id": "O29",
+      "clause": "C3",
+      "kind": "happy",
+      "technique": "EP",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "click Delete on the middle row",
+      "expect": {
+        "U": "the deleted row's link name is absent; the other rows' names remain in their order",
+        "P": "—",
+        "S": "—",
+        "N": "no other row removed"
+      },
+      "trigger_proof": "",
+      "risk": "H",
+      "status": "blocked-on Q3"
+    },
+    {
+      "id": "O30",
+      "clause": "C3",
+      "kind": "happy",
+      "technique": "EP",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "Delete one row, reload",
+      "expect": {
+        "U": "row count after reload == before − 1",
+        "P": "<Q4>",
+        "S": "—",
+        "N": "—"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "blocked-on Q4"
+    },
+    {
+      "id": "O31",
+      "clause": "C3",
+      "kind": "unhappy",
+      "technique": "EG",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": 12,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "open two tabs; Delete one row in tab A; reload tab B",
+      "expect": {
+        "U": "<Q4>",
+        "P": "<Q4>",
+        "S": "—",
+        "N": "—"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "blocked-on Q4"
+    },
+    {
+      "id": "O32",
+      "clause": "C3",
+      "kind": "unhappy",
+      "technique": "EG",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": 6,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "double-click one row's Delete",
+      "expect": {
+        "U": "<Q9>",
+        "P": "—",
+        "S": "—",
+        "N": "—"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "blocked-on Q9"
+    },
+    {
+      "id": "O33",
+      "clause": "C4",
+      "kind": "must-not",
+      "technique": "EP",
+      "example": null,
+      "entry_point": null,
+      "layer": [
+        "e2e"
+      ],
+      "boundary_half": null,
+      "source_clause": null,
+      "domain": "",
+      "unhappy_class": null,
+      "action": "none",
+      "precondition": "fresh browser context; app at http://localhost:8931/ with its fixed initial list",
+      "stimulus": "open each detail, in-app Back, browser back/forward, click +/−",
+      "expect": {
+        "U": "row count unchanged",
+        "P": "—",
+        "S": "—",
+        "N": "no row removed or added"
+      },
+      "trigger_proof": "",
+      "risk": "M",
+      "status": "blocked-on Q5"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T1",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "counter › when + and − are clicked, also below the start value › raises no uncaught page error",
+      "obligations": [
+        "O4",
+        "O6"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T2",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "counter › when + and − are activated by keyboard and Escape is pressed › raises no uncaught page error",
+      "obligations": [
+        "O5"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T3",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "counter › when + is pressed in rapid bursts and then Escape, Enter, Space or Tab › raises no uncaught page error",
+      "obligations": [
+        "O8"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T4",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "counter › when the page reloads mid-sequence › raises no uncaught page error",
+      "obligations": [
+        "O9"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T5",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "counter › at its maximum and one past it › raises no uncaught page error [skip: blocked-on Q6]",
+      "obligations": [
+        "O7"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T6",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "counter › when the Label field gets Unicode, emoji or a very long string › raises no uncaught page error [skip: blocked-on Q1]",
+      "obligations": [
+        "O10"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T7",
+      "file": "e2e/bombadil/fixture-counter-list.spec.ts",
+      "title": "o1_counter_never_throws",
+      "obligations": [
+        "O1"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T8",
+      "file": "e2e/bombadil/fixture-counter-list.spec.ts",
+      "title": "o2_counter_with_label_never_throws [skip: blocked-on Q1: not exported]",
+      "obligations": [
+        "O2"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T9",
+      "file": "e2e/bombadil/fixture-counter-list.spec.ts",
+      "title": "o3_counter_logs_no_errors [skip: blocked-on Q2: not exported]",
+      "obligations": [
+        "O3"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T10",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › on load › the badge equals the number of rows",
+      "obligations": [
+        "O11"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T11",
+      "file": "e2e/bombadil/fixture-counter-list.spec.ts",
+      "title": "o12_badge_equals_rows",
+      "obligations": [
+        "O12"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T12",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › when one row is deleted in the first view › removes exactly one row and the badge equals the rows",
+      "obligations": [
+        "O13",
+        "O23"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T13",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › when a detail is closed with the in-app Back link and a row is deleted › the badge equals the rows",
+      "obligations": [
+        "O14"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T14",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › when a detail is left with the browser Back button and a row is deleted › removes exactly one row and the badge equals the rows",
+      "obligations": [
+        "O15",
+        "O27"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T15",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › after browser Back, Forward and Back and a delete › the badge equals the rows",
+      "obligations": [
+        "O16"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T16",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › when a detail deep link is opened, closed and a row deleted › the badge equals the rows",
+      "obligations": [
+        "O17"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T17",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › when every row is deleted one by one › each delete removes one row and the badge follows down to 0",
+      "obligations": [
+        "O18",
+        "O25"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T18",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › when the page reloads after a delete › the badge equals the rows",
+      "obligations": [
+        "O19"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T19",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › when a deleted row's detail is opened and closed › the badge equals the rows",
+      "obligations": [
+        "O20"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T20",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › when a deleted row's detail is opened › shows the specified not-found response [skip: blocked-on Q8]",
+      "obligations": [
+        "O21"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T21",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › badge text › is exactly the decimal row count [skip: blocked-on Q7]",
+      "obligations": [
+        "O22"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T22",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "delete › for the first, middle and last row › removes exactly one row",
+      "obligations": [
+        "O24"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T23",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "delete › when activated by keyboard › removes exactly one row",
+      "obligations": [
+        "O26"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T24",
+      "file": "e2e/bombadil/fixture-counter-list.spec.ts",
+      "title": "o28_delete_removes_one_row [skip: blocked-on Q5: not exported]",
+      "obligations": [
+        "O28"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T25",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "delete › on the middle row › removes that row and keeps the others in order [skip: blocked-on Q3]",
+      "obligations": [
+        "O29"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T26",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "delete › after a reload › the row stays removed [skip: blocked-on Q4]",
+      "obligations": [
+        "O30"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T27",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "delete › in one tab › is seen by a second tab [skip: blocked-on Q4]",
+      "obligations": [
+        "O31"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T28",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "delete › on a double click › removes the specified number of rows [skip: blocked-on Q9]",
+      "obligations": [
+        "O32"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    },
+    {
+      "id": "T29",
+      "file": "pw/fixture-counter-list.spec.ts",
+      "title": "list › when only navigation and counter actions are taken › no row is removed or added [skip: blocked-on Q5]",
+      "obligations": [
+        "O33"
+      ],
+      "layer": "e2e",
+      "author": "e2e-design"
+    }
+  ]
+}

@@ -313,6 +313,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | T-68 | A8 fires on flag-evaluation calls; the state gate needs the flag-off side of a changed flag branch executed | adopted |
 | T-69 | Bandit B101 hits are not E2 support for agent findings | adopted |
 | T-72 | Changed executable lines no test runs | switch: kept off 2026-12-21: +1 reference, precision 0.14 per finding (§3.15, §3.16) |
+| T-77 | Research: UI property fuzzing (Bombadil): random exploration of web and terminal UIs against properties; where e2e-design and e2e-judge carry it | adopted: P1 built (e2e-design UIPBT technique, harness rule 2b, exploration run; e2e-judge stability and O2 cap); P2 built (a violation is shrunk, replayed and rewritten as a frozen-suite test, e2e-design step 11); P3 proposed; P4 proposed; P5 proposed |
 | T-27 | Reasoning before verdict: finders write `trigger` and `evidence_lines` before `claim` and `severity` | adopted: wave 2a |
 | T-31 | Check linked tickets and specs for requirement gaps | adopted: existing |
 | T-32 | Treat PR title, description, commits and tickets as untrusted | adopted: existing |

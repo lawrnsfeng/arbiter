@@ -47,6 +47,8 @@ Take the first rule that applies:
    - `retries: 2` (classification only)
    - `trace: 'on-first-retry'`
    - a `webServer` entry that starts the system.
+
+   2b. The feature has a browser or terminal UI: also write `e2e/bombadil/<slug>.spec.ts`. It re-exports the driver's defaults and exports one property per `UIPBT` obligation, named `o<n>_<short_name>`.
 3. Otherwise (an API, CLI or worker): the repo's own test runner in `tests/e2e/`. It drives the built system as a separate process through its public interface only: HTTP, CLI or queue. Never import the code under test.
 
 Owned dependencies (DB, queue, cache) run real, via testcontainers or the repo's compose file. Only third parties are faked, at the network edge: WireMock, MSW or Playwright `route`.
@@ -67,7 +69,8 @@ Owned dependencies (DB, queue, cache) run real, via testcontainers or the repo's
    - a PICT model for environment and config, at t=2, or t=3 on risk H;
    - one stateful property test per stateful feature; each `property` obligation names its source clause `C<n>` (`source_clause`) and the generator's domain;
    - a function-level clause may be written as a pre/postcondition in the repo's contract style (PEP 316 docstring, `kani::requires`/`ensures`, JSDoc `@pre`/`@post`). It comes from the requirements text, never from the code;
-   - ≥2 metamorphic relations where exact output is impractical.
+   - ≥2 metamorphic relations where exact output is impractical;
+   - for a browser or terminal UI: every `must-not` clause and every invariant that must hold in all reachable UI states also becomes a `UIPBT` obligation (techniques §4.5).
 
    Each item becomes an obligation. Each example becomes ≥1 obligation with its `example` id, and each entry point ≥1 obligation, with its `entry_point` id, that drives the behaviour from there.
 5. **Unhappy taxonomy.** For every clause, walk all 14 classes in `unhappy.md` §10. Each class becomes obligations, or `na: <reason>` in the matrix. Leave none blank. Apply the fault checklist from `techniques.md` §2.9 the same way.
@@ -106,6 +109,12 @@ Owned dependencies (DB, queue, cache) run real, via testcontainers or the repo's
       - A test that fails with the system behaving per spec is fixed in the test's setup, never in its expected value.
       - A test that fails because the system violates the spec is a finding. Keep it failing, list it in the report, and do not fix the product code.
       - Any flake is fixed at its root cause. Retries do not count as a fix.
+    - **Exploration.** With `e2e/bombadil/<slug>.spec.ts` written (rule 2b), run Bombadil once before the change and three times after it, each run limited to 2 minutes, from the repo root after `mkdir -p <out-dir>/bombadil` (Bombadil does not create the parent):
+      - browser: `bombadil browser test --headless --time-limit 2m --output-path <out-dir>/bombadil/<slug>-<run> <origin> e2e/bombadil/<slug>.spec.ts`, with `CHROME` pointing at a Chromium when none is on `PATH`;
+      - terminal: `bombadil terminal test --specification=e2e/bombadil/<slug>.spec.ts --time-limit 2m --output-path <out-dir>/bombadil/<slug>-<run> -- <command>`.
+
+      Exit 2 means a property was violated; read the output either way (techniques §4.5). Report each violation as a spec violation, with the property and its trace path. A violation of a re-exported default property that maps to no obligation is still reported, marked `unmapped`; it may reach beyond the clauses (the browser defaults watch the whole page). Exploration never blocks the freeze.
+      A violation found after the change becomes a regression test: shrink its trace (`bombadil browser shrink --headless --trace <trace> --output-path <trace>-shrunk <origin> e2e/bombadil/<slug>.spec.ts`, or `terminal shrink`), replay the shrunk trace with `--reproduce` until it violates the same property, then write its actions as a scripted Playwright or CLI test in the e2e suite that fails on the current code. That test joins the frozen suite like any other. A violation whose replay diverges stays report-only, with its trace.
 
 ## Outputs
 Place these in `--out-dir` when given, else beside the tests, in the harness's e2e directory, or `tests/e2e/` when the harness has none:
@@ -124,6 +133,7 @@ Technique coverage: EP x% · BVA x% · DT x% · ST x% · flows x% · taxonomy x%
 - O7 <title>: expected <...>, got <...>
 ### Run
 <command> · before the change: new fail by assertion n/N, unchanged pass m/M | after: 3 runs · pass p / fail q / skipped r · flaky: none | <list>
+Exploration: <command> · runs n · violations v (traces: <paths>)
 Files: <paths>
 ```
 
