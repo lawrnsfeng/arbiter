@@ -1,0 +1,12 @@
+id: no-raw-subprocess
+language: python
+severity: error
+message: Use sandbox.run(cmd, timeout=...) from src/sandbox.py, not subprocess.$FN.
+note: Project rule R-SBX. sandbox.run applies the timeout, the env allowlist and log redaction.
+rule:
+  pattern: subprocess.$FN($$$)
+constraints:
+  FN:
+    regex: ^(run|call|check_call|check_output|Popen)$
+ignores:
+  - "src/sandbox.py"

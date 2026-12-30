@@ -1,0 +1,5 @@
+$ uvx --with pytest==8.3.4 pytest -q -p no:cacheprovider test_users.py
+Installed 4 packages in 9ms
+.                                                                        [100%]
+1 passed in 0.05s
+[exit 0]

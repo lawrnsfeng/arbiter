@@ -1,0 +1,13 @@
+$ uvx --from ast-grep-cli==0.39.9 ast-grep scan src
+error[no-raw-subprocess]: Use sandbox.run(cmd, timeout=...) from src/sandbox.py, not subprocess.run.
+  ┌─ src/deploy.py:7:5
+  │
+7 │     subprocess.run(["git", "tag", version], check=True)
+  │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │
+  = Project rule R-SBX. sandbox.run applies the timeout, the env allowlist and log redaction.
+
+Error: 1 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.
+
+[exit 1]
