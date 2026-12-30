@@ -1,0 +1,8 @@
+$ uvx --from ast-grep-cli==0.39.9 ast-grep test --skip-snapshot-tests
+Running 1 tests
+
+----------- Case Details -----------
+[1;42;37mPASS[0m no-raw-subprocess  ......
+
+test result: [32mok[0m. 1 passed; 0 failed;
+[exit 0]

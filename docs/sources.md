@@ -34,6 +34,7 @@ Keys used in [methodology.md](methodology.md) and [benchmarks.md](benchmarks.md)
 | `UF` | `research/research-ui-fuzzing.md` (2026-12-28, ledger T-77) | §9 (UF-1–UF-10); examples in `research/examples/ui-fuzzing/` |
 | `VM` | `research/research-verification-map.md` (2026-12-28, ledger T-78) | §9 (VM-1–VM-8); examples in `research/examples/verification-map/` |
 | `FR` | `research/research-findings-to-rules.md` (2026-12-28, ledger T-79) | §9 (FR-1–FR-7); examples in `research/examples/findings-to-rules/` |
+| `TF` | `research/research-types-first.md` (2026-12-30, ledger T-80) | §9 (TF-1–TF-64, with a books reading list); examples in `research/examples/types-first/` |
 | `AS` `DS` | `research/research-{assertions-invariants,deterministic-simulation}.md` (2026-12-12, ledger T-59, T-60) | §9 of each file; examples in `research/examples/<slug>/` |
 | `OB` `MT` `FF` `CN` | `research/research-{observability-rollout-traces,metrics-slo,feature-flags,canary-releases}.md` (2026-12-12, ledger T-61..T-64) | §9 of each file; examples in `research/examples/<slug>/` |
 | `PI` | `research/research-planning-intent.md` (2026-12-20, ledger PL-01..PL-22) | §9 (PI-1–PI-23); field log in `research/examples/planning-intent/` |

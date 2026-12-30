@@ -1869,6 +1869,7 @@ def candidates(
         for n in range(max(lo, fn["lo"]), min(hi, fn["hi"]) + 1)
     )
     out = []
+    bag = flag_bag(m)
     for v in e["violations"]:
         acts = [s["action"] for s in v["trace"] if s["action"]]
         seq = " → ".join(acts) or "the initial state"
@@ -1912,6 +1913,8 @@ def candidates(
             )
             idea += f"the docstring of {v['name']}"
             sev = "should-fix"
+        if bag:
+            fix = f"{fix}\n\n{variant_fix(t, bag)}" if fix else variant_fix(t, bag)
         if t["concurrent"]:
             idea += (
                 "; replay the counterexample's action order with a controlled scheduler (TS `fc.schedulerFor`, "
@@ -1935,6 +1938,42 @@ def candidates(
             c["fix"] = fix
         out.append(c)
     return out
+
+
+FLAG_DOMAINS = (frozenset({"false", "true"}), frozenset({"no", "yes"}), frozenset({"off", "on"}))
+NULLISH = frozenset({"none", "null", "undefined"})
+
+
+def flag_bag(m: Machine) -> list[str]:
+    """TP3 (T-80): the variables holding one state as boolean flags and optional fields, in machine order;
+    empty unless at least one flag and two such variables."""
+    flags, bag = 0, []
+    for v in m["variables"]:
+        dom = {x.lower() for x in v["domain"]}
+        if dom in FLAG_DOMAINS:
+            flags += 1
+            bag.append(v["name"])
+        elif NULLISH & (dom | {k.lower() for k in v.get("observe", {}).get("map", {})}):
+            bag.append(v["name"])
+    return bag if flags and len(bag) >= 2 else []
+
+
+def variant_fix(t: Target, bag: list[str]) -> str:
+    """TP3 (T-80): suggest one variant per state for a machine held in flags and optional fields."""
+    fix = (
+        f"suggestion (never applied by arbiter): {', '.join(bag)} hold one state as boolean flags and optional "
+        "fields, so the type admits combinations the code never means, such as the state above. Model one variant "
+        "per state: "
+    )
+    if langmod.of(t["path"]) == Lang.TYPESCRIPT:
+        return fix + (
+            'a discriminated union (`type State = { kind: "idle" } | { kind: "done"; data: T }`), each variant '
+            "holding only its own fields, switched exhaustively with `default: return assertNever(state)`."
+        )
+    return fix + (
+        "a frozen dataclass per state joined in a union (`State = Idle | Loading | Done`), each holding only its own "
+        "fields, matched exhaustively with `case _: assert_never(state)`."
+    )
 
 
 def invariant_check(t: Target, m: Machine, inv: Invariant) -> str | None:

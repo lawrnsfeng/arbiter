@@ -5,6 +5,7 @@ Analyzer output is never shown to finders (SAST in prompts cut precision to 2.8%
 it is attached later as E2 supporting evidence.
 """
 
+import ast
 import datetime
 import re
 import secrets
@@ -17,11 +18,13 @@ from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any, TypedDict
 
-from . import ArbiterExit, flagcheck, options, proofcheck, sandbox, tools
+from . import ArbiterExit, escapes, flagcheck, options, proofcheck, sandbox, tools
 from .model import (
     Axis,
+    DiffFile,
     ExecRecord,
     Finding,
+    Lang,
     Placement,
     Proof,
     ProofResult,
@@ -241,6 +244,79 @@ def _flag_gate(wt: Path, tracked: list[str], added: dict[str, set[int]], add: Ad
             rule="arbiter-flag-registry",
         )
     return GateResult(name=s["name"], status="ran", exit_code=r["exit_code"], cmd=r["cmd"], kind=str(s["kind"]))
+
+
+def _escape_gate(wt: Path, files: list[DiffFile], add: Add) -> GateResult | None:
+    """TP1 (T-80): escape hatches and loosened checker config added on changed lines."""
+    if not files:
+        return None
+
+    def read(p: str) -> str | None:
+        return (wt / p).read_text(errors="replace") if (wt / p).is_file() else None
+
+    hits = escapes.scan(files, read)
+    s = ToolSpec(name="escape-hatch", kind=ToolKind.LINT, cmd=["arbiter-escapes"])
+    r = _record(
+        "arbiter-escapes", 1 if hits else 0, "\n".join(f"{e['path']}:{e['line']}: {e['what']}" for e in hits) or "ok"
+    )
+    for e in hits:
+        claim = (
+            f"checker config loosened: {e['what']}"
+            if e["config"]
+            else f"escape hatch: {e['what']} added; it switches a checker off here"
+        )
+        add(
+            s,
+            r,
+            path=e["path"],
+            line=e["line"],
+            claim=claim + (" (reason given)" if e["reasoned"] else ""),
+            axis=Axis.IDIOM,
+            sev=Severity.NIT if e["reasoned"] or e["test"] else Severity.SHOULD_FIX,
+            rung=Rung.E1,
+            rule="arbiter-escape-hatch",
+        )
+    return GateResult(name=s["name"], status="ran", exit_code=r["exit_code"], cmd=r["cmd"], kind=str(s["kind"]))
+
+
+def _annotated(path: Path) -> bool:
+    try:
+        tree = ast.parse(path.read_text(errors="replace"))
+    except (SyntaxError, ValueError):
+        return False
+    return any(
+        isinstance(n, ast.AnnAssign)
+        or (
+            isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)
+            and (
+                n.returns is not None
+                or any(a.annotation for a in [*n.args.posonlyargs, *n.args.args, *n.args.kwonlyargs])
+                or any(a and a.annotation for a in (n.args.vararg, n.args.kwarg))
+            )
+        )
+        for n in ast.walk(tree)
+    )
+
+
+def _unchecked_notes(wt: Path, files: list[DiffFile], specs: list[ToolSpec]) -> list[str]:
+    """TP4 (T-80): one note per language whose changed files are typed while no type checker is configured;
+    review leaves type errors to a checker (skills/arbiter-review/references/exclusions.md)."""
+    # shortcut: per language, not per project root; a monorepo with one typed root hides an untyped one, upgrade to
+    # per-root if seen
+    typed = {s.get("lang") for s in specs if s["kind"] == ToolKind.TYPE}
+    present = [f["path"] for f in files if (wt / f["path"]).is_file()]
+    notes = []
+    if Lang.PYTHON not in typed and (n := sum(p.endswith(".py") and _annotated(wt / p) for p in present)):
+        notes.append(
+            f"type checker: {n} changed Python file(s) carry type annotations, but no mypy or pyright config was "
+            "found; their types are unchecked and review leaves type errors to a checker"
+        )
+    if Lang.TYPESCRIPT not in typed and (n := sum(p.endswith((".ts", ".tsx", ".mts", ".cts")) for p in present)):
+        notes.append(
+            f"type checker: {n} changed TypeScript file(s), but no tsconfig.json was found; their types are "
+            "unchecked and review leaves type errors to a checker"
+        )
+    return notes
 
 
 def _prom_gate(wt: Path, tracked: list[str], added: dict[str, set[int]], add: Add) -> None:
@@ -532,6 +608,11 @@ def gates(run: RunDir, p: Plan) -> Gates:
         tracked = ls.stdout.splitlines()
         if res := _flag_gate(wt_path, tracked, added, add):
             out["results"].append(res)
+        changed = [f for f in p["files"] if not f["excluded"]]
+        if res := _escape_gate(wt_path, changed, add):
+            out["results"].append(res)
+        if notes := _unchecked_notes(wt_path, changed, p["tools"]):
+            run.cov(notes=notes)
         _prom_gate(wt_path, tracked, added, add)
         _proof_gate(run, wt_path, added, add, lambda m: run.cov(notes=[m]))
     run.save("gates.json", out)

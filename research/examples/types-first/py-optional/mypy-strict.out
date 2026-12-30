@@ -1,0 +1,7 @@
+$ uvx mypy==1.13.0 --strict --no-incremental users.py
+Downloading mypy (12.0MiB)
+ Downloaded mypy
+Installed 3 packages in 63ms
+users.py:19: error: Item "None" of "User | None" has no attribute "email"  [union-attr]
+Found 1 error in 1 file (checked 1 source file)
+[exit 1]

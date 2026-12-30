@@ -1,0 +1,9 @@
+id: no-raw-subprocess
+valid:
+  - "sandbox.run(['git', 'status'], timeout=30)"
+  - "subprocess.DEVNULL"
+  - "runner.run(['ls'])"
+invalid:
+  - "subprocess.run(['git', 'status'])"
+  - "subprocess.check_output('ls', shell=True)"
+  - "subprocess.Popen(cmd)"

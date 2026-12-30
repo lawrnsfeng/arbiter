@@ -1,0 +1,3 @@
+$ uvx mypy==1.13.0 --no-incremental users_untyped.py
+Success: no issues found in 1 source file
+[exit 0]
