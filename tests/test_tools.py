@@ -4,6 +4,7 @@ from typing import Any
 import pytest
 
 from arbiter import gates, tools
+from arbiter.model import Lang, ToolKind, ToolSpec
 
 SLO = Path(__file__).parent.parent / "research" / "examples" / "metrics-slo" / "promtool-burn-rate"
 
@@ -89,3 +90,20 @@ def test_prom_gate_flags_an_added_alert_without_a_test_case(tmp_path: Path) -> N
     assert [(g["path"], g["line"], g["rule"]) for g in got] == [
         ("ops/rules.yml", alert, "arbiter-promtool-untested-alert")
     ]
+
+
+def _changed(*paths: str) -> list[Any]:
+    return [{"path": p, "excluded": None} for p in paths]
+
+
+def test_unchecked_notes_flag_typed_files_without_a_type_checker(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text("def f(x: int) -> int:\n    return x\n")
+    (tmp_path / "b.py").write_text("def g(x):\n    return x\n")
+    (tmp_path / "c.ts").write_text("export const c: number = 1;\n")
+    [note] = gates._unchecked_notes(tmp_path, _changed("a.py", "b.py"), [])
+    assert note.startswith("type checker: 1 changed Python file(s)")
+    mypy = ToolSpec(name="mypy", kind=ToolKind.TYPE, cmd=[], lang=Lang.PYTHON)
+    assert gates._unchecked_notes(tmp_path, _changed("a.py"), [mypy]) == []
+    assert gates._unchecked_notes(tmp_path, _changed("b.py"), []) == []
+    [note] = gates._unchecked_notes(tmp_path, _changed("c.ts"), [mypy])
+    assert note.startswith("type checker: 1 changed TypeScript file(s)")

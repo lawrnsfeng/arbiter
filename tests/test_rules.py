@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -8,7 +9,10 @@ import pytest
 from arbiter import HOME, ArbiterExit, cli, feedback, harness, rules, tools
 
 FIX = HOME / "research" / "examples" / "findings-to-rules"
-RULE, BAD, GOOD = ((FIX / n).read_text() for n in ("rule.yml", "bad.ts", "good.ts"))
+RAW_RULE, BAD, GOOD = ((FIX / n).read_text() for n in ("rule.yml", "bad.ts", "good.ts"))
+RULE = re.sub(
+    r"(?m)^(message: .*)$", r"\1\nnote: forEach drops the returned promises, so rejections go unhandled.", RAW_RULE
+)
 # bad.ts holds two forEach(async) blocks cut from cal.com PR 8087: one accepted location each
 RESCHEDULE, CANCEL = ("export" + b for b in BAD.split("\nexport")[1:])
 CLAIM = "forEach(async ...) starts the deletions without awaiting them, so rejections are unhandled."
@@ -147,6 +151,34 @@ def test_generate_rejects_a_rule_that_fires_on_good_or_dismissed_code(
     assert rules.generate(repo, 5, log.append) == []
     assert why in log[0] and log[0].startswith("rejected")
     assert not rules.root(KEY).exists()
+
+
+@needs_sg
+def test_generate_rejects_a_rule_whose_message_gives_no_reason(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store(ACCEPTED)
+    _fake(tmp_path, monkeypatch, {"id": "no-async-foreach", "rule": RAW_RULE, "bad": BAD, "good": GOOD})
+    log: list[str] = []
+    assert rules.generate(repo, 5, log.append) == []
+    assert "rule lacks a note giving the reason" in log[0]
+    assert not rules.root(KEY).exists()
+
+
+@pytest.mark.parametrize(
+    ("rule", "why"),
+    [
+        (RULE, None),
+        (RAW_RULE, "rule lacks a note giving the reason"),
+        (RULE.replace("`", ""), "message names no replacement in backticks"),
+        (
+            RULE.replace("`await Promise.all(xs.map(async ...))`", "`Bluebird.each(xs)`"),
+            "message's replacement `Bluebird.each(xs)` is not in the good code",
+        ),
+    ],
+)
+def test_message_gap_wants_a_named_replacement_found_in_good_code_and_a_note(rule: str, why: str | None) -> None:
+    assert rules.message_gap(rule, GOOD) == why
 
 
 @needs_sg

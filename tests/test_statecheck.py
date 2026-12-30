@@ -1764,7 +1764,32 @@ def test_invariant_check_skips_unobserved() -> None:
     assert statecheck.invariant_check(TARGET, m, m["invariants"][0]) is None
     assert statecheck.invariant_check(TS_TARGET, order(), order()["invariants"][0]) is None
     [c] = statecheck.candidates(TARGET, m, statecheck.enumerate_(m), Effort.STANDARD, {P: [(19, 20)]})
-    assert "fix" not in c
+    assert "icontract" not in c["fix"] and "one variant per state" in c["fix"]
+
+
+def test_candidates_suggest_one_variant_per_state_for_a_flag_machine() -> None:
+    m = order()
+    e = statecheck.enumerate_(m)
+    [c] = statecheck.candidates(TARGET, m, e, Effort.STANDARD, {P: [(19, 20)]})
+    assert all(s in c["fix"] for s in ("paid, shipped", "one variant per state", "assert_never"))
+    [c] = statecheck.candidates(TS_TARGET, m, e, Effort.STANDARD, {"order.ts": [(19, 20)]})
+    assert "assertNever" in c["fix"]
+
+
+def test_flag_bag_needs_a_flag_and_a_second_flag_or_optional_field() -> None:
+    m: Any = {
+        "variables": [
+            {"name": "paid", "domain": ["false", "true"]},
+            {
+                "name": "state",
+                "domain": ["open", "locked"],
+                "observe": {"expr": "self.state", "map": {"'open'": "open"}},
+            },
+        ]
+    }
+    assert statecheck.flag_bag(m) == []
+    m["variables"][1]["domain"].append("None")
+    assert statecheck.flag_bag(m) == ["paid", "state"]
 
 
 def test_candidates_concurrent_idea_names_scheduler() -> None:

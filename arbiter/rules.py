@@ -47,8 +47,8 @@ locations' code and not in correct code, so a linter catches the mistake from no
 
 Reply with only this JSON:
 {{"id": "<kebab-case rule id>",
- "rule": "<rule YAML with keys id (the same id), language: {language}, severity: error, message (name what to use \
-instead), rule>",
+ "rule": "<rule YAML with keys id (the same id), language: {language}, severity: error, message (one line naming \
+what to use instead, in backticks), note (one line: why the code is wrong), rule>",
  "bad": "<{language} code holding at least two of the locations' code, wrapped so it parses>",
  "good": "<the same code rewritten as the fixes say; the rule must not match it>"}}
 
@@ -193,6 +193,24 @@ def _prompt(g: Group) -> str:
     return harness.PROMPT_SECTION.join(parts)
 
 
+def message_gap(rule: str, good: str) -> str | None:
+    """TP2 (T-80): why the rule's message or note fails, or None. Every YAML document needs a one-line
+    `message:` naming the replacement in backticks, that replacement in the good code, and a `note:`."""
+    for doc in re.split(r"(?m)^---\s*$", rule):
+        if not any(ln.strip() and not ln.lstrip().startswith("#") for ln in doc.splitlines()):
+            continue
+        if not (msg := re.search(r"(?m)^message:\s*(.+)$", doc)):
+            return "rule lacks a message"
+        if not (spans := re.findall(r"`([^`]+)`", msg[1])):
+            return "message names no replacement in backticks"
+        tokens = re.findall(r"[A-Za-z_]\w{2,}", " ".join(spans))
+        if not any(re.search(rf"\b{re.escape(t)}\b", good) for t in tokens):
+            return f"message's replacement `{spans[0]}` is not in the good code"
+        if not re.search(r"(?m)^note:\s*\S", doc):
+            return "rule lacks a note giving the reason"
+    return None
+
+
 def prove(
     g: Group, reply: object, accepted: list[Location], dismissed: list[feedback.Record], work: Path
 ) -> tuple[dict[str, Any] | None, str]:
@@ -233,6 +251,8 @@ def prove(
         or counts["dismissed_hits"]
     ):
         return None, f"{rid}: {why}"
+    if gap := message_gap(str(rule), str(good)):
+        return None, f"{rid}: {gap}"
     proof = {
         "v": 1,
         "id": rid,
