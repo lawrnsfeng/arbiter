@@ -391,6 +391,10 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Fixed
 
+- A review without `--out` writes its run directory under `$XDG_STATE_HOME/arbiter/runs/` (default
+  `~/.local/state/arbiter/runs/`) instead of `/tmp`. **Approach:** the run directory holds the review's worktrees,
+  so their builds landed in `/tmp`, which is RAM (tmpfs) on WSL; one bnsf review held a 6.5 GB Rust target there,
+  starved a shared 18 GB VM and blocked other builds. The worktrees are still removed when the review ends.
 - The state step's target cap no longer decides the verdict on large diffs: stateless modules are classified for
   every target before the cap and take no slot, the remaining targets are modelled likeliest-stateful first (static
   signs of state, then churn), and the cap is an option (`--state-max-targets`, `ARBITER_STATE_MAX_TARGETS`,

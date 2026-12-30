@@ -86,6 +86,10 @@ arbiter run [--repo .] [--base REF] [--effort quick|standard|deep] \
   [--issue N]...
 ```
 
+Without `--out`, `RUN` is `$XDG_STATE_HOME/arbiter/runs/<repo>-<head>-<UTC stamp>` (default
+`~/.local/state/arbiter/runs/…`), on disk rather than `/tmp`: the review's worktrees build there, and `/tmp` is often
+RAM. Each review removes its worktrees when it ends; the JSON and reports stay.
+
 The report is `RUN/report.md` (human) and `RUN/report.json` (machine). `report.md` opens with the verdict, the
 tier counts and the next action, then lists the requirements (claims from commits, issues and specs, `R1…`, `[block]`
 repo rules, `B1…`, and agreed decisions, `D1…`) with the findings that put each at risk. Findings follow by action

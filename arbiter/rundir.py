@@ -1,6 +1,7 @@
 """The RUN directory: every stage reads and writes JSON there, so any stage can be rerun alone."""
 
 import json
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,7 +24,9 @@ class RunDir:
     def default_for(cls, repo: Path) -> "RunDir":
         head = diff.git(repo, "rev-parse", "--short=7", "HEAD").strip()
         stamp = time.strftime("%Y%m%d%H%M%S", time.gmtime())
-        return cls(Path(f"/tmp/arbiter-{repo.resolve().name}-{head}-{stamp}"))
+        # on disk, not /tmp: /tmp is often RAM (tmpfs) and the worktrees build here (a Rust target is gigabytes)
+        root = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "arbiter" / "runs"
+        return cls(root / f"{repo.resolve().name}-{head}-{stamp}")
 
     def __truediv__(self, name: str) -> Path:
         return self.path / name
