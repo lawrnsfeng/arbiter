@@ -391,6 +391,15 @@ the §5 A/B passes its acceptance rule ([roadmap](docs/roadmap.md) P4).
 
 ### Fixed
 
+- The state step's target cap no longer decides the verdict on large diffs: stateless modules are classified for
+  every target before the cap and take no slot, the remaining targets are modelled likeliest-stateful first (static
+  signs of state, then churn), and the cap is an option (`--state-max-targets`, `ARBITER_STATE_MAX_TARGETS`,
+  default 20; ledger A-30). A target past the cap still withholds a pass (A-20). **Approach:** on a 56-target bnsf
+  run the first 20 targets in path order were stateless modules that used every slot, and 36 targets past the cap
+  withheld the verdict; 55 of the 56 are stateless modules, so the static pass leaves 1 target to model.
+- When the sandbox is unavailable, the state step's `tests not run` note and the gates' `no result` status name the
+  recorded cause, e.g. `sandbox unavailable (dependency fetch failed on HEAD: .: cargo fetch --locked -> exit 101)`,
+  so the withheld-verdict message on stderr says why; before, the cause was only in `RUN/sandbox.json`.
 - The sandbox installs a Python project's optional extras (`uv sync [--frozen] --all-extras`), falling back to the
   default install when the extras conflict, so the reviewed repo's type checker no longer reports imports of an
   optional dependency as missing. **Approach:** 69 of the eval corpus' tool findings were pyright

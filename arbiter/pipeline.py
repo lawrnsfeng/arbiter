@@ -564,11 +564,9 @@ def _unsettled(e: statecheck.Enumeration) -> str | None:
     )
 
 
-def _stateless_module(wt: Path, t: statecheck.Target) -> dict[str, Any] | None:
-    """A Python module target that writes no module-level state, as a stateless result with every branch mapped; no
-    agent call (#22). None for any other target."""
-    if statecheck.module_writes(wt, t) != []:
-        return None
+def _stateless_module(t: statecheck.Target) -> dict[str, Any]:
+    """The result for a Python module target that writes no module-level state (statecheck.module_writes is []): a
+    stateless result with every branch mapped, no agent call (#22)."""
     why = "module functions that write no module-level state: nothing outlives a call (arbiter, no agent)"
     ext: statecheck.Extraction = {
         "target": t["id"],
@@ -590,14 +588,11 @@ def _model_target(
     prior: int = 0,
 ) -> dict[str, Any]:
     """ST extracts the machine, arbiter checks it component by component, SJ judges it. Up to JUDGE_REPAIRS judge
-    repairs and one over-cap repair. With `repair` (conformance), one ST call with those inputs and no other. A Python
-    module scope that writes no module-level state is stateless without an agent call (#22)."""
+    repairs and one over-cap repair. With `repair` (conformance), one ST call with those inputs and no other."""
     start = time.monotonic()
     td = run / "state" / t["id"]
     td.mkdir(parents=True, exist_ok=True)
     wt = run / "wt"
-    if not repair and (done := _stateless_module(wt, t)):
-        return done
     code = _code_text(wt, t)
     ctx = {
         "Run facts": _facts(p),
@@ -726,7 +721,7 @@ def _trace_tests(run: RunDir, p: Plan, lines: dict[str, set[int]], observe: list
     if s is None:
         return TestRun("not run: no pytest", "", {}, None, {})
     if not sandbox.available(run.path):
-        return TestRun("not run: sandbox unavailable", "", {}, None, {})
+        return TestRun(f"not run: {sandbox.unavailable(run.path)}", "", {}, None, {})
     d = run / "state"
     shutil.copy(COVPLUGIN, d / "arbiter_covplugin.py")
     # a file, not an argument: all targets' observe maps together can pass Linux's 128 KiB limit for one argument
@@ -792,7 +787,7 @@ def _ts_suites(
     if not any(lines.values()):
         return TestRun("not needed", "", {}, None, {})
     if not sandbox.available(run.path):
-        return TestRun("not run: sandbox unavailable", "", {}, None, {})
+        return TestRun(f"not run: {sandbox.unavailable(run.path)}", "", {}, None, {})
     specs = [s for s in p["tools"] if s.get("lang") == Lang.TYPESCRIPT and s.get("kind") == ToolKind.TEST]
     roots: dict[str, ToolSpec] = {}
     for path in lines:
@@ -1071,6 +1066,8 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
     if mode == "off":
         run.cov(state={"mode": "off"})
         return
+    if not (cap_s := options.value("state_max_targets")).isdigit() or (cap := int(cap_s)) < 1:
+        raise ArbiterExit(2, "arbiter: ARBITER_STATE_MAX_TARGETS must be a positive integer")
     d = run / "state"
     d.mkdir(exist_ok=True)
     tsp = statecheck.ts_parse(run / "wt", p["files"]) if run.worktree else {}
@@ -1083,10 +1080,22 @@ def state(run: RunDir, p: Plan, jobs: int) -> None:
     if run.worktree is None:
         incomplete.append("no worktree")
     else:
-        done = _parallel(jobs, lambda t: _model_target(run, p, t, reqs), ts[: statecheck.MAX_TARGETS])
-        results = {t["id"]: r for t, r in zip(ts[: statecheck.MAX_TARGETS], done, strict=True)}
-    for t in ts[statecheck.MAX_TARGETS :]:
-        results[t["id"]] = {"status": f"not modelled (cap {statecheck.MAX_TARGETS})", "ext": None, "enum": None}
+        # stateless modules first, free of the cap (#22); then the strongest static signs of state, then churn
+        wt = run / "wt"
+        writes = {t["id"]: statecheck.module_writes(wt, t) for t in ts}
+        results = {t["id"]: _stateless_module(t) for t in ts if writes[t["id"]] == []}
+        churn = {f["path"]: f["churn"] for f in p["files"]}
+        rest = sorted(
+            (t for t in ts if t["id"] not in results),
+            key=lambda t: (
+                -statecheck.state_signal(wt, t, writes[t["id"]]),
+                -sum(churn.get(path, 0) for path in t["paths"]),
+            ),
+        )
+        done = _parallel(jobs, lambda t: _model_target(run, p, t, reqs), rest[:cap])
+        results |= {t["id"]: r for t, r in zip(rest[:cap], done, strict=True)}
+        for t in rest[cap:]:
+            results[t["id"]] = {"status": f"not modelled (cap {cap})", "ext": None, "enum": None}
     ok = [t for t in ts if results[t["id"]]["status"] in STATE_DONE]
     machines = {t["id"]: m for t in ok if (m := (results[t["id"]]["ext"] or {}).get("machine"))}
     lines = statecheck.needed_lines(ok, {t["id"]: results[t["id"]]["ext"] for t in ok})

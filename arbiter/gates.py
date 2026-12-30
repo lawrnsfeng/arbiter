@@ -449,7 +449,8 @@ def gates(run: RunDir, p: Plan) -> Gates:
             out["results"].append(GateResult(name=name, status="no result: not installed", kind=str(kind)))
             continue
         if (r := exec_tool(run, s)) is None:
-            out["results"].append(GateResult(name=name, status="no result: sandbox unavailable", kind=str(kind)))
+            status = f"no result: {sandbox.unavailable(run.path)}"
+            out["results"].append(GateResult(name=name, status=status, kind=str(kind)))
             continue
         stdout = str(r.get("stdout", r["stdout_tail"]))
         (run / "tools" / f"{UNSAFE_NAME.sub('_', name)}.out").write_text(

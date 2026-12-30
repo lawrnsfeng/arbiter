@@ -62,6 +62,7 @@ Precedence: flag > environment > --preset > repo .arbiter.toml > your default pr
 | mine_fix_max_usd |  | `ARBITER_MINE_FIX_MAX_USD` | `1` |  |  | cost cap of each evolve tick fix and review call, [0.01, 5] |
 | finder_passes | `--finder-passes` | `ARBITER_FINDER_PASSES` | `2` | 1, 2 | T-03 | per-unit finder passes |
 | state | `--state` | `ARBITER_STATE` | `enforce` | enforce, report, off |  | state-machine gate |
+| state_max_targets | `--state-max-targets` | `ARBITER_STATE_MAX_TARGETS` | `20` |  | A-30 | state targets modelled by agents, likeliest stateful first; stateless modules do not count |
 | gates | `--gates` | `ARBITER_GATES` | `enforce` | enforce, report | A-18 | gates with no result withhold a pass |
 | jobs | `--jobs` | `ARBITER_JOBS` | `8` |  |  | agent calls at once |
 | unit_budget |  | `ARBITER_UNIT_BUDGET` | `150` |  |  | churn per unit in hier modes |

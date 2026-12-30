@@ -13,10 +13,10 @@ from typing import Any, cast
 
 import pytest
 
-from arbiter import agents, pipeline, sandbox, statecheck, tools
+from arbiter import ArbiterExit, agents, pipeline, sandbox, statecheck, tools
 from arbiter import findings as F
 from arbiter import lang as langmod
-from arbiter.model import DiffFile, Effort, Hunk, Lang, Rung
+from arbiter.model import DiffFile, Effort, Hunk, Lang, Rung, ToolKind, ToolSpec
 from arbiter.plan import Plan
 from arbiter.rundir import RunDir
 
@@ -1376,13 +1376,99 @@ def test_module_writes(tmp_path: Path, src: str, want: list[str]) -> None:
     assert statecheck.module_writes(tmp_path, {**t, "scope": "Order"}) is None  # classes are always modelled
 
 
-def test_stateless_module_skips_the_agents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+QUIET = "class {name}:\n    def get(self, x):\n        y = x + 1\n        return y\n"
+BUSY = "class Busy:\n    def step(self):\n        if self.state == 'idle':\n            self.state = 'run'\n"
+
+
+def _state_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, srcs: dict[str, str], churn: dict[str, int], cap: str
+) -> tuple[RunDir, list[str]]:
+    """state() over srcs with fake modelling: returns the run and the scopes sent to the agents, in order."""
     run, p = _plan_run(tmp_path)
-    t = _module_target(run.path / "wt", PURE)
-    calls = _script(monkeypatch, {})
-    r = pipeline._model_target(run, p, t, "")
-    assert calls == [] and r["status"] == "stateless"
-    assert [b["branch"] for b in r["ext"]["branch_map"]] == [b["id"] for b in TARGET["branches"]]
+    p["files"] = [f | {"churn": churn.get(f["path"], 0)} for f in _files(run.path / "wt", srcs)]
+    p["tools"] = []
+    seen: list[str] = []
+
+    def model(run: RunDir, p: Plan, t: statecheck.Target, reqs: str) -> dict[str, Any]:
+        seen.append(t["scope"])
+        return {"status": "judge failed", "ext": None, "enum": None}
+
+    monkeypatch.setattr(pipeline, "_model_target", model)
+    monkeypatch.setenv("ARBITER_STATE", "enforce")
+    monkeypatch.setenv("ARBITER_STATE_MAX_TARGETS", cap)
+    pipeline.state(run, p, 1)
+    return run, seen
+
+
+def test_state_models_the_likeliest_stateful_targets_first_and_stateless_modules_free(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    srcs = {
+        "a_pure.py": PURE,
+        "b_small.py": QUIET.format(name="Small"),
+        "c_big.py": QUIET.format(name="Big"),
+        "d_busy.py": BUSY,
+    }
+    run, seen = _state_run(tmp_path, monkeypatch, srcs, {"b_small.py": 5, "c_big.py": 50, "d_busy.py": 1}, "2")
+    # signs of state beat churn, churn breaks ties; the stateless module needs no agent and no cap slot
+    assert seen == ["Busy", "Big"]
+    st = run.load("state.json")
+    assert {r["path"]: r["status"] for r in st["targets"]} == {
+        "a_pure.py": "stateless",
+        "b_small.py": "not modelled (cap 2)",
+        "c_big.py": "judge failed",
+        "d_busy.py": "judge failed",
+    }
+    assert [x for x in st["incomplete"] if "a_pure" in x] == []
+    assert "b_small.py: not modelled (cap 2)" in "\n".join(st["incomplete"])
+
+
+def test_state_with_only_stateless_modules_is_complete(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    srcs = {f"m{i}.py": PURE for i in range(3)}
+    run, seen = _state_run(tmp_path, monkeypatch, srcs, {}, "1")
+    assert seen == []
+    st = run.load("state.json")
+    assert [r["status"] for r in st["targets"]] == ["stateless"] * 3
+    assert not [x for x in st["incomplete"] if "not modelled" in x]
+
+
+@pytest.mark.parametrize("cap", ["0", "-1", "x", ""])
+def test_state_rejects_a_bad_target_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cap: str) -> None:
+    with pytest.raises(ArbiterExit) as e:
+        _state_run(tmp_path, monkeypatch, {"m.py": PURE}, {}, cap)
+    assert e.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("line", "hits"),
+    [
+        ("        self.state = 'run'", 1),
+        ("    this.count += 1;", 1),
+        ("        self.items[k] = v", 1),
+        ("    this.cache ??= new Map();", 1),
+        ("        if self.paid == other.paid:", 0),
+        ("        return self.a <= self.b", 0),
+        ("    global N", 1),
+        ("    } else if (status === 'open') {", 1),
+        ("    while phase != DONE:", 1),
+        ("        y = x + 1", 0),
+    ],
+)
+def test_state_signal_counts_static_signs_of_state(tmp_path: Path, line: str, hits: int) -> None:
+    (tmp_path / "m.py").write_text(f"def f():\n{line}\n")
+    fn: statecheck.Fn = {"qualname": "f", "path": "m.py", "lo": 1, "hi": 2}
+    t: statecheck.Target = {**TARGET, "path": "m.py", "paths": ["m.py"], "functions": [fn]}
+    assert statecheck.state_signal(tmp_path, t, None) == hits
+    assert statecheck.state_signal(tmp_path, t, ["m.py:2 N", "m.py:2 M"]) == hits + 2  # module-level writes add
+
+
+def test_tests_not_run_names_the_sandbox_failure(tmp_path: Path) -> None:
+    run, p = _plan_run(tmp_path)
+    p["tools"] = [ToolSpec(name="pytest", kind=ToolKind.TEST, cmd=["pytest"], available=True)]
+    note = "dependency fetch failed on HEAD: .: cargo fetch --locked -> exit 101"
+    run.save("sandbox.json", {"status": "unavailable", "notes": [note], "fetch": []})
+    tr = pipeline._trace_tests(run, p, {P: {1}}, [])
+    assert tr.status == f"not run: sandbox unavailable ({note})"
 
 
 # ---------------------------------------------------------------- T-55a, T-56, T-52, T-59, T-60, T-61, T-58 P6

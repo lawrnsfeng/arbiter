@@ -98,6 +98,11 @@ def _parser() -> argparse.ArgumentParser:
         "--state", choices=("enforce", "report", "off"), help="state-machine gate (ARBITER_STATE, default enforce)"
     )
     r.add_argument(
+        "--state-max-targets",
+        type=_positive,
+        help="state targets modelled by agents, likeliest stateful first (ARBITER_STATE_MAX_TARGETS, default 20)",
+    )
+    r.add_argument(
         "--gates",
         choices=("enforce", "report"),
         help="build/type/test gates that gave no result withhold a pass (ARBITER_GATES, default enforce)",
@@ -215,9 +220,10 @@ def _export_run_env(a: argparse.Namespace) -> None:
         ("finder_passes", "ARBITER_FINDER_PASSES"),
         ("state", "ARBITER_STATE"),
         ("uipbt", "ARBITER_UIPBT"),
+        ("state_max_targets", "ARBITER_STATE_MAX_TARGETS"),
     ):
         if value := getattr(a, flag):
-            os.environ[env] = value
+            os.environ[env] = str(value)
 
 
 def _dispatch(a: argparse.Namespace) -> int:
