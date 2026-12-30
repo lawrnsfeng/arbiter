@@ -71,6 +71,13 @@ OPTIONS: dict[str, Option] = {
         Option("finder_passes", "2", "per-unit finder passes", ("1", "2"), "--finder-passes", ledger="T-03"),
         Option("state", "enforce", "state-machine gate", ("enforce", "report", "off"), "--state"),
         Option(
+            "state_max_targets",
+            "20",
+            "state targets modelled by agents, likeliest stateful first; stateless modules do not count",
+            flag="--state-max-targets",
+            ledger="A-30",
+        ),
+        Option(
             "gates",
             "enforce",
             "gates with no result withhold a pass",

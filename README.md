@@ -123,7 +123,11 @@ The state step (`--state`, or `ARBITER_STATE`; default `enforce`) runs at every 
 each changed class or module, agent ST writes the implicit state machine down as JSON (variables with small string
 domains, guarded actions, invariants quoted from a stated contract) and maps every changed branch to an action or
 marks it stateless. A module none of whose functions writes module-level state (no `global` or `globals()`, no assignment to or
-mutating call on a module-level name, `os.environ` included) is stateless without an agent call. arbiter enumerates every reachable state, renders the TLA+ (`RUN/state/<id>/`) and requires the
+mutating call on a module-level name, `os.environ` included) is stateless without an agent call and takes no slot
+under the target cap. The agents model at most `--state-max-targets` targets (`ARBITER_STATE_MAX_TARGETS`, default
+20), those with the most static signs of state first (attribute writes, `global`/`nonlocal`, module-level writes,
+branches and loops on a state-like name), then by churn; a target past the cap is `not modelled (cap N)` and makes the
+step incomplete. arbiter enumerates every reachable state, renders the TLA+ (`RUN/state/<id>/`) and requires the
 Rust checker everystate (installed into `~/.cache/arbiter/bin`) to agree; agent SJ then judges the model against the
 code, with up to two repair rounds. An invariant break becomes a `logic` candidate that the verifiers and the proof agent
 must replay before it can block. The project's pytest runs once more in the sandbox with a line tracer, and each
@@ -198,6 +202,7 @@ Precedence: flag > environment > --preset > repo .arbiter.toml > your default pr
 | mine_fix_max_usd |  | `ARBITER_MINE_FIX_MAX_USD` | `1` |  |  | cost cap of each evolve tick fix and review call, [0.01, 5] |
 | finder_passes | `--finder-passes` | `ARBITER_FINDER_PASSES` | `2` | 1, 2 | T-03 | per-unit finder passes |
 | state | `--state` | `ARBITER_STATE` | `enforce` | enforce, report, off |  | state-machine gate |
+| state_max_targets | `--state-max-targets` | `ARBITER_STATE_MAX_TARGETS` | `20` |  | A-30 | state targets modelled by agents, likeliest stateful first; stateless modules do not count |
 | gates | `--gates` | `ARBITER_GATES` | `enforce` | enforce, report | A-18 | gates with no result withhold a pass |
 | jobs | `--jobs` | `ARBITER_JOBS` | `8` |  |  | agent calls at once |
 | unit_budget |  | `ARBITER_UNIT_BUDGET` | `150` |  |  | churn per unit in hier modes |
@@ -308,6 +313,7 @@ deferred and dropped ideas are in [docs/decisions.md](docs/decisions.md).
 | A-27 | visual-report node anatomy and PR marks: kind/change tag, name, mono path; changed nodes tinted and numbered to match a change list; nodes more than one link from a change fade | adopted |
 | A-28 | Copy tells as visual-report validate warnings | adopted |
 | A-29 | One option registry: help, `arbiter options`, skill tables; named presets, repo `.arbiter.toml`, arbiter-setup skill | adopted |
+| A-30 | The state step's target cap is an option (`--state-max-targets`, default 20); stateless modules are classified for every target before the cap, and the rest are modelled likeliest-stateful first | adopted: keeps A-20: a target past the cap still makes the step incomplete |
 | M-02 | Haiku finders, Sonnet verifier, proof agent and judge | adopted: confirmed 2026-11-24; enforced 2026-12-03: a Sonnet-class finder model is refused (owner rule, after a Sonnet-finder SWR run used most of the usage window) |
 | M-03 | Resolve models from omp roles (`arbiter-finder` or `smol`; `arbiter-verify`) | adopted |
 | M-04 | Cost ceiling `ARBITER_BLOCKED_MODELS` (default `opus,fable`) applied to the resolved model | adopted |

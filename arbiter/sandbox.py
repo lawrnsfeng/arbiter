@@ -329,6 +329,12 @@ def available(run: Path) -> bool:
     return _state(Path(run))["status"] == State.READY
 
 
+def unavailable(run: Path) -> str:
+    """`sandbox unavailable`, with the causes sandbox.json recorded (a failed HEAD fetch, a failed selftest)."""
+    notes = _state(Path(run))["notes"]
+    return f"sandbox unavailable ({'; '.join(notes)})" if notes else "sandbox unavailable"
+
+
 def clean(run: Path, repo: Path) -> None:
     run = Path(run).resolve()
     for wt in WORKTREES:

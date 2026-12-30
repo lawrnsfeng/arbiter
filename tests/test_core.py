@@ -1038,6 +1038,9 @@ def test_selftest_not_ready_after_head_fetch_failure(
     st = json.loads((tmp_path / "sandbox.json").read_text())
     assert ok and st["status"] == status
     assert any("npm ci" in n for n in st["notes"]) is (status == "unavailable")
+    if status == "unavailable":
+        cause = "sandbox unavailable (dependency fetch failed on HEAD: .: npm ci -> exit 1)"
+        assert sandbox.unavailable(tmp_path) == cause
 
 
 def test_withhold_on_gate_without_result(tmp_path: Path) -> None:

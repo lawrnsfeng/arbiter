@@ -27,7 +27,6 @@ from .model import DiffFile, Effort, Lang
 from .tools import BIN, PY_TEST_FILE, TS_TEST_FILE
 from .triggers import FLAG_CALL
 
-MAX_TARGETS = 20
 MAX_GROUP = 3  # collaborating classes merged into one target
 MODULE = "<module>"  # the scope of a file's top-level functions
 LOC_HEAD = re.compile(r"[^\s:`]+:\d+")  # the path:line a citation starts with
@@ -756,6 +755,22 @@ def module_writes(wt: Path, t: Target) -> list[str] | None:
             if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
                 out += _fn_writes(fn, names, path)
     return out
+
+
+# line-level signs that code keeps state, Python and TS/JS alike: only orders targets under the model cap
+STATE_SIGNS = (
+    re.compile(r"\b(?:self|this)\.\w+(?:\[[^\]]*\])?\s*(?:[-+*/%|&^]|\*\*|//|<<|>>|\?\?)?=(?!=)"),  # attribute write
+    re.compile(r"^\s*(?:global|nonlocal)\b"),
+    re.compile(r"\b(?:if|elif|while|match|case|switch)\b.*(?i:state|status|phase|mode|stage)"),  # branch on a state
+)
+
+
+def state_signal(wt: Path, t: Target, writes: list[str] | None) -> int:
+    """How strongly a target looks stateful, from its changed functions' lines (attribute writes, global/nonlocal,
+    branches and loops on a state-like name) plus its module-level writes (module_writes' result)."""
+    files = {path: (wt / path).read_text().splitlines() for path in t["paths"]}
+    lines = (line for f in t["functions"] for line in files[f["path"]][f["lo"] - 1 : f["hi"]])
+    return sum(bool(r.search(line)) for line in lines for r in STATE_SIGNS) + len(writes or [])
 
 
 # ---------------------------------------------------------------- validation
